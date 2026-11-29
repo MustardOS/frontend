@@ -211,6 +211,9 @@ static void init_navigation_group(void) {
                               lang.muxtweakadv.rumble.sl,  lang.muxtweakadv.rumble.stsh, lang.muxtweakadv.rumble.stsl,
                               lang.muxtweakadv.rumble.shsl};
 
+    char *led_options[] = {
+        lang.muxtweakadv.ledmenu, lang.muxtweakadv.ledon, lang.muxtweakadv.ledgame, lang.muxtweakadv.ledoff
+    };
     char *usb_functions[] = {lang.generic.disabled, lang.muxtweakadv.adb, lang.muxtweakadv.mtp};
 
     INIT_OPTION_ITEM(-1, tweakadv, accelerate, lang.muxtweakadv.accelerate, "accelerate", NULL, 0);
@@ -244,7 +247,7 @@ static void init_navigation_group(void) {
     INIT_OPTION_ITEM(-1, tweakadv, retro_cache, lang.muxtweakadv.retrocache, "retrocache", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, bt_scan_timeout, lang.muxtweakadv.btscantimeout, "btscan", NULL, 0);
     INIT_OPTION_ITEM(-1, tweakadv, raw_bluetooth, lang.muxtweakadv.rawbluetooth, "bluetooth", disabled_enabled, 2);
-    INIT_OPTION_ITEM(-1, tweakadv, led, lang.muxtweakadv.led, "led", disabled_enabled, 2);
+    INIT_OPTION_ITEM(-1, tweakadv, led, lang.muxtweakadv.led, "led", led_options, 4);
     INIT_OPTION_ITEM(-1, tweakadv, rumble, lang.muxtweakadv.rumble.title, "rumble", rumble_options, 7);
     INIT_OPTION_ITEM(-1, tweakadv, activity, lang.muxtweakadv.activity, "activity", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, verbose, lang.muxtweakadv.verbose, "verbose", disabled_enabled, 2);
@@ -305,6 +308,7 @@ static void init_navigation_group(void) {
 
     reset_ui_groups();
 
+    if (access(device.board.led, W_OK) != 0) HIDE_OPTION_ITEM(tweakadv, led);
     if (!device.board.has_network) HIDE_OPTION_ITEM(tweakadv, retro_wait);
     if (!device.board.has_lid) HIDE_OPTION_ITEM(tweakadv, lid_switch);
     if (!device.board.has_stick) HIDE_OPTION_ITEM(tweakadv, stick_nav);

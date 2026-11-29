@@ -4148,6 +4148,10 @@ struct mux_lang {
         char repeatdelay[MAX_BUFFER_SIZE];
         char thermal[MAX_BUFFER_SIZE];
         char led[MAX_BUFFER_SIZE];
+        char ledmenu[MAX_BUFFER_SIZE];
+        char ledon[MAX_BUFFER_SIZE];
+        char ledgame[MAX_BUFFER_SIZE];
+        char ledoff[MAX_BUFFER_SIZE];
         char retrowait[MAX_BUFFER_SIZE];
         char retrocache[MAX_BUFFER_SIZE];
         char extracores[MAX_BUFFER_SIZE];

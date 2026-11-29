@@ -750,18 +750,26 @@
       "type": "int",
       "default": "0",
       "min": 0,
-      "max": 1,
-      "label": "LED During Play",
+      "max": 3,
+      "label": "Power LED",
       "module": "muxtweakadv",
-      "help": "Whether the power light stays lit while content is loading.\n\nPurely cosmetic, and worth turning off if you would rather the light did not flash about while you are playing in the dark.",
+      "help": "Choose when the power LED is lit. Games and launched applications use the in-game setting.",
       "options": [
         {
           "value": "0",
-          "label": "Disabled"
+          "label": "Menus Only"
         },
         {
           "value": "1",
-          "label": "Enabled"
+          "label": "Always On"
+        },
+        {
+          "value": "2",
+          "label": "In-Game Only"
+        },
+        {
+          "value": "3",
+          "label": "Always Off"
         }
       ]
     },

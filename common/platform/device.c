@@ -42,11 +42,11 @@ void load_device(struct mux_device *device) {
     DEV_INT_RANGE(device->board.has_touch, "touch", 0, 0, 1);
     DEV_STR(device->board.sdl_map, "sdl_map");
     DEV_STR(device->board.joy_hall, "hall");
-    DEV_STR(device->board.led, "led");
     DEV_STR(device->board.rumble, "rumble");
     DEV_STR(device->board.vol_name, "vol_name");
 
     cfg_dir_scan(&d, CONF_DEVICE_PATH "led");
+    DEV_STR(device->board.led, "normal");
     DEV_INT_RANGE(device->board.has_rgb, "rgb", 0, 0, 1);
 
     cfg_dir_scan(&d, CONF_DEVICE_PATH "audio");
