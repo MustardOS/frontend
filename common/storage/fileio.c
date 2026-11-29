@@ -592,23 +592,17 @@ int is_partition_mounted(const char *partition) {
 void get_storage_info(const char *partition, double *total, double *free, double *used) {
     struct statvfs stat;
 
-    if (!is_partition_mounted(partition)) {
+    if (!is_partition_mounted(partition) || statvfs(partition, &stat) != 0) {
         *total = 0.0;
         *free = 0.0;
         *used = 0.0;
         return;
     }
 
-    if (statvfs(partition, &stat) != 0) {
-        perror("statvfs");
-        *total = 0.0;
-        *free = 0.0;
-        *used = 0.0;
-        return;
-    }
+    const double scale = (double) stat.f_frsize / (1024.0 * 1024.0 * 1024.0);
 
-    *total = (double) (stat.f_blocks * stat.f_frsize) / (1024 * 1024 * 1024);
-    *free = (double) (stat.f_bavail * stat.f_frsize) / (1024 * 1024 * 1024);
+    *total = (double) stat.f_blocks * scale;
+    *free = (double) stat.f_bfree * scale;
     *used = *total - *free;
 }
 
