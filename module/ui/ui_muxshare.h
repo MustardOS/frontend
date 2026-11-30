@@ -114,16 +114,6 @@
     DETAIL(display, "display")                                                                                         \
     DETAIL(renderer, "renderer")
 
-#define DETAIL_MODIFICATION_ELEMENTS                                                                                   \
-    DETAIL(integrity_signature, "integritysignature")                                                                  \
-    DETAIL(provenance, "provenance")                                                                                   \
-    DETAIL(system_scripts, "systemscripts")                                                                            \
-    DETAIL(kernel_integrity, "kernelintegrity")                                                                        \
-    DETAIL(device_tree, "devicetree")                                                                                  \
-    DETAIL(initial_ramdisk, "initialramdisk")                                                                          \
-    DETAIL(bootloader, "bootloader")                                                                                   \
-    DETAIL(boot_resources, "bootresources")
-
 #define DETAIL_RUNTIME_ELEMENTS                                                                                        \
     DETAIL(uptime, "uptime")                                                                                           \
     DETAIL(boot_time, "boottime")                                                                                      \
@@ -181,8 +171,7 @@
     DETAIL_BATTERY_ELEMENTS                                                                                            \
     DETAIL_POWER_ELEMENTS                                                                                              \
     DETAIL_NETWORK_ELEMENTS                                                                                            \
-    DETAIL_TRAFFIC_ELEMENTS                                                                                            \
-    DETAIL_MODIFICATION_ELEMENTS
+    DETAIL_TRAFFIC_ELEMENTS
 
 #define BTDEV_INFO_ELEMENTS                                                                                            \
     BTDEV_INFO(friendly_name, "friendlyname")                                                                          \
@@ -207,7 +196,6 @@
     CONFIG(custom, "custom")                                                                                           \
     CONFIG(connect, "connect")                                                                                         \
     CONFIG(access, "access")                                                                                           \
-    CONFIG(core, "core")                                                                                               \
     CONFIG(power, "power")                                                                                             \
     CONFIG(storage, "storage")                                                                                         \
     CONFIG(backup, "backup")
@@ -395,7 +383,6 @@
     KIOSK(proxy, "proxy")                                                                                              \
     KIOSK(bluetooth, "bluetooth")                                                                                      \
     KIOSK(access, "access")                                                                                            \
-    KIOSK(cores, "cores")                                                                                              \
     KIOSK(soundfont, "soundfont")                                                                                      \
     KIOSK(remap, "remap")                                                                                              \
     KIOSK(passcode, "passcode")                                                                                        \

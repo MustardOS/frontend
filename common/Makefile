@@ -23,7 +23,7 @@ PLATFORM_SRCS = \
 
 STORAGE_SRCS = \
     storage/archive.c storage/curl_api.c storage/download.c storage/file_rename.c storage/fileio.c storage/fileio_lite.c storage/health.c storage/mount.c \
-    storage/inotify.c storage/union.c storage/verify.c
+    storage/inotify.c storage/union.c
 
 CONTENT_SRCS = \
     content/activity_record.c content/catalogue.c content/content.c content/launch.c content/lookup.c content/manifest.c content/switcher.c \

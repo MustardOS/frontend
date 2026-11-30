@@ -85,8 +85,6 @@ extern content_item *items;
 extern size_t tag_item_count;
 extern tag_item *tag_items;
 
-extern int verify_check;
-
 extern int refresh_kiosk;
 extern int refresh_config;
 extern int refresh_device;
@@ -291,8 +289,6 @@ void muxcolfilter_main(int auto_assign, const char *name, const char *dir, const
 int muxcollect_main(int add, const char *dir, int last_index);
 
 int muxconfig_main(void);
-
-int muxcore_main(void);
 
 int muxconnect_main(void);
 

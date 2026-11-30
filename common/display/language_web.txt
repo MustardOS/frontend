@@ -163,8 +163,6 @@ Memory and Storage
 Powered Off
 Network
 Traffic
-System Modifications
-Boot Modifications
 Update path
 Where %s lives now. The file must already exist on the device.
 this content

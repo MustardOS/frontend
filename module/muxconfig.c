@@ -140,7 +140,6 @@ static void init_navigation_group(void) {
     INIT_STATIC_ITEM(-1, config, custom, lang.muxconfig.custom, "custom", 0);
     INIT_STATIC_ITEM(-1, config, connect, lang.muxconfig.connect, "connect", 0);
     INIT_STATIC_ITEM(-1, config, access, lang.muxconfig.access, "access", 0);
-    INIT_STATIC_ITEM(-1, config, core, lang.muxconfig.core, "core", 0);
     INIT_STATIC_ITEM(-1, config, power, lang.muxconfig.power, "power", 0);
     INIT_STATIC_ITEM(-1, config, storage, lang.muxconfig.storage, "storage", 0);
     INIT_STATIC_ITEM(-1, config, backup, lang.muxconfig.backup, "backup", 0);
@@ -193,7 +192,6 @@ static void handle_a(void) {
         {"custom", &kiosk.config.customisation, NULL},
         {"connect", &kiosk.config.connectivity, connectivity_available},
         {"profile", &kiosk.config.accessibility, NULL},
-        {"core", &kiosk.config.cores, NULL},
         {"power", &kiosk.setting.power, NULL},
         {"storage", &kiosk.config.storage, storage_available},
         {"backup", &kiosk.config.backup, NULL},

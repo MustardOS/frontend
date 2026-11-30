@@ -5,7 +5,6 @@
 #include <common/platform/battery.h>
 #include <common/platform/stickpoll.h>
 #include <common/storage/inotify.h>
-#include <common/storage/verify.h>
 
 #define DISPATCH_SLOTS 128
 #define DISPATCH_MASK  (DISPATCH_SLOTS - 1)
@@ -618,7 +617,6 @@ static const module_entry modules[] = {
     {"adjustfolder", "explore", "muxadjustscreen", muxadjustscreen_main, NULL},
     {"menuadjust", "adjust", "muxmenuadjust", muxmenuadjust_main, NULL},
     {"layout", "menuadjust", "muxlaunch", muxlaunch_layout_main, NULL},
-    {"core", "config", "muxcore", muxcore_main, NULL},
     {"language", "tweakgen", "muxlanguage", muxlanguage_main, NULL},
     {"soundfont", "tweakgen", "muxsoundfont", muxsoundfont_main, NULL},
     {"net_profile", "connect", "muxnetwork", muxnetwork_main, NULL},
@@ -771,13 +769,6 @@ static void wait_for_audio(void) {
         usleep(10000);
 }
 
-static void *verify_scripts(void *unused __attribute__((unused))) {
-    const int modified = script_hash_check();
-    __atomic_store_n(&verify_check, modified, __ATOMIC_RELEASE);
-    if (modified) LOG_ERROR("muxfrontend", "Internal script modifications have been detected!");
-    return NULL;
-}
-
 static void start_detached(void *(*func)(void *) ) {
     pthread_t thread;
     pthread_attr_t attr;
@@ -857,7 +848,6 @@ int main(void) {
     // as we call upon the theme variables for specific settings within display init
     init_theme(0, 0);
     init_display();
-    start_detached(verify_scripts);
 
     inotify_init();
     battery_init();

@@ -7,7 +7,7 @@ LDFLAGS = $(COMMON_LIBS) $(LIB_LDFLAGS) $(SHARED_PIC) \
 
 MODULES = muxactivity muxadjust muxadjustscreen muxapp muxappcon muxprofile muxdetail muxarchive muxarc muxassign muxbackup muxbtall \
           muxbtcon muxbtdev muxcolfilter muxcollect muxcolour muxconfig muxconnect \
-          muxcontrol muxcore muxcustom muxdanger muxdevice muxdistemp \
+          muxcontrol muxcustom muxdanger muxdevice muxdistemp \
           muxgov muxhdmi muxhistory muxinfo muxinstall muxkiosk \
           muxlanguage muxlaunch muxlink muxlogo muxmenuadjust muxnetadv muxnetprofile muxnetproxy muxnetscan \
           muxnetwork muxoption muxorder muxoverlay muxpass muxpasscfg muxpicker muxplore \

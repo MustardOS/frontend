@@ -26,7 +26,6 @@ struct mux_kiosk {
         int16_t backup;
         int16_t bluetooth;
         int16_t accessibility;
-        int16_t cores;
     } config;
 
     struct {

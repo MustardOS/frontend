@@ -4,7 +4,6 @@
 #include <common/ui/orientation.h>
 #include <common/ui/list_frame.h>
 #include <common/platform/battery.h>
-#include <common/storage/verify.h>
 #include "ui/ui_muxdetail.h"
 
 #define DETAIL(NAME, UDATA) 1,
@@ -25,15 +24,11 @@ enum {
     detail_len_network = E_SIZE(DETAIL_NETWORK_ELEMENTS),
     detail_off_traffic = detail_off_network + detail_len_network,
     detail_len_traffic = E_SIZE(DETAIL_TRAFFIC_ELEMENTS),
-    detail_off_modifications = detail_off_traffic + detail_len_traffic,
-    detail_len_modifications = E_SIZE(DETAIL_MODIFICATION_ELEMENTS),
 };
 #undef DETAIL
 
-#define UI_BUFFER        128
-#define RUN_BATT         "/run/muos/battery"
-#define RUN_INTEGRITY    "/run/muos/integrity"
-#define INTEGRITY_SCRIPT "/opt/muos/script/system/tegridy.sh"
+#define UI_BUFFER 128
+#define RUN_BATT  "/run/muos/battery"
 
 static struct sysinfo sysinfo_cache;
 static char hostname[32];
@@ -1298,31 +1293,6 @@ static void set_detail_value(lv_obj_t *label, const char *value) {
     lv_label_set_text(label, value);
 }
 
-static const char *get_integrity_result(const char *category) {
-    char path[MAX_BUFFER_SIZE];
-    char result[UI_BUFFER];
-
-    if (!file_exist(RUN_INTEGRITY "/complete")) return lang.muxdetail.checking;
-
-    snprintf(path, sizeof(path), RUN_INTEGRITY "/%s", category);
-    if (read_file_trim(path, result) == 0 && strcmp(result, "Clean") == 0) return lang.generic.clean;
-
-    return lang.generic.modified;
-}
-
-static const char *get_script_integrity_result(void) {
-    static int modified = -1;
-    if (modified < 0) modified = script_hash_check();
-    return modified ? lang.generic.modified : lang.generic.clean;
-}
-
-static void start_integrity_check(void) {
-    if (!file_exist(INTEGRITY_SCRIPT) || file_exist(RUN_INTEGRITY "/complete")) return;
-
-    const char *args[] = {"sh", INTEGRITY_SCRIPT, NULL};
-    run_exec(args, A_SIZE(args), 1, 0, NULL, NULL);
-}
-
 static void update_detail_info(void) {
     (void) sysinfo(&sysinfo_cache);
     set_detail_value(ui_val_version_detail, get_version(0));
@@ -1333,15 +1303,6 @@ static void update_detail_info(void) {
     set_detail_value(ui_val_arch_detail, get_cpu_arch());
     set_detail_value(ui_val_display_detail, get_display_mode());
     set_detail_value(ui_val_renderer_detail, get_renderer());
-
-    set_detail_value(ui_val_integrity_signature_detail, get_integrity_result("signature"));
-    set_detail_value(ui_val_provenance_detail, get_integrity_result("provenance"));
-    set_detail_value(ui_val_system_scripts_detail, get_script_integrity_result());
-    set_detail_value(ui_val_kernel_integrity_detail, get_integrity_result("kernel"));
-    set_detail_value(ui_val_device_tree_detail, get_integrity_result("dtb"));
-    set_detail_value(ui_val_initial_ramdisk_detail, get_integrity_result("ramdisk"));
-    set_detail_value(ui_val_bootloader_detail, get_integrity_result("bootloader"));
-    set_detail_value(ui_val_boot_resources_detail, get_integrity_result("boot_resources"));
 
     set_detail_value(ui_val_uptime_detail, get_system_uptime());
     set_detail_value(ui_val_boot_time_detail, get_boot_time());
@@ -1412,15 +1373,6 @@ static void export_diagnostics(void) {
     fprintf(f, "%s: %s\n", lang.muxdetail.label.arch, get_cpu_arch());
     fprintf(f, "%s: %s\n", lang.muxdetail.label.display, get_display_mode());
     fprintf(f, "%s: %s\n", lang.muxdetail.label.renderer, get_renderer());
-    fprintf(f, "\n[%s]\n", lang.muxdetail.section.modifications);
-    fprintf(f, "%s: %s\n", lang.muxdetail.label.integrity_signature, get_integrity_result("signature"));
-    fprintf(f, "%s: %s\n", lang.muxdetail.label.provenance, get_integrity_result("provenance"));
-    fprintf(f, "%s: %s\n", lang.muxdetail.label.system_scripts, get_script_integrity_result());
-    fprintf(f, "%s: %s\n", lang.muxdetail.label.kernel_integrity, get_integrity_result("kernel"));
-    fprintf(f, "%s: %s\n", lang.muxdetail.label.device_tree, get_integrity_result("dtb"));
-    fprintf(f, "%s: %s\n", lang.muxdetail.label.initial_ramdisk, get_integrity_result("ramdisk"));
-    fprintf(f, "%s: %s\n", lang.muxdetail.label.bootloader, get_integrity_result("bootloader"));
-    fprintf(f, "%s: %s\n", lang.muxdetail.label.boot_resources, get_integrity_result("boot_resources"));
     fprintf(f, "%s: %s\n", lang.muxdetail.label.uptime, get_system_uptime());
     fprintf(f, "%s: %s\n", lang.muxdetail.label.boot_time, get_boot_time());
     fprintf(f, "%s: %s\n", lang.muxdetail.label.load_avg, get_load_average());
@@ -1532,7 +1484,7 @@ static void init_navigation_group(void) {
         HIDE_VALUE_ITEM(detail, channel);
     }
 
-    list_frame frames[8];
+    list_frame frames[7];
     int frame_count = 0;
 
     frames[frame_count++] = (list_frame) {lang.muxdetail.section.system, detail_off_system, detail_len_system};
@@ -1547,12 +1499,9 @@ static void init_navigation_group(void) {
         frames[frame_count++] = (list_frame) {lang.muxdetail.section.network, detail_off_network, detail_len_network};
         frames[frame_count++] = (list_frame) {lang.muxdetail.section.traffic, detail_off_traffic, detail_len_traffic};
     } else {
-        for (int i = detail_off_network; i < detail_off_modifications; i++)
+        for (int i = detail_off_network; i < detail_off_traffic + detail_len_traffic; i++)
             lv_obj_add_flag(ui_objects_panel[i], LV_OBJ_FLAG_HIDDEN);
     }
-
-    frames[frame_count++] =
-        (list_frame) {lang.muxdetail.section.modifications, detail_off_modifications, detail_len_modifications};
 
     list_frame_init(
         &theme, ui_pnl_content, frames, frame_count, ui_objects_panel, ui_objects, ui_objects_glyph, ui_objects_value,
@@ -2070,7 +2019,6 @@ int muxdetail_main(void) {
 
     init_fonts();
     init_navigation_group();
-    start_integrity_check();
     update_detail_info();
 
     init_osk(ui_pnl_entry_detail, ui_txt_entry_detail, 0, 0, 1024);

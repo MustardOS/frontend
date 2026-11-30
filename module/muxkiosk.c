@@ -76,7 +76,6 @@ static void restore_kiosk_options(void) {
     lv_dropdown_set_selected(ui_dro_proxy_kiosk, kiosk.config.proxy);
     lv_dropdown_set_selected(ui_dro_bluetooth_kiosk, kiosk.config.bluetooth);
     lv_dropdown_set_selected(ui_dro_access_kiosk, kiosk.config.accessibility);
-    lv_dropdown_set_selected(ui_dro_cores_kiosk, kiosk.config.cores);
     lv_dropdown_set_selected(ui_dro_soundfont_kiosk, kiosk.setting.soundfont);
     lv_dropdown_set_selected(ui_dro_remap_kiosk, kiosk.setting.remap);
     lv_dropdown_set_selected(ui_dro_passcode_kiosk, kiosk.setting.passcode);
@@ -137,7 +136,6 @@ static void save_kiosk_options(void) {
     CHECK_AND_SAVE_KSK(kiosk, proxy, "config/net_proxy", INT);
     CHECK_AND_SAVE_KSK(kiosk, bluetooth, "config/bluetooth", INT);
     CHECK_AND_SAVE_KSK(kiosk, access, "config/access", INT);
-    CHECK_AND_SAVE_KSK(kiosk, cores, "config/cores", INT);
     CHECK_AND_SAVE_KSK(kiosk, soundfont, "setting/soundfont", INT);
     CHECK_AND_SAVE_KSK(kiosk, remap, "setting/remap", INT);
     CHECK_AND_SAVE_KSK(kiosk, passcode, "setting/passcode", INT);
@@ -211,7 +209,6 @@ static void init_navigation_group(void) {
     INIT_OPTION_ITEM(-1, kiosk, proxy, lang.muxkiosk.proxy, "proxy", allowed_restricted, 2);
     INIT_OPTION_ITEM(-1, kiosk, bluetooth, lang.muxkiosk.bluetooth, "bluetooth", allowed_restricted, 2);
     INIT_OPTION_ITEM(-1, kiosk, access, lang.muxkiosk.access, "access", allowed_restricted, 2);
-    INIT_OPTION_ITEM(-1, kiosk, cores, lang.muxkiosk.cores, "cores", allowed_restricted, 2);
     INIT_OPTION_ITEM(-1, kiosk, soundfont, lang.muxkiosk.soundfont, "soundfont", allowed_restricted, 2);
     INIT_OPTION_ITEM(-1, kiosk, remap, lang.muxkiosk.remap, "remap", allowed_restricted, 2);
     INIT_OPTION_ITEM(-1, kiosk, passcode, lang.muxkiosk.passcode, "passcode", allowed_restricted, 2);

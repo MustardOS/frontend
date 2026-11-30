@@ -167,7 +167,7 @@ Deployment → Compilation Database**.
 
 ### Generated metadata
 
-Every build refreshes the generated language template, third-party version table, profile schema and internal script hashes before compiling, and again after
+Every build refreshes the generated language template, third-party version table, and profile schema before compiling, and again after
 any configuration-driven clean. Output is compared before replacement, so unchanged metadata keeps its timestamp and does not cause unnecessary recompilation.
 
 ```sh
@@ -175,10 +175,9 @@ any configuration-driven clean. Output is compared before replacement, so unchan
 ./build.sh generate
 ```
 
-The standard outputs are `common/generated/language.json`, `common/generated/thirdparty.h`, `common/generated/profile_schema.json` and
-`common/generated/verify_data.h`. Verification data is refreshed from the sibling `internal/script` tree when it is available; otherwise the checked-in data is
-retained. Set `INTERNAL_SCRIPT_DIR`, `INTERNAL_ROOT`, `LANGUAGE_OUTPUT`, `PROFILE_SCHEMA_OUTPUT`, `THIRDPARTY_OUTPUT`, or `VERIFY_OUTPUT` to override those
-paths, and `LANGUAGE_REPO_FILE` to change where the language template is copied. Generating verification data requires `xxhsum`.
+The standard outputs are `common/generated/language.json`, `common/generated/thirdparty.h` and
+`common/generated/profile_schema.json`. Set `INTERNAL_ROOT`, `LANGUAGE_OUTPUT`, `PROFILE_SCHEMA_OUTPUT`,
+`THIRDPARTY_OUTPUT` or `LANGUAGE_REPO_FILE` to override their locations.
 
 ### Formatting
 

@@ -514,7 +514,6 @@ struct mux_lang {
         char power[MAX_BUFFER_SIZE];
         char interface[MAX_BUFFER_SIZE];
         char backup[MAX_BUFFER_SIZE];
-        char core[MAX_BUFFER_SIZE];
         struct {
             char connect[MAX_BUFFER_SIZE];
             char custom[MAX_BUFFER_SIZE];
@@ -525,7 +524,6 @@ struct mux_lang {
             char power[MAX_BUFFER_SIZE];
             char interface[MAX_BUFFER_SIZE];
             char backup[MAX_BUFFER_SIZE];
-            char core[MAX_BUFFER_SIZE];
         } help;
         char overview[MAX_BUFFER_SIZE];
     } muxconfig;
@@ -1082,11 +1080,11 @@ struct mux_lang {
         char report_ok[MAX_BUFFER_SIZE];
         char report_saved[MAX_BUFFER_SIZE];
         char report_fail[MAX_BUFFER_SIZE];
-        char checking[MAX_BUFFER_SIZE];
+
         char renderer_software[MAX_BUFFER_SIZE];
         struct {
             char system[MAX_BUFFER_SIZE];
-            char modifications[MAX_BUFFER_SIZE];
+
             char runtime[MAX_BUFFER_SIZE];
             char processor[MAX_BUFFER_SIZE];
             char battery[MAX_BUFFER_SIZE];
@@ -1103,17 +1101,7 @@ struct mux_lang {
             char arch[MAX_BUFFER_SIZE];
             char display[MAX_BUFFER_SIZE];
             char renderer[MAX_BUFFER_SIZE];
-            char integrity_signature[MAX_BUFFER_SIZE];
-            char provenance[MAX_BUFFER_SIZE];
-            char system_scripts[MAX_BUFFER_SIZE];
-            char frontend_integrity[MAX_BUFFER_SIZE];
-            char device_package[MAX_BUFFER_SIZE];
-            char kernel_integrity[MAX_BUFFER_SIZE];
-            char kernel_modules[MAX_BUFFER_SIZE];
-            char device_tree[MAX_BUFFER_SIZE];
-            char initial_ramdisk[MAX_BUFFER_SIZE];
-            char bootloader[MAX_BUFFER_SIZE];
-            char boot_resources[MAX_BUFFER_SIZE];
+
             char uptime[MAX_BUFFER_SIZE];
             char boot_time[MAX_BUFFER_SIZE];
             char load_avg[MAX_BUFFER_SIZE];
@@ -1163,17 +1151,7 @@ struct mux_lang {
             char arch[MAX_BUFFER_SIZE];
             char display[MAX_BUFFER_SIZE];
             char renderer[MAX_BUFFER_SIZE];
-            char integrity_signature[MAX_BUFFER_SIZE];
-            char provenance[MAX_BUFFER_SIZE];
-            char system_scripts[MAX_BUFFER_SIZE];
-            char frontend_integrity[MAX_BUFFER_SIZE];
-            char device_package[MAX_BUFFER_SIZE];
-            char kernel_integrity[MAX_BUFFER_SIZE];
-            char kernel_modules[MAX_BUFFER_SIZE];
-            char device_tree[MAX_BUFFER_SIZE];
-            char initial_ramdisk[MAX_BUFFER_SIZE];
-            char bootloader[MAX_BUFFER_SIZE];
-            char boot_resources[MAX_BUFFER_SIZE];
+
             char uptime[MAX_BUFFER_SIZE];
             char boot_time[MAX_BUFFER_SIZE];
             char load_avg[MAX_BUFFER_SIZE];
@@ -1236,29 +1214,6 @@ struct mux_lang {
             char has_portmaster[MAX_BUFFER_SIZE];
         } help;
     } muxdevice;
-
-    struct {
-        char title[MAX_BUFFER_SIZE];
-        char overview[MAX_BUFFER_SIZE];
-        char installed[MAX_BUFFER_SIZE];
-        char not_installed[MAX_BUFFER_SIZE];
-        char reinstall[MAX_BUFFER_SIZE];
-        char update[MAX_BUFFER_SIZE];
-        char no_cores[MAX_BUFFER_SIZE];
-        char need_refresh[MAX_BUFFER_SIZE];
-        char not_published[MAX_BUFFER_SIZE];
-        char error_get_core[MAX_BUFFER_SIZE];
-        char error_get_data[MAX_BUFFER_SIZE];
-        struct {
-            char core[MAX_BUFFER_SIZE];
-            char data[MAX_BUFFER_SIZE];
-        } down;
-        struct {
-            char current[MAX_BUFFER_SIZE];
-            char update[MAX_BUFFER_SIZE];
-            char absent[MAX_BUFFER_SIZE];
-        } help;
-    } muxcore;
 
     struct {
         char help[MAX_BUFFER_SIZE];
@@ -1533,7 +1488,6 @@ struct mux_lang {
         char proxy[MAX_BUFFER_SIZE];
         char bluetooth[MAX_BUFFER_SIZE];
         char access[MAX_BUFFER_SIZE];
-        char cores[MAX_BUFFER_SIZE];
         char soundfont[MAX_BUFFER_SIZE];
         char remap[MAX_BUFFER_SIZE];
         char passcode[MAX_BUFFER_SIZE];
@@ -1593,7 +1547,6 @@ struct mux_lang {
             char proxy[MAX_BUFFER_SIZE];
             char bluetooth[MAX_BUFFER_SIZE];
             char access[MAX_BUFFER_SIZE];
-            char cores[MAX_BUFFER_SIZE];
             char soundfont[MAX_BUFFER_SIZE];
             char remap[MAX_BUFFER_SIZE];
             char passcode[MAX_BUFFER_SIZE];
