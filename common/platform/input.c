@@ -1255,10 +1255,18 @@ static uint32_t hold_repeat_delay(const uint64_t horizontal, const uint32_t held
     return delay < 16 ? 16 : delay;
 }
 
+static int has_alt_layer(const mux_input_options *opts) {
+    for (int i = 0; i < mux_input_count; i++) {
+        if (opts->alt_press_handler[i] || opts->alt_hold_handler[i] || opts->alt_release_handler[i]) return 1;
+    }
+
+    return 0;
+}
+
 // Invokes the relevant handler(s) for a particular input mux_type and action.
 // The alt ("hold") modifier input for this screen, or mux_input_cOUNT when disabled.
 static mux_input_type hold_modifier(const mux_input_options *opts) {
-    if (opts->hold_disabled) return mux_input_count;
+    if (opts->hold_disabled || !has_alt_layer(opts)) return mux_input_count;
     return opts->hold_input ? opts->hold_input : mux_input_l2;
 }
 

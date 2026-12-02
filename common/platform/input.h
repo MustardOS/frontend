@@ -145,8 +145,9 @@ typedef struct {
     mux_input_handler hold_handler[mux_input_count];
     mux_input_handler release_handler[mux_input_count];
 
-    // Alt ("hold") modifier. By default the core treats hold_input (which defaults to
-    // mux_input_l2 when left as 0) as a modifier rather than an ordinary input: its raw
+    // Alt ("hold") modifier. When a screen fills any of the alt_* tables below, the core treats
+    // hold_input (which defaults to mux_input_l2 when left as 0) as a modifier rather than an
+    // ordinary input; screens without alt handlers get it as a normal button. Its raw
     // pressed state is sampled at the start of every poll cycle, before any other input is
     // dispatched, so timing and ordering are deterministic regardless of which buttons are
     // pressed together. While the modifier is held the global hold_call is set and every
