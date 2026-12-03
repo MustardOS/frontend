@@ -151,11 +151,13 @@ static void handle_a(void) {
     }
 
     if (dialogue_active(&format_dlg)) {
-        const int picked = format_dlg.selected;
-        dialogue_dismiss(&format_dlg);
+        const char *chosen = fs_choice_name(format_dlg.selected);
+        if (!chosen) {
+            dialogue_dismiss(&format_dlg);
+            return;
+        }
 
-        const char *chosen = fs_choice_name(picked);
-        if (!chosen) return;
+        dialogue_dismiss_chained(&format_dlg);
 
         write_text_to_file_atomic(CONF_DEVICE_PATH "storage/rom/type", CHAR, chosen);
         LOG_INFO(mux_module, "Install will format the storage as %s", chosen);

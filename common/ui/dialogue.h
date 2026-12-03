@@ -97,6 +97,8 @@ int dialogue_active(const mux_dialogue *dlg);
 
 void dialogue_dismiss(mux_dialogue *dlg);
 
+void dialogue_dismiss_chained(mux_dialogue *dlg);
+
 void dialogue_cancel(mux_dialogue *dlg);
 
 void dialogue_mark_cancelled(mux_dialogue *dlg);

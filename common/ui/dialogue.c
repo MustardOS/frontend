@@ -790,6 +790,11 @@ void dialogue_dismiss(mux_dialogue *dlg) {
     dialogue_hide(dlg);
 }
 
+void dialogue_dismiss_chained(mux_dialogue *dlg) {
+    dlg->active = 0;
+    dialogue_hide_chained(dlg);
+}
+
 void dialogue_cancel(mux_dialogue *dlg) {
     dialogue_mark_cancelled(dlg);
     dialogue_dismiss(dlg);
