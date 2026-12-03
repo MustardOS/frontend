@@ -29,7 +29,6 @@
 #define COREDB_SUFFIX_STANDALONE " - standalone"
 
 #define COREDB_DIR      "core"
-#define COREDB_SYNC_DIR "coresync"
 #define COREDB_EXT      ".json"
 
 static const char *const runtime_group[core_runtime_count] = {"libretro", "libretro", "external"};
@@ -337,8 +336,7 @@ static long long dir_signature(const char *dir, const int depth) {
 }
 
 static long long source_signature(void) {
-    long long signature = dir_signature(INFO_MNF_PATH "/" COREDB_DIR, 2);
-    signature = signature * 31 + dir_signature(INFO_MNF_PATH "/" COREDB_SYNC_DIR, 2);
+    const long long signature = dir_signature(INFO_MNF_PATH "/" COREDB_DIR, 2);
     return signature * 31 + dir_signature(STORE_LOC_MANIFEST "/" COREDB_DIR, 2);
 }
 
@@ -362,7 +360,6 @@ int coredb_load(void) {
     if (loaded) coredb_free();
 
     load_dir(INFO_MNF_PATH "/" COREDB_DIR);
-    load_dir(INFO_MNF_PATH "/" COREDB_SYNC_DIR);
     load_dir(STORE_LOC_MANIFEST "/" COREDB_DIR);
 
     if (!entry_count) {
@@ -767,9 +764,7 @@ source_core_config(const char *dir, const char *id, const char *core_file, char 
 int coredb_core_config(const char *core_file, char *out, const size_t out_size) {
     if (!core_file || !*core_file || !out || !out_size || !coredb_load()) return 0;
 
-    static const char *const sources[] = {
-        INFO_MNF_PATH "/" COREDB_DIR, INFO_MNF_PATH "/" COREDB_SYNC_DIR, STORE_LOC_MANIFEST "/" COREDB_DIR
-    };
+    static const char *const sources[] = {INFO_MNF_PATH "/" COREDB_DIR, STORE_LOC_MANIFEST "/" COREDB_DIR};
 
     for (int e = 0; e < entry_count; e++) {
         if (entry_core_config(entries[e].node, core_file, out, out_size)) return 1;

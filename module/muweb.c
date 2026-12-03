@@ -6710,7 +6710,6 @@ static int json_object_text(const char *text, const size_t length) {
 }
 
 #define CORE_TOOL_DIR      "info/manifest/core"
-#define CORE_TOOL_SYNC_DIR "info/manifest/coresync"
 #define CORE_TOOL_EXT      ".json"
 
 struct core_item {
@@ -6839,14 +6838,11 @@ static int core_visit_data(struct buffer *out, const struct core_item *item, con
 }
 
 static int core_walk(
-    struct buffer *out, const char *user_dir, const char *synced_dir, const char *bundled_dir,
+    struct buffer *out, const char *user_dir, const char *bundled_dir,
     int (*visit)(struct buffer *, const struct core_item *, int)
 ) {
     struct core_item *bundled = NULL;
     const int bundled_count = core_collect(bundled_dir, &bundled);
-
-    struct core_item *synced = NULL;
-    const int synced_count = core_collect(synced_dir, &synced);
 
     struct core_item *user = NULL;
     const int user_count = core_collect(user_dir, &user);
@@ -6856,27 +6852,16 @@ static int core_walk(
         if (core_find(bundled, i, bundled[i].file, 0)) continue;
 
         const struct core_item *mine = core_find(user, user_count, bundled[i].file, 1);
-        const struct core_item *current = core_find(synced, synced_count, bundled[i].file, 1);
-        ok = visit(out, mine ? mine : (current ? current : &bundled[i]), mine != NULL);
-    }
-
-    for (int i = 0; ok && i < synced_count; ++i) {
-        if (core_find(bundled, bundled_count, synced[i].file, 0)) continue;
-        if (core_find(synced, i, synced[i].file, 0)) continue;
-
-        const struct core_item *mine = core_find(user, user_count, synced[i].file, 1);
-        ok = visit(out, mine ? mine : &synced[i], mine != NULL);
+        ok = visit(out, mine ? mine : &bundled[i], mine != NULL);
     }
 
     for (int i = 0; ok && i < user_count; ++i) {
         if (core_find(bundled, bundled_count, user[i].file, 0)) continue;
-        if (core_find(synced, synced_count, user[i].file, 0)) continue;
         if (core_find(user, user_count, user[i].file, 1) != &user[i]) continue;
         ok = visit(out, &user[i], 1);
     }
 
     free(bundled);
-    free(synced);
     free(user);
     return ok;
 }
@@ -6919,10 +6904,8 @@ static void handle_core_tool(
     struct connection *connection, const char *method, const char *rest, const char *body, const size_t body_length
 ) {
     char user_dir[PATH_MAX];
-    char synced_dir[PATH_MAX];
     char bundled_dir[PATH_MAX];
     if (!core_tool_dir(storage_root, user_dir, sizeof(user_dir))
-        || !join_path(synced_dir, sizeof(synced_dir), storage_root, CORE_TOOL_SYNC_DIR)
         || !core_tool_dir(share_root, bundled_dir, sizeof(bundled_dir))) {
         send_error(connection, 404, "Core assignments are not configured");
         return;
@@ -6933,7 +6916,7 @@ static void handle_core_tool(
 
         struct buffer out = {0};
         if (buffer_puts(&out, listing ? "{\"systems\":{" : "{")
-            && core_walk(&out, user_dir, synced_dir, bundled_dir, listing ? core_visit_source : core_visit_data)
+            && core_walk(&out, user_dir, bundled_dir, listing ? core_visit_source : core_visit_data)
             && buffer_puts(&out, listing ? "}}" : "}"))
             send_json(connection, &out);
         else
@@ -6952,13 +6935,10 @@ static void handle_core_tool(
     if (strcmp(method, "GET") == 0) {
         struct core_item *user = NULL;
         const int user_count = core_collect(user_dir, &user);
-        struct core_item *synced = NULL;
-        const int synced_count = core_collect(synced_dir, &synced);
         struct core_item *bundled = NULL;
         const int bundled_count = core_collect(bundled_dir, &bundled);
 
         const struct core_item *found = core_find(user, user_count, file, 1);
-        if (!found) found = core_find(synced, synced_count, file, 1);
         if (!found) found = core_find(bundled, bundled_count, file, 0);
 
         if (found)
@@ -6967,7 +6947,6 @@ static void handle_core_tool(
             send_error(connection, 404, "Not found");
 
         free(user);
-        free(synced);
         free(bundled);
         return;
     }
