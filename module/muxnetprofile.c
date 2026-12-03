@@ -382,6 +382,7 @@ static int get_current_ip(void) {
         nav_scan_hide(1);
 
         if (has_ip) {
+            if (connecting_phase) refresh_config = 1;
             connecting_phase = 0;
             viewing_active_profile = 1;
             set_active_connection_value(1);
@@ -396,6 +397,7 @@ static int get_current_ip(void) {
     }
 
     if (has_ip && (profile_is_active() || (ui_network_locked && connecting_phase))) {
+        if (connecting_phase) refresh_config = 1;
         connecting_phase = 0;
         viewing_active_profile = 1;
         write_text_to_file_atomic(CONF_CONFIG_PATH "network/active", CHAR, current_profile);

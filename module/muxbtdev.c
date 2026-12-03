@@ -168,6 +168,7 @@ static void status_change_complete(const int exit_code) {
         return;
     }
 
+    if (status_target_connected) refresh_config = 1;
     load_mux("btall");
     mux_input_stop();
 }

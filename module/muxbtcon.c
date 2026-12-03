@@ -124,6 +124,7 @@ static void connect_complete(const int exit_code) {
         return;
     }
 
+    refresh_config = 1;
     load_mux("btall");
     mux_input_stop();
 }
