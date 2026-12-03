@@ -144,9 +144,10 @@
 #define ORDER_DIR_FROM "/tmp/order_dir"
 #define COLLECTION_DIR "/tmp/collection_dir"
 
-#define CONF_DEVICE_PATH OPT_PATH "device/config/"
-#define CONF_CONFIG_PATH OPT_PATH "config/"
-#define CONF_KIOSK_PATH  OPT_PATH "kiosk/"
+#define CONF_DEVICE_PATH     OPT_PATH "device/config/"
+#define CONF_CONFIG_PATH     OPT_PATH "config/"
+#define CONF_KIOSK_PATH      OPT_PATH "kiosk/"
+#define CONF_CAPABILITY_PATH OPT_PATH "capability/"
 
 #define SORTING_CONFIG_PATH CONF_CONFIG_PATH "sort/"
 

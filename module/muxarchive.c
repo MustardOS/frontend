@@ -8,6 +8,7 @@
 #include "ui/ui_muxshare.h"
 #include <common/ui/rich_text.h>
 #include <sys/stat.h>
+#include <common/config/capability.h>
 
 static int mount_points_init = 0;
 static int extract_pending = 0;
@@ -18,6 +19,20 @@ static const char *subdirs[] = {MUOS_ARCH_PATH};
 static const char *mount_labels[] = {"SD1", "SD2", "USB", "THM"};
 
 static const char *mux_archive[] = {".muxupd", ".muxapp", ".muxbak", ".muxzip", ".muxthm", ".muxcat", ".muxcfg"};
+
+static int archive_capable(const char *ext) {
+    if (strcasecmp(ext, ".muxthm") == 0) return capable(cap_theme);
+    if (strcasecmp(ext, ".muxapp") == 0 || strcasecmp(ext, ".muxzip") == 0) return capable(cap_application);
+    return 1;
+}
+
+static size_t capable_archives(const char **out) {
+    size_t count = 0;
+    for (size_t e = 0; e < A_SIZE(mux_archive); ++e) {
+        if (archive_capable(mux_archive[e])) out[count++] = mux_archive[e];
+    }
+    return count;
+}
 
 static const char *del_marked[] = {LANG_ARCHIVE};
 
@@ -215,7 +230,10 @@ static void create_archive_items(void) {
     char **files = NULL;
     size_t file_count = 0;
 
-    if (scan_directory_list(dirs, mux_archive, &files, A_SIZE(dirs), A_SIZE(mux_archive), &file_count) < 0) {
+    const char *archive_types[A_SIZE(mux_archive)];
+    const size_t archive_count = capable_archives(archive_types);
+
+    if (scan_directory_list(dirs, archive_types, &files, A_SIZE(dirs), archive_count, &file_count) < 0) {
         LOG_ERROR(mux_module, "%s", lang.system.fail_allocate_mem);
         return;
     }

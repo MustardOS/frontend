@@ -3,6 +3,7 @@
 #define THIRD_PARTY_DIR CONF_CONFIG_PATH "third_party"
 #include <common/ui/empty_state.h>
 #include <common/ui/orientation.h>
+#include <common/config/capability.h>
 
 typedef struct {
     char *name;
@@ -222,8 +223,8 @@ static void create_app_items(void) {
     size_t dir_cap = 0;
 
     app_paths[0] = OPT_SHARE_PATH "application";
-    app_paths[1] = device.storage.sdcard.mount;
-    app_paths[2] = device.storage.rom.mount;
+    app_paths[1] = capable(cap_application) ? device.storage.sdcard.mount : NULL;
+    app_paths[2] = capable(cap_application) ? device.storage.rom.mount : NULL;
 
     for (size_t ap = 0; ap < 3; ap++) {
         if (!app_paths[ap] || app_paths[ap][0] == '\0') continue;

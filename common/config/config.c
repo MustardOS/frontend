@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <common/config/config.h>
 #include <common/config/config_value.h>
+#include <common/config/capability.h>
 #include <common/base/options.h>
 #include <common/platform/input.h>
 
@@ -517,6 +518,11 @@ void load_config(struct mux_config *config) {
         } else {
             *(int16_t *) field_ptr = cfg_field_i16(&d, f);
         }
+    }
+
+    if (!capable(cap_theme)) {
+        snprintf(config->theme.active, sizeof(config->theme.active), "%s", "MustardOS");
+        config->settings.advanced.random_theme = 0;
     }
 
     // theme/ - storage_theme and theme_cat_path are built from the "active" theme name

@@ -35,7 +35,7 @@ muidle_SRC = common/platform/h700.c
 mutrack_SRC = common/base/json_tree.c common/content/activity_record.c vendor/json/json.c
 mutrack_LDLIBS = -lm
 
-murgb_SRC = common/tooling/rgb_args.c common/config/config.c common/config/config_value.c \
+murgb_SRC = common/tooling/rgb_args.c common/config/config.c common/config/config_value.c common/config/capability.c \
             common/display/colour.c common/storage/fileio_lite.c common/base/strpath.c \
             common/display/theme_base.c common/runtime/log.c common/runtime/debug.c
 

@@ -13,7 +13,7 @@ RUNTIME_SRCS = \
     runtime/task_exec.c runtime/task_protocol.c
 
 CONFIG_SRCS = \
-    config/config.c config/config_value.c config/ini.c config/kiosk.c \
+    config/config.c config/config_value.c config/ini.c config/kiosk.c config/capability.c \
     config/passcode.c config/skip.c config/var_store.c
 
 PLATFORM_SRCS = \

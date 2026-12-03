@@ -2,6 +2,7 @@
 #include <common/ui/list_frame.h>
 #include <common/ui/orientation.h>
 #include "ui/ui_muxtweakadv.h"
+#include <common/config/capability.h>
 
 static mux_dialogue save_dlg;
 
@@ -313,6 +314,10 @@ static void init_navigation_group(void) {
     if (!device.board.has_lid) HIDE_OPTION_ITEM(tweakadv, lid_switch);
     if (!device.board.has_stick) HIDE_OPTION_ITEM(tweakadv, stick_nav);
     if (!device.board.rumble[0]) HIDE_OPTION_ITEM(tweakadv, rumble_strength);
+    if (!capable(cap_retroarch)) {
+        HIDE_OPTION_ITEM(tweakadv, retro_wait);
+        HIDE_OPTION_ITEM(tweakadv, retro_cache);
+    }
     if (!device.board.has_bluetooth) {
         HIDE_OPTION_ITEM(tweakadv, bt_scan_timeout);
         HIDE_OPTION_ITEM(tweakadv, raw_bluetooth);
@@ -341,6 +346,7 @@ static void init_navigation_group(void) {
     int frame_count = 0;
     for (size_t i = 0; i < A_SIZE(frames); i++) {
         if (frames[i].first == tweakadv_off_bluetooth && !device.board.has_bluetooth) continue;
+        if (frames[i].first == tweakadv_off_retroarch && !capable(cap_retroarch)) continue;
         frames[frame_count++] = frames[i];
     }
 

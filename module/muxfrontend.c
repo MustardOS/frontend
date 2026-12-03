@@ -5,6 +5,7 @@
 #include <common/platform/battery.h>
 #include <common/platform/stickpoll.h>
 #include <common/storage/inotify.h>
+#include <common/config/capability.h>
 
 #define DISPATCH_SLOTS 128
 #define DISPATCH_MASK  (DISPATCH_SLOTS - 1)
@@ -678,6 +679,23 @@ static void dispatch_map_build(void) {
     dispatch_map_ready = 1;
 }
 
+static const struct {
+    const char *action;
+    enum capability cap;
+} module_capabilities[] = {
+    {"theme", cap_theme},         {"themedwn", cap_theme},  {"themefilter", cap_theme}, {"retroarch", cap_retroarch},
+    {"net_profile", cap_network}, {"network", cap_network}, {"netadv", cap_network},    {"net_proxy", cap_network},
+    {"net_scan", cap_network},    {"link", cap_network},    {"webserv", cap_network},   {"webcode", cap_network},
+    {"btall", cap_bluetooth},     {"btcon", cap_bluetooth}, {"btdev", cap_bluetooth},   {"hdmi", cap_hdmi},
+};
+
+static int module_capable(const char *action) {
+    for (size_t i = 0; i < A_SIZE(module_capabilities); ++i) {
+        if (strcmp(action, module_capabilities[i].action) == 0) return capable(module_capabilities[i].cap);
+    }
+    return 1;
+}
+
 static char last_action[64];
 
 static int module_dispatch(void) {
@@ -687,6 +705,11 @@ static int module_dispatch(void) {
     if (!action) return 0;
 
     remove(MUOS_ACT_LOAD);
+
+    if (!module_capable(action)) {
+        free(action);
+        return 0;
+    }
 
     if (!dispatch_map_ready) dispatch_map_build();
     uint32_t slot = fnv_hash_str(action) & DISPATCH_MASK;

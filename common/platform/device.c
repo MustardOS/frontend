@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <common/config/config.h>
 #include <common/config/config_value.h>
+#include <common/config/capability.h>
 #include <common/platform/device.h>
 #include <common/base/options.h>
 
@@ -40,6 +41,10 @@ void load_device(struct mux_device *device) {
     DEV_INT_RANGE(device->board.has_debugfs, "debugfs", 0, 0, 1);
     DEV_INT_RANGE(device->board.has_stick, "stick", 0, 0, 4);
     DEV_INT_RANGE(device->board.has_touch, "touch", 0, 0, 1);
+    if (!capable(cap_network)) device->board.has_network = 0;
+    if (!capable(cap_bluetooth)) device->board.has_bluetooth = 0;
+    if (!capable(cap_hdmi)) device->board.has_hdmi = 0;
+    if (!capable(cap_portmaster)) device->board.has_portmaster = 0;
     DEV_STR(device->board.sdl_map, "sdl_map");
     DEV_STR(device->board.joy_hall, "hall");
     DEV_STR(device->board.rumble, "rumble");

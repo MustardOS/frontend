@@ -16,6 +16,7 @@
 #include <common/runtime/init.h>
 #include <common/runtime/log.h>
 #include <common/storage/fileio.h>
+#include <common/config/capability.h>
 
 #define COREDB_NAMESPACE_MAX 64
 #define COREDB_SYSTEM_MAX    256
@@ -467,8 +468,12 @@ static struct json system_node(const char *system) {
     return entry ? entry->node : (struct json) {0};
 }
 
+static int runtime_capable(const enum core_runtime runtime) {
+    return runtime != core_runtime_retroarch || capable(cap_retroarch);
+}
+
 static struct json group_node(const char *system, const enum core_runtime runtime) {
-    if (runtime >= core_runtime_count) return (struct json) {0};
+    if (runtime >= core_runtime_count || !runtime_capable(runtime)) return (struct json) {0};
 
     const struct json node = system_node(system);
     return json_exists(node) ? json_object_get(node, runtime_group[runtime]) : (struct json) {0};
@@ -662,6 +667,7 @@ int coredb_core_find(const char *system, const enum core_runtime runtime, const 
 
 static int
 node_core_key(const struct json node, const enum core_runtime runtime, const char *core_file, struct json *key_out) {
+    if (!runtime_capable(runtime)) return 0;
     const struct json cores = json_object_get(node, runtime_group[runtime]);
     if (!json_exists(cores)) return 0;
 

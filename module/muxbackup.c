@@ -4,6 +4,7 @@
 #include <common/ui/orientation.h>
 #include "ui/ui_muxbackup.h"
 #include <common/ui/task_progress.h>
+#include <common/config/capability.h>
 
 #define BACKUP(NAME, UDATA) 1,
 enum { ui_count_dynamic = E_SIZE(BACKUP_ELEMENTS), storage_count = ui_count_dynamic - E_SIZE(BACKUP_ACTION_ELEMENTS) };
@@ -124,6 +125,11 @@ static void init_navigation_group(void) {
     INIT_OPTION_ITEM(-1, backup, target, lang.muxbackup.target, "target", NULL, 0);
     INIT_OPTION_ITEM(-1, backup, merge, lang.muxbackup.merge, "merge", no_yes, 2);
     INIT_OPTION_ITEM(-1, backup, start, lang.muxbackup.start, "start", NULL, 0);
+
+    if (!capable(cap_network)) HIDE_OPTION_ITEM(backup, network);
+    if (!capable(cap_application)) HIDE_OPTION_ITEM(backup, apps);
+    if (!capable(cap_theme)) HIDE_OPTION_ITEM(backup, theme);
+    if (!capable(cap_retroarch)) HIDE_OPTION_ITEM(backup, retroarch);
 
     lv_dropdown_clear_options(ui_dro_target_backup);
     target_count = 0;

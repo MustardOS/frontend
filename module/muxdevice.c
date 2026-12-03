@@ -1,6 +1,7 @@
 #include "muxshare.h"
 #include <common/ui/orientation.h>
 #include "ui/ui_muxdevice.h"
+#include <common/config/capability.h>
 
 #define DEVICE(NAME, UDATA) 1,
 enum { ui_count_dynamic = E_SIZE(DEVICE_ELEMENTS) };
@@ -62,6 +63,11 @@ static void init_navigation_group(void) {
     INIT_OPTION_ITEM(-1, device, has_lid, lang.muxdevice.haslid, "lid", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, device, has_network, lang.muxdevice.hasnetwork, "network", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, device, has_portmaster, lang.muxdevice.hasportmaster, "portmaster", disabled_enabled, 2);
+
+    if (!capable(cap_bluetooth)) HIDE_OPTION_ITEM(device, has_bluetooth);
+    if (!capable(cap_hdmi)) HIDE_OPTION_ITEM(device, has_hdmi);
+    if (!capable(cap_network)) HIDE_OPTION_ITEM(device, has_network);
+    if (!capable(cap_portmaster)) HIDE_OPTION_ITEM(device, has_portmaster);
 
     reset_ui_groups();
     add_ui_groups(ui_objects, ui_objects_value, ui_objects_glyph, ui_objects_panel, 0);

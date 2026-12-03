@@ -5,6 +5,7 @@
 #include <harfbuzz/hb.h>
 #include <math.h>
 #include "ui/ui_muxcustom.h"
+#include <common/config/capability.h>
 
 static mux_dialogue save_dlg;
 
@@ -1408,6 +1409,13 @@ static void init_navigation_group(void) {
 
     populate_theme_resolutions();
     if (alt_theme_count <= 0) HIDE_OPTION_ITEM(custom, theme_alternate);
+    if (!capable(cap_theme)) {
+        HIDE_OPTION_ITEM(custom, theme);
+        HIDE_OPTION_ITEM(custom, theme_alternate);
+        HIDE_OPTION_ITEM(custom, random_theme);
+    }
+    if (!capable(cap_network)) HIDE_OPTION_ITEM(visual, network);
+    if (!capable(cap_bluetooth)) HIDE_OPTION_ITEM(visual, bluetooth);
 
     reset_ui_groups();
 
