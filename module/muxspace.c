@@ -1077,11 +1077,15 @@ static void handle_a(void) {
 
     if (dialogue_active(&format_dlg)) {
         const int slot = format_dlg.selected;
-        dialogue_dismiss(&format_dlg);
 
         chosen_fs = fs_choice_name(slot);
         chosen_fs_label = fs_choice_label(slot);
-        if (!chosen_fs) return;
+        if (!chosen_fs) {
+            dialogue_dismiss(&format_dlg);
+            return;
+        }
+
+        dialogue_dismiss_chained(&format_dlg);
 
         block_layout layout;
         if (prepare_system_layout(&layout)) {
@@ -1094,9 +1098,13 @@ static void handle_a(void) {
 
     if (dialogue_active(&system_layout_dlg)) {
         const mux_confirm_opt opt = (mux_confirm_opt) system_layout_dlg.selected;
-        dialogue_dismiss(&system_layout_dlg);
+        if (opt != mux_confirm_yep) {
+            dialogue_dismiss(&system_layout_dlg);
+            return;
+        }
 
-        if (opt == mux_confirm_yep) ask_prepare_warning();
+        dialogue_dismiss_chained(&system_layout_dlg);
+        ask_prepare_warning();
         return;
     }
 
