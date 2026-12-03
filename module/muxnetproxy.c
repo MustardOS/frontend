@@ -571,7 +571,7 @@ int muxnetproxy_main(void) {
     init_module(__func__);
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxnetproxy.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxconnect.proxy);
     init_muxnetproxy(ui_screen, ui_pnl_content, &theme);
     init_elements();
 
@@ -630,7 +630,7 @@ int muxnetproxy_main(void) {
     init_input(&input_opts, 1);
 
     register_key_event_callback(on_key_event);
-    orientation_introduce(mux_module, lang.muxnetproxy.title, lang.muxnetproxy.overview);
+    orientation_introduce(mux_module, lang.muxconnect.proxy, lang.muxnetproxy.overview);
 
     mux_input_task(&input_opts);
 

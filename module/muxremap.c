@@ -410,7 +410,7 @@ static void cycle_to_next_device(void) {
 
     if (device_value) lv_label_set_text(device_value, ctrl_name[0] ? ctrl_name : lang.generic.unknown);
 
-    lv_label_set_text(ui_lbl_title, ctrl_name[0] ? ctrl_name : lang.muxremap.title);
+    lv_label_set_text(ui_lbl_title, ctrl_name[0] ? ctrl_name : lang.muxtweakgen.inputremap);
 
     play_sound(snd_navigate);
 }
@@ -896,7 +896,7 @@ int muxremap_main(void) {
     capture_target = -1;
     capture_pending_clear = 0;
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxremap.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxtweakgen.inputremap);
 
     remap_dev_idx = 0;
     detect_device_at(0);
@@ -946,7 +946,7 @@ int muxremap_main(void) {
 
     list_nav_set_callbacks(list_nav_cb_prev_nowrap, list_nav_cb_next_nowrap);
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxremap.title, lang.muxremap.overview);
+    orientation_introduce(mux_module, lang.muxtweakgen.inputremap, lang.muxremap.overview);
 
     mux_input_task(&input_opts);
 

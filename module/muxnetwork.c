@@ -8,7 +8,7 @@ static int wired_network(void) {
 }
 
 static void show_help(void) {
-    show_info_box(lang.muxnetwork.title, wired_network() ? lang.muxnetwork.wired_help : lang.muxnetwork.help, 0);
+    show_info_box(lang.muxconnect.network, wired_network() ? lang.muxnetwork.wired_help : lang.muxnetwork.help, 0);
 }
 
 // Some of the older network scripts are going to cause issues, so we'll
@@ -498,7 +498,7 @@ int muxnetwork_main(void) {
     init_module(__func__);
     init_theme(1, 1);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxnetwork.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxconnect.network);
 
     lv_obj_set_user_data(ui_screen, mux_module);
     lv_label_set_text(ui_lbl_datetime, get_datetime());
@@ -547,7 +547,7 @@ int muxnetwork_main(void) {
     init_input(&input_opts, 1);
 
     orientation_introduce(
-        mux_module, lang.muxnetwork.title, wired_network() ? lang.muxnetwork.wired_help : lang.muxnetwork.overview
+        mux_module, lang.muxconnect.network, wired_network() ? lang.muxnetwork.wired_help : lang.muxnetwork.overview
     );
 
     mux_input_task(&input_opts);

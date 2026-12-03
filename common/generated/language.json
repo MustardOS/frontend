@@ -1201,7 +1201,6 @@
     "The colour preset used while this folder is open, chosen from your saved presets and the preinstalled ones.\n\nSave a preset in Custom Colours first to use it here. Global keeps your usual Custom Colours.": "The colour preset used while this folder is open, chosen from your saved presets and the preinstalled ones.\n\nSave a preset in Custom Colours first to use it here. Global keeps your usual Custom Colours.",
     "The gap in pixels between items in List.\n\nDefault uses the spacing the theme sets.": "The gap in pixels between items in List.\n\nDefault uses the spacing the theme sets.",
     "The number of Explore folders with their own layout or colours from Customise.\n\nPress A to remove them all, so every folder follows the Explore layout and your usual Custom Colours.": "The number of Explore folders with their own layout or colours from Customise.\n\nPress A to remove them all, so every folder follows the Explore layout and your usual Custom Colours.",
-    "Theme Adjustments": "Theme Adjustments",
     "Theme Default": "Theme Default",
     "This Folder": "This Folder",
     "This removes the layout and colours saved with Customise in every Explore folder.": "This removes the layout and colours saved with Customise in every Explore folder.",
@@ -1213,7 +1212,6 @@
     "Whether this folder keeps a layout of its own or follows the Explore layout.\n\nSet this to Explore Layout and save to remove the folder's own layout.": "Whether this folder keeps a layout of its own or follows the Explore layout.\n\nSet this to Explore Layout and save to remove the folder's own layout."
   },
   "muxapp": {
-    "Applications": "Applications",
     "Applications install from archives through the Archive Manager.": "Applications install from archives through the Archive Manager.",
     "Archive Manager": "Archive Manager",
     "Everything on your device that is not typically a game. Tools, utilities, ports and the odd bit of fun.\n\nPress A to launch one, and MENU to read what the highlighted application does.": "Everything on your device that is not typically a game. Tools, utilities, ports and the odd bit of fun.\n\nPress A to launch one, and MENU to read what the highlighted application does.",
@@ -1274,7 +1272,6 @@
     "Applications you have installed, such as PortMaster and its ports.\n\nThese can be installed again later, so include them only if you would rather not set them up from scratch.": "Applications you have installed, such as PortMaster and its ports.\n\nThese can be installed again later, so include them only if you would rather not set them up from scratch.",
     "Back Up Everything": "Back Up Everything",
     "Background Music": "Background Music",
-    "Backup": "Backup",
     "Backup Destination": "Backup Destination",
     "Begins the backup using whatever you have selected above.\n\nThe finished backup is saved as a .muxbak file in the ARCHIVE folder, with a checksum manifest that is checked before it is restored from the Archive Manager.\n\nOn a full device this takes a while, so leave it to finish. Go make a nice cup of coffee!": "Begins the backup using whatever you have selected above.\n\nThe finished backup is saved as a .muxbak file in the ARCHIVE folder, with a checksum manifest that is checked before it is restored from the Archive Manager.\n\nOn a full device this takes a while, so leave it to finish. Go make a nice cup of coffee!",
     "Box art, preview images, descriptions, video previews, manuals etc. for your content.\n\nThis can be rebuilt from a catalogue download, so leave it out if you want a smaller archive.": "Box art, preview images, descriptions, video previews, manuals etc. for your content.\n\nThis can be rebuilt from a catalogue download, so leave it out if you want a smaller archive.",
@@ -1340,7 +1337,6 @@
     "Your saved Wi-Fi networks and their details.\n\nSaves retyping passwords after a fresh install.": "Your saved Wi-Fi networks and their details.\n\nSaves retyping passwords after a fresh install."
   },
   "muxbtall": {
-    "Bluetooth": "Bluetooth",
     "Bluetooth is not available right now": "Bluetooth is not available right now",
     "Bluetooth is still starting, try again in a moment": "Bluetooth is still starting, try again in a moment",
     "Connect": "Connect",
@@ -1412,7 +1408,6 @@
   "muxcolfilter": {
     "Applies a colour filter to the content you selected, which shifts how colours are drawn on screen. Useful for matching the look of the original display.": "Applies a colour filter to the content you selected, which shifts how colours are drawn on screen. Useful for matching the look of the original display.",
     "Change the colour filter of your current selected content": "Change the colour filter of your current selected content",
-    "Colour Filter": "Colour Filter",
     "No Colour Filters Found...": "No Colour Filters Found..."
   },
   "muxcollect": {
@@ -1432,7 +1427,6 @@
     "Borders": "Borders",
     "Colour": "Colour",
     "Custom": "Custom",
-    "Custom Colours": "Custom Colours",
     "Dialogue Background": "Dialogue Background",
     "Dialogue Text": "Dialogue Text",
     "Every section is back to Theme": "Every section is back to Theme",
@@ -1491,7 +1485,6 @@
   "muxconfig": {
     "Apply a group of settings in one step, including ready-made accessibility profiles for easier reading and calmer movement.\n\nYou can also save your own settings as a profile to keep or share.": "Apply a group of settings in one step, including ready-made accessibility profiles for easier reading and calmer movement.\n\nYou can also save your own settings as a profile to keep or share.",
     "Backup": "Backup",
-    "Configuration": "Configuration",
     "Configuration gathers everything that changes how your device looks and behaves. Here you can adjust the interface, manage storage and networks, configure power and language, and back up your data.\n\nEach entry opens its own screen, and pressing MENU anywhere will show help for what you are looking at.": "Configuration gathers everything that changes how your device looks and behaves. Here you can adjust the interface, manage storage and networks, configure power and language, and back up your data.\n\nEach entry opens its own screen, and pressing MENU anywhere will show help for what you are looking at.",
     "Connectivity": "Connectivity",
     "Customisation": "Customisation",
@@ -1512,7 +1505,6 @@
   },
   "muxconnect": {
     "Bluetooth": "Bluetooth",
-    "Connectivity": "Connectivity",
     "Device Link": "Device Link",
     "Gathers everything to do with getting your device online or paired with other hardware, covering networks, Bluetooth, proxies and the services that run over them.": "Gathers everything to do with getting your device online or paired with other hardware, covering networks, Bluetooth, proxies and the services that run over them.",
     "Join a Wi-Fi network, either by choosing one nearby or from a profile you have saved.": "Join a Wi-Fi network, either by choosing one nearby or from a profile you have saved.",
@@ -1598,7 +1590,6 @@
   "muxcontrol": {
     "Change the control scheme of your current selected content": "Change the control scheme of your current selected content",
     "Chooses the control scheme for the content you selected, which decides how the physical buttons map to that system's controller.": "Chooses the control scheme for the content you selected, which decides how the physical buttons map to that system's controller.",
-    "Control": "Control",
     "No Control Schemes Found...": "No Control Schemes Found..."
   },
   "muxcustom": {
@@ -1641,7 +1632,6 @@
     "Content Shuffle": "Content Shuffle",
     "Custom": "Custom",
     "Custom Colours": "Custom Colours",
-    "Customisation": "Customisation",
     "Default": "Default",
     "Desktop": "Desktop",
     "Dock": "Dock",
@@ -1832,7 +1822,6 @@
     "DNS": "DNS",
     "Day(s)": "Day(s)",
     "Design Capacity": "Design Capacity",
-    "Details": "Details",
     "Device": "Device",
     "Device details exported": "Device details exported",
     "Display": "Display",
@@ -1947,7 +1936,6 @@
     "Whether the light settings are offered.\n\nWorked out for you, and of no use on a device fitted without lights.": "Whether the light settings are offered.\n\nWorked out for you, and of no use on a device fitted without lights."
   },
   "muxdistemp": {
-    "Colour Temperature": "Colour Temperature",
     "Schedule": "Schedule",
     "Sunrise Temperature": "Sunrise Temperature",
     "Sunrise Time": "Sunrise Time",
@@ -2008,7 +1996,6 @@
     "No Performance Levels Found...": "No Performance Levels Found...",
     "On this device: %u MHz": "On this device: %u MHz",
     "On this device: %u to %u MHz": "On this device: %u to %u MHz",
-    "Performance": "Performance",
     "Powersave": "Powersave",
     "Responsive": "Responsive",
     "Turbo": "Turbo",
@@ -2022,7 +2009,6 @@
     "Colour Space": "Colour Space",
     "Controls what the device sends over HDMI, covering resolution, colour depth and range. Options here apply once a display is connected.": "Controls what the device sends over HDMI, covering resolution, colour depth and range. Options here apply once a display is connected.",
     "Full": "Full",
-    "HDMI Settings": "HDMI Settings",
     "How colour is encoded on the way out.\n\nRGB suits most TVs. Try the others only if the colours look plainly wrong.": "How colour is encoded on the way out.\n\nRGB suits most TVs. Try the others only if the colours look plainly wrong.",
     "How many shades of each colour are sent.\n\nHigher is smoother, though not every TV and cable will accept it.": "How many shades of each colour are sent.\n\nHigher is smoother, though not every TV and cable will accept it.",
     "Limited": "Limited",
@@ -2051,7 +2037,6 @@
     "Everything about the device itself, its battery and its network connection, grouped into sections.": "Everything about the device itself, its battery and its network connection, grouped into sections.",
     "How long you have played each item and how often, gathered from the activity tracker.": "How long you have played each item and how often, gathered from the activity tracker.",
     "How much room is left on each mounted storage device.": "How much room is left on each mounted storage device.",
-    "Information": "Information",
     "Input Tester": "Input Tester",
     "Reload Frontend": "Reload Frontend",
     "Reloading Frontend...": "Reloading Frontend...",
@@ -2070,14 +2055,11 @@
     "Checks that every button and stick reports correctly, which is worth doing before you begin.": "Checks that every button and stick reports correctly, which is worth doing before you begin.",
     "Choose how the primary storage should be prepared.": "Choose how the primary storage should be prepared.",
     "Clock": "Clock",
-    "Date and Time": "Date and Time",
-    "Input Tester": "Input Tester",
     "Install": "Install",
     "Installer": "Installer",
     "Language": "Language",
     "Prepares the storage and installs MustardOS.\n\nThis is the point of no return, so be sure anything you want off the card is already off it.": "Prepares the storage and installs MustardOS.\n\nThis is the point of no return, so be sure anything you want off the card is already off it.",
     "Profile": "Profile",
-    "Profiles": "Profiles",
     "Select your preferred language\n\nTranslations supported by Weblate": "Select your preferred language\n\nTranslations supported by Weblate",
     "Shutdown": "Shutdown",
     "Shuts the device down properly, so nothing is left half written to your card.": "Shuts the device down properly, so nothing is left half written to your card.",
@@ -2215,7 +2197,6 @@
     "Chooses the language used throughout the interface. Additional languages can be downloaded, and the change applies as soon as it is selected.": "Chooses the language used throughout the interface. Additional languages can be downloaded, and the change applies as soon as it is selected.",
     "Downloading Language Updates": "Downloading Language Updates",
     "Error Retrieving Language Data": "Error Retrieving Language Data",
-    "Language": "Language",
     "No Languages Found...": "No Languages Found...",
     "Saving Language": "Saving Language",
     "Select your preferred language": "Select your preferred language"
@@ -2343,7 +2324,6 @@
     "Connect two handheld devices with a network adapter cable, or a USB-C cable, and they will find each other on their own for playing together.\n\nThis is not for moving files from a computer. For that, use USB Function or the Web Dashboard.": "Connect two handheld devices with a network adapter cable, or a USB-C cable, and they will find each other on their own for playing together.\n\nThis is not for moving files from a computer. For that, use USB Function or the Web Dashboard.",
     "Connected": "Connected",
     "Connection": "Connection",
-    "Device Link": "Device Link",
     "Link two devices with a USB-C data cable instead of network adapters.\n\nEnable it on both devices, then connect the charging port of one device to the other USB-C port of the second device. The second device powers the link and charges the first, so connect a charger to its own charging port for longer sessions.\n\nWhile it is enabled, USB Function is paused, and it returns when this is disabled.": "Link two devices with a USB-C data cable instead of network adapters.\n\nEnable it on both devices, then connect the charging port of one device to the other USB-C port of the second device. The second device powers the link and charges the first, so connect a charger to its own charging port for longer sessions.\n\nWhile it is enabled, USB Function is paused, and it returns when this is disabled.",
     "Looking For Other Device": "Looking For Other Device",
     "No Supported Adapter Found": "No Supported Adapter Found",
@@ -2365,7 +2345,6 @@
   },
   "muxlogo": {
     "Add images to the MUOS/logo folder on your current storage to choose from them here.": "Add images to the MUOS/logo folder on your current storage to choose from them here.",
-    "Boot Logo": "Boot Logo",
     "Boot Logo Size": "Boot Logo Size",
     "Centre Crop": "Centre Crop",
     "Choose how this image should fill the screen.": "Choose how this image should fill the screen.",
@@ -2525,8 +2504,7 @@
     "Year": "Year"
   },
   "muxmenuadjust": {
-    "How the Main Menu looks and the order of its items, on any theme.": "How the Main Menu looks and the order of its items, on any theme.",
-    "Main Menu": "Main Menu"
+    "How the Main Menu looks and the order of its items, on any theme.": "How the Main Menu looks and the order of its items, on any theme."
   },
   "muxnetadv": {
     "Adjusts how many retries the network connection script goes through before giving up": "Adjusts how many retries the network connection script goes through before giving up",
@@ -2547,7 +2525,6 @@
     "Module Compatibility": "Module Compatibility",
     "Module Retry": "Module Retry",
     "Module Wait Timer": "Module Wait Timer",
-    "Network Settings": "Network Settings",
     "Overrides the DNS server for all connections (both DHCP and Static)\n\nDefault uses whatever DNS the profile or DHCP provides": "Overrides the DNS server for all connections (both DHCP and Static)\n\nDefault uses whatever DNS the profile or DHCP provides",
     "Quad9 (9.9.9.9)": "Quad9 (9.9.9.9)",
     "Start Network on Boot": "Start Network on Boot",
@@ -2624,7 +2601,6 @@
     "No proxy server configured": "No proxy server configured",
     "Proxy Enabled": "Proxy Enabled",
     "Proxy Server": "Proxy Server",
-    "Proxy Settings": "Proxy Settings",
     "Proxy Type": "Proxy Type",
     "Proxy reachable": "Proxy reachable",
     "Proxy settings saved": "Proxy settings saved",
@@ -2653,7 +2629,6 @@
     "Manual": "Manual",
     "No Saved Networks Found": "No Saved Networks Found",
     "Scan for a nearby network and enter its password to save a profile.": "Scan for a nearby network and enter its password to save a profile.",
-    "Wi-Fi Network": "Wi-Fi Network",
     "Wired Ethernet Connection": "Wired Ethernet Connection"
   },
   "muxoption": {
@@ -2760,7 +2735,6 @@
     "Low Battery Scale": "Low Battery Scale",
     "Low Battery Transparency": "Low Battery Transparency",
     "None": "None",
-    "Overlay Options": "Overlay Options",
     "Places an image over the screen while content runs, which suits handheld shaders and bezels. Choose the overlay and how strongly it shows.": "Places an image over the screen while content runs, which suits handheld shaders and bezels. Choose the overlay and how strongly it shows.",
     "Scale": "Scale",
     "Stretch": "Stretch",
@@ -2790,7 +2764,6 @@
     "Code must be exactly 6 characters": "Code must be exactly 6 characters",
     "Launch Code": "Launch Code",
     "Launch Message": "Launch Message",
-    "Passcode Settings": "Passcode Settings",
     "Passcode saved": "Passcode saved",
     "Safety Code": "Safety Code",
     "Sets the passcode and chooses which actions ask for it, covering start-up, launching content and changing settings. The code is a sequence of D-pad directions rather than numbers.": "Sets the passcode and chooses which actions ask for it, covering start-up, launching content and changing settings. The code is a sequence of D-pad directions rather than numbers.",
@@ -2874,7 +2847,6 @@
     "Mute on Display Timeout": "Mute on Display Timeout",
     "Mystify": "Mystify",
     "Pixel Moss": "Pixel Moss",
-    "Power": "Power",
     "Pulse Grid": "Pulse Grid",
     "Screensaver Speed": "Screensaver Speed",
     "Screensaver Type": "Screensaver Type",
@@ -2920,7 +2892,6 @@
     "Profile name": "Profile name",
     "Profile removed": "Profile removed",
     "Profile saved": "Profile saved",
-    "Profiles": "Profiles",
     "Profiles gather many settings into one choice. Apply a ready-made accessibility profile, a profile that came with your device, or one you have saved yourself.": "Profiles gather many settings into one choice. Apply a ready-made accessibility profile, a profile that came with your device, or one you have saved yourself.",
     "Puts back the settings you had before the last profile was applied. Choosing it again swaps back.": "Puts back the settings you had before the last profile was applied. Choosing it again swaps back.",
     "Reduced": "Reduced",
@@ -2938,7 +2909,6 @@
     "Uses plain, strongly contrasting colours whatever theme is active, so text stands clearly apart from what is behind it.": "Uses plain, strongly contrasting colours whatever theme is active, so text stands clearly apart from what is behind it."
   },
   "muxraopt": {
-    "Threaded Video": "Threaded Video",
     "Until RetroArch sorts their issue out with the threaded video option, you can toggle it here instead\n\nThis also may turn into a larger set of options in the future!": "Until RetroArch sorts their issue out with the threaded video option, you can toggle it here instead\n\nThis also may turn into a larger set of options in the future!"
   },
   "muxreader": {
@@ -3024,7 +2994,6 @@
     "Already In Use": "Already In Use",
     "Controller": "Controller",
     "Core Controls Required": "Core Controls Required",
-    "Input Remap": "Input Remap",
     "Mapping Saved": "Mapping Saved",
     "Modern": "Modern",
     "No Controller Detected": "No Controller Detected",
@@ -3970,7 +3939,6 @@
     "Mode": "Mode",
     "Off": "Off",
     "One of the lighting zones your device has, such as the left stick, the middle strip or a shoulder button.\n\nSelect it to open its own colour and brightness screen.": "One of the lighting zones your device has, such as the left stick, the middle strip or a shoulder button.\n\nSelect it to open its own colour and brightness screen.",
-    "RGB Lights": "RGB Lights",
     "Reset every zone and restore original brightness?": "Reset every zone and restore original brightness?",
     "Right Stick": "Right Stick",
     "Right Stick (Arc Left)": "Right Stick (Arc Left)",
@@ -3996,7 +3964,6 @@
     "Custom Format": "Custom Format",
     "DD/MM 12 Hour": "DD/MM 12 Hour",
     "DD/MM 24 Hour": "DD/MM 24 Hour",
-    "Date and Time": "Date and Time",
     "Day": "Day",
     "Hour": "Hour",
     "How the clock is written in the header.\n\nChoose a 12 or 24 hour clock, with the date shown day first or month first, or pick Custom to write your own.": "How the clock is written in the header.\n\nChoose a 12 or 24 hour clock, with the date shown day first or month first, or pick Custom to write your own.",
@@ -4156,13 +4123,11 @@
   "muxshader": {
     "Applies a shader to the content you selected, which changes how it is drawn without altering the content itself. Shaders suit recreating the look of the original hardware.": "Applies a shader to the content you selected, which changes how it is drawn without altering the content itself. Shaders suit recreating the look of the original hardware.",
     "Change the shader of your current selected content": "Change the shader of your current selected content",
-    "No Shaders Found...": "No Shaders Found...",
-    "Shaders": "Shaders"
+    "No Shaders Found...": "No Shaders Found..."
   },
   "muxshot": {
     "Lists the screenshots taken on this device, newest first. Select one to view it full size, or remove any you no longer want. New screenshots appear here whenever you use the screenshot hotkey while content is running.": "Lists the screenshots taken on this device, newest first. Select one to view it full size, or remove any you no longer want. New screenshots appear here whenever you use the screenshot hotkey while content is running.",
     "No Screenshots Found": "No Screenshots Found",
-    "Screenshots": "Screenshots",
     "Screenshots are saved here when you use the screenshot hotkey while content is running.": "Screenshots are saved here when you use the screenshot hotkey while content is running.",
     "View your current screenshots": "View your current screenshots"
   },
@@ -4187,7 +4152,6 @@
     "Set Explore sorting level for Default items (100 top of list 1 bottom of list)": "Set Explore sorting level for Default items (100 top of list 1 bottom of list)",
     "Set Explore sorting level for History items (100 top of list 1 bottom of list)": "Set Explore sorting level for History items (100 top of list 1 bottom of list)",
     "Set Explore sorting level for items tagged as %s (100 top of list 1 bottom of list)": "Set Explore sorting level for items tagged as %s (100 top of list 1 bottom of list)",
-    "Tag Sort Priority": "Tag Sort Priority",
     "Translated": "Translated"
   },
   "muxsoundfont": {
@@ -4197,8 +4161,7 @@
     "Loading Preview": "Loading Preview",
     "No Soundfonts Found...": "No Soundfonts Found...",
     "Preview": "Preview",
-    "Select your preferred soundfont for MIDI music": "Select your preferred soundfont for MIDI music",
-    "Soundfont": "Soundfont"
+    "Select your preferred soundfont for MIDI music": "Select your preferred soundfont for MIDI music"
   },
   "muxspace": {
     "%s is the console's built-in storage, and its %d partitions look like the system it shipped with.\n\nPreparing it wipes all %.2f GB and the original system with it. MustardOS is not responsible for restoring that, and putting it back needs a computer and separate tools!": "%s is the console's built-in storage, and its %d partitions look like the system it shipped with.\n\nPreparing it wipes all %.2f GB and the original system with it. MustardOS is not responsible for restoring that, and putting it back needs a computer and separate tools!",
@@ -4231,7 +4194,6 @@
     "Quality Check": "Quality Check",
     "Reports how much room is used and free on each storage device attached to your system, so you can see at a glance where content is going.": "Reports how much room is used and free on each storage device attached to your system, so you can see at a glance where content is going.",
     "Secondary Storage": "Secondary Storage",
-    "Storage Space": "Storage Space",
     "Suspected Fake": "Suspected Fake",
     "Suspicious": "Suspicious",
     "System Storage": "System Storage",
@@ -4299,7 +4261,6 @@
     "Saves and Activity": "Saves and Activity",
     "Screenshots": "Screenshots",
     "Settings Profiles": "Settings Profiles",
-    "Storage": "Storage",
     "Sync Everything": "Sync Everything",
     "System": "System",
     "System BIOS": "System BIOS",
@@ -4328,8 +4289,7 @@
     "No Tags Found...": "No Tags Found...",
     "Nothing Tagged...": "Nothing Tagged...",
     "Show only the content carrying the tag you pick, or choose None to show everything again": "Show only the content carrying the tag you pick, or choose None to show everything again",
-    "TAG SORT": "TAG SORT",
-    "Tag": "Tag"
+    "TAG SORT": "TAG SORT"
   },
   "muxtask": {
     "No Tasks Found": "No Tasks Found",
@@ -4377,7 +4337,6 @@
     "Yellow": "Yellow"
   },
   "muxtester": {
-    "Input Tester": "Input Tester",
     "Press DOWN + A to finish testing": "Press DOWN + A to finish testing",
     "Press DOWN + B to finish testing": "Press DOWN + B to finish testing"
   },
@@ -4387,7 +4346,6 @@
     "Lists the themes installed on your device. Select one to apply it and the interface changes immediately, covering colours, fonts, glyphs and wallpapers. Themes are installed from archives through the Archive Manager.": "Lists the themes installed on your device. Select one to apply it and the interface changes immediately, covering colours, fonts, glyphs and wallpapers. Themes are installed from archives through the Archive Manager.",
     "No Themes Installed...": "No Themes Installed...",
     "Theme Download": "Theme Download",
-    "Theme Picker": "Theme Picker",
     "Themes install from archives through the Archive Manager.": "Themes install from archives through the Archive Manager.",
     "There are no attributed credits!": "There are no attributed credits!",
     "This theme is protected from deletion!": "This theme is protected from deletion!"
@@ -4446,20 +4404,17 @@
     "Theme Options": "Theme Options"
   },
   "muxthird": {
-    "Every third party library this release is built with, listed alphabetically with its version.": "Every third party library this release is built with, listed alphabetically with its version.",
-    "Third Party": "Third Party"
+    "Every third party library this release is built with, listed alphabetically with its version.": "Every third party library this release is built with, listed alphabetically with its version."
   },
   "muxtimezone": {
     "Chooses the timezone your clock follows, listed by region and city. Pick your region first, then the closest city to you.": "Chooses the timezone your clock follows, listed by region and city. Pick your region first, then the closest city to you.",
     "No Timezones Found...": "No Timezones Found...",
     "Saving Timezone": "Saving Timezone",
-    "Select your preferred timezone": "Select your preferred timezone",
-    "Timezone": "Timezone"
+    "Select your preferred timezone": "Select your preferred timezone"
   },
   "muxtweakadv": {
     "Activity Tracker": "Activity Tracker",
     "Additional Cores": "Additional Cores",
-    "Advanced": "Advanced",
     "Always Off": "Always Off",
     "Always On": "Always On",
     "Android Debug Bridge": "Android Debug Bridge",
@@ -4599,7 +4554,6 @@
     "Device Volume": "Device Volume",
     "Display Resolution": "Display Resolution",
     "Explore": "Explore",
-    "General": "General",
     "HDMI Output": "HDMI Output",
     "Headphones": "Headphones",
     "History": "History",
@@ -4775,8 +4729,7 @@
     "No network address yet": "No network address yet",
     "Scan the QR code or enter either address in a browser. The device code changes every thirty seconds and is required before the Web Dashboard can upload or delete anything.": "Scan the QR code or enter either address in a browser. The device code changes every thirty seconds and is required before the Web Dashboard can upload or delete anything.",
     "The device code could not be read.": "The device code could not be read.",
-    "Turn the Web Dashboard on to use a code.": "Turn the Web Dashboard on to use a code.",
-    "Web Dashboard Code": "Web Dashboard Code"
+    "Turn the Web Dashboard on to use a code.": "Turn the Web Dashboard on to use a code."
   },
   "muxwebserv": {
     "A home page in the browser showing what the device is doing, with activity, system information, remote viewing, playback controls, and device tools.\n\nSelect this to open its settings.": "A home page in the browser showing what the device is doing, with activity, system information, remote viewing, playback controls, and device tools.\n\nSelect this to open its settings.",
@@ -4822,7 +4775,6 @@
     "Virtual Terminal": "Virtual Terminal",
     "Web Dashboard": "Web Dashboard",
     "Web Port": "Web Port",
-    "Web Services": "Web Services",
     "Whether Remote View protects what is on the screen.\n\nEnabled, Remote View needs the code from Web Dashboard Code and never captures private screens such as Web Dashboard Code, passcodes and passwords. Disabled, anyone on your network can open Remote View without unlocking and every screen is captured, including the Web Dashboard Code, which lets them unlock the dashboard too.": "Whether Remote View protects what is on the screen.\n\nEnabled, Remote View needs the code from Web Dashboard Code and never captures private screens such as Web Dashboard Code, passcodes and passwords. Disabled, anyone on your network can open Remote View without unlocking and every screen is captured, including the Web Dashboard Code, which lets them unlock the dashboard too.",
     "Whether Remote View shows buttons, volume and brightness controls that work the device from the browser. Enabled with Sticks also adds the analogue sticks, on devices that have them, and lets a game controller connected to the browser move them.\n\nThey need Authentication and the code from Web Dashboard Code, because anyone using them can do anything you can do with the device in your hands. With Authentication and Remote View Privacy both disabled, they are open to anyone on your network, but only while Remote View is set to Live.": "Whether Remote View shows buttons, volume and brightness controls that work the device from the browser. Enabled with Sticks also adds the analogue sticks, on devices that have them, and lets a game controller connected to the browser move them.\n\nThey need Authentication and the code from Web Dashboard Code, because anyone using them can do anything you can do with the device in your hands. With Authentication and Remote View Privacy both disabled, they are open to anyone on your network, but only while Remote View is set to Live.",
     "Whether changes made through the Web Dashboard need a code.\n\nDisabled, anyone on your network can manage files, save from Editors and Tools, change History and Collections, and control Wasabi and Pickles without a code. Enabled, changes require the code from Web Dashboard Code.": "Whether changes made through the Web Dashboard need a code.\n\nDisabled, anyone on your network can manage files, save from Editors and Tools, change History and Collections, and control Wasabi and Pickles without a code. Enabled, changes require the code from Web Dashboard Code.",

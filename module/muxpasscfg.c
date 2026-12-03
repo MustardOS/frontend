@@ -371,7 +371,7 @@ int muxpasscfg_main(void) {
 
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxpasscfg.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxtweakgen.passcode);
     init_muxpasscfg(ui_screen, ui_pnl_content, &theme);
     init_elements();
 
@@ -427,7 +427,7 @@ int muxpasscfg_main(void) {
     list_nav_set_callbacks(list_nav_cb_prev_nowrap, list_nav_cb_next_nowrap);
     init_input(&input_opts, 1);
     register_key_event_callback(on_key_event);
-    orientation_introduce(mux_module, lang.muxpasscfg.title, lang.muxpasscfg.overview);
+    orientation_introduce(mux_module, lang.muxtweakgen.passcode, lang.muxpasscfg.overview);
 
     mux_input_task(&input_opts);
 

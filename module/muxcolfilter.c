@@ -75,7 +75,7 @@ static char *read_filter_info(const char *filter_store) {
 
 static void show_help(void) {
     if (!ui_count_static) {
-        show_info_box(lang.muxcolfilter.title, lang.muxcolfilter.help, 0);
+        show_info_box(lang.muxoption.colfilter, lang.muxcolfilter.help, 0);
         return;
     }
 
@@ -83,13 +83,13 @@ static void show_help(void) {
     char *info = read_filter_info(selected);
 
     if (info && *info) {
-        show_info_box(lang.muxcolfilter.title, info, 0);
+        show_info_box(lang.muxoption.colfilter, info, 0);
         free(info);
         return;
     }
 
     if (info) free(info);
-    show_info_box(lang.muxcolfilter.title, lang.muxcolfilter.help, 0);
+    show_info_box(lang.muxoption.colfilter, lang.muxcolfilter.help, 0);
 }
 
 static void create_filter_assignment(const char *filter, const char *rom, const enum gen_type method) {
@@ -313,7 +313,7 @@ void muxcolfilter_main(const int auto_assign, const char *name, const char *dir,
 
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxcolfilter.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxoption.colfilter);
 
     lv_obj_set_user_data(ui_screen, mux_module);
     lv_label_set_text(ui_lbl_datetime, get_datetime());
@@ -365,7 +365,7 @@ void muxcolfilter_main(const int auto_assign, const char *name, const char *dir,
 
     list_nav_set_callbacks(list_nav_prev, list_nav_next);
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxcolfilter.title, lang.muxcolfilter.overview);
+    orientation_introduce(mux_module, lang.muxoption.colfilter, lang.muxcolfilter.overview);
 
     mux_input_task(&input_opts);
 

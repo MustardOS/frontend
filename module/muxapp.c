@@ -577,7 +577,7 @@ int muxapp_main(void) {
     init_module(__func__);
     init_theme(1, 1);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxapp.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxlaunch.apps);
 
     lv_obj_set_user_data(ui_screen, mux_module);
     lv_label_set_text(ui_lbl_datetime, get_datetime());
@@ -642,7 +642,7 @@ int muxapp_main(void) {
 
     list_nav_set_callbacks(list_nav_prev, list_nav_next);
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxapp.title, lang.muxapp.overview);
+    orientation_introduce(mux_module, lang.muxlaunch.apps, lang.muxapp.overview);
 
     mux_input_task(&input_opts);
 

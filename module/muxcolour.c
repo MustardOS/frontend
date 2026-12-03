@@ -1275,7 +1275,7 @@ int muxcolour_main(void) {
     init_module(__func__);
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxcolour.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxcustom.customcolours);
     init_muxcolour(ui_pnl_content);
     init_elements();
 

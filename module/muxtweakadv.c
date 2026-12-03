@@ -534,7 +534,7 @@ int muxtweakadv_main(void) {
     init_module(__func__);
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxtweakadv.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxtweakgen.advanced);
     init_muxtweakadv(ui_pnl_content);
 
     lv_obj_set_user_data(ui_screen, mux_module);
@@ -585,7 +585,7 @@ int muxtweakadv_main(void) {
 
     list_nav_set_callbacks(list_nav_cb_prev_nowrap, list_nav_cb_next_nowrap);
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxtweakadv.title, lang.muxtweakadv.overview);
+    orientation_introduce(mux_module, lang.muxtweakgen.advanced, lang.muxtweakadv.overview);
 
     mux_input_task(&input_opts);
 

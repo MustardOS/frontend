@@ -1296,7 +1296,7 @@ int muxspace_main(void) {
     init_module(__func__);
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxspace.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxinfo.space);
 
     init_muxspace(ui_pnl_content);
     init_elements();
@@ -1350,7 +1350,7 @@ int muxspace_main(void) {
 
     list_nav_set_callbacks(list_nav_prev, list_nav_next);
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxspace.title, lang.muxspace.overview);
+    orientation_introduce(mux_module, lang.muxinfo.space, lang.muxspace.overview);
 
     mux_input_task(&input_opts);
 

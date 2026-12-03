@@ -421,7 +421,7 @@ static const struct {
     {"muxaccess", offsetof(struct mux_lang, muxlabglyph.area.access)},
     {"muxnews", offsetof(struct mux_lang, muxlabglyph.area.news)},
     {"muxrgbzone", offsetof(struct mux_lang, muxlabglyph.area.rgbzone)},
-    {"muxstorage", offsetof(struct mux_lang, muxstorage.title)},
+    {"muxstorage", offsetof(struct mux_lang, muxconfig.storage)},
 };
 
 static const char *lab_screen_title(const char *folder) {

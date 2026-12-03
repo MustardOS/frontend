@@ -116,7 +116,7 @@ static void handle_help(void) {
     if (msgbox_active || hold_call) return;
 
     play_sound(snd_info_open);
-    show_info_box(lang.muxwebcode.title, lang.muxwebcode.overview, 0);
+    show_info_box(lang.muxconnect.webcode, lang.muxwebcode.overview, 0);
 }
 
 static void init_elements(void) {
@@ -206,7 +206,7 @@ int muxwebcode_main(void) {
     init_module(__func__);
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxwebcode.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxconnect.webcode);
     init_muxwebcode(ui_pnl_content, load_font_pass_roller());
 
     lv_obj_set_user_data(ui_screen, mux_module);
@@ -229,7 +229,7 @@ int muxwebcode_main(void) {
     };
 
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxwebcode.title, lang.muxwebcode.overview);
+    orientation_introduce(mux_module, lang.muxconnect.webcode, lang.muxwebcode.overview);
 
     mux_input_task(&input_opts);
 

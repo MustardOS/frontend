@@ -69,7 +69,7 @@ static const char *service_title(const enum web_service service) {
         case web_service_ttyd:
             return lang.muxwebserv.ttyd;
         default:
-            return lang.muxwebserv.title;
+            return lang.muxconnect.services;
     }
 }
 
@@ -189,7 +189,7 @@ static void show_main_view(void) {
     fields_modified = 0;
     editing_field = web_field_none;
 
-    lv_label_set_text(ui_lbl_title, lang.muxwebserv.title);
+    lv_label_set_text(ui_lbl_title, lang.muxconnect.services);
     set_row(0, lang.muxwebserv.mdns, "mdns", config.web.mdns ? lang.generic.enabled : lang.generic.disabled, "mdns");
     set_row(
         1, lang.muxwebserv.landing, "landing", config.web.landing ? lang.generic.enabled : lang.generic.disabled,
@@ -999,7 +999,7 @@ int muxwebserv_main(void) {
     init_module(__func__);
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxwebserv.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxconnect.services);
     init_muxwebserv(ui_screen, ui_pnl_content, &theme);
     init_elements();
 
@@ -1054,7 +1054,7 @@ int muxwebserv_main(void) {
     list_nav_set_callbacks(list_nav_cb_prev, list_nav_cb_next);
     init_input(&input_opts, 1);
     register_key_event_callback(on_key_event);
-    orientation_introduce(mux_module, lang.muxwebserv.title, lang.muxwebserv.overview);
+    orientation_introduce(mux_module, lang.muxconnect.services, lang.muxwebserv.overview);
 
     mux_input_task(&input_opts);
     return 0;

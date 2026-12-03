@@ -443,7 +443,6 @@ static const lang_field lang_fields[] = {
     {"muxactivity", LANG_OFF(muxactivity.style.global.window), lang_specific, "Window Shopper"},
 
     // muxapp
-    {"muxapp", LANG_OFF(muxapp.title), lang_specific, "Applications"},
     {"muxapp", LANG_OFF(muxapp.load_app), lang_specific, "Loading Application"},
     {"muxapp", LANG_OFF(muxapp.no_app), lang_specific, "No Applications Found"},
     {"muxapp", LANG_OFF(muxapp.none_hint), lang_specific, "Applications install from archives through the Archive Manager."},
@@ -499,7 +498,6 @@ static const lang_field lang_fields[] = {
     {"muxassign", LANG_OFF(muxassign.invalid), lang_specific, "A valid Core Assign file has not been found or is invalid."},
 
     // muxbackup
-    {"muxbackup", LANG_OFF(muxbackup.title), lang_specific, "Backup"},
     {"muxbackup", LANG_OFF(muxbackup.bulk.title), lang_specific, "Back Up Everything"},
     {"muxbackup", LANG_OFF(muxbackup.bulk.message), lang_specific, "Every category is included, so this backup could be very large and take a long while to finish. Continue?"},
     {"muxbackup", LANG_OFF(muxbackup.section.play), lang_specific, "Saves and Activity"},
@@ -576,7 +574,6 @@ static const lang_field lang_fields[] = {
     {"muxcharge", LANG_OFF(muxcharge.voltage), lang_specific, "Voltage"},
 
     // muxdistemp
-    {"muxdistemp", LANG_OFF(muxdistemp.title), lang_specific, "Colour Temperature"},
     {"muxdistemp", LANG_OFF(muxdistemp.overview), lang_specific, "Warms or cools the display colour on a schedule, so the screen can ease off blue light at night. Set the temperatures and the times they take effect."},
     {"muxdistemp", LANG_OFF(muxdistemp.schedule), lang_specific, "Schedule"},
     {"muxdistemp", LANG_OFF(muxdistemp.sunrise_temp), lang_specific, "Sunrise Temperature"},
@@ -593,7 +590,6 @@ static const lang_field lang_fields[] = {
     {"muxdistemp", LANG_OFF(muxdistemp.help.temperature), lang_specific, "The colour temperature applied to the screen.\n\nLower is cooler and bluer, higher is warmer and yellower."},
 
     // muxcolfilter
-    {"muxcolfilter", LANG_OFF(muxcolfilter.title), lang_specific, "Colour Filter"},
     {"muxcolfilter", LANG_OFF(muxcolfilter.overview), lang_specific, "Applies a colour filter to the content you selected, which shifts how colours are drawn on screen. Useful for matching the look of the original display."},
     {"muxcolfilter", LANG_OFF(muxcolfilter.help), lang_specific, "Change the colour filter of your current selected content"},
     {"muxcolfilter", LANG_OFF(muxcolfilter.none), lang_specific, "No Colour Filters Found..."},
@@ -608,7 +604,6 @@ static const lang_field lang_fields[] = {
     {"muxcollect", LANG_OFF(muxcollect.help), lang_specific, "Your own area for the things you come back to. Group them however you like, by theme, by system, or by nothing in particular.\n\nAnything can go in a collection without moving from where it lives.\n\nL1 and R1 jump a page at a time, and R2 picks something at random. Fun!"},
 
     // muxconfig
-    {"muxconfig", LANG_OFF(muxconfig.title), lang_specific, "Configuration"},
     {"muxconfig", LANG_OFF(muxconfig.connect), lang_specific, "Connectivity"},
     {"muxconfig", LANG_OFF(muxconfig.custom), lang_specific, "Customisation"},
     {"muxconfig", LANG_OFF(muxconfig.general), lang_specific, "General"},
@@ -628,7 +623,6 @@ static const lang_field lang_fields[] = {
     {"muxconfig", LANG_OFF(muxconfig.help.power), lang_specific, "Sleep and dim timers, what the power button does, the low battery light, and the screensaver."},
     {"muxconfig", LANG_OFF(muxconfig.help.interface), lang_specific, "How the frontend looks, what appears in the header and footer, and the way lists behave as you move through them."},
     {"muxconfig", LANG_OFF(muxconfig.overview), lang_specific, "Configuration gathers everything that changes how your device looks and behaves. Here you can adjust the interface, manage storage and networks, configure power and language, and back up your data.\n\nEach entry opens its own screen, and pressing MENU anywhere will show help for what you are looking at."},
-    {"muxprofile", LANG_OFF(muxprofile.title), lang_specific, "Profiles"},
     {"muxprofile", LANG_OFF(muxprofile.overview), lang_specific, "Profiles gather many settings into one choice. Apply a ready-made accessibility profile, a profile that came with your device, or one you have saved yourself."},
     {"muxprofile", LANG_OFF(muxprofile.restore_previous), lang_specific, "Restore Previous Profile"},
     {"muxprofile", LANG_OFF(muxprofile.active), lang_specific, "Active"},
@@ -666,7 +660,6 @@ static const lang_field lang_fields[] = {
     {"muxprofile", LANG_OFF(muxprofile.help.reduce_motion), lang_specific, "Reduced swaps sliding and bouncing for gentle fades. Maximum removes transitions and moving elements altogether."},
 
     // muxconnect
-    {"muxconnect", LANG_OFF(muxconnect.title), lang_specific, "Connectivity"},
     {"muxconnect", LANG_OFF(muxconnect.overview), lang_specific, "Gathers everything to do with getting your device online or paired with other hardware, covering networks, Bluetooth, proxies and the services that run over them."},
     {"muxconnect", LANG_OFF(muxconnect.bluetooth), lang_specific, "Bluetooth"},
     {"muxconnect", LANG_OFF(muxconnect.services), lang_specific, "Web Services"},
@@ -684,7 +677,6 @@ static const lang_field lang_fields[] = {
     {"muxconnect", LANG_OFF(muxconnect.help.webcode), lang_specific, "Shows the addresses used to open the Web Dashboard and the code required before it can change anything."},
 
     // muxwebcode
-    {"muxwebcode", LANG_OFF(muxwebcode.title), lang_specific, "Web Dashboard Code"},
     {"muxwebcode", LANG_OFF(muxwebcode.overview), lang_specific, "Scan the QR code or enter either address in a browser. The device code changes every thirty seconds and is required before the Web Dashboard can upload or delete anything."},
     {"muxwebcode", LANG_OFF(muxwebcode.expires), lang_specific, "Changes in %d seconds"},
     {"muxwebcode", LANG_OFF(muxwebcode.local_address), lang_specific, "Local Address"},
@@ -695,7 +687,6 @@ static const lang_field lang_fields[] = {
     {"muxwebcode", LANG_OFF(muxwebcode.unavailable), lang_specific, "The device code could not be read."},
 
     // muxbtall
-    {"muxbtall", LANG_OFF(muxbtall.title), lang_specific, "Bluetooth"},
     {"muxbtall", LANG_OFF(muxbtall.overview), lang_specific, "Lists the Bluetooth devices your device has paired with and whether each is connected. Scan to find new devices or select a paired one to manage it."},
     {"muxbtall", LANG_OFF(muxbtall.none), lang_specific, "No Paired Devices Found"},
     {"muxbtall", LANG_OFF(muxbtall.none_hint), lang_specific, "Put your device into pairing mode, then scan to find it."},
@@ -834,13 +825,11 @@ static const lang_field lang_fields[] = {
     {"muxcontent", LANG_OFF(muxcontent.help.box_art_transition), lang_specific, "How the artwork arrives as you move through the list, whether that is a fade, a slide, or nothing at all."},
 
     // muxcontrol
-    {"muxcontrol", LANG_OFF(muxcontrol.title), lang_specific, "Control"},
     {"muxcontrol", LANG_OFF(muxcontrol.overview), lang_specific, "Chooses the control scheme for the content you selected, which decides how the physical buttons map to that system's controller."},
     {"muxcontrol", LANG_OFF(muxcontrol.help), lang_specific, "Change the control scheme of your current selected content"},
     {"muxcontrol", LANG_OFF(muxcontrol.none), lang_specific, "No Control Schemes Found..."},
 
     // muxcustom
-    {"muxcustom", LANG_OFF(muxcustom.title), lang_specific, "Customisation"},
     {"muxcustom", LANG_OFF(muxcustom.section.content), lang_specific, "Content"},
     {"muxcustom", LANG_OFF(muxcustom.section.theme), lang_specific, "Theme"},
     {"muxcustom", LANG_OFF(muxcustom.section.packages), lang_specific, "Packages"},
@@ -1089,7 +1078,6 @@ static const lang_field lang_fields[] = {
     {"muxdanger", LANG_OFF(muxdanger.help.kernel_log), lang_specific, "How much the system writes to its own internal log.\n\nThis is separate from the debug log and covers messages from the device itself rather than from MustardOS.\n\nLower settings keep it quiet and save a little work. Raise it only when you are chasing a problem, as a busy log costs time on every message."},
 
     // muxdetail
-    {"muxdetail", LANG_OFF(muxdetail.title), lang_specific, "Details"},
     {"muxdetail", LANG_OFF(muxdetail.overview), lang_specific, "Everything MustardOS knows about this device, grouped into sections. Left and Right move between them."},
     {"muxdetail", LANG_OFF(muxdetail.day), lang_specific, "Day(s)"},
     {"muxdetail", LANG_OFF(muxdetail.hour), lang_specific, "Hour(s)"},
@@ -1229,7 +1217,6 @@ static const lang_field lang_fields[] = {
 
 
     // muxgov
-    {"muxgov", LANG_OFF(muxgov.title), lang_specific, "Performance"},
     {"muxgov", LANG_OFF(muxgov.help), lang_specific, "Choose how hard the processor works while this content is running.\n\nAutomatic lets the device decide and suits nearly everything. The other levels run from Powersave, which saves the most battery, up to Extreme, which holds the processor at full speed.\n\nPress MENU on a level to see what it does on this device."},
     {"muxgov", LANG_OFF(muxgov.none), lang_specific, "No Performance Levels Found..."},
     {"muxgov", LANG_OFF(muxgov.range), lang_specific, "On this device: %u to %u MHz"},
@@ -1262,11 +1249,9 @@ static const lang_field lang_fields[] = {
     {"muxlabglyph", LANG_OFF(muxlabglyph.area.rgbzone), lang_specific, "RGB Zones"},
 
     // muxmenuadjust
-    {"muxmenuadjust", LANG_OFF(muxmenuadjust.title), lang_specific, "Main Menu"},
     {"muxmenuadjust", LANG_OFF(muxmenuadjust.overview), lang_specific, "How the Main Menu looks and the order of its items, on any theme."},
 
     // muxadjust
-    {"muxadjust", LANG_OFF(muxadjust.title), lang_specific, "Theme Adjustments"},
     {"muxadjust", LANG_OFF(muxadjust.overview), lang_specific, "Changes the colours and Main Menu of the active theme, and how content screens are laid out. Explore, Collections and History each keep their own layout, list spacing and item counter."},
     {"muxadjust", LANG_OFF(muxadjust.explore), lang_specific, "Explore"},
     {"muxadjust", LANG_OFF(muxadjust.collection), lang_specific, "Collections"},
@@ -1343,7 +1328,6 @@ static const lang_field lang_fields[] = {
     {"muxadjust", LANG_OFF(muxadjust.help.item_spacing), lang_specific, "The gap in pixels between items in List.\n\nDefault uses the spacing the theme sets."},
 
     // muxhdmi
-    {"muxhdmi", LANG_OFF(muxhdmi.title), lang_specific, "HDMI Settings"},
     {"muxhdmi", LANG_OFF(muxhdmi.overview), lang_specific, "Controls what the device sends over HDMI, covering resolution, colour depth and range. Options here apply once a display is connected."},
     {"muxhdmi", LANG_OFF(muxhdmi.resolution), lang_specific, "Resolution"},
     {"muxhdmi", LANG_OFF(muxhdmi.colour.depth), lang_specific, "Colour Depth"},
@@ -1370,7 +1354,6 @@ static const lang_field lang_fields[] = {
     {"muxhistory", LANG_OFF(muxhistory.help), lang_specific, "Whatever you have played recently, newest first, so you can pick straight back up without hunting for it.\n\nL1 and R1 jump a page at a time, and R2 picks something at random."},
 
     // muxinfo
-    {"muxinfo", LANG_OFF(muxinfo.title), lang_specific, "Information"},
     {"muxinfo", LANG_OFF(muxinfo.overview), lang_specific, "Reports what your device is doing, covering system and battery details, network status, storage use and play activity."},
     {"muxinfo", LANG_OFF(muxinfo.detail), lang_specific, "Device Details"},
     {"muxinfo", LANG_OFF(muxinfo.reload), lang_specific, "Reload Frontend"},
@@ -1382,7 +1365,6 @@ static const lang_field lang_fields[] = {
     {"muxinfo", LANG_OFF(muxinfo.credit), lang_specific, "Supporters and Credits"},
     {"muxinfo", LANG_OFF(muxinfo.third), lang_specific, "Third Party"},
     {"muxinfo", LANG_OFF(muxinfo.help.third), lang_specific, "The third party libraries built into this release, with the version of each one."},
-    {"muxthird", LANG_OFF(muxthird.title), lang_specific, "Third Party"},
     {"muxthird", LANG_OFF(muxthird.overview), lang_specific, "Every third party library this release is built with, listed alphabetically with its version."},
     {"muxinfo", LANG_OFF(muxinfo.help.detail), lang_specific, "Everything about the device itself, its battery and its network connection, grouped into sections."},
     {"muxinfo", LANG_OFF(muxinfo.help.reload), lang_specific, "Restarts the frontend so it picks up any configuration or theme changes.\n\nQuicker than a full reboot, and your content is left alone."},
@@ -1394,11 +1376,7 @@ static const lang_field lang_fields[] = {
 
     // muxinstall
     {"muxinstall", LANG_OFF(muxinstall.title), lang_specific, "Installer"},
-    {"muxinstall", LANG_OFF(muxinstall.rtc), lang_specific, "Date and Time"},
-    {"muxinstall", LANG_OFF(muxinstall.language), lang_specific, "Language"},
-    {"muxinstall", LANG_OFF(muxinstall.access), lang_specific, "Profiles"},
     {"muxinstall", LANG_OFF(muxinstall.oem_profile), lang_specific, "This device came with its own profile, which has already been applied. Profiles can be changed once installation is complete."},
-    {"muxinstall", LANG_OFF(muxinstall.tester), lang_specific, "Input Tester"},
     {"muxinstall", LANG_OFF(muxinstall.abbr.access), lang_specific, "Profile"},
     {"muxinstall", LANG_OFF(muxinstall.abbr.tester), lang_specific, "Tester"},
     {"muxinstall", LANG_OFF(muxinstall.help.access), lang_specific, "Apply an accessibility profile for contrast, motion or text size before you go further, or a profile supplied with your device."},
@@ -1531,7 +1509,6 @@ static const lang_field lang_fields[] = {
     {"muxkiosk", LANG_OFF(muxkiosk.help.history_rem), lang_specific, "Whether items can be cleared from the history."},
 
     // muxlanguage
-    {"muxlanguage", LANG_OFF(muxlanguage.title), lang_specific, "Language"},
     {"muxlanguage", LANG_OFF(muxlanguage.overview), lang_specific, "Chooses the language used throughout the interface. Additional languages can be downloaded, and the change applies as soon as it is selected."},
     {"muxlanguage", LANG_OFF(muxlanguage.none), lang_specific, "No Languages Found..."},
     {"muxlanguage", LANG_OFF(muxlanguage.save), lang_specific, "Saving Language"},
@@ -1664,7 +1641,6 @@ static const lang_field lang_fields[] = {
     {"muxlaunch", LANG_OFF(muxlaunch.help.shutdown), lang_specific, "Shuts the device down properly, so nothing is left half written to your card."},
     {"muxlaunch", LANG_OFF(muxlaunch.help.reboot), lang_specific, "Restarts the device properly, so nothing is left half written to your card."},
     {"muxlaunch", LANG_OFF(muxlaunch.overview), lang_specific, "The Main Menu is the starting point for everything on your device. From here you can browse your content, revisit what you have recently played, open your collections, launch applications and reach every system setting.\n\nMove with the D-pad and confirm with A. B takes you back from anywhere, and MENU opens additional actions wherever they are available."},
-    {"muxlink", LANG_OFF(muxlink.title), lang_specific, "Device Link"},
     {"muxlink", LANG_OFF(muxlink.overview), lang_specific, "Connect two handheld devices with a network adapter cable, or a USB-C cable, and they will find each other on their own for playing together.\n\nThis is not for moving files from a computer. For that, use USB Function or the Web Dashboard."},
     {"muxlink", LANG_OFF(muxlink.status), lang_specific, "Status"},
     {"muxlink", LANG_OFF(muxlink.interface), lang_specific, "Connection"},
@@ -1690,7 +1666,6 @@ static const lang_field lang_fields[] = {
     {"muxlink", LANG_OFF(muxlink.help.peer_mac), lang_specific, "The hardware identifier of the adapter at the other end, handy for telling two devices apart."},
 
     // muxcolour
-    {"muxcolour", LANG_OFF(muxcolour.title), lang_specific, "Custom Colours"},
     {"muxcolour", LANG_OFF(muxcolour.overview), lang_specific, "Set your own colours over the theme. Anything left on Theme keeps the theme's colour."},
     {"muxcolour", LANG_OFF(muxcolour.colour), lang_specific, "Colour"},
     {"muxcolour", LANG_OFF(muxcolour.red), lang_specific, "Red"},
@@ -1754,7 +1729,6 @@ static const lang_field lang_fields[] = {
     {"muxcolour", LANG_OFF(muxcolour.help.gradient), lang_specific, "The colour the background fades to at the bottom of the screen. Hold left or right to move faster."},
 
     // muxlogo
-    {"muxlogo", LANG_OFF(muxlogo.title), lang_specific, "Boot Logo"},
     {"muxlogo", LANG_OFF(muxlogo.overview), lang_specific, "Choose the image shown while the device starts up. Installing a theme will replace it."},
     {"muxlogo", LANG_OFF(muxlogo.help), lang_specific, "Set this image as the boot logo, converted to suit this device"},
     {"muxlogo", LANG_OFF(muxlogo.none), lang_specific, "No Boot Logos Found"},
@@ -1772,7 +1746,6 @@ static const lang_field lang_fields[] = {
     {"muxlogo", LANG_OFF(muxlogo.task.reset), lang_specific, "Resetting Boot Logo"},
 
     // muxnetadv
-    {"muxnetadv", LANG_OFF(muxnetadv.title), lang_specific, "Network Settings"},
     {"muxnetadv", LANG_OFF(muxnetadv.overview), lang_specific, "Fine tunes how networking behaves, covering when it connects, how long it waits and how many times it retries before giving up."},
     {"muxnetadv", LANG_OFF(muxnetadv.system_dns), lang_specific, "System DNS"},
     {"muxnetadv", LANG_OFF(muxnetadv.monitor), lang_specific, "Connection Monitor"},
@@ -1798,7 +1771,6 @@ static const lang_field lang_fields[] = {
     {"muxnetadv", LANG_OFF(muxnetadv.help.mod_retry), lang_specific, "Adjusts the maximum amount of attempts at loading the network module with Module Compatibility enabled. Increase this setting if you are still unable to connect to wifi.\n\nIncreasing this setting may increase boot times importantly."},
 
     // muxnetproxy
-    {"muxnetproxy", LANG_OFF(muxnetproxy.title), lang_specific, "Proxy Settings"},
     {"muxnetproxy", LANG_OFF(muxnetproxy.overview), lang_specific, "Routes network traffic through a proxy server. Enter the server details, then test the connection before saving."},
     {"muxnetproxy", LANG_OFF(muxnetproxy.enabled), lang_specific, "Proxy Enabled"},
     {"muxnetproxy", LANG_OFF(muxnetproxy.type), lang_specific, "Proxy Type"},
@@ -1888,7 +1860,6 @@ static const lang_field lang_fields[] = {
     {"muxnetscan", LANG_OFF(muxnetscan.help), lang_specific, "Detect, display and connect to available Wi-Fi networks"},
 
     // muxnetwork
-    {"muxnetwork", LANG_OFF(muxnetwork.title), lang_specific, "Wi-Fi Network"},
     {"muxnetwork", LANG_OFF(muxnetwork.overview), lang_specific, "Lists the Wi-Fi networks you have saved. Join or leave them here, choose which one joins automatically and forget any you no longer need.\n\nJoined means connected to the Wi-Fi network. It does not by itself confirm Internet access."},
     {"muxnetwork", LANG_OFF(muxnetwork.none), lang_specific, "No Saved Networks Found"},
     {"muxnetwork", LANG_OFF(muxnetwork.none_hint), lang_specific, "Scan for a nearby network and enter its password to save a profile."},
@@ -1979,7 +1950,6 @@ static const lang_field lang_fields[] = {
     {"muxorder", LANG_OFF(muxorder.direction.smallest), lang_specific, "Smallest First"},
 
     // muxoverlay
-    {"muxoverlay", LANG_OFF(muxoverlay.title), lang_specific, "Overlay Options"},
     {"muxoverlay", LANG_OFF(muxoverlay.overview), lang_specific, "Places an image over the screen while content runs, which suits handheld shaders and bezels. Choose the overlay and how strongly it shows."},
     {"muxoverlay", LANG_OFF(muxoverlay.anchor.top.left), lang_specific, "Top Left"},
     {"muxoverlay", LANG_OFF(muxoverlay.anchor.top.middle), lang_specific, "Top Middle"},
@@ -2024,7 +1994,6 @@ static const lang_field lang_fields[] = {
     {"muxpass", LANG_OFF(muxpass.shutdown), lang_specific, "Shutdown"},
 
     // muxpasscfg
-    {"muxpasscfg", LANG_OFF(muxpasscfg.title), lang_specific, "Passcode Settings"},
     {"muxpasscfg", LANG_OFF(muxpasscfg.overview), lang_specific, "Sets the passcode and chooses which actions ask for it, covering start-up, launching content and changing settings. The code is a sequence of D-pad directions rather than numbers."},
     {"muxpasscfg", LANG_OFF(muxpasscfg.bootcode), lang_specific, "Boot Code"},
     {"muxpasscfg", LANG_OFF(muxpasscfg.bootmsg), lang_specific, "Boot Message"},
@@ -2072,7 +2041,6 @@ static const lang_field lang_fields[] = {
     {"muxplore", LANG_OFF(muxplore.error.general), lang_specific, "Could not load content"},
 
     // muxpower
-    {"muxpower", LANG_OFF(muxpower.title), lang_specific, "Power"},
     {"muxpower", LANG_OFF(muxpower.overview), lang_specific, "Controls what happens when the device idles or the lid closes, covering sleep, display timeout and shutdown behaviour."},
     {"muxpower", LANG_OFF(muxpower.low_battery), lang_specific, "Low Battery Indicator"},
     {"muxpower", LANG_OFF(muxpower.saver.type.title), lang_specific, "Screensaver Type"},
@@ -2281,11 +2249,9 @@ static const lang_field lang_fields[] = {
     {"muxsaver", LANG_OFF(muxsaver.help.moss_colour), lang_specific, "The colour of the moss. Random picks a new colour each time."},
 
     // muxraopt
-    {"muxraopt", LANG_OFF(muxraopt.title), lang_specific, "Threaded Video"},
     {"muxraopt", LANG_OFF(muxraopt.help), lang_specific, "Until RetroArch sorts their issue out with the threaded video option, you can toggle it here instead\n\nThis also may turn into a larger set of options in the future!"},
 
     // muxremap
-    {"muxremap", LANG_OFF(muxremap.title), lang_specific, "Input Remap"},
     {"muxremap", LANG_OFF(muxremap.overview), lang_specific, "Reassigns the physical buttons to different actions. Choose a button, then the action it should perform and save when you are done. Useful if a button has worn out or you prefer a different arrangement."},
     {"muxremap", LANG_OFF(muxremap.none), lang_specific, "No Controller Detected"},
     {"muxremap", LANG_OFF(muxremap.waiting), lang_specific, "Press Any Input..."},
@@ -3258,7 +3224,6 @@ static const lang_field lang_fields[] = {
     {"muxretro", LANG_OFF(muxretro.help.screen.shader), lang_specific, "Shaders rework the picture as it is drawn, for anything from softening the edges to imitating the scanlines of an old television.\n\nA applies the focused one and X opens its adjustments, where it has any. Y keeps it in your collection.\n\nEach one carries a rough cost, so keep an eye on that if the game is already working hard."},
 
     // muxrgb
-    {"muxrgb", LANG_OFF(muxrgb.title), lang_specific, "RGB Lights"},
     {"muxrgb", LANG_OFF(muxrgb.overview), lang_specific, "Controls the lighting on devices that have it, covering the mode it uses, the colours it shows and how bright it runs. Individual zones can be set separately where the hardware supports it."},
     {"muxrgb", LANG_OFF(muxrgb.mode), lang_specific, "Mode"},
     {"muxrgb", LANG_OFF(muxrgb.colour), lang_specific, "Colour"},
@@ -3296,7 +3261,6 @@ static const lang_field lang_fields[] = {
     {"muxrgb", LANG_OFF(muxrgb.help.bright), lang_specific, "This zone's own brightness from 0% to 100%. Independent of every other zone."},
 
     // muxrtc
-    {"muxrtc", LANG_OFF(muxrtc.title), lang_specific, "Date and Time"},
     {"muxrtc", LANG_OFF(muxrtc.overview), lang_specific, "Sets the date, time and timezone your device keeps. The notation setting chooses how the clock reads, covering twelve or twenty-four hour and the order of day and month.\n\nChoosing Custom lets you write the layout yourself using a strftime format string, so %H:%M gives 14:30 and %a %d %b gives Tue 05 Aug. Anything strftime accepts will work, and an invalid string simply leaves the clock blank."},
     {"muxrtc", LANG_OFF(muxrtc.day), lang_specific, "Day"},
     {"muxrtc", LANG_OFF(muxrtc.month), lang_specific, "Month"},
@@ -3336,20 +3300,17 @@ static const lang_field lang_fields[] = {
     {"muxsearch", LANG_OFF(muxsearch.help.lookup), lang_specific, "What to search for.\n\nPart of a name is enough, so there is no need to type the whole thing."},
 
     // muxshader
-    {"muxshader", LANG_OFF(muxshader.title), lang_specific, "Shaders"},
     {"muxshader", LANG_OFF(muxshader.overview), lang_specific, "Applies a shader to the content you selected, which changes how it is drawn without altering the content itself. Shaders suit recreating the look of the original hardware."},
     {"muxshader", LANG_OFF(muxshader.help), lang_specific, "Change the shader of your current selected content"},
     {"muxshader", LANG_OFF(muxshader.none), lang_specific, "No Shaders Found..."},
 
     // muxshot
-    {"muxshot", LANG_OFF(muxshot.title), lang_specific, "Screenshots"},
     {"muxshot", LANG_OFF(muxshot.overview), lang_specific, "Lists the screenshots taken on this device, newest first. Select one to view it full size, or remove any you no longer want. New screenshots appear here whenever you use the screenshot hotkey while content is running."},
     {"muxshot", LANG_OFF(muxshot.help), lang_specific, "View your current screenshots"},
     {"muxshot", LANG_OFF(muxshot.none), lang_specific, "No Screenshots Found"},
     {"muxshot", LANG_OFF(muxshot.none_hint), lang_specific, "Screenshots are saved here when you use the screenshot hotkey while content is running."},
 
     // muxsoundfont
-    {"muxsoundfont", LANG_OFF(muxsoundfont.title), lang_specific, "Soundfont"},
     {"muxsoundfont", LANG_OFF(muxsoundfont.overview), lang_specific, "Chooses the soundfont used for General MIDI music. Soundfonts change how MIDI instruments sound, so the same tune can be warm and orchestral or thin and synthetic depending on the one you pick. Extra soundfonts can be placed in the MUOS/soundfont folder on any storage."},
     {"muxsoundfont", LANG_OFF(muxsoundfont.help), lang_specific, "Select your preferred soundfont for MIDI music"},
     {"muxsoundfont", LANG_OFF(muxsoundfont.none), lang_specific, "No Soundfonts Found..."},
@@ -3359,7 +3320,6 @@ static const lang_field lang_fields[] = {
     {"muxsoundfont", LANG_OFF(muxsoundfont.default_name), lang_specific, "Default"},
 
     // muxsort
-    {"muxsort", LANG_OFF(muxsort.title), lang_specific, "Tag Sort Priority"},
     {"muxsort", LANG_OFF(muxsort.overview), lang_specific, "Chooses how this list is arranged, from alphabetical through to how recently or how often something was played. The order can apply just to this folder or to every folder at once."},
     {"muxsort", LANG_OFF(muxsort.dflt), lang_specific, "Default"},
     {"muxsort", LANG_OFF(muxsort.collection), lang_specific, "Collection"},
@@ -3383,7 +3343,6 @@ static const lang_field lang_fields[] = {
     {"muxsort", LANG_OFF(muxsort.help.tag), lang_specific, "Set Explore sorting level for items tagged as %s (100 top of list 1 bottom of list)"},
 
     // muxspace
-    {"muxspace", LANG_OFF(muxspace.title), lang_specific, "Storage Space"},
     {"muxspace", LANG_OFF(muxspace.overview), lang_specific, "Reports how much room is used and free on each storage device attached to your system, so you can see at a glance where content is going."},
     {"muxspace", LANG_OFF(muxspace.help.module), lang_specific, "View the current used space of the mounted storage devices"},
     {"muxspace", LANG_OFF(muxspace.help.primary), lang_specific, "The card MustardOS starts from. It holds the MUOS directory along with your content, saves and configuration."},
@@ -3438,7 +3397,6 @@ static const lang_field lang_fields[] = {
     {"muxstorage", LANG_OFF(muxstorage.confirm.migrate), lang_specific, "Copy %s to secondary storage and start using it from there?\nThe copy on primary storage is left alone until you purge it."},
     {"muxstorage", LANG_OFF(muxstorage.confirm.sync), lang_specific, "Copy %s back to primary storage?\nIt carries on being used from secondary storage afterwards."},
     {"muxstorage", LANG_OFF(muxstorage.confirm.purge), lang_specific, "%s will be wiped from secondary storage and used from primary storage again.\nSync it first if you have not already."},
-    {"muxstorage", LANG_OFF(muxstorage.title), lang_specific, "Storage"},
     {"muxstorage", LANG_OFF(muxstorage.overview), lang_specific, "Chooses which card your saves, artwork, themes and other personal data are kept on, so they survive the first card being reflashed.\n\nCopying to the second card leaves the original in place, and syncing copies it back to the first card while still using it from the second."},
     {"muxstorage", LANG_OFF(muxstorage.apps), lang_specific, "Applications"},
     {"muxstorage", LANG_OFF(muxstorage.bios), lang_specific, "System BIOS"},
@@ -3505,7 +3463,6 @@ static const lang_field lang_fields[] = {
     {"muxstorage", LANG_OFF(muxstorage.nothing), lang_specific, "There is nothing to do"},
 
     // muxtag
-    {"muxtag", LANG_OFF(muxtag.title), lang_specific, "Tag"},
     {"muxtag", LANG_OFF(muxtag.overview), lang_specific, "Marks the content you selected with a tag, such as completed or in progress, so it stands out in lists and can be filtered on later."},
     {"muxtag", LANG_OFF(muxtag.help), lang_specific, "Change the tag of your current selected content to make it stand out"},
     {"muxtag", LANG_OFF(muxtag.none), lang_specific, "No Tags Found..."},
@@ -3780,12 +3737,10 @@ static const lang_field lang_fields[] = {
     {"muxmedia", LANG_OFF(muxmedia.keep_playing), lang_specific, "Keep Playing on Exit"},
 
     // muxtester
-    {"muxtester", LANG_OFF(muxtester.title), lang_specific, "Input Tester"},
     {"muxtester", LANG_OFF(muxtester.quit), lang_specific, "Press DOWN + B to finish testing"},
     {"muxtester", LANG_OFF(muxtester.quit_alt), lang_specific, "Press DOWN + A to finish testing"},
 
     // muxtheme
-    {"muxtheme", LANG_OFF(muxtheme.title), lang_specific, "Theme Picker"},
     {"muxtheme", LANG_OFF(muxtheme.overview), lang_specific, "Lists the themes installed on your device. Select one to apply it and the interface changes immediately, covering colours, fonts, glyphs and wallpapers. Themes are installed from archives through the Archive Manager."},
     {"muxtheme", LANG_OFF(muxtheme.none), lang_specific, "No Themes Installed..."},
     {"muxtheme", LANG_OFF(muxtheme.none_hint), lang_specific, "Themes install from archives through the Archive Manager."},
@@ -3849,14 +3804,12 @@ static const lang_field lang_fields[] = {
     {"muxthemeopt", LANG_OFF(muxthemeopt.help.label_width), lang_specific, "Override the maximum width of the left side option label as a percentage of content width (Default uses the theme value)"},
 
     // muxtimezone
-    {"muxtimezone", LANG_OFF(muxtimezone.title), lang_specific, "Timezone"},
     {"muxtimezone", LANG_OFF(muxtimezone.overview), lang_specific, "Chooses the timezone your clock follows, listed by region and city. Pick your region first, then the closest city to you."},
     {"muxtimezone", LANG_OFF(muxtimezone.none), lang_specific, "No Timezones Found..."},
     {"muxtimezone", LANG_OFF(muxtimezone.save), lang_specific, "Saving Timezone"},
     {"muxtimezone", LANG_OFF(muxtimezone.help), lang_specific, "Select your preferred timezone"},
 
     // muxtweakadv
-    {"muxtweakadv", LANG_OFF(muxtweakadv.title), lang_specific, "Advanced"},
     {"muxtweakadv", LANG_OFF(muxtweakadv.section.input), lang_specific, "Input"},
     {"muxtweakadv", LANG_OFF(muxtweakadv.section.display), lang_specific, "Display"},
     {"muxtweakadv", LANG_OFF(muxtweakadv.section.audio), lang_specific, "Audio"},
@@ -3981,7 +3934,6 @@ static const lang_field lang_fields[] = {
     {"muxtweakadv", LANG_OFF(muxtweakadv.help.box_art_pad_div), lang_specific, "Box Art Padding in Customisation is a percentage, and this decides how much actual space each percent is worth.\n\nA smaller number here makes every percent count for more, so the same padding setting pushes the artwork further from the edge. A larger number makes each percent count for less, so the padding becomes finer to adjust.\n\nLeave it alone unless the padding steps feel too coarse or too gentle."},
 
     // muxtweakgen
-    {"muxtweakgen", LANG_OFF(muxtweakgen.title), lang_specific, "General"},
     {"muxtweakgen", LANG_OFF(muxtweakgen.section.options), lang_specific, "Options"},
     {"muxtweakgen", LANG_OFF(muxtweakgen.section.submenu), lang_specific, "Additionals"},
     {"muxtweakgen", LANG_OFF(muxtweakgen.overview), lang_specific, "Covers the everyday settings, including sound, brightness, startup behaviour, language and the colours of the interface."},
@@ -4159,7 +4111,6 @@ static const lang_field lang_fields[] = {
     {"muxvisual", LANG_OFF(muxvisual.help.font), lang_specific, "The typeface used across the whole interface."},
 
     // muxwebserv
-    {"muxwebserv", LANG_OFF(muxwebserv.title), lang_specific, "Web Services"},
     {"muxwebserv", LANG_OFF(muxwebserv.overview), lang_specific, "Manage each network service and its connection settings. Each service runs only while enabled."},
     {"muxwebserv", LANG_OFF(muxwebserv.mdns), lang_specific, "Local DNS Resolver"},
     {"muxwebserv", LANG_OFF(muxwebserv.landing), lang_specific, "Web Dashboard"},

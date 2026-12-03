@@ -2514,7 +2514,7 @@ int muxcustom_main(void) {
     init_module(__func__);
     init_theme(1, 1);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxcustom.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxconfig.custom);
     init_muxcustom(ui_pnl_content);
     init_elements();
 
@@ -2571,7 +2571,7 @@ int muxcustom_main(void) {
 
     list_nav_set_callbacks(list_nav_prev, list_nav_next);
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxcustom.title, lang.muxcustom.overview);
+    orientation_introduce(mux_module, lang.muxconfig.custom, lang.muxcustom.overview);
 
     mux_input_task(&input_opts);
     clear_font_options();

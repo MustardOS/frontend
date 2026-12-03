@@ -139,7 +139,7 @@ int muxinfo_main(void) {
     init_module(__func__);
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxinfo.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxlaunch.info);
     init_muxinfo(ui_pnl_content);
     init_elements();
 
@@ -179,7 +179,7 @@ int muxinfo_main(void) {
 
     list_nav_set_callbacks(list_nav_cb_prev, list_nav_cb_next);
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxinfo.title, lang.muxinfo.overview);
+    orientation_introduce(mux_module, lang.muxlaunch.info, lang.muxinfo.overview);
 
     mux_input_task(&input_opts);
 

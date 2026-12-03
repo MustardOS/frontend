@@ -12,7 +12,7 @@ static int is_app = 0;
 static mux_dialogue assign_dlg;
 
 static void show_help(void) {
-    show_info_box(lang.muxcontrol.title, lang.muxcontrol.help, 0);
+    show_info_box(lang.muxoption.control, lang.muxcontrol.help, 0);
 }
 
 static void create_control_assignment(const char *control, const char *rom, const enum gen_type method) {
@@ -309,7 +309,7 @@ void muxcontrol_main(const int auto_assign, const char *name, const char *dir, c
 
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxcontrol.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxoption.control);
 
     lv_obj_set_user_data(ui_screen, mux_module);
     lv_label_set_text(ui_lbl_datetime, get_datetime());
@@ -387,7 +387,7 @@ void muxcontrol_main(const int auto_assign, const char *name, const char *dir, c
 
     list_nav_set_callbacks(list_nav_cb_prev, list_nav_cb_next);
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxcontrol.title, lang.muxcontrol.overview);
+    orientation_introduce(mux_module, lang.muxoption.control, lang.muxcontrol.overview);
 
     mux_input_task(&input_opts);
 }

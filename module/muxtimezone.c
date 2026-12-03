@@ -25,7 +25,7 @@ static char zone_selected_region[ZONE_LABEL_MAX] = {0};
 static int zone_region_index = 0;
 
 static void show_help(void) {
-    show_info_box(lang.muxtimezone.title, lang.muxtimezone.help, 0);
+    show_info_box(lang.muxrtc.timezone, lang.muxtimezone.help, 0);
 }
 
 // This is currently the best I can come up with considering timezones
@@ -352,7 +352,7 @@ int muxtimezone_main(void) {
     init_module(__func__);
     init_theme(1, 1);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxtimezone.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxrtc.timezone);
     init_elements();
 
     lv_obj_set_user_data(ui_screen, mux_module);
@@ -394,7 +394,7 @@ int muxtimezone_main(void) {
 
     list_nav_set_callbacks(list_nav_cb_prev, list_nav_cb_next);
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxtimezone.title, lang.muxtimezone.overview);
+    orientation_introduce(mux_module, lang.muxrtc.timezone, lang.muxtimezone.overview);
 
     mux_input_task(&input_opts);
 

@@ -17,7 +17,7 @@ static void show_help(void) {
         return;
     }
 
-    show_info_box(lang.muxtag.title, lang.muxtag.help, 0);
+    show_info_box(lang.muxoption.tag, lang.muxtag.help, 0);
 }
 
 static void create_tag_assignment(const char *tag, const char *rom, const enum gen_type method) {
@@ -247,7 +247,7 @@ void muxtag_main(const int auto_assign, const char *name, const char *dir, const
 
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, sort_mode ? lang.muxtag.sort : lang.muxtag.title);
+    init_ui_common_screen(&theme, &device, &lang, sort_mode ? lang.muxtag.sort : lang.muxoption.tag);
     init_elements();
 
     lv_obj_set_user_data(ui_screen, mux_module);
@@ -298,7 +298,7 @@ void muxtag_main(const int auto_assign, const char *name, const char *dir, const
 
     list_nav_set_callbacks(list_nav_cb_prev, list_nav_cb_next);
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxtag.title, lang.muxtag.overview);
+    orientation_introduce(mux_module, lang.muxoption.tag, lang.muxtag.overview);
 
     mux_input_task(&input_opts);
 }

@@ -88,7 +88,7 @@ int muxthird_main(void) {
     init_module(__func__);
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxthird.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxinfo.third);
     init_elements();
 
     lv_obj_set_user_data(ui_screen, mux_module);
@@ -122,7 +122,7 @@ int muxthird_main(void) {
 
     list_nav_set_callbacks(list_nav_prev, list_nav_next);
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxthird.title, lang.muxthird.overview);
+    orientation_introduce(mux_module, lang.muxinfo.third, lang.muxthird.overview);
 
     mux_input_task(&input_opts);
 

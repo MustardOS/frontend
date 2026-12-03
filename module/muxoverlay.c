@@ -338,7 +338,7 @@ void muxoverlay_main(const int auto_assign, const char *name, const char *dir, c
 
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxoverlay.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxoption.overlay);
     init_muxoverlay(ui_pnl_content);
 
     lv_obj_set_user_data(ui_screen, mux_module);
@@ -390,7 +390,7 @@ void muxoverlay_main(const int auto_assign, const char *name, const char *dir, c
 
     list_nav_set_callbacks(list_nav_cb_prev_nowrap, list_nav_cb_next_nowrap);
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxoverlay.title, lang.muxoverlay.overview);
+    orientation_introduce(mux_module, lang.muxoption.overlay, lang.muxoverlay.overview);
 
     mux_input_task(&input_opts);
 }

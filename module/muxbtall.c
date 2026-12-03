@@ -3,7 +3,7 @@
 #include <common/ui/empty_state.h>
 
 static void show_help(void) {
-    show_info_box(lang.muxbtall.title, lang.muxbtall.overview, 0);
+    show_info_box(lang.muxconnect.bluetooth, lang.muxbtall.overview, 0);
 }
 
 static void check_focus(void);
@@ -228,7 +228,7 @@ int muxbtall_main(void) {
     init_module(__func__);
     init_theme(1, 1);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxbtall.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxconnect.bluetooth);
     init_elements();
 
     lv_obj_set_user_data(ui_screen, mux_module);
@@ -270,7 +270,7 @@ int muxbtall_main(void) {
     list_nav_set_callbacks(list_nav_prev, list_nav_next);
     init_input(&input_opts, 1);
 
-    orientation_introduce(mux_module, lang.muxbtall.title, lang.muxbtall.overview);
+    orientation_introduce(mux_module, lang.muxconnect.bluetooth, lang.muxbtall.overview);
 
     mux_input_task(&input_opts);
 

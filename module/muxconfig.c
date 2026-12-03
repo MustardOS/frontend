@@ -261,7 +261,7 @@ int muxconfig_main(void) {
     init_module(__func__);
     init_theme(1, 1);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxconfig.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxlaunch.config);
     init_muxconfig(ui_pnl_content);
     init_elements();
 
@@ -304,7 +304,7 @@ int muxconfig_main(void) {
         }
     };
 
-    orientation_introduce(mux_module, lang.muxconfig.title, lang.muxconfig.overview);
+    orientation_introduce(mux_module, lang.muxlaunch.config, lang.muxconfig.overview);
 
     list_nav_set_callbacks(list_nav_prev, list_nav_next);
     init_input(&input_opts, 1);

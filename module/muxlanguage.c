@@ -54,7 +54,7 @@ static void update_font_for_language(const char *new_language) {
 }
 
 static void show_help(void) {
-    show_info_box(lang.muxlanguage.title, lang.muxlanguage.help, 0);
+    show_info_box(lang.muxtweakgen.language, lang.muxlanguage.help, 0);
 }
 
 static void populate_languages(void) {
@@ -134,7 +134,7 @@ static void finish_extract(void) {
 
 static void refresh_language_data_finished(const int result) {
     if (result == 0) {
-        if (extract_archive(language_data_local_path, "language", lang.muxlanguage.title) == 0) {
+        if (extract_archive(language_data_local_path, "language", lang.muxtweakgen.language) == 0) {
             extract_pending = 1;
             task_progress_show();
         } else {
@@ -250,7 +250,7 @@ int muxlanguage_main(void) {
     init_module(__func__);
     init_theme(1, 1);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxlanguage.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxtweakgen.language);
 
     lv_obj_set_user_data(ui_screen, mux_module);
     lv_label_set_text(ui_lbl_datetime, get_datetime());
@@ -297,7 +297,7 @@ int muxlanguage_main(void) {
 
     list_nav_set_callbacks(list_nav_prev, list_nav_next);
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxlanguage.title, lang.muxlanguage.overview);
+    orientation_introduce(mux_module, lang.muxtweakgen.language, lang.muxlanguage.overview);
 
     mux_input_task(&input_opts);
 

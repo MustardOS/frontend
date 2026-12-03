@@ -11,7 +11,7 @@ static int is_app = 0;
 static mux_dialogue assign_dlg;
 
 static void show_help(void) {
-    show_info_box(lang.muxraopt.title, lang.muxraopt.help, 0);
+    show_info_box(lang.muxoption.retroarch, lang.muxraopt.help, 0);
 }
 
 static void create_rac_assignment(const char *rac, const char *rom, const enum gen_type method) {
@@ -246,7 +246,7 @@ void muxraopt_main(const int auto_assign, const char *name, const char *dir, con
 
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxraopt.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxoption.retroarch);
 
     lv_obj_set_user_data(ui_screen, mux_module);
     lv_label_set_text(ui_lbl_datetime, get_datetime());

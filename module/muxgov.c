@@ -15,7 +15,7 @@ static mux_dialogue assign_dlg;
 static int default_profile = cpu_profile_automatic;
 
 static void show_help(void) {
-    show_info_box(lang.muxgov.title, lang.muxgov.help, 0);
+    show_info_box(lang.muxoption.governor, lang.muxgov.help, 0);
 }
 
 static const char *profile_description(const int id) {
@@ -312,7 +312,7 @@ void muxgov_main(const int auto_assign, const char *name, const char *dir, const
 
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxgov.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxoption.governor);
 
     lv_obj_set_user_data(ui_screen, mux_module);
     lv_label_set_text(ui_lbl_datetime, get_datetime());

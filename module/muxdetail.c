@@ -2005,7 +2005,7 @@ int muxdetail_main(void) {
     init_module(__func__);
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxdetail.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxinfo.detail);
     init_muxdetail(ui_screen, ui_pnl_content, &theme);
     init_elements();
 
@@ -2028,7 +2028,7 @@ int muxdetail_main(void) {
         lang.generic.cancel, lang.generic.select, lang.generic.cancel
     );
 
-    dialogue_init_message(&export_dlg, &theme, ui_screen, lang.muxdetail.title, NULL, "", lang.generic.close);
+    dialogue_init_message(&export_dlg, &theme, ui_screen, lang.muxinfo.detail, NULL, "", lang.generic.close);
 
     init_timer(ui_refresh_task, update_detail_info_cb);
 
@@ -2065,7 +2065,7 @@ int muxdetail_main(void) {
 
     list_nav_set_callbacks(list_nav_prev, list_nav_next);
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxdetail.title, lang.muxdetail.overview);
+    orientation_introduce(mux_module, lang.muxinfo.detail, lang.muxdetail.overview);
 
     mux_input_task(&input_opts);
 

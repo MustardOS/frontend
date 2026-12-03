@@ -404,7 +404,7 @@ static void start_backup(lv_obj_t *e_focused) {
         .mode = task_mode_progress,
         .can_cancel = 0,
         .turbo = 1,
-        .title = lang.muxbackup.title,
+        .title = lang.muxconfig.backup,
     };
 
     if (task_exec_start(&spec) == 0) {
@@ -506,7 +506,7 @@ int muxbackup_main(void) {
     init_module(__func__);
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxbackup.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxconfig.backup);
     init_muxbackup(ui_pnl_content);
     init_elements();
 
@@ -560,7 +560,7 @@ int muxbackup_main(void) {
 
     list_nav_set_callbacks(list_nav_cb_prev_nowrap, list_nav_cb_next_nowrap);
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxbackup.title, lang.muxbackup.overview);
+    orientation_introduce(mux_module, lang.muxconfig.backup, lang.muxbackup.overview);
 
     mux_input_task(&input_opts);
 

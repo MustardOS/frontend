@@ -41,13 +41,13 @@ static void update_list_item(lv_obj_t *ui_lbl_item, lv_obj_t *ui_lbl_item_glyph,
 
 static void show_help(void) {
     if (!ui_count_static) {
-        show_info_box(lang.muxshader.title, lang.muxshader.help, 0);
+        show_info_box(lang.muxoption.shader, lang.muxshader.help, 0);
         return;
     }
 
     char *selected = get_selected_shader();
     if (!selected) {
-        show_info_box(lang.muxshader.title, lang.muxshader.help, 0);
+        show_info_box(lang.muxoption.shader, lang.muxshader.help, 0);
         return;
     }
 
@@ -67,9 +67,9 @@ static void show_help(void) {
         if (version && *version && used >= 0 && (size_t) used < sizeof(buffer))
             snprintf(buffer + used, sizeof(buffer) - (size_t) used, "\n%s", version);
 
-        show_info_box(lang.muxshader.title, buffer, 0);
+        show_info_box(lang.muxoption.shader, buffer, 0);
     } else {
-        show_info_box(lang.muxshader.title, lang.muxshader.help, 0);
+        show_info_box(lang.muxoption.shader, lang.muxshader.help, 0);
     }
 
     if (name) free(name);
@@ -301,7 +301,7 @@ void muxshader_main(const int auto_assign, const char *name, const char *dir, co
 
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxshader.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxoption.shader);
 
     lv_obj_set_user_data(ui_screen, mux_module);
     lv_label_set_text(ui_lbl_datetime, get_datetime());
@@ -353,7 +353,7 @@ void muxshader_main(const int auto_assign, const char *name, const char *dir, co
 
     list_nav_set_callbacks(list_nav_prev, list_nav_next);
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxshader.title, lang.muxshader.overview);
+    orientation_introduce(mux_module, lang.muxoption.shader, lang.muxshader.overview);
 
     mux_input_task(&input_opts);
 

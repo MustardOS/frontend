@@ -423,7 +423,7 @@ int muxmenuadjust_main(void) {
     init_module(__func__);
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxmenuadjust.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxcustom.menu_adjust);
     init_muxmenuadjust(ui_pnl_content);
     init_elements();
 
@@ -477,7 +477,7 @@ int muxmenuadjust_main(void) {
 
     list_nav_set_callbacks(list_nav_prev, list_nav_next);
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxmenuadjust.title, lang.muxmenuadjust.overview);
+    orientation_introduce(mux_module, lang.muxcustom.menu_adjust, lang.muxmenuadjust.overview);
 
     mux_input_task(&input_opts);
 

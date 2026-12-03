@@ -758,7 +758,7 @@ int muxtester_main(void) {
     init_module(__func__);
     init_theme(0, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxtester.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxinfo.tester);
 
     lv_obj_set_user_data(ui_screen, mux_module);
     lv_label_set_text(ui_lbl_datetime, get_datetime());

@@ -163,7 +163,7 @@ int muxhdmi_main(void) {
     init_module(__func__);
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxhdmi.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxtweakgen.hdmi);
     init_muxhdmi(ui_pnl_content);
     init_elements();
 
@@ -211,7 +211,7 @@ int muxhdmi_main(void) {
 
     list_nav_set_callbacks(list_nav_cb_prev_nowrap, list_nav_cb_next_nowrap);
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxhdmi.title, lang.muxhdmi.overview);
+    orientation_introduce(mux_module, lang.muxtweakgen.hdmi, lang.muxhdmi.overview);
 
     mux_input_task(&input_opts);
 

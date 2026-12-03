@@ -312,7 +312,7 @@ int muxlink_main(void) {
     init_module(__func__);
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxlink.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxconnect.link);
     init_muxlink(ui_pnl_content);
     init_elements();
 
@@ -350,7 +350,7 @@ int muxlink_main(void) {
 
     list_nav_set_callbacks(list_nav_cb_prev, list_nav_cb_next);
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxlink.title, lang.muxlink.overview);
+    orientation_introduce(mux_module, lang.muxconnect.link, lang.muxlink.overview);
 
     mux_input_task(&input_opts);
     return 0;

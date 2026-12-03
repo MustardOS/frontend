@@ -423,7 +423,7 @@ int muxlogo_main(void) {
     init_module(__func__);
     init_theme(1, 1);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxlogo.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxcustom.logo);
 
     lv_obj_set_user_data(ui_screen, mux_module);
     lv_label_set_text(ui_lbl_datetime, get_datetime());
@@ -488,7 +488,7 @@ int muxlogo_main(void) {
         }
     };
 
-    orientation_introduce(mux_module, lang.muxlogo.title, lang.muxlogo.overview);
+    orientation_introduce(mux_module, lang.muxcustom.logo, lang.muxlogo.overview);
 
     list_nav_set_callbacks(list_nav_prev, list_nav_next);
     init_input(&input_opts, 1);

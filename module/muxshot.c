@@ -306,7 +306,7 @@ int muxshot_main(void) {
     init_module(__func__);
     init_theme(1, 1);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxshot.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxinfo.screenshot);
 
     lv_obj_set_user_data(ui_screen, mux_module);
     lv_label_set_text(ui_lbl_datetime, get_datetime());
@@ -372,7 +372,7 @@ int muxshot_main(void) {
 
     list_nav_set_callbacks(list_nav_prev, list_nav_next);
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxshot.title, lang.muxshot.overview);
+    orientation_introduce(mux_module, lang.muxinfo.screenshot, lang.muxshot.overview);
 
     mux_input_task(&input_opts);
 

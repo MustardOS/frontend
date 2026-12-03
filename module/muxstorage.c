@@ -329,7 +329,7 @@ static void run_storage_task(const char *script, const char *extra, const int *r
         .mode = task_mode_progress,
         .can_cancel = 1,
         .turbo = 1,
-        .title = lang.muxstorage.title,
+        .title = lang.muxconfig.storage,
     };
 
     if (task_exec_start(&spec) == 0) {
@@ -361,7 +361,7 @@ static void ask_action(void) {
     );
 
     dialogue_init_confirm(
-        &action_dlg, &theme, ui_screen, lang.muxstorage.title, message, lang.generic.yes, lang.generic.no,
+        &action_dlg, &theme, ui_screen, lang.muxconfig.storage, message, lang.generic.yes, lang.generic.no,
         lang.generic.select, lang.generic.cancel
     );
 
@@ -375,7 +375,7 @@ static void ask_purge(void) {
     const char *labels[purge_count] = {lang.generic.purge, lang.generic.sync_purge, lang.generic.cancel};
 
     dialogue_init(
-        &purge_dlg, &theme, ui_screen, lang.muxstorage.title, message, labels, purge_count, lang.generic.select,
+        &purge_dlg, &theme, ui_screen, lang.muxconfig.storage, message, labels, purge_count, lang.generic.select,
         lang.generic.cancel
     );
 
@@ -404,12 +404,12 @@ static void ask_bulk(const bulk_act act) {
         const char *labels[purge_count] = {lang.generic.purge, lang.generic.sync_purge, lang.generic.cancel};
 
         dialogue_init(
-            &bulk_dlg, &theme, ui_screen, lang.muxstorage.title, message, labels, purge_count, lang.generic.select,
+            &bulk_dlg, &theme, ui_screen, lang.muxconfig.storage, message, labels, purge_count, lang.generic.select,
             lang.generic.cancel
         );
     } else {
         dialogue_init_confirm(
-            &bulk_dlg, &theme, ui_screen, lang.muxstorage.title, message, lang.generic.yes, lang.generic.no,
+            &bulk_dlg, &theme, ui_screen, lang.muxconfig.storage, message, lang.generic.yes, lang.generic.no,
             lang.generic.select, lang.generic.cancel
         );
     }
@@ -580,7 +580,7 @@ int muxstorage_main(void) {
     init_module(__func__);
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxstorage.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxconfig.storage);
     init_muxstorage(ui_pnl_content);
     init_elements();
 
@@ -625,7 +625,7 @@ int muxstorage_main(void) {
 
     list_nav_set_callbacks(list_nav_cb_prev_nowrap, list_nav_cb_next_nowrap);
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxstorage.title, lang.muxstorage.overview);
+    orientation_introduce(mux_module, lang.muxconfig.storage, lang.muxstorage.overview);
 
     mux_input_task(&input_opts);
 

@@ -795,7 +795,7 @@ int muxprofile_main(void) {
     init_module(__func__);
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxprofile.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxconfig.access);
 
     lv_obj_set_user_data(ui_screen, mux_module);
     lv_label_set_text(ui_lbl_datetime, get_datetime());
@@ -872,7 +872,7 @@ int muxprofile_main(void) {
         }
     };
 
-    orientation_introduce(mux_module, lang.muxprofile.title, lang.muxprofile.overview);
+    orientation_introduce(mux_module, lang.muxconfig.access, lang.muxprofile.overview);
 
     list_nav_set_callbacks(list_nav_prev, list_nav_next);
     init_input(&input_opts, 1);

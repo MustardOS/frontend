@@ -23,8 +23,8 @@ static void init_navigation_group(void) {
     static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
     static lv_obj_t *ui_objects_panel[ui_count_dynamic];
 
-    char *item_labels[] = {lang.muxinstall.rtc,    lang.muxinstall.language, lang.muxinstall.access,
-                           lang.muxinstall.tester, lang.muxinstall.shutdown, lang.muxinstall.install};
+    char *item_labels[] = {lang.muxtweakgen.rtc, lang.muxtweakgen.language, lang.muxconfig.access,
+                           lang.muxinfo.tester,  lang.muxinstall.shutdown,  lang.muxinstall.install};
 
     char *item_labels_short[] = {lang.muxinstall.abbr.rtc,      lang.muxinstall.abbr.language,
                                  lang.muxinstall.abbr.access,   lang.muxinstall.abbr.tester,
@@ -434,7 +434,7 @@ int muxinstall_main(void) {
         confirm_labels, 2, lang.generic.select, NULL
     );
     dialogue_init_message(
-        &oem_profile_dlg, &theme, ui_screen, lang.muxinstall.access, NULL, lang.muxinstall.oem_profile,
+        &oem_profile_dlg, &theme, ui_screen, lang.muxconfig.access, NULL, lang.muxinstall.oem_profile,
         lang.generic.close
     );
 

@@ -653,7 +653,7 @@ int muxpower_main(void) {
     init_module(__func__);
     init_theme(1, 0);
 
-    init_ui_common_screen(&theme, &device, &lang, lang.muxpower.title);
+    init_ui_common_screen(&theme, &device, &lang, lang.muxconfig.power);
     init_muxpower(ui_pnl_content);
     init_elements();
 
@@ -718,7 +718,7 @@ int muxpower_main(void) {
 
     list_nav_set_callbacks(list_nav_prev, list_nav_next);
     init_input(&input_opts, 1);
-    orientation_introduce(mux_module, lang.muxpower.title, lang.muxpower.overview);
+    orientation_introduce(mux_module, lang.muxconfig.power, lang.muxpower.overview);
 
     mux_input_task(&input_opts);
 

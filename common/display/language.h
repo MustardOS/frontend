@@ -315,7 +315,6 @@ struct mux_lang {
         char load_app[MAX_BUFFER_SIZE];
         char no_app[MAX_BUFFER_SIZE];
         char none_hint[MAX_BUFFER_SIZE];
-        char title[MAX_BUFFER_SIZE];
         char archive[MAX_BUFFER_SIZE];
         char terminal[MAX_BUFFER_SIZE];
         char video[MAX_BUFFER_SIZE];
@@ -384,7 +383,6 @@ struct mux_lang {
             char title[MAX_BUFFER_SIZE];
             char message[MAX_BUFFER_SIZE];
         } bulk;
-        char title[MAX_BUFFER_SIZE];
         struct {
             char play[MAX_BUFFER_SIZE];
             char content[MAX_BUFFER_SIZE];
@@ -465,7 +463,6 @@ struct mux_lang {
     } muxcharge;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char schedule[MAX_BUFFER_SIZE];
         char sunrise_temp[MAX_BUFFER_SIZE];
@@ -485,7 +482,6 @@ struct mux_lang {
     } muxdistemp;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char help[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
@@ -510,7 +506,6 @@ struct mux_lang {
         char access[MAX_BUFFER_SIZE];
         char language[MAX_BUFFER_SIZE];
         char storage[MAX_BUFFER_SIZE];
-        char title[MAX_BUFFER_SIZE];
         char power[MAX_BUFFER_SIZE];
         char interface[MAX_BUFFER_SIZE];
         char backup[MAX_BUFFER_SIZE];
@@ -529,7 +524,6 @@ struct mux_lang {
     } muxconfig;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char restore_previous[MAX_BUFFER_SIZE];
         char active[MAX_BUFFER_SIZE];
@@ -570,7 +564,6 @@ struct mux_lang {
     } muxprofile;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char bluetooth[MAX_BUFFER_SIZE];
         char net_adv[MAX_BUFFER_SIZE];
@@ -591,7 +584,6 @@ struct mux_lang {
     } muxconnect;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char enabled[MAX_BUFFER_SIZE];
         char type[MAX_BUFFER_SIZE];
@@ -617,7 +609,6 @@ struct mux_lang {
     } muxnetproxy;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
         char none_hint[MAX_BUFFER_SIZE];
@@ -771,7 +762,6 @@ struct mux_lang {
         char help[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
-        char title[MAX_BUFFER_SIZE];
     } muxcontrol;
 
     struct {
@@ -840,7 +830,6 @@ struct mux_lang {
             char standard[MAX_BUFFER_SIZE];
             char custom[MAX_BUFFER_SIZE];
         } menu_order;
-        char title[MAX_BUFFER_SIZE];
         struct {
             char content[MAX_BUFFER_SIZE];
             char theme[MAX_BUFFER_SIZE];
@@ -1063,7 +1052,6 @@ struct mux_lang {
     } muxdanger;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char serial[MAX_BUFFER_SIZE];
         char display[MAX_BUFFER_SIZE];
@@ -1218,7 +1206,6 @@ struct mux_lang {
     struct {
         char help[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
-        char title[MAX_BUFFER_SIZE];
         char range[MAX_BUFFER_SIZE];
         char fixed[MAX_BUFFER_SIZE];
         struct {
@@ -1252,7 +1239,6 @@ struct mux_lang {
     } muxhistory;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char explore[MAX_BUFFER_SIZE];
         char collection[MAX_BUFFER_SIZE];
@@ -1332,7 +1318,6 @@ struct mux_lang {
     } muxadjust;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
     } muxmenuadjust;
 
@@ -1352,7 +1337,6 @@ struct mux_lang {
     } muxlabglyph;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char resolution[MAX_BUFFER_SIZE];
         struct {
@@ -1381,7 +1365,6 @@ struct mux_lang {
     } muxhdmi;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char detail[MAX_BUFFER_SIZE];
         char activity[MAX_BUFFER_SIZE];
@@ -1405,17 +1388,12 @@ struct mux_lang {
     } muxinfo;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
     } muxthird;
 
     struct {
         char title[MAX_BUFFER_SIZE];
-        char rtc[MAX_BUFFER_SIZE];
-        char language[MAX_BUFFER_SIZE];
-        char access[MAX_BUFFER_SIZE];
         char oem_profile[MAX_BUFFER_SIZE];
-        char tester[MAX_BUFFER_SIZE];
         char install[MAX_BUFFER_SIZE];
         char shutdown[MAX_BUFFER_SIZE];
         struct {
@@ -1564,7 +1542,6 @@ struct mux_lang {
     } muxkiosk;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
         char save[MAX_BUFFER_SIZE];
@@ -1708,7 +1685,6 @@ struct mux_lang {
         char overview[MAX_BUFFER_SIZE];
     } muxlaunch;
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char status[MAX_BUFFER_SIZE];
         char interface[MAX_BUFFER_SIZE];
@@ -1737,7 +1713,6 @@ struct mux_lang {
     } muxlink;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char help[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
@@ -1764,7 +1739,6 @@ struct mux_lang {
     } muxlogo;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char colour[MAX_BUFFER_SIZE];
         char red[MAX_BUFFER_SIZE];
@@ -1833,7 +1807,6 @@ struct mux_lang {
     } muxcolour;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char system_dns[MAX_BUFFER_SIZE];
         char monitor[MAX_BUFFER_SIZE];
@@ -1937,7 +1910,6 @@ struct mux_lang {
     } muxnetscan;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
         char none_hint[MAX_BUFFER_SIZE];
@@ -2041,7 +2013,6 @@ struct mux_lang {
     } muxorder;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         struct {
             struct {
@@ -2100,7 +2071,6 @@ struct mux_lang {
     } muxpass;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char bootcode[MAX_BUFFER_SIZE];
         char bootmsg[MAX_BUFFER_SIZE];
@@ -2157,7 +2127,6 @@ struct mux_lang {
     } muxplore;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char low_battery[MAX_BUFFER_SIZE];
         struct {
@@ -2388,12 +2357,10 @@ struct mux_lang {
     } muxsaver;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char help[MAX_BUFFER_SIZE];
     } muxraopt;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
         char waiting[MAX_BUFFER_SIZE];
@@ -3456,7 +3423,6 @@ struct mux_lang {
     } muxretro;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char mode[MAX_BUFFER_SIZE];
         char colour[MAX_BUFFER_SIZE];
@@ -3501,7 +3467,6 @@ struct mux_lang {
     } muxrgb;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char day[MAX_BUFFER_SIZE];
         char month[MAX_BUFFER_SIZE];
@@ -3547,14 +3512,12 @@ struct mux_lang {
     } muxsearch;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char help[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
     } muxshader;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char help[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
@@ -3562,7 +3525,6 @@ struct mux_lang {
     } muxshot;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char help[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
@@ -3573,7 +3535,6 @@ struct mux_lang {
     } muxsoundfont;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char primary[MAX_BUFFER_SIZE];
         char secondary[MAX_BUFFER_SIZE];
@@ -3636,7 +3597,6 @@ struct mux_lang {
     } muxspace;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char apps[MAX_BUFFER_SIZE];
         char bios[MAX_BUFFER_SIZE];
@@ -3719,7 +3679,6 @@ struct mux_lang {
         char no_match[MAX_BUFFER_SIZE];
         char sort[MAX_BUFFER_SIZE];
         char sort_help[MAX_BUFFER_SIZE];
-        char title[MAX_BUFFER_SIZE];
     } muxtag;
 
     struct {
@@ -3994,13 +3953,11 @@ struct mux_lang {
     } muxmedia;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char quit[MAX_BUFFER_SIZE];
         char quit_alt[MAX_BUFFER_SIZE];
     } muxtester;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
         char none_hint[MAX_BUFFER_SIZE];
@@ -4076,7 +4033,6 @@ struct mux_lang {
     } muxthemeopt;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
         char save[MAX_BUFFER_SIZE];
@@ -4084,7 +4040,6 @@ struct mux_lang {
     } muxtimezone;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         struct {
             char input[MAX_BUFFER_SIZE];
             char display[MAX_BUFFER_SIZE];
@@ -4222,7 +4177,6 @@ struct mux_lang {
     } muxtweakadv;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char rtc[MAX_BUFFER_SIZE];
         char language[MAX_BUFFER_SIZE];
@@ -4278,7 +4232,6 @@ struct mux_lang {
     } muxtweakgen;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char dflt[MAX_BUFFER_SIZE];
         char collection[MAX_BUFFER_SIZE];
@@ -4469,7 +4422,6 @@ struct mux_lang {
     } muxvisual;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char mdns[MAX_BUFFER_SIZE];
         char landing[MAX_BUFFER_SIZE];
@@ -4522,7 +4474,6 @@ struct mux_lang {
     } muxwebserv;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char expires[MAX_BUFFER_SIZE];
         char local_address[MAX_BUFFER_SIZE];
