@@ -28,8 +28,8 @@
 // TODO: Fix this up - I think it's the java core that has this
 #define COREDB_SUFFIX_STANDALONE " - standalone"
 
-#define COREDB_DIR      "core"
-#define COREDB_EXT      ".json"
+#define COREDB_DIR "core"
+#define COREDB_EXT ".json"
 
 static const char *const runtime_group[core_runtime_count] = {"libretro", "libretro", "external"};
 

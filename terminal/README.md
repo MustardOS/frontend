@@ -128,7 +128,8 @@ through `system()`.
 The root frontend build includes `muxterm` automatically:
 
 ```sh
-DEVICE=NATIVE BUILD=release ./build.sh make -j$(nproc)
+make DEVICE=NATIVE BUILD=release -j"$(nproc)"   # on this machine
+./roux -p h700 frontend                         # for a device, run from Roux
 ```
 
 The result is `bin/muxterm`. The terminal can also be built through `make dep-terminal` after its shared dependencies are available.

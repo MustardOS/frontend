@@ -19,4 +19,4 @@ jobs:
           python-version: "3.x"
 
       - name: Check C sources match the pinned clang-format
-        run: sh ./build.sh format --check
+        run: sh tooling/format.sh --check

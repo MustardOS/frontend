@@ -104,7 +104,7 @@ config-guard: | vendor-external
 	fi
 
 generated: | config-guard
-	$(VERBOSE)./build.sh generate $(QUIET) || exit 1
+	$(VERBOSE)sh tooling/generate.sh $(QUIET) || exit 1
 
 dep-stage dep-plutosvg dep-lvgl dep-mugl: | generated
 dep-common: dep-plutosvg

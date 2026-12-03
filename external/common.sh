@@ -19,7 +19,7 @@ if [ -z "${EXT_ARCH_FLAGS-}" ]; then
 fi
 
 if [ "$DEVICE" != "NATIVE" ] && [ -z "${CROSS_COMPILE-}" ]; then
-	printf 'Error: CROSS_COMPILE not set - build via "./build.sh make" so the toolchain is on the path\n' 1>&2
+	printf 'Error: CROSS_COMPILE not set - build with Roux (./roux frontend) so the toolchain is on the path\n' 1>&2
 	exit 1
 fi
 

@@ -212,8 +212,8 @@
 #define STORE_LOC_HOOK MUOS_BASE_PATH "/hook"
 #define STORE_LOC_TRAK MUOS_BASE_PATH "/info/track"
 
-#define STORE_LOC_MANIFEST       OPT_SHARE_PATH "info/manifest"
-#define CORE_ASSIGN_INDEX        INFO_MNF_PATH "/assign.json"
+#define STORE_LOC_MANIFEST OPT_SHARE_PATH "info/manifest"
+#define CORE_ASSIGN_INDEX  INFO_MNF_PATH "/assign.json"
 
 #define STORE_LOC_CLOG MUOS_INFO_PATH "/catalogue"
 #define STORE_LOC_MUSI MUOS_BASE_PATH "/music"

@@ -6709,8 +6709,8 @@ static int json_object_text(const char *text, const size_t length) {
     return i < length && text[i] == '{';
 }
 
-#define CORE_TOOL_DIR      "info/manifest/core"
-#define CORE_TOOL_EXT      ".json"
+#define CORE_TOOL_DIR "info/manifest/core"
+#define CORE_TOOL_EXT ".json"
 
 struct core_item {
     char name_space[NAME_MAX + 1];

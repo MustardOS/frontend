@@ -6,194 +6,75 @@ This is where all the magic of the user interface of MustardOS comes to life.
 
 ## Building
 
-### Prerequisites
-
-You will need `make`, `ccache`, and a C compiler.
-
-Some dependencies are fetched and built from source on first use (see [External Dependencies](#external-dependencies)), which additionally needs `curl` or
-`wget`, `perl`, and `tar`. Optionally,
-`dialog` or `whiptail` gives `build.sh` a guided setup, and `nasm` is needed for ffmpeg's x86 assembly on x86 hosts.
-
-Everything else depends on which target you are building for.
-
-**Cross-compiling for ARM devices (normal workflow)**
-
-A pre-built aarch64 toolchain is expected in a child directory of `XTOOL`, which defaults to `$HOME/x-tools`. The directory name is not significant: the build probes each compiler for its target tuple. Set `XDIR` to select a particular child directory when more than one compatible toolchain is present. The toolchain must include `gcc`, `g++`, `ar`, `ld`, and `strip` for the target host tuple.
-
-**Native builds for x86 / x86-64**
-
-A system `gcc` and the following development packages are required:
-
-| Package      | Purpose           |
-|--------------|-------------------|
-| `SDL2`       | Display and input |
-| `SDL2_mixer` | Audio             |
-| `SDL2_ttf`   | Font rendering    |
-| `SDL2_image` | Image loading     |
-| `libcurl`    | Network requests  |
-| `libpng`     | PNG support       |
-
-On Fedora/RHEL:
-`sudo dnf install SDL2-devel SDL2_mixer-devel SDL2_ttf-devel SDL2_image-devel libcurl-devel libpng-devel`
-
-On Debian/Ubuntu:
-`sudo apt install libsdl2-dev libsdl2-mixer-dev libsdl2-ttf-dev libsdl2-image-dev libcurl4-openssl-dev libpng-dev`
-
----
-
-### Cross-Compile Build (ARM Devices)
-
-All builds go through `build.sh`, which sets up the toolchain environment and then calls `make`.
+Roux builds the frontend for devices and images, with its own toolchain and libraries. Clone Roux beside this repository and run its `setup` once.
 
 ```sh
-# Shipping build (aarch64 Cortex-A53, the most common target)
-./build.sh release
-
-# Development build with debug symbols, for gdb and crash backtraces
-./build.sh debug
+cd ../roux
+./roux -p h700 frontend                    # build into bin/ for the H700 platform
+./roux -p h700 frontend push root@DEVICE   # build, copy onto a device over SSH and restart the frontend
+./roux -p h700 frontend push --reboot      # the same, rebooting so the daemons restart too
+./roux frontend database                   # compile_commands.json for CLion or clangd
+./roux frontend format [--check] [FILE]... # format with the pinned clang-format
 ```
 
-`release` builds with `BUILD=release`. `debug` builds the development image (`BUILD=test`, which keeps test only code) with `DEBUGSYM=1`, so binaries keep
-their symbols and are not stripped. Every build runs one job per CPU core, so there is no `-j` to pass. Anything after `release` or `debug` is handed to
-`make`, such as `./build.sh release clean`.
+- `ROUX_PUSH_HOST` in Roux's `config/local.conf` saves typing the device each time.
+- The first push backs the device's frontend up to `/mnt/mmc/roux-frontend-backup.tar.gz`. Restore it with `gzip -dc` piped into `tar -xf - -C /opt/muos`.
+- A plain restart reloads the modules and libraries the frontend loads; changes to daemons such as `muinput`, `muhotkey` or `muweb` need `--reboot`.
+- Roux's README has the full command list.
 
-Run `build.sh` with no arguments for a guided setup that asks for the device, build type and toolchain, then starts the build. It uses `dialog` or `whiptail`
-when either is installed, and falls back to plain numbered prompts otherwise.
+### What every build does
+
+Before compiling, Roux runs `tooling/prebuild.sh`, which:
+
+1. Sets every file in the repository to `755` and owned by the current user.
+2. Refreshes the generated files (`tooling/generate.sh`): `common/generated/language.json`, `thirdparty.h` and `profile_schema.json`.
+3. Copies the language template to `../language/mux/en.json` when it changed.
+4. Formats any C source you changed or added with the pinned clang-format.
+5. Runs `shellcheck -s sh` over changed scripts in `../internal`, when `shellcheck` is installed.
+
+Set `SKIP_CHECKS=1` to skip steps 2 to 5. `make` refreshes the generated files itself as well.
+
+### Native build (x86-64 host)
+
+`DEVICE=NATIVE` builds for the machine you are on, for quick testing without a device. It needs a system `gcc` and the SDL2, SDL2_mixer, SDL2_ttf,
+SDL2_image, libcurl and libpng development packages.
 
 ```sh
-# Guided / Spoon Fed
-./build.sh
+make DEVICE=NATIVE BUILD=release -j"$(nproc)"
 ```
 
-`./build.sh make` still works as before and takes `BUILD` from the environment, defaulting to `test` when it is unset.
+- Fedora: `sudo dnf install SDL2-devel SDL2_mixer-devel SDL2_ttf-devel SDL2_image-devel libcurl-devel libpng-devel`
+- Debian and Ubuntu: `sudo apt install libsdl2-dev libsdl2-mixer-dev libsdl2-ttf-dev libsdl2-image-dev libcurl4-openssl-dev libpng-dev`
 
-#### What every build does
+### Make variables
 
-Before compiling, each build:
+| Variable   | Values                                                                                            |
+|------------|---------------------------------------------------------------------------------------------------|
+| `DEVICE`   | `ARM64_A53` (H700, A133), `ARM64_A53_CRYPTO`, `ARM64`, `ARM32`, `ARM32_A9`, `X86_64`, `RISCV64`, `NATIVE`, `GENERIC` with `ARCH_FLAGS` |
+| `BUILD`    | `release` for shipping, `test` (default) keeps test-only code                                     |
+| `DEBUGSYM` | `1` keeps symbols for gdb and backtraces                                                          |
+| `DEBUG`    | `2` prints every compiler command                                                                 |
 
-1. Sets every file in the repository to `755` and owned by the current user, the same as `chmod -R 755 .` and `chown -R "$(id -un):" .`. A file that
-   cannot be changed, such as one left owned by root, gives a warning and the build carries on.
-2. Refreshes the generated files, see [Generated metadata](#generated-metadata).
-3. Copies the generated language template to `../language/mux/en.json` when it has changed.
-4. Formats any C source you have changed or added with the pinned clang-format, keeping the executable bit.
-5. Runs `shellcheck -s sh` over any changed script in `../internal` and warns about problems. This is skipped with a warning when `shellcheck` is not
-   installed.
-
-Set `SKIP_CHECKS=1` to skip steps 2 to 5 and compile straight away. Permissions and ownership are always set.
-
-#### Build output and the build log
-
-Each build starts with a summary of what it is about to use: the build type and device, the toolchain with its GCC version, location and sysroot, whether
-`ccache` is available, the job count and log location, whether the sibling `internal` and `language` repositories were found, and which helper tools are
-installed. Anything missing is highlighted along with what it affects, and the first build for a device warns that external libraries are compiled first.
-If no toolchain can be found at all, `build.sh` explains where one is expected and how to point it elsewhere.
-
-After that the screen shows a short summary: each stage, every component as it builds, generated and formatted files, and any warnings or errors with the offending
-source line. A failed build ends with a list of the first errors.
-
-The complete output of every step, including each sub `make`, is written to `build.log` beside `build.sh`, which is replaced on each build and ignored by Git.
-Look there for anything the summary leaves out, rather than rebuilding with extra output.
-
-| Variable   | Effect                                                     |
-|------------|------------------------------------------------------------|
-| `RAW=1`    | Shows the full output on screen as well as in the log      |
-| `DEBUG=2`  | Also writes every compiler command into the log            |
-| `NO_COLOR` | Turns off coloured output, which is also off when piped    |
-
-**DEVICE targets**
-
-| `DEVICE`           | Use for                          |
-|--------------------|----------------------------------|
-| `ARM64_A53`        | H700, A133P - default if unset   |
-| `ARM64_A53_CRYPTO` | A53 with hardware AES/CRC        |
-| `ARM64`            | Generic ARMv8-A                  |
-| `ARM32`            | Original 35x (ARMv7 hard-float)  |
-| `ARM32_A9`         | Cortex-A9 with NEON              |
-| `X86_64`           | Generic 64-bit x86               |
-| `RISCV64`          | Generic 64-bit RISC-V            |
-| `GENERIC`          | Anything else, with `ARCH_FLAGS` |
-
-The toolchain is detected automatically from `$HOME/x-tools` (override with `XTOOL`), picking one whose architecture matches `DEVICE`. Set `XDIR` to a directory
-name under it to choose a specific toolchain.
-
-```sh
-# Example: build for generic ARM64
-DEVICE=ARM64 ./build.sh release
-```
-
----
-
-### Native Build (x86 / x86-64)
-
-Use `DEVICE=NATIVE` to build and run directly on the host machine. This is useful for quick iteration and debugging without hardware.
-
-```sh
-DEVICE=NATIVE ./build.sh release
-```
-
-Binaries and shared libraries land in `bin/` just like a cross-compiled build.
-
----
-
-### Incremental Builds
-
-Builds are incremental. Header dependencies are tracked with `-MMD -MP`, and the generated dependency files are kept under `.deps/`, one directory per
-component, so a rebuild only touches what actually changed.
-
-```sh
-# Full rebuild from nothing
-./build.sh release clean
-./build.sh release
-```
-
-Changing `DEVICE`, `BUILD`, `OPT_LEVEL` or `DEBUGSYM` forces a clean automatically, since objects compiled with different flags cannot be
-reused. Switching between `release` and `debug` therefore rebuilds everything. The current configuration is recorded in `.build-config`.
+- Builds are incremental, with header dependencies under `.deps/`. `make clean` starts again.
+- Changing `DEVICE`, `BUILD`, `OPT_LEVEL` or `DEBUGSYM` cleans automatically; the current set is in `.build-config`.
+- Cross builds take `CROSS_COMPILE` and `SYSROOT` from the environment, which Roux sets.
 
 ### Compilation database
 
-Generate `compile_commands.json` from a clean build when using CLion, clangd or another editor that supports compilation databases:
-
-```sh
-BUILD=release ./build.sh database
-```
-
-The command uses the selected cross-toolchain and records the real compiler arguments from the root project and its nested components. Temporary capture files
-are written beneath `/tmp/mustardos`. The resulting `compile_commands.json` is local development metadata and remains excluded from Git.
-
-To use it as the CLion project model, enable CLion's bundled **Compilation Database** plugin and restart the IDE. Close any existing Makefile project for this
-directory, then select **Open** from the welcome screen, choose `compile_commands.json`, press **OK**, and open it as a project. An existing `.idea` directory
-created by the Makefile importer must be moved aside before the one-time import. Afterwards, select the appropriate compiler under **Build, Execution,
-Deployment → Compilation Database**.
-
-### Generated metadata
-
-Every build refreshes the generated language template, third-party version table, and profile schema before compiling, and again after
-any configuration-driven clean. Output is compared before replacement, so unchanged metadata keeps its timestamp and does not cause unnecessary recompilation.
-
-```sh
-# Refresh generated files without compiling
-./build.sh generate
-```
-
-The standard outputs are `common/generated/language.json`, `common/generated/thirdparty.h` and
-`common/generated/profile_schema.json`. Set `INTERNAL_ROOT`, `LANGUAGE_OUTPUT`, `PROFILE_SCHEMA_OUTPUT`,
-`THIRDPARTY_OUTPUT` or `LANGUAGE_REPO_FILE` to override their locations.
+`./roux frontend database` writes `compile_commands.json` from a clean build with the real compiler arguments. It is local metadata and ignored by Git. In
+CLion, enable the bundled **Compilation Database** plugin, close any Makefile project for this folder, then **Open** `compile_commands.json` as a project
+and pick the compiler under **Build, Execution, Deployment → Compilation Database**.
 
 ### Formatting
 
-Sources are formatted with clang-format 21.1.8, matching CLion. `build.sh` installs that exact version into `.cache` when it is not already available, or uses
-the binary named by `CLANG_FORMAT`.
+Sources use clang-format 21.1.8, matching CLion. `tooling/format.sh` installs that version into `.cache` when it is missing, or uses `CLANG_FORMAT`.
+Builds format only the files you changed.
 
 ```sh
-# Format everything tracked by Git
-./build.sh format
-
-# Format or check particular files
-./build.sh format retro/ui/ui_manual.c
-./build.sh format --check
+sh tooling/format.sh                # everything tracked by Git
+sh tooling/format.sh --check        # report only, as CI does
+sh tooling/format.sh retro/ui/ui_manual.c
 ```
-
-Builds format only the files you have changed, so committed files that predate the formatter are left alone until you format them yourself.
 
 ---
 
