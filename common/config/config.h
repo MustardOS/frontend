@@ -231,9 +231,6 @@ struct mux_config {
         } language;
         struct {
             char data[MAX_BUFFER_SIZE];
-        } core;
-        struct {
-            char data[MAX_BUFFER_SIZE];
         } filter;
         struct {
             char data[MAX_BUFFER_SIZE];
