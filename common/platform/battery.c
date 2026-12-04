@@ -1,3 +1,4 @@
+#include <unistd.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -583,7 +584,16 @@ const char *battery_get_voltage(void) {
     return voltage_string;
 }
 
+static int battery_daemon_pending(void) {
+    return !battery_daemon_mode && access(BATTERY_CAPACITY_FILE, R_OK) != 0;
+}
+
 int battery_get_capacity(void) {
+    if (battery_daemon_pending()) {
+        if (!battery_percent_valid) battery_update();
+        if (battery_percent_valid) return battery_percent;
+    }
+
     const unsigned long long val = read_all_long_from(BATTERY_CAPACITY_FILE);
     return clamp_percent((int) val);
 }
@@ -597,6 +607,7 @@ int battery_is_low(void) {
 }
 
 int battery_is_charging(void) {
+    if (battery_daemon_pending()) return is_charging();
     return read_all_long_from(BATTERY_CHARGING_FILE) ? 1 : 0;
 }
 

@@ -100,6 +100,10 @@ void load_device(struct mux_device *device) {
     DEV_STR(device->network.type, "type");
     DEV_STR(device->network.interface, "iface");
 
+    const char *iface_active = cfg_dir_get(&d, "iface_active");
+    if (iface_active && *iface_active)
+        snprintf(device->network.interface, sizeof(device->network.interface), "%s", iface_active);
+
     cfg_dir_scan(&d, CONF_DEVICE_PATH "screen");
     DEV_INT_RANGE(device->screen.bright, "bright", 0, 1, INT16_MAX);
     DEV_INT_RANGE(device->screen.wait, "wait", 0, 0, INT16_MAX);

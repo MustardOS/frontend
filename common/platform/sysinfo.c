@@ -19,7 +19,22 @@
 
 static int scan_ipv4_address(const char *wanted, char *output, size_t output_size);
 
+static void refresh_network_interface(void) {
+    char path[128];
+    snprintf(path, sizeof(path), "/sys/class/net/%.64s", device.network.interface);
+    if (device.network.interface[0] && dir_exist(path)) return;
+
+    char *active = read_line_char_from(CONF_DEVICE_PATH "network/iface_active", 1);
+    if (active && *active) {
+        snprintf(path, sizeof(path), "/sys/class/net/%.64s", active);
+        if (dir_exist(path)) snprintf(device.network.interface, sizeof(device.network.interface), "%s", active);
+    }
+    free(active);
+}
+
 int is_network_connected(void) {
+    refresh_network_interface();
+
     char state_path[128];
     snprintf(state_path, sizeof(state_path), "/sys/class/net/%.64s/operstate", device.network.interface);
 

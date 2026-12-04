@@ -146,17 +146,17 @@ static void read_active_profile(char *buf) {
 
     char state[MAX_BUFFER_SIZE];
     if (read_wpa_status_value("wpa_state", state)) {
-        if (strcmp(state, "COMPLETED") != 0) {
+        if (strcmp(state, "COMPLETED") == 0) {
+            if (find_connected_profile(buf)) write_text_to_file_atomic(CONF_CONFIG_PATH "network/active", CHAR, buf);
+            return;
+        }
+
+        // Only a settled disconnect clears the active profile
+        if (strcmp(state, "DISCONNECTED") == 0 || strcmp(state, "INACTIVE") == 0
+            || strcmp(state, "INTERFACE_DISABLED") == 0) {
             write_text_to_file_atomic(CONF_CONFIG_PATH "network/active", CHAR, "");
             return;
         }
-
-        if (find_connected_profile(buf)) {
-            write_text_to_file_atomic(CONF_CONFIG_PATH "network/active", CHAR, buf);
-            return;
-        }
-
-        return;
     }
 
     char *active = read_line_char_from(CONF_CONFIG_PATH "network/active", 1);
