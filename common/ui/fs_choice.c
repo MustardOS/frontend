@@ -1,3 +1,6 @@
+#include <stdio.h>
+#include <string.h>
+#include <sys/utsname.h>
 #include <unistd.h>
 #include <common/ui/fs_choice.h>
 #include <module/muxshare.h>
@@ -51,6 +54,46 @@ static int mkfs_exists(const char *type) {
     return 0;
 }
 
+static int file_has_text(const char *path, const char *text) {
+    FILE *file = fopen(path, "r");
+    if (!file) return 0;
+
+    char line[MAX_BUFFER_SIZE];
+    int found = 0;
+    while (!found && fgets(line, sizeof(line), file))
+        found = strstr(line, text) != NULL;
+
+    fclose(file);
+    return found;
+}
+
+static int kernel_supports(const char *type) {
+    char wanted[64];
+    snprintf(wanted, sizeof(wanted), "\t%s\n", type);
+    if (file_has_text("/proc/filesystems", wanted)) return 1;
+
+    struct utsname uts;
+    if (uname(&uts) != 0) return 0;
+
+    char dep[MAX_BUFFER_SIZE];
+    snprintf(dep, sizeof(dep), "/lib/modules/%s/modules.dep", uts.release);
+    snprintf(wanted, sizeof(wanted), "/%s.ko", type);
+
+    return file_has_text(dep, wanted);
+}
+
+// Devices whose kernel has no exFAT (the G350) set device storage/exfat to fuse and mount it with fuse-exfat
+static int exfat_uses_fuse(void) {
+    return file_has_text(CONF_DEVICE_PATH "storage/exfat", "fuse");
+}
+
+static int fs_mountable(const char *type) {
+    if (strcmp(type, "exfat") == 0 && exfat_uses_fuse())
+        return access("/sbin/mount.exfat-fuse", X_OK) == 0 && kernel_supports("fuse");
+
+    return kernel_supports(type);
+}
+
 static void fs_choice_message(char *out, const size_t len, const fs_choice_text *text, const int selected) {
     const int slot = selected >= 0 && selected < fs_offered ? selected : 0;
 
@@ -81,7 +124,7 @@ int fs_choice_open(mux_dialogue *dlg, struct theme_config *t, lv_obj_t *parent, 
     fs_offered = 0;
 
     for (int i = 0; i < FS_CHOICE_COUNT; i++) {
-        if (!mkfs_exists(fs_name[i])) continue;
+        if (!mkfs_exists(fs_name[i]) || !fs_mountable(fs_name[i])) continue;
 
         fs_offer[fs_offered] = i;
         labels[fs_offered] = fs_label(i);
