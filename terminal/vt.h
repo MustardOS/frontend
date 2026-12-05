@@ -18,6 +18,7 @@ enum {
     STYLE_ITALIC = 1 << 3,
     STYLE_DIM = 1 << 4,
     STYLE_STRIKE = 1 << 5,
+    STYLE_DEFAULT_FG = 1 << 6,
 };
 
 typedef void (*vt_title_cb_t)(const char *title, void *userdata);

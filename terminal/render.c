@@ -869,7 +869,7 @@ void render_screen(
 #define RENDER_CELL(CELL_, PX_, PY_)                                                                                   \
     do {                                                                                                               \
         if ((CELL_)->width == 0) break;                                                                                \
-        SDL_Color _fg = use_solid_fg ? solid_fg : (CELL_)->fg;                                                         \
+        SDL_Color _fg = ((CELL_)->style & STYLE_DEFAULT_FG) ? (use_solid_fg ? solid_fg : g_def_fg) : (CELL_)->fg;      \
         SDL_Color _bg = (CELL_)->bg;                                                                                   \
         if ((CELL_)->style & STYLE_REVERSE) {                                                                          \
             SDL_Color _t = _fg;                                                                                        \
@@ -884,7 +884,8 @@ void render_screen(
             SDL_RenderFillRect(ren, &_br);                                                                             \
         }                                                                                                              \
         if ((CELL_)->codepoint != (Uint32) ' ') {                                                                      \
-            GlyphEntry *_g = glyph_cache_get(ren, (CELL_)->codepoint, _fg, (CELL_)->style);                            \
+            GlyphEntry *_g =                                                                                           \
+                glyph_cache_get(ren, (CELL_)->codepoint, _fg, (Uint8) ((CELL_)->style & ~STYLE_DEFAULT_FG));           \
             if (_g) {                                                                                                  \
                 SDL_Rect _d = {(PX_), (PY_), _px_w, g_cell_h};                                                         \
                 if ((CELL_)->style & STYLE_DIM) SDL_SetTextureAlphaMod(_g->tex, 128);                                  \

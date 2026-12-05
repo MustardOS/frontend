@@ -54,6 +54,7 @@ static SDL_Color default_bg = {0, 0, 0, 255};
 static SDL_Color current_fg;
 static SDL_Color current_bg;
 static Uint8 current_style = 0;
+static int fg_default = 1;
 
 static int screen_dirty = 1;
 
@@ -367,6 +368,8 @@ static void vt_reset_state(void) {
     saved_main_col = 0;
 
     current_fg = default_fg;
+
+    fg_default = 1;
     current_bg = default_bg;
 
     current_style = 0;
@@ -458,6 +461,7 @@ static SDL_Color colour_from_256(int idx) {
 static void apply_sgr(int *params, int count) {
     if (count == 0) {
         current_fg = default_fg;
+        fg_default = 1;
         current_bg = default_bg;
         current_style = 0;
         return;
@@ -468,6 +472,7 @@ static void apply_sgr(int *params, int count) {
         switch (p) {
             case 0:
                 current_fg = default_fg;
+                fg_default = 1;
                 current_bg = default_bg;
                 current_style = 0;
                 break;
@@ -506,6 +511,7 @@ static void apply_sgr(int *params, int count) {
                 break;
             case 39:
                 current_fg = default_fg;
+                fg_default = 1;
                 break;
             case 49:
                 current_bg = default_bg;
@@ -513,19 +519,23 @@ static void apply_sgr(int *params, int count) {
             default:
                 if (p >= 30 && p <= 37) {
                     current_fg = (current_style & STYLE_BOLD) ? bright_colours[p - 30] : base_colours[p - 30];
+                    fg_default = 0;
                 } else if (p >= 40 && p <= 47) {
                     current_bg = base_colours[p - 40];
                 } else if (p >= 90 && p <= 97) {
                     current_fg = bright_colours[p - 90];
+                    fg_default = 0;
                 } else if (p >= 100 && p <= 107) {
                     current_bg = bright_colours[p - 100];
                 } else if (p == 38) {
                     if (i + 1 < count && params[i + 1] == 5 && i + 2 < count) {
                         current_fg = colour_from_256(params[i + 2]);
+                        fg_default = 0;
                         i += 2;
                     } else if (i + 1 < count && params[i + 1] == 2 && i + 4 < count) {
                         current_fg =
                             (SDL_Color) {(Uint8) params[i + 2], (Uint8) params[i + 3], (Uint8) params[i + 4], 255};
+                        fg_default = 0;
                         i += 4;
                     }
                 } else if (p == 48) {
@@ -1086,7 +1096,7 @@ static void put_char(Uint32 ch) {
     c->width = (Uint8) w;
     c->fg = current_fg;
     c->bg = current_bg;
-    c->style = current_style;
+    c->style = current_style | (fg_default ? STYLE_DEFAULT_FG : 0);
 
     if (w == 2 && cursor_col + 1 < TERM_COLS) {
         Cell *c2 = CELL(cursor_row, cursor_col + 1);
@@ -1219,6 +1229,8 @@ int vt_init(int cols, int rows, int scrollback_capacity) {
     using_alt_screen = 0;
 
     current_fg = default_fg;
+
+    fg_default = 1;
     current_bg = default_bg;
 
     current_style = 0;
