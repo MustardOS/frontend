@@ -2572,7 +2572,7 @@
     "Priority": "Priority",
     "Profile Name": "Profile Name",
     "Profiles": "Profiles",
-    "Shows whether the Internet is currently available.": "Shows whether the Internet is currently available.",
+    "Shows whether the Internet is currently available.\n\nWhen the network needs you to sign in on a web page first, such as in a cafe or hotel, press A here to sign in.": "Shows whether the Internet is currently available.\n\nWhen the network needs you to sign in on a web page first, such as in a cafe or hotel, press A here to sign in.",
     "Sign-in Required": "Sign-in Required",
     "Static": "Static",
     "Subnet CIDR": "Subnet CIDR",
@@ -2800,6 +2800,24 @@
     "Explore": "Explore",
     "Folders cannot be added to collections": "Folders cannot be added to collections",
     "No Content Found...": "No Content Found..."
+  },
+  "muxportal": {
+    "A report was saved to %s on the SD card. Sharing it with the MustardOS community helps get this network working for everyone.": "A report was saved to %s on the SD card. Sharing it with the MustardOS community helps get this network working for everyone.",
+    "Check the device is still connected to the network, then try again with X.": "Check the device is still connected to the network, then try again with X.",
+    "Could Not Open the Sign-in Page": "Could Not Open the Sign-in Page",
+    "Fill in what the network asks for, tick what needs ticking, then choose Sign In.\n\nPages that need a full web browser, such as a text message code or a pop-up login, cannot be completed here.": "Fill in what the network asks for, tick what needs ticking, then choose Sign In.\n\nPages that need a full web browser, such as a text message code or a pop-up login, cannot be completed here.",
+    "It only works with JavaScript, which cannot run here. Another network or a phone hotspot will work instead.": "It only works with JavaScript, which cannot run here. Another network or a phone hotspot will work instead.",
+    "Network Sign-in": "Network Sign-in",
+    "Opening the Sign-in Page": "Opening the Sign-in Page",
+    "Read the Page": "Read the Page",
+    "Sign In": "Sign In",
+    "Signed in, you are now online": "Signed in, you are now online",
+    "Signing In": "Signing In",
+    "Some networks, such as in cafes and hotels, need you to agree to their terms or enter details on a web page before you can go online. This fills in that page from here.": "Some networks, such as in cafes and hotels, need you to agree to their terms or enter details on a web page before you can go online. This fills in that page from here.",
+    "The network has another step": "The network has another step",
+    "This Sign-in Page Needs a Web Browser": "This Sign-in Page Needs a Web Browser",
+    "This network does not need a sign-in": "This network does not need a sign-in",
+    "This sign-in page has an untrusted certificate, so avoid entering anything private.": "This sign-in page has an untrusted certificate, so avoid entering anything private."
   },
   "muxpower": {
     "10m": "10m",

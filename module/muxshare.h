@@ -348,6 +348,8 @@ int muxnetproxy_main(void);
 
 int muxnetscan_main(void);
 
+int muxportal_main(void);
+
 int muxnetwork_main(void);
 
 void muxoption_main(int auto_assign, const char *name, const char *dir, const char *sys, int app);

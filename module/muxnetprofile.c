@@ -1041,7 +1041,14 @@ static void handle_confirm(void) {
     if (handle_navigate()) return;
 
     const struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
-    if (e_focused == ui_lbl_status_network) return;
+    if (e_focused == ui_lbl_status_network) {
+        if (get_network_reachability() != network_reachability_sign_in) return;
+
+        play_sound(snd_confirm);
+        load_mux("portal");
+        mux_input_stop();
+        return;
+    }
     if (e_focused == ui_lbl_connect_network) {
         if (wired_mode) {
             handle_profile_save();

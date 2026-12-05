@@ -1910,6 +1910,25 @@ struct mux_lang {
     } muxnetscan;
 
     struct {
+        char title[MAX_BUFFER_SIZE];
+        char overview[MAX_BUFFER_SIZE];
+        char help[MAX_BUFFER_SIZE];
+        char finding[MAX_BUFFER_SIZE];
+        char signing[MAX_BUFFER_SIZE];
+        char page[MAX_BUFFER_SIZE];
+        char sign_in[MAX_BUFFER_SIZE];
+        char online[MAX_BUFFER_SIZE];
+        char signed_in[MAX_BUFFER_SIZE];
+        char next_step[MAX_BUFFER_SIZE];
+        char insecure[MAX_BUFFER_SIZE];
+        char unsupported[MAX_BUFFER_SIZE];
+        char unsupported_hint[MAX_BUFFER_SIZE];
+        char failed[MAX_BUFFER_SIZE];
+        char failed_hint[MAX_BUFFER_SIZE];
+        char report[MAX_BUFFER_SIZE];
+    } muxportal;
+
+    struct {
         char overview[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
         char none_hint[MAX_BUFFER_SIZE];

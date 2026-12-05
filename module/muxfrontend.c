@@ -643,6 +643,7 @@ static const module_entry modules[] = {
     {"order", "explore", "muxorder", muxorder_main, NULL},
     {"kiosk", "launcher", "muxkiosk", muxkiosk_main, NULL},
     {"net_scan", "net_profile", "muxnetscan", muxnetscan_main, NULL},
+    {"portal", "net_profile", "muxportal", muxportal_main, NULL},
     {"timezone", "rtc", "muxtimezone", muxtimezone_main, NULL},
     {"screenshot", "info", "muxshot", muxshot_main, NULL},
     {"space", "info", "muxspace", muxspace_main, NULL},
@@ -685,8 +686,9 @@ static const struct {
 } module_capabilities[] = {
     {"theme", cap_theme},         {"themedwn", cap_theme},  {"themefilter", cap_theme}, {"retroarch", cap_retroarch},
     {"net_profile", cap_network}, {"network", cap_network}, {"netadv", cap_network},    {"net_proxy", cap_network},
-    {"net_scan", cap_network},    {"link", cap_network},    {"webserv", cap_network},   {"webcode", cap_network},
-    {"btall", cap_bluetooth},     {"btcon", cap_bluetooth}, {"btdev", cap_bluetooth},   {"hdmi", cap_hdmi},
+    {"net_scan", cap_network},    {"portal", cap_network},  {"link", cap_network},      {"webserv", cap_network},
+    {"webcode", cap_network},     {"btall", cap_bluetooth}, {"btcon", cap_bluetooth},   {"btdev", cap_bluetooth},
+    {"hdmi", cap_hdmi},
 };
 
 static int module_capable(const char *action) {

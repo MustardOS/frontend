@@ -9,7 +9,7 @@ MODULES = muxactivity muxadjust muxadjustscreen muxapp muxappcon muxprofile muxd
           muxbtcon muxbtdev muxcolfilter muxcollect muxcolour muxconfig muxconnect \
           muxcontrol muxcustom muxdanger muxdevice muxdistemp \
           muxgov muxhdmi muxhistory muxinfo muxinstall muxkiosk \
-          muxlanguage muxlaunch muxlink muxlogo muxmenuadjust muxnetadv muxnetprofile muxnetproxy muxnetscan \
+          muxlanguage muxlaunch muxlink muxlogo muxmenuadjust muxnetadv muxnetprofile muxnetproxy muxnetscan muxportal \
           muxnetwork muxoption muxorder muxoverlay muxpass muxpasscfg muxpicker muxplore \
           muxpower muxraopt muxrgb muxrgbzone muxrtc muxsaver muxsearch muxshader muxshot muxsort \
           muxsoundfont muxspace muxsplash muxstorage muxtag muxtask muxtheme \

@@ -1850,7 +1850,7 @@ static const lang_field lang_fields[] = {
     {"muxnetprofile", LANG_OFF(muxnetprofile.help.address), lang_specific, "The address this device should take on the network.\n\nOnly needed when the type is set to Static."},
     {"muxnetprofile", LANG_OFF(muxnetprofile.help.dns), lang_specific, "The server used to look up names on the network.\n\nOnly needed when the type is set to Static."},
     {"muxnetprofile", LANG_OFF(muxnetprofile.help.connect), lang_specific, "Joins the network using everything entered above."},
-    {"muxnetprofile", LANG_OFF(muxnetprofile.help.status), lang_specific, "Shows whether the Internet is currently available."},
+    {"muxnetprofile", LANG_OFF(muxnetprofile.help.status), lang_specific, "Shows whether the Internet is currently available.\n\nWhen the network needs you to sign in on a web page first, such as in a cafe or hotel, press A here to sign in."},
 
     // muxnetscan
     {"muxnetscan", LANG_OFF(muxnetscan.title), lang_specific, "Network Scan"},
@@ -1858,6 +1858,24 @@ static const lang_field lang_fields[] = {
     {"muxnetscan", LANG_OFF(muxnetscan.scan), lang_specific, "Scanning for Wi-Fi Networks"},
     {"muxnetscan", LANG_OFF(muxnetscan.none), lang_specific, "No Wi-Fi Networks Found"},
     {"muxnetscan", LANG_OFF(muxnetscan.help), lang_specific, "Detect, display and connect to available Wi-Fi networks"},
+
+    // muxportal
+    {"muxportal", LANG_OFF(muxportal.title), lang_specific, "Network Sign-in"},
+    {"muxportal", LANG_OFF(muxportal.overview), lang_specific, "Some networks, such as in cafes and hotels, need you to agree to their terms or enter details on a web page before you can go online. This fills in that page from here."},
+    {"muxportal", LANG_OFF(muxportal.help), lang_specific, "Fill in what the network asks for, tick what needs ticking, then choose Sign In.\n\nPages that need a full web browser, such as a text message code or a pop-up login, cannot be completed here."},
+    {"muxportal", LANG_OFF(muxportal.finding), lang_specific, "Opening the Sign-in Page"},
+    {"muxportal", LANG_OFF(muxportal.signing), lang_specific, "Signing In"},
+    {"muxportal", LANG_OFF(muxportal.page), lang_specific, "Read the Page"},
+    {"muxportal", LANG_OFF(muxportal.sign_in), lang_specific, "Sign In"},
+    {"muxportal", LANG_OFF(muxportal.online), lang_specific, "This network does not need a sign-in"},
+    {"muxportal", LANG_OFF(muxportal.signed_in), lang_specific, "Signed in, you are now online"},
+    {"muxportal", LANG_OFF(muxportal.next_step), lang_specific, "The network has another step"},
+    {"muxportal", LANG_OFF(muxportal.insecure), lang_specific, "This sign-in page has an untrusted certificate, so avoid entering anything private."},
+    {"muxportal", LANG_OFF(muxportal.unsupported), lang_specific, "This Sign-in Page Needs a Web Browser"},
+    {"muxportal", LANG_OFF(muxportal.unsupported_hint), lang_specific, "It only works with JavaScript, which cannot run here. Another network or a phone hotspot will work instead."},
+    {"muxportal", LANG_OFF(muxportal.failed), lang_specific, "Could Not Open the Sign-in Page"},
+    {"muxportal", LANG_OFF(muxportal.failed_hint), lang_specific, "Check the device is still connected to the network, then try again with X."},
+    {"muxportal", LANG_OFF(muxportal.report), lang_specific, "A report was saved to %s on the SD card. Sharing it with the MustardOS community helps get this network working for everyone."},
 
     // muxnetwork
     {"muxnetwork", LANG_OFF(muxnetwork.overview), lang_specific, "Lists the Wi-Fi networks you have saved. Join or leave them here, choose which one joins automatically and forget any you no longer need.\n\nJoined means connected to the Wi-Fi network. It does not by itself confirm Internet access."},
