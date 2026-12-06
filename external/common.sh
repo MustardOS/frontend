@@ -23,7 +23,7 @@ if [ "$DEVICE" != "NATIVE" ] && [ -z "${CROSS_COMPILE-}" ]; then
 	exit 1
 fi
 
-EXT_JOBS=$(nproc 2>/dev/null || echo 4)
+EXT_JOBS=${ROUX_JOBS:-$(nproc 2>/dev/null || echo 4)}
 
 if [ "$DEVICE" = "NATIVE" ]; then
 	EXT_HOST=""

@@ -414,6 +414,7 @@
     NETWORK(profile_name, "profile_name")                                                                              \
     NETWORK(identifier, "identifier")                                                                                  \
     NETWORK(password, "password")                                                                                      \
+    NETWORK(pmf, "pmf")                                                                                                \
     NETWORK(type, "type")                                                                                              \
     NETWORK(priority, "priority")                                                                                      \
     NETWORK(address, "address")                                                                                        \

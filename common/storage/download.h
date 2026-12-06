@@ -18,7 +18,8 @@ enum download_result {
     download_result_storage_missing = -8,
     download_result_storage_read_only = -9,
     download_result_storage_full = -10,
-    download_result_storage_error = -11
+    download_result_storage_error = -11,
+    download_result_checksum = -12
 };
 
 void download_poll(void);
@@ -34,6 +35,8 @@ int initiate_download(const char *url, const char *output_path, int show_progres
 int initiate_download_limited(
     const char *url, const char *output_path, size_t max_bytes, int show_progress, char *message
 );
+
+int initiate_download_verified(const char *url, const char *output_path, const char *sha256, char *message);
 
 const char *download_result_message(int result);
 

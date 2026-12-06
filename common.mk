@@ -82,7 +82,7 @@ include $(dir $(lastword $(MAKEFILE_LIST)))external/external.mk
 
 FREETYPE_CFLAGS = -I$(shell $(CC) -print-sysroot)/usr/include/freetype2
 
-BASE_CFLAGS = $(ARCH) -std=c11 -O$(OPT_LEVEL) -pipe -flto=auto -MMD -MP \
+BASE_CFLAGS = $(ARCH) -std=c11 -O$(OPT_LEVEL) -pipe -flto=$(or $(ROUX_JOBS),auto) -MMD -MP \
               -ffunction-sections -fdata-sections \
               -Wall -Wpedantic -Wno-format-zero-length \
               -Wno-unused-function -fno-plt \

@@ -14,7 +14,7 @@ static int got_results = 0;
 
 static int search_pending = 0;
 static int search_use_global = 0;
-static time_t search_start = 0;
+static uint32_t search_start = 0;
 static lv_timer_t *search_poll_timer = NULL;
 
 static char sd1[MAX_BUFFER_SIZE];
@@ -25,8 +25,8 @@ static char search_result[MAX_BUFFER_SIZE];
 static char rom_dir[MAX_BUFFER_SIZE];
 static char lookup_value[MAX_BUFFER_SIZE];
 
-size_t all_item_count = 0;
-content_item *all_items = NULL;
+static size_t all_item_count = 0;
+static content_item *all_items = NULL;
 
 static lv_obj_t *ui_viewport_objects[7];
 
@@ -54,18 +54,23 @@ static void init_navigation_group(void) {
     add_ui_groups(ui_objects, ui_objects_value, ui_objects_glyph, ui_objects_panel, 0);
 }
 
-static void image_refresh(void) {
-    if (config.visual.box_art == 8) return;
+static const content_item *focused_result(void) {
+    const int index = current_item_index - ui_count_dynamic;
+    return index >= 0 && (size_t) index < all_item_count ? &all_items[index] : NULL;
+}
 
-    char *item_dir = get_content_path(all_items[current_item_index].extra_data);
+static void image_refresh(void) {
+    const content_item *item = focused_result();
+    if (!item || config.visual.box_art == 8) return;
+
+    char *item_dir = get_content_path(item->extra_data);
 
     char item_file_name_buf[MAX_BUFFER_SIZE];
-    snprintf(
-        item_file_name_buf, sizeof(item_file_name_buf), "%s", get_last_dir(all_items[current_item_index].extra_data)
-    );
+    snprintf(item_file_name_buf, sizeof(item_file_name_buf), "%s", get_last_dir(item->extra_data));
 
     char core_artwork[MAX_BUFFER_SIZE];
     get_catalogue_name(item_dir, item_file_name_buf, core_artwork, sizeof(core_artwork));
+    free(item_dir);
 
     char item_no_ext[MAX_BUFFER_SIZE];
     snprintf(item_no_ext, sizeof(item_no_ext), "%s", item_file_name_buf);
@@ -103,24 +108,6 @@ static void gen_result(const char *item_glyph, const char *item_text, char *item
     lv_obj_set_user_data(ui_lbl_result_item, item_data);
 
     if (strcasecmp(item_data, "content") == 0) {
-        if (file_exist(FRIENDLY_RESULT)) {
-            LOG_INFO(mux_module, "Reading Friendly Name Set: %s", FRIENDLY_RESULT);
-
-            char *fn_raw = read_all_char_from(FRIENDLY_RESULT);
-            if (json_valid(fn_raw)) {
-                const struct json fn_json = json_parse(fn_raw);
-                char fn_name[MAX_BUFFER_SIZE];
-                const struct json good_name_json = json_object_get(fn_json, strip_ext(item_text));
-
-                if (json_exists(good_name_json)) {
-                    json_string_copy(good_name_json, fn_name, sizeof(fn_name));
-                    lv_label_set_text(ui_lbl_result_item, fn_name);
-                }
-            }
-
-            free(fn_raw);
-        }
-
         lv_group_add_obj(ui_group, ui_lbl_result_item);
         lv_group_add_obj(ui_group_value, ui_lbl_result_item_value);
         lv_group_add_obj(ui_group_glyph, ui_lbl_result_item_glyph);
@@ -146,7 +133,7 @@ static void list_nav_move(const int steps, const int direction) {
     }
 
     for (int step = 0; step < steps; ++step) {
-        if (all_item_count > 0 && all_items[current_item_index].content_type == content_type_item) {
+        if (focused_result()) {
             apply_text_long_dot(&theme, lv_group_get_focused(ui_group));
         }
 
@@ -166,7 +153,7 @@ static void list_nav_move(const int steps, const int direction) {
 
     video_preview_cancel();
 
-    if (all_item_count > 0 && all_items[current_item_index].content_type == content_type_item) {
+    if (focused_result()) {
         set_label_long_mode(&theme, lv_group_get_focused(ui_group), config.visual.name_scroll);
 
         if (config.visual.box_art < 4) {
@@ -218,8 +205,9 @@ static void process_results(const char *json_results) {
     const struct json search_folders = json_object_get(root, "folders");
     if (!json_exists(search_folders) || json_type(search_folders) != JSON_OBJECT) return;
 
-    size_t t_all_item_count = 0;
-    content_item *t_all_items = NULL;
+    char *friendly_data = file_exist(FRIENDLY_RESULT) ? read_all_char_from(FRIENDLY_RESULT) : NULL;
+    struct json friendly = {0};
+    if (friendly_data && json_valid(friendly_data)) friendly = json_parse(friendly_data);
 
     struct json key = json_first(search_folders);
     while (json_exists(key)) {
@@ -268,10 +256,12 @@ static void process_results(const char *json_results) {
         } else {
             char *modified_name = NULL;
             if (str_replace_segment(folder_name, "/mnt/", "/ROMS/", "", &modified_name)) {
+                char *relative = str_replace(modified_name, "/mnt//ROMS/", "");
                 snprintf(
                     folder_name_short, sizeof(folder_name_short), " %s/%s", storage_name_short,
-                    str_replace(modified_name, "/mnt//ROMS/", "")
+                    relative ? relative : modified_name
                 );
+                free(relative);
                 free(modified_name);
             } else {
                 snprintf(folder_name_short, sizeof(folder_name_short), "%s", folder_name);
@@ -282,10 +272,6 @@ static void process_results(const char *json_results) {
         while (short_len > 1 && folder_name_short[short_len - 1] == '/')
             folder_name_short[--short_len] = '\0';
 
-        if (strcasecmp(folder_name, ".") != 0) {
-            gen_result("folder", folder_name_short, "folder", "");
-        }
-
         const struct json content = json_object_get(val, "content");
         if (!json_exists(content) || json_type(content) != JSON_ARRAY) {
             key = json_next(val);
@@ -295,18 +281,18 @@ static void process_results(const char *json_results) {
         size_t folder_item_count = 0;
         content_item *folder_items = NULL;
 
-        for (size_t i = 0; i < json_array_count(content); i++) {
-            const struct json item = json_array_get(content, i);
+        for (struct json item = json_first(content); json_exists(item); item = json_next(item)) {
             if (json_type(item) != JSON_OBJECT) continue;
 
             const struct json file_json = json_object_get(item, "file");
             const struct json name_json = json_object_get(item, "name");
-            if (!json_exists(file_json) || !json_exists(name_json)) continue;
+            if (json_type(file_json) != JSON_STRING || json_type(name_json) != JSON_STRING) continue;
 
             char file_name[MAX_BUFFER_SIZE];
             char display_name[MAX_BUFFER_SIZE];
             json_string_copy(file_json, file_name, sizeof(file_name));
             json_string_copy(name_json, display_name, sizeof(display_name));
+            if (!*file_name || !*display_name) continue;
 
             char content_full_path[MAX_BUFFER_SIZE];
             if (folder_name[0] != '/') {
@@ -338,17 +324,33 @@ static void process_results(const char *json_results) {
             free(item_dir);
         }
 
+        int show_heading = strcmp(folder_name, ".") != 0;
         for (size_t i = 0; i < folder_item_count; i++) {
-            if (folder_items[i].content_type == content_type_item) {
-                if (!in_skiplist(&skiplist, folder_items[i].extra_data)) {
-                    add_item(
-                        &t_all_items, &t_all_item_count, folder_items[i].name, folder_items[i].display_name,
-                        folder_items[i].extra_data, content_type_item
-                    );
+            const content_item *item = &folder_items[i];
+            if (in_skiplist(&skiplist, item->extra_data)) continue;
 
-                    gen_result("content", folder_items[i].display_name, "content", folder_items[i].extra_data);
+            if (!add_item(
+                    &all_items, &all_item_count, item->name, item->display_name, item->extra_data, content_type_item
+                ))
+                continue;
+
+            if (show_heading) {
+                gen_result("folder", folder_name_short, "folder", "");
+                show_heading = 0;
+            }
+
+            const char *label = item->display_name;
+            char friendly_label[MAX_BUFFER_SIZE];
+            if (json_exists(friendly)) {
+                char *stem = strip_ext(label);
+                const struct json name = json_object_get(friendly, stem);
+                free(stem);
+                if (json_type(name) == JSON_STRING) {
+                    json_string_copy(name, friendly_label, sizeof(friendly_label));
+                    label = friendly_label;
                 }
             }
+            gen_result("content", label, "content", item->extra_data);
         }
 
         free_skiplist(&skiplist);
@@ -356,26 +358,9 @@ static void process_results(const char *json_results) {
         key = json_next(val);
     }
 
-    // We are done with the friendly results JSON
-    if (file_exist(FRIENDLY_RESULT)) {
-        remove(FRIENDLY_RESULT);
-    }
-
-    // Add the three top labels - lookup, local, and global
-    add_item(&all_items, &all_item_count, "", "", "", content_type_folder);
-    add_item(&all_items, &all_item_count, "", "", "", content_type_folder);
-    add_item(&all_items, &all_item_count, "", "", "", content_type_folder);
-
-    for (size_t i = 0; i < t_all_item_count; i++) {
-        if (t_all_items[i].content_type == content_type_item) {
-            add_item(
-                &all_items, &all_item_count, t_all_items[i].name, t_all_items[i].display_name,
-                t_all_items[i].extra_data, content_type_item
-            );
-        }
-    }
-
-    free_items(&t_all_items, &t_all_item_count);
+    free(friendly_data);
+    remove(FRIENDLY_RESULT);
+    if (!all_item_count) toast_message(lang.muxplore.none, tst_wait_l);
 }
 
 // This is more of a visual thing otherwise it'll select "Lookup" in the background so
@@ -415,8 +400,7 @@ static void search_poll_task(lv_timer_t *t) {
     }
 
     const int file_ready = file_exist(search_result);
-    const int elapsed = (int) (time(NULL) - search_start);
-    const int timed_out = elapsed >= SEARCH_TIMEOUT;
+    const int timed_out = lv_tick_elaps(search_start) >= SEARCH_TIMEOUT * 1000U;
 
     if (!file_ready && !timed_out) return;
 
@@ -488,9 +472,11 @@ static void handle_confirm(void) {
     if (e_focused == ui_lbl_search_local_search || e_focused == ui_lbl_search_global_search) {
         if (search_pending) return;
 
-        char *lookup_value = lv_label_get_text(ui_val_lookup_search);
+        char query[MAX_BUFFER_SIZE];
+        snprintf(query, sizeof(query), "%s", lv_label_get_text(ui_val_lookup_search));
+        const char *term = str_trim(query);
 
-        if (strlen(lookup_value) <= 2) {
+        if (_lv_txt_get_encoded_length(term) < 3) {
             play_sound(snd_error);
 
             toast_message(lang.muxsearch.error, tst_wait_s);
@@ -503,14 +489,14 @@ static void handle_confirm(void) {
         write_text_to_file(SEARCH_RUNNER, "w", CHAR, e_focused == ui_lbl_search_global_search ? "global" : "local");
 
         if (e_focused == ui_lbl_search_local_search) {
-            const char *args[] = {OPT_PATH "script/mux/find.sh", "--local", str_trim(lookup_value), rom_dir, NULL};
+            const char *args[] = {OPT_PATH "script/mux/find.sh", "--local", term, rom_dir, NULL};
             run_exec(args, A_SIZE(args), 1, 0, NULL, NULL);
         } else {
             const char *args[6];
             int idx = 0;
 
             args[idx++] = OPT_PATH "script/mux/find.sh";
-            args[idx++] = str_trim(lookup_value);
+            args[idx++] = term;
 
             int mounts = 0;
             double total_space, free_space, used_space;
@@ -541,10 +527,11 @@ static void handle_confirm(void) {
         return;
     }
 
-    if (strcasecmp(lv_obj_get_user_data(e_focused), "content") == 0) {
+    const content_item *result = focused_result();
+    if (result) {
         play_sound(snd_confirm);
 
-        const char *selected_raw = all_items[current_item_index].extra_data;
+        const char *selected_raw = result->extra_data;
         char selected_path[MAX_BUFFER_SIZE];
         char resolved_path[PATH_MAX];
 
@@ -590,12 +577,11 @@ static void handle_confirm(void) {
 }
 
 static void handle_random_select(void) {
-    if (msgbox_active || ui_count_static <= 3 || hold_call || video_preview_active()) return;
+    if (!all_item_count || key_show || msgbox_active || hold_call || video_preview_active()) return;
 
-    const uint32_t random_select = random() % ui_count_static;
-    const int selected_index = (int) (random_select & INT16_MAX);
-
-    !(selected_index & 1) ? list_nav_move(selected_index, +1) : list_nav_move(selected_index, -1);
+    const int target = ui_count_dynamic + (int) (random() % all_item_count);
+    const int delta = target - current_item_index;
+    list_nav_move(abs(delta), delta < 0 ? -1 : 1);
 }
 
 static void handle_back(void) {
@@ -675,7 +661,7 @@ static void handle_help(void) {
     if (msgbox_active || progress_onscreen != -1 || !ui_count_static || key_show || hold_call || video_preview_active())
         return;
 
-    if (!all_item_count || all_items[current_item_index].content_type != content_type_item) {
+    if (!focused_result()) {
         play_sound(snd_info_open);
         show_help();
     }
@@ -864,16 +850,21 @@ int muxsearch_main(char *dir) {
 
     transition_box_art_init(image_refresh_transition);
 
+    const int has_runner = file_exist(SEARCH_RUNNER);
+    if (has_runner) {
+        char *pending_mode = read_line_char_from(SEARCH_RUNNER, 1);
+        search_use_global = pending_mode && strcasecmp(pending_mode, "global") == 0;
+        free(pending_mode);
+        remove(SEARCH_RUNNER);
+    }
+
     if (got_results) {
         process_results(json_content);
         lv_label_set_text(ui_val_lookup_search, lookup_value);
         free(json_content);
-    } else if (file_exist(SEARCH_RUNNER)) {
-        const char *pending_mode = read_line_char_from(SEARCH_RUNNER, 1);
-        search_use_global = pending_mode && strcasecmp(pending_mode, "global") == 0;
-        remove(SEARCH_RUNNER);
-
-        search_start = time(NULL);
+        if (has_runner) focus_search_button(search_use_global);
+    } else if (has_runner) {
+        search_start = lv_tick_get();
         search_pending = 1;
 
         focus_search_button(search_use_global);
@@ -933,6 +924,7 @@ int muxsearch_main(char *dir) {
 
     mux_input_task(&input_opts);
 
+    if (search_pending) cancel_search();
     transition_box_art_destroy();
     video_preview_destroy();
 

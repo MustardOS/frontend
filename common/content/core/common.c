@@ -287,7 +287,7 @@ static void assign_core_parent(
     delete_files_of_type(core_dir, ".con", NULL, 1);
     delete_files_of_type(core_dir, ".rac", NULL, 1);
 
-    assign_core_directory(def_core, core_dir, core, sys, cat, gov, con, rac, lookup, 1);
+    assign_core_directory(def_core, core_dir, core, sys, cat, gov, con, rac, lookup, 0);
     char root_core[MAX_BUFFER_SIZE];
     snprintf(root_core, sizeof(root_core), "%s/core.cfg", core_dir);
     char recursive_core[MAX_BUFFER_SIZE];
@@ -304,21 +304,7 @@ static void assign_core_parent(
 
         create_directories(subdir_path, 0);
 
-        char subdir_core[MAX_BUFFER_SIZE];
-        snprintf(subdir_core, sizeof(subdir_core), "%s/%s/core.cfg", core_dir, subdirs[i]);
-        write_cfg_file(def_core, subdir_core, core, str_trim(sys), cat, lookup, NULL, NULL, NULL, NULL);
-
-        char subdir_gov[MAX_BUFFER_SIZE];
-        snprintf(subdir_gov, sizeof(subdir_gov), "%s/%s/core.gov", core_dir, subdirs[i]);
-        write_gov_file(subdir_gov, gov, NULL);
-
-        char subdir_con[MAX_BUFFER_SIZE];
-        snprintf(subdir_con, sizeof(subdir_con), "%s/%s/core.con", core_dir, subdirs[i]);
-        write_con_file(subdir_con, con, NULL);
-
-        char subdir_rac[MAX_BUFFER_SIZE];
-        snprintf(subdir_rac, sizeof(subdir_rac), "%s/%s/core.rac", core_dir, subdirs[i]);
-        write_rac_file(subdir_rac, con, NULL);
+        assign_core_directory(def_core, subdir_path, core, sys, cat, gov, con, rac, lookup, 0);
     }
 
     free_subdirectories(subdirs);

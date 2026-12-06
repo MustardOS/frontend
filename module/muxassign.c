@@ -17,6 +17,7 @@ static int level_is_namespace = 0;
 
 static char core_ids[ASSIGN_CORE_MAX][COREDB_NAME_MAX];
 static enum core_runtime core_runtimes[ASSIGN_CORE_MAX];
+static unsigned int runtime_options[ASSIGN_CORE_MAX];
 static int core_row_count;
 static int prefer_directory_scope = 0;
 
@@ -168,48 +169,46 @@ static lv_obj_t *row_value_label(const lv_obj_t *ui_lbl_item) {
     return lv_obj_get_child(panel, ASSIGN_VALUE_CHILD);
 }
 
-static int runtime_supported(const char *system, const char *id, const enum core_runtime runtime) {
-    return coredb_core_find(system, runtime, id, NULL);
-}
-
-static enum core_runtime
-shift_runtime(const char *system, const char *id, const enum core_runtime from, const int direction) {
+static enum core_runtime shift_runtime(const int row, const int direction) {
+    const enum core_runtime from = core_runtimes[row];
     for (int step = 1; step <= core_runtime_count; step++) {
         const int offset = direction >= 0 ? step : core_runtime_count - step;
         const enum core_runtime candidate = (enum core_runtime)((from + offset) % core_runtime_count);
-        if (runtime_supported(system, id, candidate)) return candidate;
+        if (runtime_options[row] & (1U << candidate)) return candidate;
     }
 
     return from;
 }
 
-static void refresh_runtime_values(void) {
-    for (int i = 0; i < core_row_count; i++) {
-        lv_obj_t *panel = lv_obj_get_child(ui_pnl_content, i);
-        if (!panel || lv_obj_get_child_cnt(panel) <= ASSIGN_VALUE_CHILD) continue;
+static void update_runtime_focus(lv_obj_t *previous) {
+    if (!core_row_count) return;
+    lv_obj_t *value = lv_group_get_focused(ui_group_value);
+    if (previous && previous != value) lv_label_set_text(previous, "");
+    if (!value) return;
 
-        lv_obj_t *value = lv_obj_get_child(panel, ASSIGN_VALUE_CHILD);
-        if (!value) continue;
+    const enum core_runtime runtime = core_runtimes[current_item_index];
+    lv_label_set_text(value, coredb_runtime_label(runtime));
+    nav_show_lr(shift_runtime(current_item_index, 1) != runtime);
+}
 
-        lv_label_set_text(value, i == current_item_index ? coredb_runtime_label(core_runtimes[i]) : "");
-    }
+static void move_focus(const int steps, const int direction) {
+    lv_obj_t *previous = core_row_count ? lv_group_get_focused(ui_group_value) : NULL;
+    gen_step_movement(steps, direction, 1, 0, 1);
+    update_runtime_focus(previous);
 }
 
 static void assign_nav_prev(const int steps) {
-    gen_step_movement(steps, -1, 1, 0, 1);
-    refresh_runtime_values();
+    move_focus(steps, -1);
 }
 
 static void assign_nav_next(const int steps) {
-    gen_step_movement(steps, +1, 1, 0, 1);
-    refresh_runtime_values();
+    move_focus(steps, 1);
 }
 
 static void refresh_focused_runtime(const int direction) {
     if (core_row_count <= 0 || current_item_index < 0 || current_item_index >= core_row_count) return;
 
-    const enum core_runtime moved =
-        shift_runtime(rom_system, core_ids[current_item_index], core_runtimes[current_item_index], direction);
+    const enum core_runtime moved = shift_runtime(current_item_index, direction);
     if (moved == core_runtimes[current_item_index]) return;
 
     core_runtimes[current_item_index] = moved;
@@ -302,6 +301,12 @@ static void create_core_items(const char *target) {
         struct coredb_core core;
         if (!coredb_core_find(target, core_runtimes[i], core_ids[i], &core)) continue;
 
+        runtime_options[i] = 1U << core_runtimes[i];
+        for (int r = 0; r < core_runtime_count; r++) {
+            if (r != (int) core_runtimes[i] && coredb_core_find(target, (enum core_runtime) r, core_ids[i], NULL))
+                runtime_options[i] |= 1U << r;
+        }
+
         char stem[FILENAME_MAX];
         stored_stem(core_ids[i], core_runtimes[i], stem, sizeof(stem));
 
@@ -331,7 +336,7 @@ static void create_core_items(const char *target) {
         apply_theme_list_glyph(&theme, ui_lbl_core_item_glyph, mux_module, glyph);
 
         lv_obj_t *ui_lbl_core_item_value = lv_label_create(ui_pnl_core);
-        apply_theme_list_value(&theme, ui_lbl_core_item_value, coredb_runtime_label(core_runtimes[i]));
+        apply_theme_list_value(&theme, ui_lbl_core_item_value, "");
 
         lv_group_add_obj(ui_group, ui_lbl_core_item);
         lv_group_add_obj(ui_group_value, ui_lbl_core_item_value);
@@ -394,9 +399,7 @@ static void handle_b(void) {
 
     play_sound(snd_back);
     if (strcasecmp(rom_system, "none") == 0) {
-        FILE *file = fopen(MUOS_SYS_LOAD, "w");
-        fprintf(file, "%s", "");
-        fclose(file);
+        write_text_to_file(MUOS_SYS_LOAD, "w", CHAR, "");
         load_return_module();
     } else if (level_is_namespace) {
         write_text_to_file(MUOS_ASS_SYSP, "w", CHAR, rom_system);
@@ -421,11 +424,10 @@ static void handle_b(void) {
     mux_input_stop();
 }
 
-static void assign_core(const char *item_data, const char *log_msg, const int assignment_mode) {
+static int assign_core(const char *item_data, const char *log_msg, const int assignment_mode) {
     LOG_INFO(mux_module, "%s", log_msg);
 
-    char *selected_item = str_tolower((char *) item_data);
-    LOG_INFO(mux_module, "Selected Core: %s (%s)", selected_item, item_data);
+    LOG_INFO(mux_module, "Selected Core: %s", item_data);
 
     const char *core_id = item_data;
     const enum core_runtime runtime = coredb_assign_runtime(item_data, &core_id);
@@ -435,7 +437,7 @@ static void assign_core(const char *item_data, const char *log_msg, const int as
         && !coredb_core_find(rom_system, core_runtime_external, core_id, &core)) {
         LOG_ERROR(mux_module, "No definition for core '%s' under '%s'", core_id, rom_system);
         toast_message(lang.muxassign.misconfigured, tst_wait_l);
-        return;
+        return 0;
     }
 
     static char core_catalogue[MAX_BUFFER_SIZE];
@@ -464,16 +466,15 @@ static void assign_core(const char *item_data, const char *log_msg, const int as
     snprintf(core_launch, sizeof(core_launch), "%s", core.core);
     LOG_INFO(mux_module, "Content Core Launcher: %s", core_launch);
 
+    char *selected_item = str_tolower(item_data);
     create_core_assignment(
         selected_item, rom_dir, core_launch, rom_system, core_catalogue, rom_name, core_governor, core_control,
         core_retroarch, core_lookup, assignment_mode
     );
 
+    free(selected_item);
     load_return_module();
-}
-
-static void handle_core_assignment(const char *log_msg, const int assignment_mode) {
-    assign_core(lv_obj_get_user_data(lv_group_get_focused(ui_group)), log_msg, assignment_mode);
+    return 1;
 }
 
 static void handle_a(void) {
@@ -496,7 +497,7 @@ static void handle_a(void) {
 
         char log_msg[64];
         snprintf(log_msg, sizeof(log_msg), "Core Assignment Triggered (method %d)", method);
-        handle_core_assignment(log_msg, method);
+        if (!assign_core(lv_obj_get_user_data(lv_group_get_focused(ui_group)), log_msg, method)) return;
 
         remove(MUOS_SYS_LOAD);
         remove(OPTION_SKIP);
@@ -505,7 +506,7 @@ static void handle_a(void) {
         return;
     }
 
-    if (msgbox_active || hold_call) return;
+    if (msgbox_active || hold_call || !ui_count_static) return;
 
     if (strcasecmp(rom_system, "none") == 0 || level_is_namespace) {
         play_sound(snd_confirm);
@@ -621,7 +622,8 @@ static void init_elements(void) {
                                   {ui_lbl_nav_b_glyph, "", 0},
                                   {ui_lbl_nav_b, lang.generic.back, 0},
                                   {NULL, NULL, 0}});
-    nav_show_lr(core_row_count > 0);
+    nav_show_lr(0);
+    nav_show_a(ui_count_static > 0, lang.generic.select);
 
     overlay_display();
 }
@@ -688,6 +690,7 @@ void muxassign_main(const int auto_assign, const char *name, const char *dir, co
     init_fonts();
 
     int ass_index = 0;
+    core_row_count = 0;
 
     if (!definitions_loaded) {
         init_elements();
@@ -738,12 +741,9 @@ void muxassign_main(const int auto_assign, const char *name, const char *dir, co
             LOG_SUCCESS(mux_module, "%d Core%s Detected", ui_count_static, ui_count_static == 1 ? "" : "s");
         }
 
-        if (ui_count_static > 0 && ass_index > -1 && ass_index <= ui_count_static
-            && current_item_index < ui_count_static) {
-            gen_step_movement(ass_index, +1, 1, 0, 1);
-        }
+        if (ass_index >= 0 && ass_index < ui_count_static) gen_step_movement(ass_index, +1, 1, 0, 1);
 
-        refresh_runtime_values();
+        update_runtime_focus(NULL);
     } else {
         LOG_ERROR(mux_module, "No Cores Detected - Check Directory!");
         lv_label_set_text(ui_lbl_screen_message, lang.muxassign.none);

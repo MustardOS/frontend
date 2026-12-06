@@ -14,7 +14,7 @@ int manifest_json_string(const struct json object, const char *key, char *output
     const struct json value = json_object_get(object, key);
     if (json_type(value) != JSON_STRING) return 0;
     const size_t length = json_string_copy(value, output, size);
-    return length > 0 && length < size;
+    return length > 0 && length < size && strlen(output) == length;
 }
 
 static int viewport_coordinate(const struct json value, int *output) {

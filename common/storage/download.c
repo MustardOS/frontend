@@ -1,4 +1,6 @@
 #include <errno.h>
+#include <openssl/evp.h>
+#include <common/content/manifest.h>
 #include <fcntl.h>
 #include <pthread.h>
 #include <stdatomic.h>
@@ -39,11 +41,13 @@ typedef struct {
 typedef struct {
     char *url;
     char *save_path;
+    char sha256[65];
     curl_off_t max_bytes;
 } download_args_t;
 
 typedef struct {
     FILE *stream;
+    EVP_MD_CTX *digest;
     curl_off_t max_bytes;
     curl_off_t written;
     const char *output_path;
@@ -72,6 +76,7 @@ static size_t write_data(const void *ptr, const size_t size, const size_t nmemb,
     if ((curl_off_t) bytes > sink->max_bytes - sink->written) return 0;
 
     const size_t written = fwrite(ptr, 1, bytes, sink->stream);
+    if (sink->digest && EVP_DigestUpdate(sink->digest, ptr, written) != 1) return 0;
     sink->written += (curl_off_t) written;
     return written;
 }
@@ -317,7 +322,8 @@ static int progress_callback(
     return 0;
 }
 
-static int perform_download(const char *url, const char *output_path, const curl_off_t max_bytes) {
+static int
+perform_download(const char *url, const char *output_path, const curl_off_t max_bytes, const char *expected) {
     const curl_api *api = curl_api_get();
     if (!api) return -1;
 
@@ -331,6 +337,16 @@ static int perform_download(const char *url, const char *output_path, const curl
     }
 
     download_sink sink = {.stream = target.stream, .max_bytes = max_bytes, .output_path = output_path};
+
+    if (*expected) {
+        sink.digest = EVP_MD_CTX_new();
+        if (!sink.digest || EVP_DigestInit_ex(sink.digest, EVP_sha256(), NULL) != 1) {
+            EVP_MD_CTX_free(sink.digest);
+            close_target(&target, 1);
+            api->easy_cleanup(curl);
+            return download_result_checksum;
+        }
+    }
 
     api->easy_setopt(curl, CURLOPT_URL, url);
     api->easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_data);
@@ -366,6 +382,19 @@ static int perform_download(const char *url, const char *output_path, const curl
     const CURLcode size_result = api->easy_getinfo(curl, CURLINFO_SIZE_DOWNLOAD_T, &downloaded);
     api->easy_cleanup(curl);
 
+    int digest_matches = 1;
+    if (sink.digest) {
+        unsigned char digest[EVP_MAX_MD_SIZE];
+        unsigned int length = 0;
+        digest_matches = EVP_DigestFinal_ex(sink.digest, digest, &length) == 1 && length == 32;
+        EVP_MD_CTX_free(sink.digest);
+        for (unsigned int i = 0; digest_matches && i < length; i++) {
+            char byte[3];
+            snprintf(byte, sizeof(byte), "%02x", digest[i]);
+            digest_matches = strncasecmp(byte, expected + 2 * i, 2) == 0;
+        }
+    }
+
     if (result != CURLE_OK) {
         LOG_ERROR(mux_module, "cURL failure: %s", api->easy_strerror(result));
         close_target(&target, 1);
@@ -380,6 +409,10 @@ static int perform_download(const char *url, const char *output_path, const curl
         LOG_ERROR(mux_module, "Downloaded file has an invalid size");
         close_target(&target, 1);
         return -5;
+    }
+    if (!digest_matches) {
+        close_target(&target, 1);
+        return download_result_checksum;
     }
     if (publish_download(&target) != 0) {
         LOG_ERROR(mux_module, "Failed to publish completed download: %s", strerror(errno));
@@ -401,7 +434,7 @@ static void complete_download(const int result) {
 
 static void *download_thread(void *arg) {
     download_args_t *args = arg;
-    const int result = perform_download(args->url, args->save_path, args->max_bytes);
+    const int result = perform_download(args->url, args->save_path, args->max_bytes, args->sha256);
 
     free(args->url);
     free(args->save_path);
@@ -422,8 +455,9 @@ static int schedule_start_failure_locked(const int result) {
     return 0;
 }
 
-int initiate_download_limited(
-    const char *url, const char *output_path, const size_t max_bytes, const int show_progress, char *message
+static int start_download(
+    const char *url, const char *output_path, const size_t max_bytes, const int show_progress, char *message,
+    const char *sha256
 ) {
     pthread_mutex_lock(&control.mutex);
     if (control.state != download_idle) {
@@ -455,6 +489,7 @@ int initiate_download_limited(
         return result;
     }
 
+    if (sha256) snprintf(args->sha256, sizeof(args->sha256), "%s", sha256);
     args->url = strdup(url);
     args->save_path = strdup(output_path);
     args->max_bytes = (curl_off_t) max_bytes;
@@ -499,6 +534,17 @@ int initiate_download_limited(
     }
     if (progress_bounce) atomic_store_explicit(&progress_bar_value, PROGRESS_INDETERMINATE, memory_order_relaxed);
     return 0;
+}
+
+int initiate_download_verified(const char *url, const char *output_path, const char *sha256, char *message) {
+    if (!manifest_sha256_valid(sha256)) return -1;
+    return start_download(url, output_path, (size_t) MAX_DOWNLOAD_BYTES, 1, message, sha256);
+}
+
+int initiate_download_limited(
+    const char *url, const char *output_path, const size_t max_bytes, const int show_progress, char *message
+) {
+    return start_download(url, output_path, max_bytes, show_progress, message, NULL);
 }
 
 int initiate_download(const char *url, const char *output_path, const int show_progress, char *message) {

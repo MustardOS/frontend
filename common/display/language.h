@@ -1860,6 +1860,9 @@ struct mux_lang {
         char gateway[MAX_BUFFER_SIZE];
         char identifier[MAX_BUFFER_SIZE];
         char profile_name[MAX_BUFFER_SIZE];
+        char pmf[MAX_BUFFER_SIZE];
+        char compatibility[MAX_BUFFER_SIZE];
+        char automatic[MAX_BUFFER_SIZE];
         char priority[MAX_BUFFER_SIZE];
         char disabled[MAX_BUFFER_SIZE];
         char type[MAX_BUFFER_SIZE];
@@ -1891,6 +1894,7 @@ struct mux_lang {
             char password[MAX_BUFFER_SIZE];
             char identifier[MAX_BUFFER_SIZE];
             char profile_name[MAX_BUFFER_SIZE];
+            char pmf[MAX_BUFFER_SIZE];
             char priority[MAX_BUFFER_SIZE];
             char gateway[MAX_BUFFER_SIZE];
             char subnet[MAX_BUFFER_SIZE];

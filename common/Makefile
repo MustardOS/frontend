@@ -3,7 +3,7 @@ include ../common.mk
 CFLAGS   = $(BASE_CFLAGS) $(STRICT_CFLAGS) -I.. -I../vendor \
            -I../vendor/plutosvg/source -I../vendor/plutosvg/plutovg/include \
            -isystem ../vendor/miniz
-LDFLAGS  = $(COMMON_LIBS) $(COMMON_EXTERNAL_LDFLAGS) $(LIB_LDFLAGS) $(SHARED_PIC) -L../bin/lib -lplutosvg
+LDFLAGS  = $(COMMON_LIBS) $(COMMON_EXTERNAL_LDFLAGS) $(LIB_LDFLAGS) $(SHARED_PIC) -L../bin/lib -lplutosvg -lcrypto
 
 BASE_SRCS = \
     base/image_ext.c base/json_tree.c base/message.c base/randname.c base/strpath.c base/strutil.c base/totp.c base/util.c
