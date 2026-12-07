@@ -1,6 +1,7 @@
 #include <dirent.h>
 #include <glob.h>
 #include "muxshare.h"
+#include <common/config/capability.h>
 #include <common/ui/orientation.h>
 #include <common/ui/list_frame.h>
 #include <common/platform/battery.h>
@@ -1968,7 +1969,7 @@ static void handle_start(void) {
 
     if (dialogue_active(&warn_dlg)) return;
 
-    if (lv_group_get_focused(ui_group) == ui_lbl_device_detail) dialogue_open(&warn_dlg, &theme);
+    if (capable(cap_device) && lv_group_get_focused(ui_group) == ui_lbl_device_detail) dialogue_open(&warn_dlg, &theme);
 }
 
 static void init_elements(void) {

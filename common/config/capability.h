@@ -9,6 +9,7 @@ enum capability {
     cap_application,
     cap_external,
     cap_retroarch,
+    cap_device,
     cap_count
 };
 

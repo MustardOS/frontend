@@ -16,6 +16,7 @@
 #include <module/muxshare.h>
 #include <common/platform/audio.h>
 #include <common/platform/battery.h>
+#include <common/platform/device.h>
 #include <common/storage/download.h>
 #include <common/ui/orientation.h>
 
@@ -108,8 +109,9 @@ static void logo_download_complete(const int result) {
 }
 
 static void logo_download_start(void) {
-    if (!logo_desired[0] || logo_downloading[0] || atomic_load_explicit(&download_in_progress, memory_order_acquire)
-        || strcmp(logo_desired, logo_failed) == 0 || !SDL_TICKS_PASSED(SDL_GetTicks(), logo_ready_at))
+    if (!device.board.has_network || !logo_desired[0] || logo_downloading[0]
+        || atomic_load_explicit(&download_in_progress, memory_order_acquire) || strcmp(logo_desired, logo_failed) == 0
+        || !SDL_TICKS_PASSED(SDL_GetTicks(), logo_ready_at))
         return;
 
     char path[PATH_MAX];
@@ -213,7 +215,12 @@ static void populate_home(void) {
     add_menu_item("collection", lang.muxretro.catalogue_screen.collection, "collection");
     add_menu_item("videos", lang.muxmedia.videos, "video");
     add_menu_item("audio", lang.muxmedia.audio, "audio");
-    add_menu_item("live", lang.muxmedia.live_tv, "network");
+    if (device.board.has_network) add_menu_item("live", lang.muxmedia.live_tv, "network");
+}
+
+static int needs_network(const char *uri, const int live) {
+    if (device.board.has_network || !uri) return 0;
+    return live || (strstr(uri, "://") && strncasecmp(uri, "file://", 7) != 0);
 }
 
 static void format_position(const double seconds, char *buffer, const size_t size) {
@@ -240,6 +247,7 @@ static void populate_bookmarks(void) {
             snprintf(label, sizeof(label), "%s - %s - %s", state[i].title, position, state[i].name);
         else
             snprintf(label, sizeof(label), "%s - %s", state[i].title, position);
+        if (needs_network(state[i].uri, 0)) continue;
         add_media_item(state[i].uri, label, NULL, 0);
         if (item_count) {
             items[item_count - 1].order.play_time = (size_t) (state[i].position * 1000.0 + 0.5);
@@ -261,6 +269,7 @@ static void populate_state(const int collection) {
     for (size_t i = 0; i < count; ++i) {
         const char *target =
             !collection && state[i].live && state[i].name && state[i].name[0] ? state[i].name : state[i].uri;
+        if (needs_network(state[i].uri, state[i].live)) continue;
         add_media_item(target, state[i].title, NULL, state[i].live);
         if (!collection && item_count && !video_path_is_audio(target) && state[i].thumbnail && state[i].thumbnail[0])
             items[item_count - 1].grid_image = strdup(state[i].thumbnail);

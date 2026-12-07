@@ -8,6 +8,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 #include <SDL2/SDL.h>
+#include <common/platform/device.h>
 #include <common/runtime/init.h>
 #include <common/runtime/log.h>
 #include <common/base/options.h>
@@ -739,9 +740,9 @@ int link_mode_available(const enum link_mode mode) {
     switch (mode) {
         case link_mode_host:
         case link_mode_join:
-            return active_provider() != NULL;
+            return device.board.has_network && active_provider() != NULL;
         case link_mode_direct:
-            return active_provider() != NULL || netplay_core_managed();
+            return device.board.has_network && (active_provider() != NULL || netplay_core_managed());
         case link_mode_local:
             return link_local_supported();
         default:

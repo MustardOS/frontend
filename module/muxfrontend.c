@@ -687,8 +687,8 @@ static const struct {
     {"theme", cap_theme},         {"themedwn", cap_theme},  {"themefilter", cap_theme}, {"retroarch", cap_retroarch},
     {"net_profile", cap_network}, {"network", cap_network}, {"netadv", cap_network},    {"net_proxy", cap_network},
     {"net_scan", cap_network},    {"portal", cap_network},  {"link", cap_network},      {"webserv", cap_network},
-    {"webcode", cap_network},     {"btall", cap_bluetooth}, {"btcon", cap_bluetooth},   {"btdev", cap_bluetooth},
-    {"hdmi", cap_hdmi},
+    {"webcode", cap_network},     {"device", cap_device},   {"btall", cap_bluetooth},   {"btcon", cap_bluetooth},
+    {"btdev", cap_bluetooth},     {"hdmi", cap_hdmi},
 };
 
 static int module_capable(const char *action) {

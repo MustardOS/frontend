@@ -3,7 +3,7 @@
 #include <common/config/capability.h>
 
 static const char *const capability_name[cap_count] = {
-    "network", "bluetooth", "hdmi", "portmaster", "theme", "application", "external", "retroarch",
+    "network", "bluetooth", "hdmi", "portmaster", "theme", "application", "external", "retroarch", "device",
 };
 
 static int capability_state[cap_count];
