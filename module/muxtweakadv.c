@@ -3,6 +3,8 @@
 #include <common/ui/orientation.h>
 #include "ui/ui_muxtweakadv.h"
 #include <common/config/capability.h>
+#include <sys/stat.h>
+#include <sys/statvfs.h>
 
 static mux_dialogue save_dlg;
 
@@ -41,6 +43,30 @@ static int any_tweakadv_modified(void) {
     TWEAKADV_ELEMENTS
 #undef TWEAKADV
     return 0;
+}
+
+#define SWAP_FILE        "/opt/muswap"
+#define SWAP_STEP_MB     128
+#define SWAP_VALUE_COUNT 9
+
+static int swapfile_count = SWAP_VALUE_COUNT;
+
+static int swapfile_option_count(void) {
+    struct statvfs fs;
+    if (statvfs("/opt", &fs) != 0) return SWAP_VALUE_COUNT;
+
+    long long room = (long long) fs.f_bavail * (long long) fs.f_frsize;
+
+    struct stat st;
+    if (stat(SWAP_FILE, &st) == 0) room += (long long) st.st_size;
+
+    room -= (long long) read_line_int_from(CONF_CONFIG_PATH "system/swap_reserve", 256) * 1048576LL;
+
+    long long steps = room / ((long long) SWAP_STEP_MB * 1048576LL);
+    if (steps < 0) steps = 0;
+    if (steps > SWAP_VALUE_COUNT - 1) steps = SWAP_VALUE_COUNT - 1;
+
+    return (int) steps + 1;
 }
 
 static void show_help(void) {
@@ -82,8 +108,13 @@ static void restore_tweak_options(void) {
     map_drop_down_to_index(
         ui_dro_repeat_delay_tweakadv, config.settings.advanced.repeat_delay, repeat_delay_values, 33, 13
     );
-    map_drop_down_to_index(ui_dro_swapfile_tweakadv, config.settings.advanced.swapfile, swap_values, 11, 0);
-    map_drop_down_to_index(ui_dro_zramfile_tweakadv, config.settings.advanced.zramfile, swap_values, 11, 0);
+    map_drop_down_to_index(
+        ui_dro_swapfile_tweakadv, config.settings.advanced.swapfile, swap_values, swapfile_count,
+        config.settings.advanced.swapfile > 0 ? swapfile_count - 1 : 0
+    );
+    map_drop_down_to_index(
+        ui_dro_zramfile_tweakadv, config.settings.advanced.zramfile, swap_values, SWAP_VALUE_COUNT, 0
+    );
     map_drop_down_to_index(
         ui_dro_rumble_strength_tweakadv, config.settings.advanced.rumble_strength, rumble_strength_values, 21, 20
     );
@@ -178,8 +209,8 @@ static void save_tweak_options(void) {
 
     CHECK_AND_SAVE_MAP(tweakadv, accelerate, "settings/advanced/accelerate", accelerate_values, 17, 6);
     CHECK_AND_SAVE_MAP(tweakadv, repeat_delay, "settings/advanced/repeat_delay", repeat_delay_values, 33, 13);
-    CHECK_AND_SAVE_MAP(tweakadv, swapfile, "settings/advanced/swapfile", swap_values, 11, 0);
-    CHECK_AND_SAVE_MAP(tweakadv, zramfile, "settings/advanced/zramfile", swap_values, 11, 0);
+    CHECK_AND_SAVE_MAP(tweakadv, swapfile, "settings/advanced/swapfile", swap_values, swapfile_count, 0);
+    CHECK_AND_SAVE_MAP(tweakadv, zramfile, "settings/advanced/zramfile", swap_values, SWAP_VALUE_COUNT, 0);
 
     if (is_modified > 0) run_tweak_script(lang.generic.saving);
 
@@ -277,10 +308,20 @@ static void init_navigation_group(void) {
     apply_theme_list_drop_down(&theme, ui_lbl_repeat_delay_tweakadv, ui_dro_repeat_delay_tweakadv, repeat_delay_values);
     free(repeat_delay_values);
 
-    char *swap_values = generate_number_string(128, 1024, 128, lang.generic.disabled, NULL, NULL, 0);
-    apply_theme_list_drop_down(&theme, ui_lbl_swapfile_tweakadv, ui_dro_swapfile_tweakadv, swap_values);
-    apply_theme_list_drop_down(&theme, ui_lbl_zramfile_tweakadv, ui_dro_zramfile_tweakadv, swap_values);
-    free(swap_values);
+    swapfile_count = swapfile_option_count();
+    char *swapfile_values = swapfile_count > 1 ? generate_number_string(
+                                                     SWAP_STEP_MB, (swapfile_count - 1) * SWAP_STEP_MB, SWAP_STEP_MB,
+                                                     lang.generic.disabled, NULL, NULL, 0
+                                                 )
+                                               : strdup(lang.generic.disabled);
+    apply_theme_list_drop_down(&theme, ui_lbl_swapfile_tweakadv, ui_dro_swapfile_tweakadv, swapfile_values);
+    free(swapfile_values);
+
+    char *zram_values = generate_number_string(
+        SWAP_STEP_MB, (SWAP_VALUE_COUNT - 1) * SWAP_STEP_MB, SWAP_STEP_MB, lang.generic.disabled, NULL, NULL, 0
+    );
+    apply_theme_list_drop_down(&theme, ui_lbl_zramfile_tweakadv, ui_dro_zramfile_tweakadv, zram_values);
+    free(zram_values);
 
     char *partition_values = generate_number_string(1, 128, 1, NULL, NULL, NULL, 0);
     apply_theme_list_drop_down(&theme, ui_lbl_second_part_tweakadv, ui_dro_second_part_tweakadv, partition_values);
