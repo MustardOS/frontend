@@ -1430,10 +1430,15 @@ int main(void) {
     load_config(&config);
 
     init_sdl();
+
+    SDL_SetRenderDrawColor(g_renderer, 0, 0, 0, 255);
+    SDL_RenderClear(g_renderer);
+    SDL_RenderPresent(g_renderer);
+
     load_fonts();
-    try_start_music();
     build_reel();
     prewarm_backgrounds();
+    try_start_music();
 
     main_loop();
 
