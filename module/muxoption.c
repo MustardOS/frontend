@@ -1,4 +1,5 @@
 #include "muxshare.h"
+#include <common/config/capability.h>
 #include <common/content/core/coredb.h>
 #include <common/ui/orientation.h>
 #include <common/ui/list_frame.h>
@@ -286,7 +287,7 @@ static void hide_unused_items(void) {
     }
 
     const char *core_label = lv_label_get_text(ui_val_core_option);
-    const int core_is_retroarch = core_label && strcasestr(core_label, "RetroArch");
+    const int core_is_retroarch = capable(cap_retroarch) && core_label && strcasestr(core_label, "RetroArch");
     if (!core_is_retroarch) {
         HIDE_VALUE_ITEM(option, retro_arch);
         if (!core_is_muxretro) HIDE_VALUE_ITEM(option, rem_config);

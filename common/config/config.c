@@ -523,6 +523,11 @@ void load_config(struct mux_config *config) {
         snprintf(config->theme.active, sizeof(config->theme.active), "%s", "MustardOS");
         config->settings.advanced.random_theme = 0;
     }
+    if (!capable(cap_wallpaper)) config->visual.video_wallpaper = 0;
+    if (!capable(cap_stage_overlay)) config->settings.advanced.stage_overlay = 0;
+    if (!capable(cap_extra_cores)) config->settings.advanced.extra_cores = 1;
+    if (!capable(cap_hook)) config->settings.advanced.user_init = 0;
+    if (!capable(cap_background_play)) config->settings.general.track_notice = 0;
 
     // theme/ - storage_theme and theme_cat_path are built from the "active" theme name
     const int theme_len = snprintf(

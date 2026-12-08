@@ -45,6 +45,7 @@
 #include <common/runtime/exec.h>
 #include <common/runtime/remote.h>
 #include <common/storage/fileio.h>
+#include <common/config/capability.h>
 
 #define VIDEO_QUEUE_SIZE                   120
 #define LOCAL_VIDEO_QUEUE_SIZE             16
@@ -3904,7 +3905,7 @@ int video_player_run(const char *uri, const char *title, const video_player_opti
         const int subsong_switch = switched && !player.folder_switch_requested && subsongs.entries
                                    && player.playlist == subsongs.entries && subsongs.selected < subsongs.count;
         const int quitting = !restart && !subsong_switch && !switched && !content_switched;
-        const int background = quitting && player.audio_only && !player.live
+        const int background = capable(cap_background_play) && quitting && player.audio_only && !player.live
                                && (player.background_requested
                                    || (config.video.background_play && !player.explicit_stop && !player.completed));
         char background_source[PATH_MAX];

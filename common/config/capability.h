@@ -10,6 +10,12 @@ enum capability {
     cap_external,
     cap_retroarch,
     cap_device,
+    cap_catalogue,
+    cap_wallpaper,
+    cap_background_play,
+    cap_stage_overlay,
+    cap_extra_cores,
+    cap_hook,
     cap_count
 };
 

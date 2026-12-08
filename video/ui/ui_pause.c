@@ -2,6 +2,7 @@
 #include "state.h"
 #include "settings.h"
 #include "assets.h"
+#include <common/config/capability.h>
 #include "catalogue.h"
 #include "session.h"
 #include "player.h"
@@ -635,7 +636,9 @@ static void apply_overlay_row_visibility(void) {
     list_frame_set_suppressed(wasabi_setting_thumbnail, wasabi_settings_audio_active());
     for (int row = wasabi_setting_gapless; row <= wasabi_setting_tracker_loop; row++)
         list_frame_set_suppressed(row, !wasabi_settings_audio_active());
-    list_frame_set_suppressed(wasabi_setting_background_play, !wasabi_settings_audio_active() || live_content);
+    list_frame_set_suppressed(
+        wasabi_setting_background_play, !capable(cap_background_play) || !wasabi_settings_audio_active() || live_content
+    );
     for (int row = wasabi_setting_subtitle_size; row <= wasabi_setting_subtitle_delay; row++)
         list_frame_set_suppressed(row, wasabi_settings_audio_active() || !video_player_subtitles_available());
     for (int row = wasabi_setting_fast_forward_mode; row <= wasabi_setting_slow_motion_speed; row++)
@@ -785,7 +788,7 @@ static void build_pause_at(const int focus_row) {
         add_row("subtitle", lang.muxmedia.subtitles);
     }
     background_row = -1;
-    if (!live_content && wasabi_settings_audio_active()) {
+    if (!live_content && wasabi_settings_audio_active() && capable(cap_background_play)) {
         background_row = ui_count_static;
         add_row("background", lang.muxmedia.play_in_background);
     }

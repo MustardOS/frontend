@@ -359,6 +359,9 @@ static void init_navigation_group(void) {
         HIDE_OPTION_ITEM(tweakadv, retro_wait);
         HIDE_OPTION_ITEM(tweakadv, retro_cache);
     }
+    if (!capable(cap_stage_overlay)) HIDE_OPTION_ITEM(tweakadv, stage_overlay);
+    if (!capable(cap_extra_cores)) HIDE_OPTION_ITEM(tweakadv, extra_cores);
+    if (!capable(cap_hook)) HIDE_OPTION_ITEM(tweakadv, user_init);
     if (!device.board.has_bluetooth) {
         HIDE_OPTION_ITEM(tweakadv, bt_scan_timeout);
         HIDE_OPTION_ITEM(tweakadv, raw_bluetooth);

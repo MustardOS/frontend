@@ -1,5 +1,6 @@
 #include "muxshare.h"
 #include <common/ui/orientation.h>
+#include <common/config/capability.h>
 #include "ui/ui_muxkiosk.h"
 
 #define KIOSK(NAME, UDATA) 1,
@@ -214,6 +215,25 @@ static void init_navigation_group(void) {
     INIT_OPTION_ITEM(-1, kiosk, passcode, lang.muxkiosk.passcode, "passcode", allowed_restricted, 2);
     INIT_OPTION_ITEM(-1, kiosk, temperature, lang.muxkiosk.temperature, "temperature", allowed_restricted, 2);
     INIT_OPTION_ITEM(-1, kiosk, terminal, lang.muxkiosk.terminal, "terminal", allowed_restricted, 2);
+
+    if (!capable(cap_retroarch)) {
+        HIDE_OPTION_ITEM(kiosk, retro_arch);
+        HIDE_OPTION_ITEM(kiosk, ra_config);
+    }
+    if (!device.board.has_network) {
+        HIDE_OPTION_ITEM(kiosk, network);
+        HIDE_OPTION_ITEM(kiosk, net_adv);
+        HIDE_OPTION_ITEM(kiosk, web_serv);
+        HIDE_OPTION_ITEM(kiosk, proxy);
+    }
+    if (!device.board.has_bluetooth) HIDE_OPTION_ITEM(kiosk, bluetooth);
+    if (!device.board.has_network && !device.board.has_bluetooth) HIDE_OPTION_ITEM(kiosk, connect);
+    if (!device.board.has_hdmi) HIDE_OPTION_ITEM(kiosk, hdmi);
+    if (!device.board.has_rgb) HIDE_OPTION_ITEM(kiosk, rgb);
+    if (!capable(cap_theme)) {
+        HIDE_OPTION_ITEM(kiosk, theme);
+        HIDE_OPTION_ITEM(kiosk, theme_down);
+    }
 
     reset_ui_groups();
     add_ui_groups(ui_objects, ui_objects_value, ui_objects_glyph, ui_objects_panel, 0);

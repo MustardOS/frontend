@@ -1414,6 +1414,13 @@ static void init_navigation_group(void) {
         HIDE_OPTION_ITEM(custom, theme_alternate);
         HIDE_OPTION_ITEM(custom, random_theme);
     }
+    if (!capable(cap_retroarch)) HIDE_OPTION_ITEM(custom, config);
+    if (!capable(cap_catalogue)) HIDE_OPTION_ITEM(custom, catalogue);
+    if (!capable(cap_background_play)) HIDE_OPTION_ITEM(custom, track_notice);
+    if (!capable(cap_wallpaper)) {
+        HIDE_OPTION_ITEM(custom, video_wallpaper);
+        HIDE_OPTION_ITEM(custom, background_scale);
+    }
     if (!capable(cap_network)) HIDE_OPTION_ITEM(visual, network);
     if (!capable(cap_bluetooth)) HIDE_OPTION_ITEM(visual, bluetooth);
 
@@ -1899,7 +1906,7 @@ static int save_custom_options(void) {
         &config.settings.themeopt.label_width, &is_modified
     );
 
-    if (!lv_obj_has_flag(ui_pnl_theme_alternate_custom, LV_OBJ_FLAG_HIDDEN)) {
+    if (alt_theme_count > 0 && capable(cap_theme)) {
         char theme_alt[MAX_BUFFER_SIZE];
         lv_dropdown_get_selected_str(ui_dro_theme_alternate_custom, theme_alt, sizeof(theme_alt));
 

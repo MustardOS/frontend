@@ -337,6 +337,12 @@ static void handle_down_hold(void) { // next
 }
 
 static void handle_left(void) {
+    if (dialogue_active(&format_dlg)) {
+        dialogue_handle_dpad(&format_dlg, &theme, -1, 1);
+        format_describe();
+        return;
+    }
+
     if (dialogue_active(confirm_dlg)) {
         if (confirm_dlg) dialogue_handle_dpad(confirm_dlg, &theme, -1, 1);
         return;
@@ -354,6 +360,12 @@ static void handle_left(void) {
 }
 
 static void handle_right(void) {
+    if (dialogue_active(&format_dlg)) {
+        dialogue_handle_dpad(&format_dlg, &theme, 1, 1);
+        format_describe();
+        return;
+    }
+
     if (dialogue_active(confirm_dlg)) {
         if (confirm_dlg) dialogue_handle_dpad(confirm_dlg, &theme, +1, 1);
         return;
