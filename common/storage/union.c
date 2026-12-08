@@ -15,6 +15,7 @@
 #include <common/base/strutil.h>
 #include <common/platform/device.h>
 #include <common/storage/union.h>
+#include <common/storage/rom_archive.h>
 
 #define UNION_SET_INIT_BIT 8
 #define UNION_SET_INIT_CAP 512
@@ -441,6 +442,54 @@ int union_collect(
     );
 }
 
+static void union_promote_archives(
+    char ***dir_names, char ***dir_paths, int *dir_count, char ***file_names, char ***file_paths, int *file_count,
+    int **dir_item_counts
+) {
+    int archives = 0;
+    for (int i = 0; i < *file_count; i++) {
+        if (rom_archive_is_name((*file_names)[i])) archives++;
+    }
+    if (!archives) return;
+
+    const size_t total = (size_t) (*dir_count + archives);
+    char **names = realloc(*dir_names, total * sizeof(char *));
+    if (!names) return;
+    *dir_names = names;
+
+    char **paths = realloc(*dir_paths, total * sizeof(char *));
+    if (!paths) return;
+    *dir_paths = paths;
+
+    int *counts = NULL;
+    if (dir_item_counts && *dir_item_counts) {
+        counts = realloc(*dir_item_counts, total * sizeof(int));
+        if (!counts) {
+            free(*dir_item_counts);
+            *dir_item_counts = NULL;
+        } else {
+            *dir_item_counts = counts;
+        }
+    }
+
+    int kept = 0;
+    for (int i = 0; i < *file_count; i++) {
+        if (!rom_archive_is_name((*file_names)[i])) {
+            (*file_names)[kept] = (*file_names)[i];
+            (*file_paths)[kept] = (*file_paths)[i];
+            kept++;
+            continue;
+        }
+
+        const int idx = (*dir_count)++;
+        (*dir_names)[idx] = (*file_names)[i];
+        (*dir_paths)[idx] = (*file_paths)[i];
+        if (counts) counts[idx] = rom_archive_count((*file_paths)[i], "");
+    }
+
+    *file_count = kept;
+}
+
 int union_collect_limited(
     const char *base_dir, char ***dir_names, char ***dir_paths, int *dir_count, char ***file_names, char ***file_paths,
     int *file_count, int **dir_item_counts, const int count_limit
@@ -461,6 +510,21 @@ int union_collect_limited(
 
     union_init_mounts();
     union_get_relative_path(base_dir, rel_path, sizeof(rel_path));
+
+    for (size_t i = 0; i < n; i++) {
+        if (!union_mounts[i] || !*union_mounts[i]) continue;
+
+        char scan_path[PATH_MAX];
+        char archive[PATH_MAX];
+        char inner[PATH_MAX];
+        union_join_path(scan_path, union_mounts[i], rel_path);
+
+        if (rom_archive_split(scan_path, archive, sizeof(archive), inner, sizeof(inner))) {
+            return rom_archive_collect(
+                archive, inner, dir_names, dir_paths, dir_count, file_names, file_paths, file_count, dir_item_counts
+            );
+        }
+    }
 
     scan_worker_t workers[A_SIZE(union_mounts)];
     pthread_t threads[A_SIZE(union_mounts)];
@@ -587,6 +651,10 @@ int union_collect_limited(
 
     if (dir_item_counts) *dir_item_counts = merged_counts;
 
+    if (strcasecmp(rel_path, MAIN_ROM_DIR) == 0) {
+        union_promote_archives(dir_names, dir_paths, dir_count, file_names, file_paths, file_count, dir_item_counts);
+    }
+
     return *dir_count + *file_count;
 }
 
@@ -606,6 +674,19 @@ int union_get_directory_item_count(const char *base_dir, const char *name, const
         }
     } else {
         snprintf(target_rel, sizeof(target_rel), "%s", rel_path);
+    }
+
+    for (size_t i = 0; i < A_SIZE(union_mounts); i++) {
+        if (!union_mounts[i] || !*union_mounts[i]) continue;
+
+        char scan_path[PATH_MAX];
+        char archive[PATH_MAX];
+        char inner[PATH_MAX];
+        union_join_path(scan_path, union_mounts[i], target_rel);
+
+        if (rom_archive_split(scan_path, archive, sizeof(archive), inner, sizeof(inner))) {
+            return rom_archive_count(archive, inner);
+        }
     }
 
     char *buf = malloc(DENTS_BUF_SIZE);
@@ -788,7 +869,7 @@ int union_resolve_to_real(const char *union_path, char *out, const size_t out_si
         snprintf(test_path, sizeof(test_path), "%s/%s", union_mounts[i], rel);
         remove_double_slashes(test_path);
 
-        if (file_exist(test_path) || dir_exist(test_path)) {
+        if (file_exist(test_path) || dir_exist(test_path) || rom_archive_exists(test_path, NULL)) {
             snprintf(out, out_size, "%s", test_path);
             return 1;
         }

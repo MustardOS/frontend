@@ -369,6 +369,27 @@ static int extract_archive_to_dir(const char *archive_path, const char *output_d
     return rc;
 }
 
+static void archive_stem(const char *archive_path, char *out, const size_t out_size) {
+    const char *base = strrchr(archive_path, '/');
+    snprintf(out, out_size, "%s", base ? base + 1 : archive_path);
+
+    char *dot = strrchr(out, '.');
+    if (dot && dot != out) *dot = '\0';
+}
+
+static int name_matches_stem(const char *path, const char *stem) {
+    const char *base = strrchr(path, '/');
+    base = base ? base + 1 : path;
+
+    const size_t len = strlen(stem);
+    return strncasecmp(base, stem, len) == 0 && base[len] == '.' && !strchr(base + len + 1, '.');
+}
+
+static int is_patch_name(const char *name) {
+    const char *dot = strrchr(name, '.');
+    return dot && (strcasecmp(dot, ".ips") == 0 || strcasecmp(dot, ".bps") == 0 || strcasecmp(dot, ".ups") == 0);
+}
+
 static int find_content_in_archive(const char *archive_path, char *out_path) {
     if (extract_archive_to_dir(archive_path, RETRO_EXT_PATH) != 0) {
         LOG_ERROR(mux_module, "Failed to extract archive: %s", archive_path);
@@ -400,7 +421,20 @@ static int find_content_in_archive(const char *archive_path, char *out_path) {
         const int matched =
             scan_directory_list(dirs, exts, &results, 1, ext_count, &result_count) == 0 && result_count > 0;
 
-        if (matched) snprintf(out_path, PATH_MAX, "%s", results[0]);
+        if (matched) {
+            char stem[PATH_MAX];
+            archive_stem(archive_path, stem, sizeof(stem));
+
+            size_t pick = 0;
+            for (size_t i = 0; i < result_count; i++) {
+                if (name_matches_stem(results[i], stem)) {
+                    pick = i;
+                    break;
+                }
+            }
+
+            snprintf(out_path, PATH_MAX, "%s", results[pick]);
+        }
 
         for (size_t i = 0; i < result_count; i++)
             free(results[i]);
@@ -431,13 +465,22 @@ static int find_entry_in_archive(const char *archive_path, char *out_entry) {
     char fallback_entry[256] = "";
     int has_fallback = 0;
     int found = -1;
+    int named = 0;
+
+    char stem[PATH_MAX];
+    archive_stem(archive_path, stem, sizeof(stem));
 
     struct archive_entry *entry;
-    while (found != 0 && archive_read_next_header(a, &entry) == ARCHIVE_OK) {
+    while (archive_read_next_header(a, &entry) == ARCHIVE_OK) {
         if (archive_entry_filetype(entry) != AE_IFREG) continue;
 
         const char *name = archive_entry_pathname(entry);
         if (!name) continue;
+
+        if (is_patch_name(name)) {
+            archive_read_free(a);
+            return -1;
+        }
 
         if (!has_fallback) {
             snprintf(fallback_entry, sizeof(fallback_entry), "%s", name);
@@ -453,8 +496,12 @@ static int find_entry_in_archive(const char *archive_path, char *out_entry) {
         char *saveptr = NULL;
         for (const char *tok = strtok_r(list_copy, "|", &saveptr); tok; tok = strtok_r(NULL, "|", &saveptr)) {
             if (strcasecmp(dot + 1, tok) == 0) {
-                snprintf(out_entry, PATH_MAX, "%s", name);
-                found = 0;
+                const int stem_match = name_matches_stem(name, stem);
+                if (found != 0 || (stem_match && !named)) {
+                    snprintf(out_entry, PATH_MAX, "%s", name);
+                    found = 0;
+                    named = stem_match;
+                }
                 break;
             }
         }
@@ -762,20 +809,23 @@ int core_load_content(const char *content_path) {
 
     if (find_content_in_archive(content_path, resolved_path) != 0) return -1;
 
+    const char *patch_base = has_patch ? content_path : resolved_path;
+    const int use_patch = has_patch || patch_exists(resolved_path);
+
     struct retro_game_info game_info = {0};
     void *heap_data = NULL;
     size_t heap_size = 0;
 
-    if (has_patch || !need_fullpath) {
+    if (use_patch || !need_fullpath) {
         if (read_whole_file(resolved_path, &heap_data, &heap_size) != 0) return -1;
-        if (has_patch) {
+        if (use_patch) {
             core_active_patch_count =
-                patch_apply(content_path, &heap_data, &heap_size, core_active_patches, sizeof(core_active_patches));
+                patch_apply(patch_base, &heap_data, &heap_size, core_active_patches, sizeof(core_active_patches));
         }
     }
 
     if (need_fullpath) {
-        if (has_patch) {
+        if (use_patch) {
             if (write_whole_file(resolved_path, heap_data, heap_size) != 0) {
                 free(heap_data);
                 return -1;
@@ -793,7 +843,7 @@ int core_load_content(const char *content_path) {
     const int ok = load_game_with_info(&game_info, resolved_path, NULL, NULL);
 
     // Achievements identify what is actually running, and a patched ROM only exists in memory
-    if (ok && has_patch && heap_data && device.board.has_network) {
+    if (ok && use_patch && heap_data && device.board.has_network) {
         cheevo_set_content_data(heap_data, heap_size);
         heap_data = NULL;
     }

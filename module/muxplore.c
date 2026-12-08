@@ -1,6 +1,7 @@
 #include <ctype.h>
 #include <common/ui/rich_text.h>
 #include "muxshare.h"
+#include <common/storage/rom_archive.h>
 #include <common/ui/empty_state.h>
 #include <common/ui/orientation.h>
 #include <common/ui/more.h>
@@ -1647,9 +1648,13 @@ static void navigate_to_dir(const char *new_dir, const int restore_index) {
     if (strcmp(new_dir, sys_dir) != 0) remove(GROUP_CONTENT_GO);
 
     char dest[PATH_MAX];
+    int archive_dir = 0;
     if (!realpath(new_dir, dest)) {
-        LOG_ERROR(mux_module, "Invalid navigation path: %s", new_dir);
-        return;
+        if (!rom_archive_exists(new_dir, &archive_dir) || !archive_dir) {
+            LOG_ERROR(mux_module, "Invalid navigation path: %s", new_dir);
+            return;
+        }
+        snprintf(dest, sizeof(dest), "%s", new_dir);
     }
 
     const char *mounts[] = {device.storage.rom.mount, device.storage.sdcard.mount, device.storage.usb.mount, NULL};

@@ -9,7 +9,7 @@ MODULES = mubattery mucredits mufbset muhotkey mulog mulookup musplash muwarn mu
 MODULE_DAEMONS = muaudio mudns mulink muweb
 INPUT_DAEMON = muinput
 DAEMONS = $(MODULE_DAEMONS) $(INPUT_DAEMON)
-SOURCE_TOOLS = mubind mulibpack muvarctl mudisp murgb musftpjail mustate mususpend muswitch muverify muscreen mucpu muexfat muidle mustick mutop mutrack
+SOURCE_TOOLS = muarchive mubind mulibpack muvarctl mudisp murgb musftpjail mustate mususpend muswitch muverify muscreen mucpu muexfat muidle mustick mutop mutrack
 EXTERNAL_TOOLS = muadb mumtp
 TOOLS = $(SOURCE_TOOLS) $(EXTERNAL_TOOLS)
 CURSOR_LIB = $(LIB_DIR)/libmucursor.so
@@ -44,6 +44,7 @@ muverify_LDLIBS = $(EXTERNAL_LIB)/libcrypto.a -ldl -lpthread $(EXTERNAL_HIDE)
 muscreen_SRC = common/display/screenshot.c
 muscreen_LDLIBS = -lSDL2 -lm -ldl
 muswitch_LDLIBS = $(LDLIBS)
+muarchive_LDLIBS = $(LIBARCHIVE_LIBS)
 
 DEPENDENCIES = plutosvg common lvgl module terminal video
 

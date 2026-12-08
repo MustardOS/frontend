@@ -10,6 +10,7 @@
 #include <common/storage/fileio.h>
 #include <common/display/language.h>
 #include <common/storage/union.h>
+#include <common/storage/rom_archive.h>
 #include <common/platform/input.h>
 #include <common/content/catalogue.h>
 #include <common/content/core/common.h>
@@ -514,7 +515,9 @@ static void write_launch_splash(const char *file_path) {
 int load_content(int add_collection, char *file_path) {
     char resolved_path[PATH_MAX];
 
-    if (!union_resolve_to_real(file_path, resolved_path, sizeof(resolved_path)) || !file_exist(resolved_path)) {
+    int archive_dir = 1;
+    if (!union_resolve_to_real(file_path, resolved_path, sizeof(resolved_path))
+        || (!file_exist(resolved_path) && !(rom_archive_exists(resolved_path, &archive_dir) && !archive_dir))) {
 
         play_sound(snd_error);
         toast_message(lang.generic.no_load, tst_wait_m);

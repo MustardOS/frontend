@@ -1,4 +1,5 @@
 #include "muxshare.h"
+#include <common/storage/rom_archive.h>
 #include <common/platform/media.h>
 #include <common/platform/cpu_profile.h>
 #include <common/ui/rich_text.h>
@@ -582,11 +583,14 @@ char *get_friendly_folder_name(char *folder_name, const int fn_valid, const stru
 
     if (!config.visual.friendly_folder || !fn_valid) return friendly_folder_name;
 
+    char lookup_name[MAX_BUFFER_SIZE];
+    rom_archive_strip_name(folder_name, lookup_name, sizeof(lookup_name));
+
     for (struct json key = json_first(fn_json); json_exists(key); key = json_next(json_next(key))) {
         char kbuf[MAX_BUFFER_SIZE];
         json_string_copy(key, kbuf, sizeof(kbuf));
 
-        if (strcasecmp(kbuf, folder_name) == 0) {
+        if (strcasecmp(kbuf, lookup_name) == 0) {
             json_string_copy(json_next(key), friendly_folder_name, MAX_BUFFER_SIZE);
             break;
         }

@@ -3,6 +3,7 @@
 #include <limits.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <common/storage/rom_archive.h>
 #include <common/content/core/common.h>
 #include <common/runtime/init.h>
 #include <json/json.h>
@@ -379,7 +380,9 @@ int automatic_assign_core(char *rom_dir) {
     char *assign_content = read_all_char_from(assign_file);
     if (json_valid(assign_content)) {
         static char assign_check[MAX_BUFFER_SIZE];
-        snprintf(assign_check, sizeof(assign_check), "%s", str_tolower(get_last_dir(rom_dir)));
+        char system_name[MAX_BUFFER_SIZE];
+        rom_archive_strip_name(get_last_dir(rom_dir), system_name, sizeof(system_name));
+        snprintf(assign_check, sizeof(assign_check), "%s", str_tolower(system_name));
         str_remchars(assign_check, " -_+");
 
         const struct json auto_assign_config = json_object_get(json_parse(assign_content), assign_check);
