@@ -138,7 +138,7 @@ void load_device(struct mux_device *device) {
 
     cfg_dir_scan(&d, CONF_DEVICE_PATH "sdl");
     DEV_INT_RANGE(device->sdl.scaler, "scaler", 0, 0, 1);
-    DEV_INT_RANGE(device->sdl.rotate, "rotate", 0, 0, 3);
+    DEV_INT_RANGE(device->sdl.rotate, "rotation", 0, 0, 3);
 
     cfg_dir_scan(&d, CONF_DEVICE_PATH "colour");
     DEV_INT(device->colour.red, "red");

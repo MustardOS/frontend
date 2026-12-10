@@ -813,6 +813,24 @@ static void update_render_state(void) {
                           || underscan > 0;
 }
 
+static void render_startup_splash(void) {
+    int splash_w = 0;
+    int splash_h = 0;
+    SDL_QueryTexture(startup_splash, NULL, NULL, &splash_w, &splash_h);
+
+    const int turns = hdmi_mode ? 0 : device.sdl.rotate & 3;
+    if ((turns & 1) && (splash_w < splash_h) != (device.screen.width < device.screen.height)) {
+        const SDL_Rect dst = {
+            (device.screen.width - device.screen.height) / 2, (device.screen.height - device.screen.width) / 2,
+            device.screen.height, device.screen.width
+        };
+        SDL_RenderCopyEx(monitor.renderer, startup_splash, NULL, &dst, -90.0 * turns, NULL, SDL_FLIP_NONE);
+        return;
+    }
+
+    SDL_RenderCopy(monitor.renderer, startup_splash, NULL, NULL);
+}
+
 void sdl_init(void) {
     if (hdmi_mode
         && (strcmp(mux_module, "muxfrontend") == 0 || strcmp(mux_module, "muxretro") == 0
@@ -908,7 +926,7 @@ void sdl_init(void) {
                 SDL_SetTextureScaleMode(startup_splash, SDL_ScaleModeLinear);
                 SDL_SetRenderDrawColor(monitor.renderer, 0, 0, 0, 255);
                 SDL_RenderClear(monitor.renderer);
-                SDL_RenderCopy(monitor.renderer, startup_splash, NULL, NULL);
+                render_startup_splash();
                 SDL_RenderPresent(monitor.renderer);
                 present_serial++;
             }
@@ -967,6 +985,8 @@ void sdl_init(void) {
 
     reload_background(config.theme.active);
     reload_saver();
+
+    SDL_SetRenderTarget(monitor.renderer, monitor.texture);
 }
 
 static void release_display(void) {
@@ -1464,7 +1484,7 @@ static void composite_to(SDL_Texture *target, const int present) {
 
     if (startup_splash) {
         SDL_SetTextureAlphaMod(startup_splash, startup_splash_alpha);
-        SDL_RenderCopy(monitor.renderer, startup_splash, NULL, NULL);
+        render_startup_splash();
     }
 
     // The caller wants to read this frame back, so leave it where it is
