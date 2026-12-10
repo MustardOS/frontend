@@ -405,6 +405,7 @@
     NETADV(boot, "boot")                                                                                               \
     NETADV(wake, "wake")                                                                                               \
     NETADV(compat, "compat")                                                                                           \
+    NETADV(pmf, "pmf")                                                                                                 \
     NETADV(async_load, "asyncload")                                                                                    \
     NETADV(con_retry, "conretry")                                                                                      \
     NETADV(wait, "wait")                                                                                               \
@@ -414,7 +415,6 @@
     NETWORK(profile_name, "profile_name")                                                                              \
     NETWORK(identifier, "identifier")                                                                                  \
     NETWORK(password, "password")                                                                                      \
-    NETWORK(pmf, "pmf")                                                                                                \
     NETWORK(type, "type")                                                                                              \
     NETWORK(priority, "priority")                                                                                      \
     NETWORK(address, "address")                                                                                        \

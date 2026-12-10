@@ -220,6 +220,7 @@ static const cfg_field cfg_fields[] = {
     {CONF_CONFIG_PATH "settings/network", "boot", CFG_OFF(settings.network.boot), 0, {.i = 1}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/network", "wake", CFG_OFF(settings.network.wake), 0, {.i = 1}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/network", "compat", CFG_OFF(settings.network.compat), 0, {.i = 0}, 1, 0, 1},
+    {CONF_CONFIG_PATH "settings/network", "pmf", CFG_OFF(settings.network.pmf), 0, {.i = 0}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/network", "async_load", CFG_OFF(settings.network.async_load), 0, {.i = 1}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/network", "con_retry", CFG_OFF(settings.network.con_retry), 0, {.i = 1}, 1, 1, 30},
     {CONF_CONFIG_PATH "settings/network", "wait_timer", CFG_OFF(settings.network.wait), 0, {.i = 5}, 1, 1, 30},

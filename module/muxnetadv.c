@@ -55,6 +55,7 @@ static void save_netadv_options(void) {
     CHECK_AND_SAVE_STD(netadv, boot, "settings/network/boot", INT, 0);
     CHECK_AND_SAVE_STD(netadv, wake, "settings/network/wake", INT, 0);
     CHECK_AND_SAVE_STD(netadv, compat, "settings/network/compat", INT, 0);
+    CHECK_AND_SAVE_STD(netadv, pmf, "settings/network/pmf", INT, 0);
     CHECK_AND_SAVE_STD(netadv, async_load, "settings/network/async_load", INT, 0);
     CHECK_AND_SAVE_MAP(netadv, con_retry, "settings/network/con_retry", wait_retry_int, 9, 0);
 
@@ -75,6 +76,8 @@ static void init_navigation_group(void) {
     static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
     static lv_obj_t *ui_objects_panel[ui_count_dynamic];
 
+    char *pmf_options[] = {lang.muxnetadv.compatibility, lang.muxnetadv.automatic};
+
     char *dns_options[] = {
         lang.muxnetadv.dns_name.def, lang.muxnetadv.dns_name.cloudflare, lang.muxnetadv.dns_name.google,
         lang.muxnetadv.dns_name.quad9
@@ -85,6 +88,7 @@ static void init_navigation_group(void) {
     INIT_OPTION_ITEM(-1, netadv, boot, lang.muxnetadv.boot, "boot", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, netadv, wake, lang.muxnetadv.wake, "wake", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, netadv, compat, lang.muxnetadv.compat, "compat", disabled_enabled, 2);
+    INIT_OPTION_ITEM(-1, netadv, pmf, lang.muxnetadv.pmf, "pmf", pmf_options, 2);
     INIT_OPTION_ITEM(-1, netadv, async_load, lang.muxnetadv.asyncload, "asyncload", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, netadv, con_retry, lang.muxnetadv.conretry, "conretry", wait_retry_str, 9);
     INIT_OPTION_ITEM(-1, netadv, wait, lang.muxnetadv.wait, "wait", wait_retry_str, 9);

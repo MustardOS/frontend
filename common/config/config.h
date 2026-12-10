@@ -379,6 +379,7 @@ struct mux_config {
             int16_t boot;
             int16_t wake;
             int16_t compat;
+            int16_t pmf;
             int16_t async_load;
             int16_t con_retry;
             int16_t wait;

@@ -39,7 +39,6 @@ static int fields_modified = 0;
 static int network_saved = 0;
 static int viewing_existing_profile = 0;
 static int viewing_active_profile = 0;
-static int pmf_disabled = 0;
 static int wired_mode = 0;
 static uint32_t next_connection_label_tick = 0;
 
@@ -555,7 +554,6 @@ static void restore_network_values(void) {
         return;
     }
 
-    pmf_disabled = 0;
     viewing_existing_profile = profile_name_raw && *profile_name_raw;
 
     snprintf(current_profile, sizeof(current_profile), "%s", viewing_existing_profile ? profile_name_raw : "");
@@ -574,7 +572,6 @@ static void restore_network_values(void) {
         const char *ssid = mini_get_string(net, "network", "ssid", "");
         const char *pass = mini_get_string(net, "network", "pass", "");
 
-        pmf_disabled = strcmp(mini_get_string(net, "network", "pmf", "auto"), "disabled") == 0;
         int priority = (int) mini_get_int(net, "network", "priority", 5);
 
         if (priority < 1) priority = 1;
@@ -614,7 +611,6 @@ static void restore_network_values(void) {
         lv_label_set_text(ui_val_dns_network, "");
     }
 
-    lv_label_set_text(ui_val_pmf_network, pmf_disabled ? lang.muxnetprofile.compatibility : lang.muxnetprofile.automatic);
     viewing_active_profile = profile_is_active();
     free(profile_name_raw);
 }
@@ -691,7 +687,6 @@ static void init_navigation_group(void) {
     INIT_VALUE_ITEM(-1, network, profile_name, lang.muxnetprofile.profile_name, "profile_name", "");
     INIT_VALUE_ITEM(-1, network, identifier, lang.muxnetprofile.identifier, "identifier", "");
     INIT_VALUE_ITEM(-1, network, password, lang.muxnetprofile.password, "password", "");
-    INIT_VALUE_ITEM(-1, network, pmf, lang.muxnetprofile.pmf, "password", "");
     INIT_VALUE_ITEM(-1, network, type, lang.muxnetprofile.type, "type", "");
     INIT_VALUE_ITEM(-1, network, priority, lang.muxnetprofile.priority, "priority", "");
     INIT_VALUE_ITEM(-1, network, address, lang.muxnetprofile.address, "address", "");
@@ -712,7 +707,7 @@ static void init_navigation_group(void) {
 
 static void check_focus() {
     const struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
-    const int wireless_choice = e_focused == ui_lbl_priority_network || e_focused == ui_lbl_pmf_network;
+    const int wireless_choice = e_focused == ui_lbl_priority_network;
     const int show_lr = (wired_mode || !viewing_active_profile)
                         && ((!wired_mode && wireless_choice) || e_focused == ui_lbl_type_network);
 
@@ -846,18 +841,6 @@ static void handle_priority_change(const int delta) {
 int handle_navigate(void) {
     const struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
     if (e_focused == ui_lbl_priority_network) return 1;
-    if (e_focused == ui_lbl_pmf_network) {
-        if (viewing_active_profile) {
-            play_sound(snd_error);
-            toast_message(lang.muxnetprofile.deny_modify, tst_wait_s);
-            return 1;
-        }
-        pmf_disabled = !pmf_disabled;
-        lv_label_set_text(ui_val_pmf_network, pmf_disabled ? lang.muxnetprofile.compatibility : lang.muxnetprofile.automatic);
-        play_sound(snd_option);
-        fields_modified = 1;
-        return 1;
-    }
 
     if (e_focused == ui_lbl_type_network) {
         if (!wired_mode && lv_obj_has_flag(ui_lbl_nav_x, LV_OBJ_FLAG_HIDDEN)) {
@@ -1001,7 +984,7 @@ static void handle_profile_save(void) {
 
     clear_profile_status_file();
 
-    const char *pass_args[] = {OPT_PATH "script/web/password.sh", pmf_disabled ? "disabled" : "auto", NULL};
+    const char *pass_args[] = {OPT_PATH "script/web/password.sh", NULL};
     run_exec(pass_args, A_SIZE(pass_args), 0, 0, NULL, NULL);
 
     memset(password_buf, 0, sizeof(password_buf));
@@ -1253,7 +1236,6 @@ static int save_profile_ini(void) {
 
     mini_set_string(net, "network", "ssid", ssid);
     mini_set_string(net, "network", "pass", pass_buf);
-    mini_set_string(net, "network", "pmf", pmf_disabled ? "disabled" : "auto");
     mini_set_string(net, "network", "type", is_static ? "static" : "dhcp");
 
     if (is_static) {
@@ -1626,7 +1608,6 @@ static void init_elements(void) {
     if (wired_mode) {
         lv_obj_t *wireless_items[] = {
             ui_pnl_profile_name_network, ui_pnl_identifier_network, ui_pnl_password_network, ui_pnl_priority_network,
-            ui_pnl_pmf_network,
             NULL
         };
         for (int i = 0; wireless_items[i]; i++)

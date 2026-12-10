@@ -21226,6 +21226,12 @@
       "values": "0 or 1"
     },
     {
+      "name": "pmf",
+      "key": "settings/network/pmf",
+      "label": "Wi-Fi Mode",
+      "values": "0 or 1"
+    },
+    {
       "name": "proxy_enabled",
       "key": "settings/network/proxy_enabled",
       "label": "Proxy Enabled",
