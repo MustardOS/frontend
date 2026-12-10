@@ -13,6 +13,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/sysmacros.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "../device_rumble.h"
@@ -21,17 +22,28 @@
 #include "../../drivers/evdev/evdev.h"
 #include "../../drivers/rumble/sysfs/rumble_sysfs.h"
 
-#define PRIVATE_DEVICE_DIR "/dev/muinput"
-#define PIXEL_SWAP_PATH    "/run/muinput/input_dpad_to_joystick"
-#define SOURCE_WAIT_TRIES  150
-#define SOURCE_WAIT_US     100000
+#define PRIVATE_DEVICE_DIR  "/dev/muinput"
+#define PIXEL_SWAP_PATH     "/run/muinput/input_dpad_to_joystick"
+#define SOURCE_WAIT_TRIES   150
+#define SOURCE_WAIT_US      100000
+#define SELECT_MENU_HOLD_MS 600
+#define SELECT_TAP_MS       50
 
 enum portable_layout_id {
     layout_standard,
+    layout_h36s,
     layout_g350,
     layout_pixel2,
     layout_zero28,
     layout_vita,
+};
+
+enum select_menu_state {
+    select_idle,
+    select_pending,
+    select_held,
+    select_tapped,
+    select_as_menu,
 };
 
 enum portable_rumble_id {
@@ -68,6 +80,8 @@ struct portable_state {
     int dpad_up;
     int dpad_down;
     int dpad_to_stick;
+    enum select_menu_state select_menu;
+    uint64_t select_since_ms;
 };
 
 static const unsigned short portable_keys[] = {
@@ -133,7 +147,7 @@ static const struct gamepad_desc rg_vita_pro_gamepad =
 #undef PORTABLE_DESC
 
 static const struct portable_profile portable_profiles[] = {
-    {"gcs-h36s", "adc_gamepad", NULL, &gcs_h36s_gamepad, layout_standard, rumble_axp, 1, 1, 0},
+    {"gcs-h36s", "adc_gamepad", "sunxi-keyboard", &gcs_h36s_gamepad, layout_h36s, rumble_axp, 1, 1, 0},
     {"mgx-zero28", "magicx-input", NULL, &mgx_zero28_gamepad, layout_zero28, rumble_axp, 1, 1, 0},
     {"rk-g350-v", "g350_joypad", NULL, &rk_g350_v_gamepad, layout_g350, rumble_rk_pwm, 1, 1, 0},
     {"rk-pixel-2", "pixel2_joypad", NULL, &rk_pixel_2_gamepad, layout_pixel2, rumble_rk_pwm, 0, 0, 1},
@@ -333,6 +347,10 @@ static unsigned short map_key(const struct portable_profile *profile, unsigned s
         }
     }
     if (profile->layout == layout_zero28 && code == KEY_BACK) return BTN_MODE;
+    if (profile->layout == layout_h36s) {
+        if (code == KEY_VOLUMEDOWN) return KEY_VOLUMEUP;
+        if (code == KEY_VOLUMEUP) return KEY_VOLUMEDOWN;
+    }
     if (profile->layout == layout_pixel2) {
         if (code == BTN_SOUTH) return BTN_EAST;
         if (code == BTN_EAST) return BTN_SOUTH;
@@ -374,6 +392,20 @@ static int source_axis_index(const struct portable_profile *profile, unsigned sh
                 *invert = 1;
                 return 2;
             case ABS_Y:
+                return 3;
+            default:
+                return -1;
+        }
+    }
+    if (profile->layout == layout_zero28) {
+        switch (code) {
+            case ABS_X:
+                return 0;
+            case ABS_Y:
+                return 1;
+            case ABS_Z:
+                return 2;
+            case ABS_RZ:
                 return 3;
             default:
                 return -1;
@@ -424,7 +456,7 @@ static int normalise_axis(const struct evdev_source *source, unsigned short code
 
 static void seed_axis_calibration(struct portable_state *state) {
     if (!state->profile->calibrate_sticks) return;
-    static const unsigned short codes[] = {ABS_X, ABS_Y, ABS_RX, ABS_RY};
+    static const unsigned short codes[] = {ABS_X, ABS_Y, ABS_Z, ABS_RX, ABS_RY, ABS_RZ};
     for (size_t i = 0; i < sizeof(codes) / sizeof(codes[0]); ++i) {
         unsigned short code = codes[i];
         int invert = 0;
@@ -521,7 +553,9 @@ static int portable_initialise(
         return -1;
     }
     if (profile->auxiliary_name
-        && evdev_source_open(&state->auxiliary, NULL, profile->auxiliary_name, 0, options->verbose) < 0
+        && evdev_source_open(
+               &state->auxiliary, NULL, profile->auxiliary_name, profile->layout == layout_h36s, options->verbose
+           ) < 0
         && options->verbose) {
         fprintf(stderr, "Auxiliary input is unavailable for %s\n", profile->id);
     }
@@ -532,6 +566,56 @@ static int portable_initialise(
     if (profile->dpad_switch) state->dpad_to_stick = access(PIXEL_SWAP_PATH, F_OK) == 0;
     *context = state;
     return 0;
+}
+
+static uint64_t monotonic_ms(void) {
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (uint64_t) now.tv_sec * 1000u + (uint64_t) now.tv_nsec / 1000000u;
+}
+
+static int select_menu_key(struct portable_state *state, unsigned short code, int value) {
+    if (state->profile->layout != layout_h36s) return 0;
+    if (code != BTN_SELECT) {
+        if (value == 1 && state->select_menu == select_pending) {
+            gamepad_emit_key(state->gamepad, BTN_SELECT, 1);
+            state->select_menu = select_held;
+        }
+        return 0;
+    }
+    if (value == 1) {
+        if (state->select_menu == select_tapped) gamepad_emit_key(state->gamepad, BTN_SELECT, 0);
+        state->select_menu = select_pending;
+        state->select_since_ms = monotonic_ms();
+    } else if (value == 0) {
+        if (state->select_menu == select_pending) {
+            gamepad_emit_key(state->gamepad, BTN_SELECT, 1);
+            state->select_menu = select_tapped;
+            state->select_since_ms = monotonic_ms();
+            return 1;
+        } else if (state->select_menu == select_held) {
+            gamepad_emit_key(state->gamepad, BTN_SELECT, 0);
+        } else if (state->select_menu == select_as_menu) {
+            gamepad_emit_key(state->gamepad, BTN_MODE, 0);
+        }
+        state->select_menu = select_idle;
+    }
+    return 1;
+}
+
+static void select_menu_poll(struct portable_state *state) {
+    if (state->select_menu == select_tapped) {
+        if (monotonic_ms() - state->select_since_ms < SELECT_TAP_MS) return;
+        gamepad_emit_key(state->gamepad, BTN_SELECT, 0);
+        gamepad_sync(state->gamepad);
+        state->select_menu = select_idle;
+        return;
+    }
+    if (state->select_menu != select_pending) return;
+    if (monotonic_ms() - state->select_since_ms < SELECT_MENU_HOLD_MS) return;
+    gamepad_emit_key(state->gamepad, BTN_MODE, 1);
+    gamepad_sync(state->gamepad);
+    state->select_menu = select_as_menu;
 }
 
 static int poll_source(struct portable_state *state) {
@@ -554,6 +638,10 @@ static int poll_source(struct portable_state *state) {
                 } else {
                     unsigned short code = map_key(state->profile, event->code);
                     if (code != KEY_RESERVED) {
+                        if (select_menu_key(state, code, event->value)) {
+                            dirty = 1;
+                            continue;
+                        }
                         gamepad_emit_key(state->gamepad, code, event->value);
                         dirty = 1;
                     }
@@ -587,7 +675,9 @@ static void poll_auxiliary(struct portable_state *state) {
     if (state->auxiliary.fd < 0) {
         if (++state->auxiliary_retry < 1000) return;
         state->auxiliary_retry = 0;
-        evdev_source_open(&state->auxiliary, NULL, state->profile->auxiliary_name, 0, 0);
+        evdev_source_open(
+            &state->auxiliary, NULL, state->profile->auxiliary_name, state->profile->layout == layout_h36s, 0
+        );
         return;
     }
 
@@ -604,6 +694,10 @@ static void poll_auxiliary(struct portable_state *state) {
         if (event->type == EV_KEY && event->code == KEY_BACK) {
             gamepad_emit_key(state->gamepad, BTN_TRIGGER_HAPPY3, event->value);
             dirty = 1;
+        } else if (event->type == EV_KEY && state->profile->layout == layout_h36s
+                   && (event->code == KEY_VOLUMEDOWN || event->code == KEY_VOLUMEUP)) {
+            gamepad_emit_key(state->gamepad, map_key(state->profile, event->code), event->value);
+            dirty = 1;
         } else if (event->type == EV_SYN && event->code == SYN_REPORT && dirty) {
             gamepad_sync(state->gamepad);
             dirty = 0;
@@ -616,6 +710,7 @@ static int portable_poll(void *context) {
     struct portable_state *state = context;
     if (!device_rumble_poll(&state->rumble, state->gamepad)) return 0;
     if (!poll_source(state)) return 0;
+    select_menu_poll(state);
     poll_auxiliary(state);
     return 1;
 }
