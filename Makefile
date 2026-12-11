@@ -9,7 +9,7 @@ MODULES = mubattery mucredits mufbset muhotkey mulog mulookup musplash muwarn mu
 MODULE_DAEMONS = muaudio mudns mulink muweb
 INPUT_DAEMON = muinput
 DAEMONS = $(MODULE_DAEMONS) $(INPUT_DAEMON)
-SOURCE_TOOLS = muarchive mubind mulibpack muvarctl mudisp murgb musftpjail mustate mususpend muswitch muverify muscreen mucpu muexfat muidle mustick mutop mutrack
+SOURCE_TOOLS = muarchive mubind mubootlogo mulibpack muvarctl mudisp murgb musftpjail mustate mususpend muswitch muverify muscreen mucpu muexfat muidle mustick mutop mutrack
 EXTERNAL_TOOLS = muadb mumtp
 TOOLS = $(SOURCE_TOOLS) $(EXTERNAL_TOOLS)
 CURSOR_LIB = $(LIB_DIR)/libmucursor.so
@@ -26,6 +26,7 @@ muweb_SRC = common/base/image_ext.c common/base/totp.c common/content/lookup.c \
 muweb_CFLAGS = -DMINIZ_NO_ZLIB_COMPATIBLE_NAMES
 musftpjail_SRC = common/storage/mount.c common/storage/view.c
 mustate_LDLIBS = -lz -lzstd
+mubootlogo_LDLIBS = -lpng -lz
 musplash_LDLIBS = $(FFMPEG_LIBS)
 
 muvarctl_SRC = common/config/var_store.c
