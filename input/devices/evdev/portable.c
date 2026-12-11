@@ -157,13 +157,13 @@ static const struct portable_profile portable_profiles[] = {
     {"mgx-zero28", "magicx-input", NULL, &mgx_zero28_gamepad, layout_zero28, rumble_axp, 1, 1, 0},
     {"rk-g350-v", "g350_joypad", NULL, &rk_g350_v_gamepad, layout_g350, rumble_rk_pwm, 1, 1, 0},
     {"rk-pixel-2", "pixel2_joypad", NULL, &rk_pixel_2_gamepad, layout_pixel2, rumble_rk_pwm, 0, 0, 1},
-    {"rk-bubble", "retrogame_joypad", "gpio-keys", &rk_bubble_gamepad, layout_bubble, rumble_rk_pwm, 1, 1, 0},
+    {"rk-bubble", "retrogame_joypad", NULL, &rk_bubble_gamepad, layout_bubble, rumble_rk_pwm, 1, 1, 0},
     {"rk-xu-mini-m", "GO-Super Gamepad", NULL, &rk_xu_mini_m_gamepad, layout_xu_mini_m, rumble_rk_pwm, 1, 0, 0},
     {"rg-vita-pro", "retrogame_joypad", "adc-keys", &rg_vita_pro_gamepad, layout_vita, rumble_vita_pwm, 1, 0, 0},
 };
 
 static int grabs_auxiliary(const struct portable_profile *profile) {
-    return profile->layout == layout_h36s || profile->layout == layout_bubble;
+    return profile->layout == layout_h36s;
 }
 
 static const struct portable_profile *find_profile(const char *id) {
@@ -381,6 +381,10 @@ static unsigned short map_key(const struct portable_profile *profile, unsigned s
         if (code == BTN_SOUTH) return BTN_EAST;
         if (code == BTN_EAST) return BTN_SOUTH;
         if (code == BTN_TRIGGER_HAPPY1) return BTN_MODE;
+    }
+    if (profile->layout == layout_bubble) {
+        if (code == BTN_SOUTH) return BTN_EAST;
+        if (code == BTN_EAST) return BTN_SOUTH;
     }
     switch (code) {
         case KEY_VOLUMEDOWN:
