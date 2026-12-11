@@ -471,11 +471,33 @@ static char uname_kernel[UI_BUFFER];
 static char uname_arch[UI_BUFFER];
 static int uname_ready = 0;
 
+static void strip_kernel_build_tags(char *release) {
+    char *out = release;
+    for (const char *in = release; *in;) {
+        if (*in == '-' && strncmp(in, "-dirty", 6) == 0 && (in[6] == '\0' || in[6] == '-')) {
+            in += 6;
+            continue;
+        }
+        if (*in == '-' && in[1] == 'g') {
+            size_t hex = 0;
+            while (isxdigit((unsigned char) in[2 + hex]))
+                hex++;
+            if (hex >= 7 && (in[2 + hex] == '\0' || in[2 + hex] == '-')) {
+                in += 2 + hex;
+                continue;
+            }
+        }
+        *out++ = *in++;
+    }
+    *out = '\0';
+}
+
 static void ensure_uname(void) {
     if (uname_ready) return;
 
     struct utsname u;
     if (uname(&u) == 0) {
+        strip_kernel_build_tags(u.release);
         snprintf(uname_kernel, sizeof(uname_kernel), "%s %s", u.sysname, u.release);
         snprintf(uname_arch, sizeof(uname_arch), "%s", u.machine);
         snprintf(hostname, sizeof(hostname), "%s", u.nodename);
