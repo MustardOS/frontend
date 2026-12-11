@@ -410,6 +410,13 @@ static void emit_stderr(const log_level_t level, const char *module, const char 
     fflush(stderr);
 }
 
+static void close_inherited_fds(void) {
+    long limit = sysconf(_SC_OPEN_MAX);
+    if (limit < 0 || limit > 65536) limit = 65536;
+    for (int fd = 3; fd < (int) limit; fd++)
+        close(fd);
+}
+
 static void show_message(const int progress, const char *title, const char *message) {
     static uint64_t last_msg_time = 0;
     const uint64_t now = now_ms();
@@ -442,6 +449,7 @@ static void show_message(const int progress, const char *title, const char *mess
         }
     }
 
+    close_inherited_fds();
     execl(MSG_BIN, "muxmessage", progress_str, msg_buffer, (char *) NULL);
     _exit(127);
 }
@@ -755,6 +763,7 @@ static int spawn_daemon(const char *self_path) {
         }
     }
 
+    close_inherited_fds();
     execl(self_path, self_path, "--daemon", (char *) NULL);
     _exit(127);
 }
