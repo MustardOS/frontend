@@ -6,4 +6,6 @@ extern const struct device_backend gcs_h36s_profile;
 extern const struct device_backend mgx_zero28_profile;
 extern const struct device_backend rk_g350_v_profile;
 extern const struct device_backend rk_pixel_2_profile;
+extern const struct device_backend rk_bubble_profile;
+extern const struct device_backend rk_xu_mini_m_profile;
 extern const struct device_backend rg_vita_pro_profile;

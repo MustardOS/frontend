@@ -31,6 +31,8 @@ enum muos_gamepad_identity {
     muos_product_rk_g350_v = 0x3501,
     muos_product_rk_pixel_2 = 0x3502,
     muos_product_rg_vita_pro = 0x3503,
+    muos_product_rk_bubble = 0x3504,
+    muos_product_rk_xu_mini_m = 0x3505,
 };
 
 struct gamepad_abs_desc {

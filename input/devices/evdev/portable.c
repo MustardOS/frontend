@@ -36,6 +36,8 @@ enum portable_layout_id {
     layout_pixel2,
     layout_zero28,
     layout_vita,
+    layout_bubble,
+    layout_xu_mini_m,
 };
 
 enum select_menu_state {
@@ -141,6 +143,10 @@ static const struct gamepad_desc rk_g350_v_gamepad =
     PORTABLE_DESC(muos_product_rk_g350_v, portable_axes_sticks, portable_keys);
 static const struct gamepad_desc rk_pixel_2_gamepad =
     PORTABLE_DESC(muos_product_rk_pixel_2, portable_axes_stickless, portable_keys);
+static const struct gamepad_desc rk_bubble_gamepad =
+    PORTABLE_DESC(muos_product_rk_bubble, portable_axes_sticks, portable_keys);
+static const struct gamepad_desc rk_xu_mini_m_gamepad =
+    PORTABLE_DESC(muos_product_rk_xu_mini_m, portable_axes_sticks, portable_keys);
 static const struct gamepad_desc rg_vita_pro_gamepad =
     PORTABLE_DESC(muos_product_rg_vita_pro, portable_axes_sticks, vita_keys);
 
@@ -151,8 +157,14 @@ static const struct portable_profile portable_profiles[] = {
     {"mgx-zero28", "magicx-input", NULL, &mgx_zero28_gamepad, layout_zero28, rumble_axp, 1, 1, 0},
     {"rk-g350-v", "g350_joypad", NULL, &rk_g350_v_gamepad, layout_g350, rumble_rk_pwm, 1, 1, 0},
     {"rk-pixel-2", "pixel2_joypad", NULL, &rk_pixel_2_gamepad, layout_pixel2, rumble_rk_pwm, 0, 0, 1},
+    {"rk-bubble", "retrogame_joypad", "gpio-keys", &rk_bubble_gamepad, layout_bubble, rumble_rk_pwm, 1, 1, 0},
+    {"rk-xu-mini-m", "GO-Super Gamepad", NULL, &rk_xu_mini_m_gamepad, layout_xu_mini_m, rumble_rk_pwm, 1, 0, 0},
     {"rg-vita-pro", "retrogame_joypad", "adc-keys", &rg_vita_pro_gamepad, layout_vita, rumble_vita_pwm, 1, 0, 0},
 };
+
+static int grabs_auxiliary(const struct portable_profile *profile) {
+    return profile->layout == layout_h36s || profile->layout == layout_bubble;
+}
 
 static const struct portable_profile *find_profile(const char *id) {
     for (size_t i = 0; i < sizeof(portable_profiles) / sizeof(portable_profiles[0]); ++i) {
@@ -351,6 +363,20 @@ static unsigned short map_key(const struct portable_profile *profile, unsigned s
         if (code == KEY_VOLUMEDOWN) return KEY_VOLUMEUP;
         if (code == KEY_VOLUMEUP) return KEY_VOLUMEDOWN;
     }
+    if (profile->layout == layout_xu_mini_m) {
+        switch (code) {
+            case BTN_WEST:
+                return BTN_SOUTH;
+            case BTN_SOUTH:
+                return BTN_WEST;
+            case BTN_TL2:
+                return BTN_TR2;
+            case BTN_TR2:
+                return BTN_TL2;
+            case BTN_TRIGGER_HAPPY1:
+                return BTN_MODE;
+        }
+    }
     if (profile->layout == layout_pixel2) {
         if (code == BTN_SOUTH) return BTN_EAST;
         if (code == BTN_EAST) return BTN_SOUTH;
@@ -392,6 +418,20 @@ static int source_axis_index(const struct portable_profile *profile, unsigned sh
                 *invert = 1;
                 return 2;
             case ABS_Y:
+                return 3;
+            default:
+                return -1;
+        }
+    }
+    if (profile->layout == layout_xu_mini_m) {
+        switch (code) {
+            case ABS_X:
+                return 0;
+            case ABS_Y:
+                return 1;
+            case ABS_RZ:
+                return 2;
+            case ABS_Z:
                 return 3;
             default:
                 return -1;
@@ -488,6 +528,11 @@ static void emit_axis(struct portable_state *state, unsigned short source_code, 
     }
 }
 
+static int source_hat_value(const struct portable_profile *profile, int value) {
+    int sign = value < 0 ? -1 : value > 0 ? 1 : 0;
+    return profile->layout == layout_xu_mini_m ? -sign : sign;
+}
+
 static void emit_dpad(struct portable_state *state, unsigned short code, int pressed) {
     unsigned short hat_code = map_dpad_key(code);
     if (hat_code >= ABS_CNT) return;
@@ -554,7 +599,7 @@ static int portable_initialise(
     }
     if (profile->auxiliary_name
         && evdev_source_open(
-               &state->auxiliary, NULL, profile->auxiliary_name, profile->layout == layout_h36s, options->verbose
+               &state->auxiliary, NULL, profile->auxiliary_name, grabs_auxiliary(profile), options->verbose
            ) < 0
         && options->verbose) {
         fprintf(stderr, "Auxiliary input is unavailable for %s\n", profile->id);
@@ -648,12 +693,11 @@ static int poll_source(struct portable_state *state) {
                 }
             } else if (event->type == EV_ABS) {
                 if (event->code == ABS_HAT0X || event->code == ABS_HAT0Y) {
+                    int hat = source_hat_value(state->profile, event->value);
                     if (state->dpad_to_stick)
-                        gamepad_emit_abs(
-                            state->gamepad, event->code == ABS_HAT0X ? ABS_X : ABS_Y, event->value * 32767
-                        );
+                        gamepad_emit_abs(state->gamepad, event->code == ABS_HAT0X ? ABS_X : ABS_Y, hat * 32767);
                     else
-                        gamepad_emit_abs(state->gamepad, event->code, event->value);
+                        gamepad_emit_abs(state->gamepad, event->code, hat);
                     dirty = 1;
                 } else {
                     emit_axis(state, event->code, event->value);
@@ -675,9 +719,7 @@ static void poll_auxiliary(struct portable_state *state) {
     if (state->auxiliary.fd < 0) {
         if (++state->auxiliary_retry < 1000) return;
         state->auxiliary_retry = 0;
-        evdev_source_open(
-            &state->auxiliary, NULL, state->profile->auxiliary_name, state->profile->layout == layout_h36s, 0
-        );
+        evdev_source_open(&state->auxiliary, NULL, state->profile->auxiliary_name, grabs_auxiliary(state->profile), 0);
         return;
     }
 
@@ -694,7 +736,7 @@ static void poll_auxiliary(struct portable_state *state) {
         if (event->type == EV_KEY && event->code == KEY_BACK) {
             gamepad_emit_key(state->gamepad, BTN_TRIGGER_HAPPY3, event->value);
             dirty = 1;
-        } else if (event->type == EV_KEY && state->profile->layout == layout_h36s
+        } else if (event->type == EV_KEY && grabs_auxiliary(state->profile)
                    && (event->code == KEY_VOLUMEDOWN || event->code == KEY_VOLUMEUP)) {
             gamepad_emit_key(state->gamepad, map_key(state->profile, event->code), event->value);
             dirty = 1;
@@ -764,6 +806,8 @@ PORTABLE_BACKEND(gcs_h36s_profile, "gcs-h36s", "GCS H36S", gcs_h36s_gamepad, 1);
 PORTABLE_BACKEND(mgx_zero28_profile, "mgx-zero28", "MAGICX ZERO 28", mgx_zero28_gamepad, 1);
 PORTABLE_BACKEND(rk_g350_v_profile, "rk-g350-v", "G350 V", rk_g350_v_gamepad, 1);
 PORTABLE_BACKEND(rk_pixel_2_profile, "rk-pixel-2", "GKD PIXEL 2", rk_pixel_2_gamepad, 0);
+PORTABLE_BACKEND(rk_bubble_profile, "rk-bubble", "GKD BUBBLE", rk_bubble_gamepad, 1);
+PORTABLE_BACKEND(rk_xu_mini_m_profile, "rk-xu-mini-m", "MAGICX XU MINI M", rk_xu_mini_m_gamepad, 1);
 PORTABLE_BACKEND(rg_vita_pro_profile, "rg-vita-pro", "ANBERNIC RG VITA PRO", rg_vita_pro_gamepad, 0);
 
 #undef PORTABLE_BACKEND
