@@ -13,23 +13,17 @@ DEBIAN_TARBALL="android-tools_${UPSTREAM_VERSION}-${DEBIAN_VERSION}.debian.tar.g
 DEBIAN_URL="https://launchpad.net/ubuntu/+archive/primary/+files/$DEBIAN_TARBALL"
 DEBIAN_SHA256="73c3078de3e44d8a3cadf7a360863c63155d9d558c2f0933cf38ad901a3f5998"
 
-BUILDROOT_COMMIT="e687e3815f76c1c5ea9fb52b6558bedfe53ab117"
-BUILDROOT_TARBALL="buildroot-$BUILDROOT_COMMIT.tar.gz"
-BUILDROOT_URL="https://github.com/buildroot/buildroot/archive/$BUILDROOT_COMMIT.tar.gz"
-BUILDROOT_SHA256="50b1234a41acf2bb60504ad61ada7c953d6c44ca4f806640bad12db1c0a31204"
-
+PATCH_DIR="$EXT_ROOT/patch/muadb"
 PATCH_FILE="$EXT_ROOT/patch/muadb-muos.patch"
-PATCH_SHA=$(sha256sum "$PATCH_FILE" | cut -d' ' -f1)
-ID="$VERSION|ubuntu-$DEBIAN_VERSION|buildroot-$BUILDROOT_COMMIT|$PATCH_SHA|$EXT_ARCH_FLAGS"
+PATCH_SHA=$(cat "$PATCH_DIR"/*.patch "$PATCH_FILE" | sha256sum | cut -d' ' -f1)
+ID="$VERSION|ubuntu-$DEBIAN_VERSION|$PATCH_SHA|$EXT_ARCH_FLAGS"
 
 EXT_UP_TO_DATE muadb bin/muadb "$ID" && exit 0
 
 EXT_FETCH "$SOURCE_URL" "$SOURCE_TARBALL" "$SOURCE_SHA256"
 EXT_FETCH "$DEBIAN_URL" "$DEBIAN_TARBALL" "$DEBIAN_SHA256"
-EXT_FETCH "$BUILDROOT_URL" "$BUILDROOT_TARBALL" "$BUILDROOT_SHA256"
 
 EXT_EXTRACT "$SOURCE_TARBALL" android-tools
-EXT_EXTRACT "$BUILDROOT_TARBALL" "buildroot-$BUILDROOT_COMMIT"
 
 if [ ! -d "$EXT_SRC/android-tools/debian" ]; then
 	tar xzf "$EXT_DIST/$DEBIAN_TARBALL" -C "$EXT_SRC/android-tools"
@@ -49,8 +43,8 @@ while IFS= read -r PATCH_NAME; do
 	patch -s -d "$SOURCE" -p1 <"$SOURCE/debian/patches/$PATCH_NAME"
 done <"$SOURCE/debian/patches/series"
 
-for BUILDROOT_PATCH in "$EXT_SRC/buildroot-$BUILDROOT_COMMIT"/package/android-tools/*.patch; do
-	patch -s -d "$SOURCE" -p1 <"$BUILDROOT_PATCH"
+for MUADB_PATCH in "$PATCH_DIR"/*.patch; do
+	patch -s -d "$SOURCE" -p1 <"$MUADB_PATCH"
 done
 
 patch -s -d "$SOURCE" -p1 <"$PATCH_FILE"
