@@ -49,6 +49,16 @@ void load_device(struct mux_device *device) {
     DEV_STR(device->board.joy_hall, "hall");
     DEV_STR(device->board.rumble, "rumble");
     DEV_STR(device->board.vol_name, "vol_name");
+    DEV_STR(device->board.hotkey, "hotkey");
+    DEV_STR(device->board.input_source_alt, "input_source_alt");
+    DEV_INT_RANGE(device->board.speed_limiter, "speed_limiter", 0, 0, 1);
+
+    const char *vol_keys = cfg_dir_get(&d, "vol_keys");
+    int vol_up = 0;
+    int vol_down = 0;
+    if (!vol_keys || sscanf(vol_keys, "%d %d", &vol_up, &vol_down) != 2) vol_up = vol_down = 0;
+    device->board.vol_key_up = (int16_t) vol_up;
+    device->board.vol_key_down = (int16_t) vol_down;
 
     cfg_dir_scan(&d, CONF_DEVICE_PATH "led");
     DEV_STR(device->board.led, "normal");
@@ -82,6 +92,9 @@ void load_device(struct mux_device *device) {
 
 #undef DEV_MNT
 
+    cfg_dir_scan(&d, CONF_DEVICE_PATH "storage");
+    DEV_STR(device->storage.emmc_secondary, "emmc_secondary");
+
     cfg_dir_scan(&d, CONF_DEVICE_PATH "cpu");
     DEV_INT_RANGE(device->cpu.cores, "cores", 1, 1, INT16_MAX);
     DEV_STR(device->cpu.dflt, "default");
@@ -91,9 +104,12 @@ void load_device(struct mux_device *device) {
     DEV_STR(device->cpu.max_freq, "max_freq");
     DEV_STR(device->cpu.max_freq_default, "max_freq_default");
     DEV_STR(device->cpu.min_freq_default, "min_freq_default");
+    DEV_STR(device->cpu.content_governor, "content_governor");
 
     cfg_dir_scan(&d, CONF_DEVICE_PATH "gpu");
     DEV_STR(device->gpu.max_freq_default, "max_freq_default");
+    DEV_STR(device->gpu.max_path, "max_path");
+    DEV_INT_RANGE(device->gpu.powersave_boost, "powersave_boost", 0, 0, 1);
 
     cfg_dir_scan(&d, CONF_DEVICE_PATH "fan");
     DEV_STR(device->fan.state, "state");
@@ -112,6 +128,7 @@ void load_device(struct mux_device *device) {
     cfg_dir_scan(&d, CONF_DEVICE_PATH "screen");
     DEV_INT_RANGE(device->screen.bright, "bright", 0, 1, INT16_MAX);
     DEV_INT_RANGE(device->screen.wait, "wait", 0, 0, INT16_MAX);
+    DEV_INT_RANGE(device->screen.kms_rotation, "kms_rotation", 0, 0, 359);
     DEV_STR(device->screen.device, "device");
     DEV_STR(device->screen.hdmi, "hdmi");
     DEV_INT_RANGE(device->screen.width, "width", 0, 1, 16384);

@@ -149,9 +149,8 @@ static int board_key_bit_set(const unsigned long *bits, const int bit) {
  * before trusting it. Anything unexpected falls back to the board table.
  */
 static int board_probe_volume_event_index(void) {
-    const int vita = current_board && current_board->special == board_special_vita_pro;
-    const int key_up = vita ? BTN_TRIGGER_HAPPY5 : KEY_VOLUMEUP;
-    const int key_down = vita ? BTN_TRIGGER_HAPPY4 : KEY_VOLUMEDOWN;
+    const int key_up = device.board.vol_key_up > 0 ? device.board.vol_key_up : KEY_VOLUMEUP;
+    const int key_down = device.board.vol_key_down > 0 ? device.board.vol_key_down : KEY_VOLUMEDOWN;
 
     for (int idx = 0; idx < VOLUME_KEY_EVENT_SCAN; idx++) {
         char path[32];

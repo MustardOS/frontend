@@ -32,9 +32,10 @@ static void resolve_current_zone(void) {
         return;
     }
 
-    const char *board = device.board.name;
-    const int dual_right = board && strcmp(board, "tui-brick-pro") == 0;
-    const int shared_sticks = board && strcmp(board, "rg-vita-pro") == 0;
+    char *zones = read_line_char_from(CONF_DEVICE_PATH "led/zones", 1);
+    const int dual_right = zones && (strstr(zones, "rs1") != NULL);
+    free(zones);
+    const int shared_sticks = read_line_int_from(CONF_DEVICE_PATH "led/shared_sticks", 1) == 1;
 
     if (strcmp(code, "l") == 0) {
         current_zone = (rgb_zone_field_t) {

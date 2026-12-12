@@ -137,29 +137,18 @@ static int joypad_commit(void) {
     return 0;
 }
 
+static int led_key_is(const char *path, const char *value) {
+    char *text = read_line_char_from(path, 1);
+    const int match = text && strcmp(text, value) == 0;
+    free(text);
+    return match;
+}
+
 static backend_t detect_device_backend(void) {
-    static const struct {
-        const char *code;
-        backend_t backend;
-    } map[] = {
-        {"gcs-h36s", be_serial},    {"rg40xx-h", be_serial}, {"rg40xx-v", be_serial},     {"rgcubexx-h", be_serial},
-        {"rg-vita-pro", be_joypad}, {"tui-brick", be_sysfs}, {"tui-brick-pro", be_sysfs}, {"tui-spoon", be_sysfs},
-    };
+    if (led_key_is(CONF_DEVICE_PATH "led/backend", "serial")) return be_serial;
+    if (led_key_is(CONF_DEVICE_PATH "led/backend", "joypad")) return be_joypad;
+    if (led_key_is(CONF_DEVICE_PATH "led/backend", "sysfs")) return be_sysfs;
 
-    char *board = read_line_char_from(CONF_DEVICE_PATH "board/name", 1);
-    if (!board || !*board) {
-        free(board);
-        return be_auto;
-    }
-
-    for (size_t i = 0; i < sizeof map / sizeof map[0]; i++) {
-        if (strcmp(board, map[i].code) == 0) {
-            free(board);
-            return map[i].backend;
-        }
-    }
-
-    free(board);
     return be_auto;
 }
 
@@ -200,27 +189,6 @@ static backend_t detect_backend(const backend_t requested) {
 #define BRICK_SHOULDER_L2_LED 11
 #define BRICK_SHOULDER_R2_LED 12
 #define BRICK_SHOULDER_R1_LED 13
-
-static int board_is_tui_brick_pro(void) {
-    char *board = read_line_char_from(CONF_DEVICE_PATH "board/name", 1);
-    const int match = board && strcmp(board, "tui-brick-pro") == 0;
-    free(board);
-    return match;
-}
-
-static int board_is_tui_brick(void) {
-    char *board = read_line_char_from(CONF_DEVICE_PATH "board/name", 1);
-    const int match = board && strcmp(board, "tui-brick") == 0;
-    free(board);
-    return match;
-}
-
-static int board_is_rg40xx_v(void) {
-    char *board = read_line_char_from(CONF_DEVICE_PATH "board/name", 1);
-    const int match = board && strcmp(board, "rg40xx-v") == 0;
-    free(board);
-    return match;
-}
 
 static void swap_rg(int *r, int *g) {
     const int t = *r;
@@ -624,7 +592,7 @@ static int dispatch_restore(void) {
 
     backend_t use = detect_backend(restore_backend_from_config(st.backend));
 
-    if (use == be_serial && board_is_rg40xx_v()) {
+    if (use == be_serial && led_key_is(CONF_DEVICE_PATH "led/mirror_lr", "1")) {
         st.col_r = st.col_l;
         st.bright_r = st.bright_l;
     }
@@ -740,12 +708,13 @@ static int apply_sysfs(const int mode, const int brightness_raw, const int argc,
     char hex_f1[16];
     char hex_f2[16];
 
-    const int tui_brick_pro = board_is_tui_brick_pro();
-    const int tui_brick = board_is_tui_brick();
+    const int tui_brick_pro = led_key_is(CONF_DEVICE_PATH "led/frame", "brick-pro");
+    const int tui_brick = led_key_is(CONF_DEVICE_PATH "led/frame", "brick");
+    const int channel_grb = led_key_is(CONF_DEVICE_PATH "led/channel_order", "grb");
 
     int hex_lr_r = lr, hex_lr_g = lg;
     int hex_rr_r = rr, hex_rr_g = rg;
-    if (tui_brick_pro) {
+    if (channel_grb) {
         swap_rg(&hex_lr_r, &hex_lr_g);
         swap_rg(&hex_rr_r, &hex_rr_g);
     }

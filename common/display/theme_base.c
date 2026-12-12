@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <common/display/theme_base.h>
 #include <common/base/options.h>
 #include <common/config/config.h>
@@ -10,21 +11,22 @@
 
 const char *theme_base;
 
-static const char *const theme_back_compat[] = {
-    "2606.0_ANDROMEDA",   "2601.2_MIDNIGHT_JACARANDA", "2601.1_FUNKY_JACARANDA",
-    "2601.0_JACARANDA",   "2508.4_LOOSE_GOOSE",        "2508.3_GOLDEN_GOOSE",
-    "2508.2_SILLY_GOOSE", "2508.1_CANADA_GOOSE",       "2508.0_GOOSE",
-};
-
 int theme_version_compatible(const char *theme_version) {
     if (!theme_version || !*theme_version) return 0;
     if (str_startswith(config.system.version, theme_version)) return 1;
 
-    for (size_t i = 0; i < sizeof(theme_back_compat) / sizeof(theme_back_compat[0]); i++) {
-        if (str_startswith(theme_back_compat[i], theme_version)) return 1;
+    FILE *compat = fopen(OPT_PATH "share/conf/theme.compat", "r");
+    if (!compat) return 0;
+
+    char line[MAX_BUFFER_SIZE];
+    int compatible = 0;
+    while (!compatible && fgets(line, sizeof(line), compat)) {
+        line[strcspn(line, "\r\n")] = '\0';
+        compatible = line[0] && str_startswith(line, theme_version);
     }
 
-    return 0;
+    fclose(compat);
+    return compatible;
 }
 
 const char *get_theme_base(void) {

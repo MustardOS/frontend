@@ -1636,8 +1636,7 @@ int display_mirror_to_fb(void) {
     }
 
     const int direct = (int) var.xres == width && (int) var.yres == height;
-    const int rotate_270 =
-        strcmp(device.board.name, "rg-vita-pro") == 0 && (int) var.xres == height && (int) var.yres == width;
+    const int rotate_270 = device.screen.kms_rotation == 270 && (int) var.xres == height && (int) var.yres == width;
     if ((!direct && !rotate_270) || var.bits_per_pixel != 32 || fix.line_length < var.xres * 4) {
         LOG_INFO(
             "video", "Exit frame not mirrored, framebuffer is %ux%u at %u bpp", var.xres, var.yres, var.bits_per_pixel

@@ -29,22 +29,17 @@
 #define USB_SETTLE_MS 300
 #define USB_RETRY_MS  2000
 
-#define PIXEL_GPIO      "86"
-#define PIXEL_GPIO_PATH "/sys/class/gpio/gpio" PIXEL_GPIO "/value"
-#define DEBUG_GPIO      "/sys/kernel/debug/gpio"
-#define INPUT_DEVICES   "/proc/bus/input/devices"
-#define SOUND_DEVICES   "/dev/snd"
-#define ASOUND_CARDS    "/proc/asound/cards"
-#define USB_DEVICES     "/sys/bus/usb/devices"
+#define DEBUG_GPIO    "/sys/kernel/debug/gpio"
+#define INPUT_DEVICES "/proc/bus/input/devices"
+#define SOUND_DEVICES "/dev/snd"
+#define ASOUND_CARDS  "/proc/asound/cards"
+#define USB_DEVICES   "/sys/bus/usb/devices"
 
 enum jack_source { jack_none, jack_gpio, jack_debug, jack_input };
 
 static volatile sig_atomic_t running = 1;
 
-static const char *const debug_boards[] = {
-    "rg28xx-h",   "rg34xx-h",  "rg34xx-sp", "rg35xx-2024", "rg35xx-h",   "rg35xx-plus",
-    "rg35xx-pro", "rg35xx-sp", "rg40xx-h",  "rg40xx-v",    "rgcubexx-h", "rgsp",
-};
+static char jack_gpio_path[64];
 
 static void stop(const int signal) {
     (void) signal;
@@ -90,7 +85,7 @@ static ssize_t read_text(const char *path, char *out, const size_t size) {
 
 static int gpio_jack(void) {
     char value[8];
-    if (read_text(PIXEL_GPIO_PATH, value, sizeof(value)) <= 0) return -1;
+    if (read_text(jack_gpio_path, value, sizeof(value)) <= 0) return -1;
     return value[0] == '1';
 }
 
@@ -173,21 +168,22 @@ static int usb_audio_present(void) {
     return found;
 }
 
-static enum jack_source jack_source_for(const char *board, int *input_fd) {
-    if (strcmp(board, "rk-pixel-2") == 0) {
+static enum jack_source jack_source_for(const char *detect, int *input_fd) {
+    if (strncmp(detect, "gpio:", 5) == 0 && detect[5]) {
+        const char *gpio = detect + 5;
+        snprintf(jack_gpio_path, sizeof(jack_gpio_path), "/sys/class/gpio/gpio%s/value", gpio);
+
         const int fd = open("/sys/class/gpio/export", O_WRONLY | O_CLOEXEC);
         if (fd >= 0) {
-            if (write(fd, PIXEL_GPIO, strlen(PIXEL_GPIO)) < 0) errno = 0;
+            if (write(fd, gpio, strlen(gpio)) < 0) errno = 0;
             close(fd);
         }
         return jack_gpio;
     }
 
-    for (size_t i = 0; i < A_SIZE(debug_boards); i++) {
-        if (strcmp(board, debug_boards[i]) == 0) return jack_debug;
-    }
+    if (strcmp(detect, "debug") == 0) return jack_debug;
 
-    if (strncmp(board, "tui", 3) == 0) {
+    if (strcmp(detect, "input") == 0) {
         *input_fd = open_jack_input();
         return *input_fd >= 0 ? jack_input : jack_none;
     }
@@ -216,7 +212,7 @@ static void drain(const int fd) {
 
 int main(const int argc, char *argv[]) {
     if (argc < 2) {
-        fprintf(stderr, "Usage: %s <board>\n", argv[0]);
+        fprintf(stderr, "Usage: %s <gpio:NUMBER|debug|input>\n", argv[0]);
         return 2;
     }
 

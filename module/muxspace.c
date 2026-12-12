@@ -356,12 +356,7 @@ typedef struct {
 static storage_entry *storage_table(void) {
     static storage_entry table[4];
     const char *secondary_device = device.storage.sdcard.device;
-    if (config.danger.emmc) {
-        if (strcmp(device.board.name, "rg-vita-pro") == 0)
-            secondary_device = "mmcblk0";
-        else if (str_startswith(device.board.name, "tui-"))
-            secondary_device = "mmcblk2";
-    }
+    if (config.danger.emmc && device.storage.emmc_secondary[0]) secondary_device = device.storage.emmc_secondary;
 
     table[0] = (storage_entry) {ui_pnl_primary_space,
                                 ui_pnl_primary_bar_space,

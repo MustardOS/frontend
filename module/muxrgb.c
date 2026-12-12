@@ -23,37 +23,37 @@ enum { ui_count_dynamic = E_SIZE(RGB_ELEMENTS) + E_SIZE(RGBMODE_ELEMENTS) };
 #define RGB_ZONE_SHR1   (1u << 11)
 
 typedef struct {
-    const char *code;
     uint32_t zones;
 } rgb_device_caps_t;
 
-static const rgb_device_caps_t rgb_devices[] = {
-    {"gcs-h36s", RGB_ZONE_L | RGB_ZONE_R},
-
-    {"rg40xx-h", RGB_ZONE_L | RGB_ZONE_R},
-
-    {"rg40xx-v", RGB_ZONE_L | RGB_ZONE_SINGLE},
-
-    {"rgcubexx-h", RGB_ZONE_L | RGB_ZONE_R},
-
-    {"rg-vita-pro", RGB_ZONE_L | RGB_ZONE_SINGLE},
-
-    {"tui-brick",
-     RGB_ZONE_M | RGB_ZONE_F1 | RGB_ZONE_F2 | RGB_ZONE_SHL1 | RGB_ZONE_SHL2 | RGB_ZONE_SHR2 | RGB_ZONE_SHR1},
-
-    {"tui-brick-pro", RGB_ZONE_L | RGB_ZONE_R | RGB_ZONE_M | RGB_ZONE_F1 | RGB_ZONE_F2 | RGB_ZONE_RS1 | RGB_ZONE_RS2
-                          | RGB_ZONE_SHL1 | RGB_ZONE_SHL2 | RGB_ZONE_SHR2 | RGB_ZONE_SHR1},
-
-    {"tui-spoon", RGB_ZONE_L | RGB_ZONE_R | RGB_ZONE_M},
+static const struct {
+    const char *code;
+    uint32_t bit;
+} rgb_zone_codes[] = {
+    {"l", RGB_ZONE_L},       {"r", RGB_ZONE_R},           {"m", RGB_ZONE_M},       {"f1", RGB_ZONE_F1},
+    {"f2", RGB_ZONE_F2},     {"single", RGB_ZONE_SINGLE}, {"rs1", RGB_ZONE_RS1},   {"rs2", RGB_ZONE_RS2},
+    {"shl1", RGB_ZONE_SHL1}, {"shl2", RGB_ZONE_SHL2},     {"shr2", RGB_ZONE_SHR2}, {"shr1", RGB_ZONE_SHR1},
 };
-#define RGB_DEVICE_COUNT A_SIZE(rgb_devices)
 
-static const rgb_device_caps_t *rgb_caps_for(const char *code) {
-    if (!code) return NULL;
-    for (size_t i = 0; i < RGB_DEVICE_COUNT; i++) {
-        if (strcmp(code, rgb_devices[i].code) == 0) return &rgb_devices[i];
+static rgb_device_caps_t rgb_caps_value;
+
+static const rgb_device_caps_t *rgb_caps_load(void) {
+    char *list = read_line_char_from(CONF_DEVICE_PATH "led/zones", 1);
+    if (!list || !*list) {
+        free(list);
+        return NULL;
     }
-    return NULL;
+
+    rgb_caps_value.zones = 0;
+    char *save = NULL;
+    for (char *code = strtok_r(list, " ", &save); code; code = strtok_r(NULL, " ", &save)) {
+        for (size_t i = 0; i < A_SIZE(rgb_zone_codes); i++) {
+            if (strcmp(code, rgb_zone_codes[i].code) == 0) rgb_caps_value.zones |= rgb_zone_codes[i].bit;
+        }
+    }
+
+    free(list);
+    return &rgb_caps_value;
 }
 
 static const rgb_device_caps_t *rgb_caps = NULL;
@@ -129,7 +129,7 @@ static int zone_visible(const zone_entry_t *z) {
 
 static void build_zone_table(void) {
     const int dual_right = rgb_caps && rgb_caps->zones & RGB_ZONE_RS1;
-    const int shared_sticks = strcmp(device.board.name, "rg-vita-pro") == 0;
+    const int shared_sticks = read_line_int_from(CONF_DEVICE_PATH "led/shared_sticks", 1) == 1;
 
     zones[zone_l] = (zone_entry_t) {
         .cap_bit = RGB_ZONE_L,
@@ -394,7 +394,7 @@ static void init_navigation_group(void) {
     lv_dropdown_set_selected(ui_dro_mode_rgb, mode_raw_to_dropdown(current_mode));
     lv_dropdown_set_selected(ui_dro_bright_rgb, int_to_pct(config.settings.rgb.bright_theme, 0, 255));
 
-    if (!rgb_caps) LOG_WARN(mux_module, "No caps entry for board '%s'; showing all rows", device.board.name);
+    if (!rgb_caps) LOG_WARN(mux_module, "No led/zones entry for board '%s'; showing all rows", device.board.name);
 
     show_zone_list();
     if (current_mode == RGB_MODE_THEME_SUPPLIED) {
@@ -631,7 +631,7 @@ int muxrgb_main(void) {
     init_module(__func__);
     init_theme(1, 0);
 
-    rgb_caps = rgb_caps_for(device.board.name);
+    rgb_caps = rgb_caps_load();
     current_mode = config.settings.rgb.mode;
 
     init_ui_common_screen(&theme, &device, &lang, lang.muxtweakgen.rgb);

@@ -182,7 +182,7 @@ static void apply_optimised_settings(struct session_settings_t *settings);
 
 static struct session_settings_t default_settings(void) {
     struct session_settings_t out = defaults;
-    out.speed_limiter = board_is(board_special_pixel_2);
+    out.speed_limiter = device.board.speed_limiter;
 
     for (int port = 0; port < MUX_INPUT_PORT_COUNT; port++) {
         out.port_device_id[port] = (int) core_input_meta_preferred_device(port);

@@ -15,20 +15,6 @@
 #define BATTERY_OVERLAY   RUN_PATH "overlay.battery"
 #define IDLE_FLAG         RUN_PATH "is_idle"
 
-typedef struct {
-    const char *board;
-    int prefix;
-    const char *args;
-} low_battery_led;
-
-static const low_battery_led low_battery_leds[] = {
-    {"rg", 1, "-b SERIAL 1 255 255 0 0 255 0 0"},
-    {"tui-brick", 0, "-b SYSFS 1 10 255 0 0 255 0 0 255 0 0 255 0 0 255 0 0"},
-    {"tui-brick-pro", 0,
-     "-b SYSFS 1 10 255 0 0 255 0 0 255 0 0 255 0 0 255 0 0 255 0 0 255 0 0 255 0 0 255 0 0 255 0 0 255 0 0"},
-    {"tui-spoon", 0, "-b SYSFS 1 10 255 0 0 255 0 0 255 0 0"},
-};
-
 static volatile sig_atomic_t running = 1;
 static volatile sig_atomic_t resumed = 0;
 
@@ -104,17 +90,10 @@ static void run_rgb(const char *args) {
 }
 
 static const char *low_battery_led_args(void) {
-    char board[64];
-    read_text(CONF_DEVICE_PATH "board/name", board, sizeof(board));
+    static char args[256];
+    read_text(CONF_DEVICE_PATH "led/low_battery", args, sizeof(args));
 
-    for (size_t i = 0; i < A_SIZE(low_battery_leds); i++) {
-        const low_battery_led *led = &low_battery_leds[i];
-        const int match =
-            led->prefix ? strncmp(board, led->board, strlen(led->board)) == 0 : strcmp(board, led->board) == 0;
-        if (match) return led->args;
-    }
-
-    return NULL;
+    return args[0] ? args : NULL;
 }
 
 static void low_battery_rgb(void) {

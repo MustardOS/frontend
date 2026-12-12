@@ -453,16 +453,11 @@ static void init_navigation_group(void) {
     int hk_combo_count = 0;
     char **hk_combos = NULL;
 
-    const char *combo_path = NULL;
-    if (str_startswith(device.board.name, "rg")) {
-        combo_path = OPT_PATH "share/hotkey/rg.ini";
-    } else if (str_startswith(device.board.name, "rk")) {
-        combo_path = OPT_PATH "share/hotkey/rk.ini";
-    } else if (str_startswith(device.board.name, "tui")) {
-        combo_path = OPT_PATH "share/hotkey/tui.ini";
+    if (device.board.hotkey[0]) {
+        char combo_path[PATH_MAX];
+        snprintf(combo_path, sizeof(combo_path), OPT_PATH "share/hotkey/%s.ini", device.board.hotkey);
+        hk_combos = load_combos(combo_path, &hk_combo_count);
     }
-
-    if (combo_path) hk_combos = load_combos(combo_path, &hk_combo_count);
 
     const char *sink_args[] = {OPT_PATH "script/mux/audio_sink.sh", "list", NULL};
     run_exec(sink_args, A_SIZE(sink_args), 0, 1, NULL, NULL);

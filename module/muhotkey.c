@@ -559,9 +559,10 @@ static int raw_volume_keys(int *up, int *down) {
     unsigned long keys[(KEY_MAX + 8 * sizeof(unsigned long)) / (8 * sizeof(unsigned long))] = {0};
     if (vol_pfd.fd < 0 || ioctl(vol_pfd.fd, EVIOCGKEY(sizeof(keys)), keys) < 0) return 0;
 
-    const int vita = board_is(board_special_vita_pro);
-    *up = raw_key_down(keys, KEY_VOLUMEUP) || (vita && raw_key_down(keys, BTN_TRIGGER_HAPPY5));
-    *down = raw_key_down(keys, KEY_VOLUMEDOWN) || (vita && raw_key_down(keys, BTN_TRIGGER_HAPPY4));
+    const int alt_up = device.board.vol_key_up;
+    const int alt_down = device.board.vol_key_down;
+    *up = raw_key_down(keys, KEY_VOLUMEUP) || (alt_up > 0 && raw_key_down(keys, alt_up));
+    *down = raw_key_down(keys, KEY_VOLUMEDOWN) || (alt_down > 0 && raw_key_down(keys, alt_down));
     return 1;
 }
 
@@ -595,11 +596,12 @@ static void handle_raw_volume(void) {
         int *pressed;
         uint32_t *next_repeat;
 
-        if (ev.code == KEY_VOLUMEUP || (board_is(board_special_vita_pro) && ev.code == BTN_TRIGGER_HAPPY5)) {
+        if (ev.code == KEY_VOLUMEUP || (device.board.vol_key_up > 0 && ev.code == device.board.vol_key_up)) {
             type = mux_input_vol_up;
             pressed = &raw_vol_up_pressed;
             next_repeat = &raw_vol_up_next_repeat;
-        } else if (ev.code == KEY_VOLUMEDOWN || (board_is(board_special_vita_pro) && ev.code == BTN_TRIGGER_HAPPY4)) {
+        } else if (ev.code == KEY_VOLUMEDOWN
+                   || (device.board.vol_key_down > 0 && ev.code == device.board.vol_key_down)) {
             type = mux_input_vol_down;
             pressed = &raw_vol_down_pressed;
             next_repeat = &raw_vol_down_next_repeat;

@@ -22,6 +22,11 @@ struct mux_device {
         char led[MAX_BUFFER_SIZE];
         char rumble[MAX_BUFFER_SIZE];
         char vol_name[MAX_BUFFER_SIZE];
+        char hotkey[MAX_BUFFER_SIZE];
+        char input_source_alt[MAX_BUFFER_SIZE];
+        int16_t speed_limiter;
+        int16_t vol_key_up;
+        int16_t vol_key_down;
     } board;
 
     struct {
@@ -76,6 +81,7 @@ struct mux_device {
             char type[MAX_BUFFER_SIZE];
             char label[MAX_BUFFER_SIZE];
         } usb;
+        char emmc_secondary[MAX_BUFFER_SIZE];
     } storage;
 
     struct {
@@ -87,10 +93,13 @@ struct mux_device {
         char max_freq[MAX_BUFFER_SIZE];
         char max_freq_default[MAX_BUFFER_SIZE];
         char min_freq_default[MAX_BUFFER_SIZE];
+        char content_governor[MAX_BUFFER_SIZE];
     } cpu;
 
     struct {
         char max_freq_default[MAX_BUFFER_SIZE];
+        char max_path[MAX_BUFFER_SIZE];
+        int16_t powersave_boost;
     } gpu;
 
     struct {
@@ -109,6 +118,7 @@ struct mux_device {
         char device[MAX_BUFFER_SIZE];
         char hdmi[MAX_BUFFER_SIZE];
         int16_t bright;
+        int16_t kms_rotation;
         int16_t rotate;
         int16_t rotate_pivot_x;
         int16_t rotate_pivot_y;

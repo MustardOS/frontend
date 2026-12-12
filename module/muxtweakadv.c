@@ -370,10 +370,7 @@ static void init_navigation_group(void) {
     // Removal of verbose messages due to changes to muxterm not playing ball
     HIDE_OPTION_ITEM(tweakadv, verbose);
 
-    // Hide specific items for the TrimUI devices
-    if (str_startswith(device.board.name, "tui")) {
-        HIDE_OPTION_ITEM(tweakadv, max_gpu);
-    }
+    if (!device.gpu.max_path[0]) HIDE_OPTION_ITEM(tweakadv, max_gpu);
 
     list_frame frames[] = {
         {lang.muxtweakadv.section.input, tweakadv_off_input, tweakadv_len_input},

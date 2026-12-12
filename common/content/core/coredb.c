@@ -796,11 +796,11 @@ int coredb_runtime_available(const char *system, const enum core_runtime runtime
 }
 
 const char *coredb_board_governor(const struct coredb_core *core) {
-    // The GKD Pixel 2 starts Pickles and Wasabi at full speed. Users can
-    // still pick another governor per content afterwards.
-    if (board_is(board_special_pixel_2)
+    // cpu/content_governor starts Pickles and Wasabi with its governor. Users
+    // can still pick another governor per content afterwards.
+    if (device.cpu.content_governor[0]
         && (core->runtime == core_runtime_pickles || strcmp(core->core, "ext-video") == 0))
-        return "performance";
+        return device.cpu.content_governor;
 
     return NULL;
 }

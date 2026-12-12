@@ -71,12 +71,10 @@ static void sync_gpu_frequency(const char *governor) {
 
         const long long target = strcmp(governor, "performance") == 0 ? ceiling : floor;
 
-        // The Vita Pro's 1080x1920 DRM scanout underflows irrecoverably when
-        // the idle profile hard-caps Mali at its 300 MHz floor. Keep the floor
-        // available for idle power savings, but allow the renderer to boost
-        // when its animated saver needs to produce the next scanout buffer.
-        const int hard_cap_powersave =
-            strcmp(governor, "powersave") == 0 && strcmp(device.board.name, "rg-vita-pro") != 0;
+        // Some scanouts underflow irrecoverably when the idle profile hard-caps
+        // the GPU at its floor. gpu/powersave_boost keeps the floor available
+        // for idle power savings but lets the renderer boost when needed.
+        const int hard_cap_powersave = strcmp(governor, "powersave") == 0 && !device.gpu.powersave_boost;
         const long long maximum_target = hard_cap_powersave ? floor : ceiling;
 
         write_frequency(minimum, floor);
