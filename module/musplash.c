@@ -17,6 +17,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <drm/drm.h>
+#include <drm/drm_mode.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <time.h>
@@ -66,6 +68,14 @@ typedef struct {
 
     int bpp;
     int bytes_per_pixel;
+
+    int drm;
+    uint32_t drm_handle;
+    uint32_t drm_fb;
+    uint32_t drm_crtc;
+    uint32_t drm_connector;
+    int drm_shown;
+    struct drm_mode_modeinfo drm_mode;
 } fb_t;
 
 typedef struct {
@@ -712,6 +722,19 @@ static int load_png_to_rgba(const char *path, image_t *img) {
 // Most displays here are double buffered, so a few pages is plenty to cover
 #define MAX_PAGES 4
 
+static void fb_geometry(fb_t *fb, const struct fb_var_screeninfo *var) {
+    fb->width = (int) var->xres;
+    fb->height = (int) var->yres;
+
+    if (fb->bytes_per_pixel <= 0 || fb->stride <= 0) return;
+
+    const int row = fb->stride / fb->bytes_per_pixel;
+    if (row < fb->width && row == fb->height) {
+        fb->width = (int) var->yres;
+        fb->height = (int) var->xres;
+    }
+}
+
 static void count_pages(fb_t *fb) {
     fb->page_size = (size_t) fb->stride * (size_t) fb->height;
     fb->page_count = 1;
@@ -748,9 +771,132 @@ static void mirror_pages(const fb_t *fb) {
 
 static char fb_error[128];
 
+static int drm_fail(fb_t *fb, const char *what) {
+    snprintf(fb_error, sizeof(fb_error), "%s: %s", what, strerror(errno));
+    if (fb->fd >= 0) close(fb->fd);
+    fb->fd = -1;
+    return -1;
+}
+
+static int drm_pick_output(fb_t *fb) {
+    struct drm_mode_card_res res = {0};
+    if (ioctl(fb->fd, DRM_IOCTL_MODE_GETRESOURCES, &res) < 0) return -1;
+
+    uint32_t connectors[16] = {0};
+    uint32_t crtcs[8] = {0};
+    if (res.count_connectors > 16) res.count_connectors = 16;
+    if (res.count_crtcs > 8) res.count_crtcs = 8;
+    res.count_fbs = 0;
+    res.count_encoders = 0;
+    res.connector_id_ptr = (uint64_t) (uintptr_t) connectors;
+    res.crtc_id_ptr = (uint64_t) (uintptr_t) crtcs;
+    if (ioctl(fb->fd, DRM_IOCTL_MODE_GETRESOURCES, &res) < 0) return -1;
+
+    for (uint32_t i = 0; i < res.count_connectors; i++) {
+        struct drm_mode_get_connector conn = {0};
+        conn.connector_id = connectors[i];
+        if (ioctl(fb->fd, DRM_IOCTL_MODE_GETCONNECTOR, &conn) < 0) continue;
+        if (conn.connection != 1 || conn.count_modes == 0) continue;
+
+        struct drm_mode_modeinfo modes[32];
+        uint32_t encoders[8];
+        if (conn.count_modes > 32) conn.count_modes = 32;
+        if (conn.count_encoders > 8) conn.count_encoders = 8;
+        conn.count_props = 0;
+        conn.modes_ptr = (uint64_t) (uintptr_t) modes;
+        conn.encoders_ptr = (uint64_t) (uintptr_t) encoders;
+        if (ioctl(fb->fd, DRM_IOCTL_MODE_GETCONNECTOR, &conn) < 0 || conn.count_modes == 0) continue;
+
+        fb->drm_connector = connectors[i];
+        fb->drm_mode = modes[0];
+        fb->drm_crtc = 0;
+
+        if (conn.encoder_id) {
+            struct drm_mode_get_encoder enc = {0};
+            enc.encoder_id = conn.encoder_id;
+            if (ioctl(fb->fd, DRM_IOCTL_MODE_GETENCODER, &enc) == 0) fb->drm_crtc = enc.crtc_id;
+        }
+
+        for (uint32_t e = 0; !fb->drm_crtc && e < conn.count_encoders; e++) {
+            struct drm_mode_get_encoder enc = {0};
+            enc.encoder_id = encoders[e];
+            if (ioctl(fb->fd, DRM_IOCTL_MODE_GETENCODER, &enc) < 0) continue;
+            for (uint32_t c = 0; c < res.count_crtcs; c++) {
+                if (enc.possible_crtcs & (1u << c)) {
+                    fb->drm_crtc = crtcs[c];
+                    break;
+                }
+            }
+        }
+
+        if (!fb->drm_crtc) continue;
+
+        struct drm_mode_crtc crtc = {0};
+        crtc.crtc_id = fb->drm_crtc;
+        if (ioctl(fb->fd, DRM_IOCTL_MODE_GETCRTC, &crtc) == 0 && crtc.mode_valid) fb->drm_mode = crtc.mode;
+
+        return 0;
+    }
+
+    errno = ENODEV;
+    return -1;
+}
+
+static int open_drm(const char *path, fb_t *fb) {
+    fb->fd = open(path, O_RDWR | O_CLOEXEC);
+    if (fb->fd < 0) return drm_fail(fb, "open");
+
+    if (drm_pick_output(fb) != 0) return drm_fail(fb, "no connected display");
+
+    struct drm_mode_create_dumb create = {0};
+    create.width = fb->drm_mode.hdisplay;
+    create.height = fb->drm_mode.vdisplay;
+    create.bpp = 32;
+    if (ioctl(fb->fd, DRM_IOCTL_MODE_CREATE_DUMB, &create) < 0) return drm_fail(fb, "DRM_IOCTL_MODE_CREATE_DUMB");
+    fb->drm_handle = create.handle;
+
+    struct drm_mode_fb_cmd cmd = {0};
+    cmd.width = create.width;
+    cmd.height = create.height;
+    cmd.pitch = create.pitch;
+    cmd.bpp = 32;
+    cmd.depth = 24;
+    cmd.handle = create.handle;
+    if (ioctl(fb->fd, DRM_IOCTL_MODE_ADDFB, &cmd) < 0) return drm_fail(fb, "DRM_IOCTL_MODE_ADDFB");
+    fb->drm_fb = cmd.fb_id;
+
+    struct drm_mode_map_dumb map = {0};
+    map.handle = create.handle;
+    if (ioctl(fb->fd, DRM_IOCTL_MODE_MAP_DUMB, &map) < 0) return drm_fail(fb, "DRM_IOCTL_MODE_MAP_DUMB");
+
+    fb->mem_size = (size_t) create.size;
+    fb->mem = mmap(NULL, fb->mem_size, PROT_READ | PROT_WRITE, MAP_SHARED, fb->fd, (off_t) map.offset);
+    if (fb->mem == MAP_FAILED) return drm_fail(fb, "mmap");
+
+    fb->drm = 1;
+    fb->base = fb->mem;
+    fb->width = (int) create.width;
+    fb->height = (int) create.height;
+    fb->stride = (int) create.pitch;
+    fb->bpp = 32;
+    fb->bytes_per_pixel = 4;
+    fb->var.xres = fb->var.xres_virtual = create.width;
+    fb->var.yres = fb->var.yres_virtual = create.height;
+    fb->var.bits_per_pixel = 32;
+    fb->var.red = (struct fb_bitfield) {16, 8, 0};
+    fb->var.green = (struct fb_bitfield) {8, 8, 0};
+    fb->var.blue = (struct fb_bitfield) {0, 8, 0};
+    fb->page_size = (size_t) fb->stride * (size_t) fb->height;
+    fb->page_count = 1;
+
+    return 0;
+}
+
 static int open_fb(const char *path, fb_t *fb) {
     memset(fb, 0, sizeof(*fb));
     fb->fd = -1;
+
+    if (strncmp(path, "/dev/dri/", 9) == 0) return open_drm(path, fb);
 
     fb->fd = open(path, O_RDWR);
     if (fb->fd < 0) {
@@ -772,8 +918,6 @@ static int open_fb(const char *path, fb_t *fb) {
         return -1;
     }
 
-    fb->width = (int) fb->var.xres;
-    fb->height = (int) fb->var.yres;
     fb->bpp = (int) fb->var.bits_per_pixel;
     fb->stride = (int) fb->fix.line_length;
     fb->mem_size = fb->fix.smem_len;
@@ -786,6 +930,7 @@ static int open_fb(const char *path, fb_t *fb) {
     }
 
     fb->bytes_per_pixel = fb->bpp / 8;
+    fb_geometry(fb, &fb->var);
 
     count_pages(fb);
 
@@ -839,6 +984,7 @@ static int open_fb(const char *path, fb_t *fb) {
 
 static int flush_fb(const fb_t *fb) {
     if (!fb->mem || fb->mem == MAP_FAILED) return -1;
+    if (fb->drm) return 0;
 
     if (!fb->buffered) return msync(fb->mem, fb->mem_size, MS_SYNC);
 
@@ -858,6 +1004,16 @@ static int flush_fb(const fb_t *fb) {
 
 static void close_fb(fb_t *fb) {
     free(fb->scratch);
+
+    if (fb->drm) {
+        if (fb->mem && fb->mem != MAP_FAILED) munmap(fb->mem, fb->mem_size);
+        fb->mem = NULL;
+        if (fb->drm_fb) ioctl(fb->fd, DRM_IOCTL_MODE_RMFB, &fb->drm_fb);
+        if (fb->drm_handle) {
+            struct drm_mode_destroy_dumb destroy = {.handle = fb->drm_handle};
+            ioctl(fb->fd, DRM_IOCTL_MODE_DESTROY_DUMB, &destroy);
+        }
+    }
 
     if (fb->mem && fb->mem != MAP_FAILED) {
         if (fb->buffered)
@@ -895,20 +1051,23 @@ static int unblank_fb(const char *fbdev) {
 static int refresh_fb_view(fb_t *fb) {
     struct fb_var_screeninfo current;
 
+    if (fb->drm) return 0;
     if (ioctl(fb->fd, FBIOGET_VSCREENINFO, &current) < 0) return -1;
     if ((int) current.bits_per_pixel != fb->bpp) return -1;
 
     const size_t visible_offset =
         (size_t) current.yoffset * (size_t) fb->stride + (size_t) current.xoffset * (size_t) fb->bytes_per_pixel;
-    const size_t visible_size = (size_t) fb->stride * (size_t) current.yres;
+    fb_t view = *fb;
+    fb_geometry(&view, &current);
+    const size_t visible_size = (size_t) fb->stride * (size_t) view.height;
     if (visible_offset >= fb->mem_size || visible_size > fb->mem_size - visible_offset) return -1;
 
     const int changed = current.xoffset != fb->var.xoffset || current.yoffset != fb->var.yoffset
                         || current.xres != fb->var.xres || current.yres != fb->var.yres;
 
     fb->var = current;
-    fb->width = (int) current.xres;
-    fb->height = (int) current.yres;
+    fb->width = view.width;
+    fb->height = view.height;
     fb->base = fb->mem + visible_offset;
 
     count_pages(fb);
@@ -1457,6 +1616,22 @@ static void free_image(image_t *img) {
 
 // Hand the panel back to the framebuffer, whatever was driving it before
 static int claim_display(fb_t *fb) {
+    if (fb->drm) {
+        if (fb->drm_shown) return 0;
+
+        struct drm_mode_crtc crtc = {0};
+        crtc.crtc_id = fb->drm_crtc;
+        crtc.fb_id = fb->drm_fb;
+        crtc.set_connectors_ptr = (uint64_t) (uintptr_t) &fb->drm_connector;
+        crtc.count_connectors = 1;
+        crtc.mode = fb->drm_mode;
+        crtc.mode_valid = 1;
+        if (ioctl(fb->fd, DRM_IOCTL_MODE_SETCRTC, &crtc) < 0) return -1;
+
+        fb->drm_shown = 1;
+        return 0;
+    }
+
     struct fb_var_screeninfo pan = fb->var;
 
     pan.xoffset = 0;

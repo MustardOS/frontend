@@ -118,16 +118,27 @@ static int open_jack_input(void) {
     static char text[32768];
     if (read_text(INPUT_DEVICES, text, sizeof(text)) <= 0) return -1;
 
-    int jack = 0;
+    char event[32] = "";
     for (char *line = strtok(text, "\n"); line; line = strtok(NULL, "\n")) {
-        if (strncmp(line, "N:", 2) == 0) jack = strstr(line, "Audio Jack") != NULL;
-        if (!jack || strncmp(line, "H:", 2) != 0) continue;
+        if (strncmp(line, "I:", 2) == 0) {
+            event[0] = '\0';
+            continue;
+        }
 
-        const char *event = strstr(line, "event");
-        if (!event) continue;
+        if (strncmp(line, "H:", 2) == 0) {
+            const char *found = strstr(line, "event");
+            if (found) snprintf(event, sizeof(event), "%.*s", (int) strspn(found, "event0123456789"), found);
+            continue;
+        }
+
+        if (!event[0] || strncmp(line, "B: SW=", 6) != 0) continue;
+
+        const char *word = strrchr(line + 6, ' ');
+        word = word ? word + 1 : line + 6;
+        if (!((strtoul(word, NULL, 16) >> SW_HEADPHONE_INSERT) & 1)) continue;
 
         char path[PATH_MAX];
-        snprintf(path, sizeof(path), "/dev/input/%.*s", (int) strspn(event, "event0123456789"), event);
+        snprintf(path, sizeof(path), "/dev/input/%s", event);
         return open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
     }
 

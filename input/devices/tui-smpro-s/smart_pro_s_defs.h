@@ -47,8 +47,8 @@ static const struct sp_s_button_map_entry sp_s_left_button_map[] = {
 };
 
 static const struct sp_s_button_map_entry sp_s_right_button_map[] = {
-    {sp_s_btn_a_mask, BTN_SOUTH},   {sp_s_btn_b_mask, BTN_EAST},      {sp_s_btn_y_mask, BTN_WEST},
-    {sp_s_btn_x_mask, BTN_NORTH},   {sp_s_btn_r1_mask, BTN_TR},       {sp_s_btn_r2_mask, BTN_TR2},
+    {sp_s_btn_a_mask, BTN_EAST},    {sp_s_btn_b_mask, BTN_SOUTH},     {sp_s_btn_y_mask, BTN_NORTH},
+    {sp_s_btn_x_mask, BTN_WEST},    {sp_s_btn_r1_mask, BTN_TR},       {sp_s_btn_r2_mask, BTN_TR2},
     {sp_s_btn_r3_mask, BTN_THUMBR}, {sp_s_btn_start_mask, BTN_START}, {sp_s_btn_select_mask, BTN_SELECT},
 };
 

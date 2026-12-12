@@ -293,30 +293,33 @@ static const char *get_gpu_frequency(void) {
     return buffer;
 }
 
+static unsigned long long configured_cap(const char *chosen, const char *fallback) {
+    const unsigned long long cap = strtoull(chosen ? chosen : "", NULL, 10);
+    return cap ? cap : strtoull(fallback ? fallback : "", NULL, 10);
+}
+
 static const char *get_gpu_speed_range(void) {
     static char buffer[UI_BUFFER];
     char path[UI_BUFFER];
-    char listing[UI_BUFFER];
 
     if (gpu_devfreq_path("available_frequencies", path) != 0) return lang.generic.unknown;
-    if (read_file_trim(path, listing) != 0) return lang.generic.unknown;
+    char *listing = read_all_char_from(path);
+    if (!listing) return lang.generic.unknown;
 
+    const unsigned long long cap = configured_cap(config.danger.gpu_max, device.gpu.max_freq_default);
     unsigned long long low = 0, high = 0;
 
     char *save = NULL;
     for (const char *tok = strtok_r(listing, " \t\n", &save); tok; tok = strtok_r(NULL, " \t\n", &save)) {
         const unsigned long long value = strtoull(tok, NULL, 10);
-        if (value == 0) continue;
+        if (value == 0 || (cap && value > cap)) continue;
 
         if (low == 0 || value < low) low = value;
         if (value > high) high = value;
     }
+    free(listing);
 
     if (low == 0 || high == 0) return lang.generic.unknown;
-
-    unsigned long long cap = 0;
-    if (gpu_devfreq_path("max_freq", path) == 0 && read_ll_from_file(path, &cap) == 0 && cap >= low && cap < high)
-        high = cap;
 
     snprintf(buffer, sizeof(buffer), "%llu - %llu MHz", low / 1000000ULL, high / 1000000ULL);
     return buffer;
@@ -434,6 +437,18 @@ static const char *get_temperature(void) {
     const unsigned long long c_frac = mc % 1000ULL / 10ULL;
 
     snprintf(buffer, sizeof(buffer), "%llu.%02llu\u00B0C", c_whole, c_frac);
+    return buffer;
+}
+
+static const char *get_fan_speed(void) {
+    static char buffer[UI_BUFFER];
+
+    unsigned long long state = 0;
+    const unsigned long long top = strtoull(device.fan.max, NULL, 10);
+    if (!*device.fan.state || !top || read_ll_from_file(device.fan.state, &state) != 0) return lang.generic.unknown;
+
+    if (state > top) state = top;
+    snprintf(buffer, sizeof(buffer), "%llu%%", state * 100ULL / top);
     return buffer;
 }
 
@@ -1235,12 +1250,7 @@ static const char *get_speed_range(void) {
         globfree(&found);
     }
 
-    const char *max_patterns[] = {
-        "/sys/devices/system/cpu/cpufreq/policy*/scaling_max_freq",
-        "/sys/devices/system/cpu/cpufreq/policy*/cpuinfo_max_freq",
-    };
-    for (size_t i = 0; i < A_SIZE(max_patterns) && max_khz == 0; i++) {
-        if (glob(max_patterns[i], 0, NULL, &found) != 0) continue;
+    if (glob("/sys/devices/system/cpu/cpufreq/policy*/cpuinfo_max_freq", 0, NULL, &found) == 0) {
         for (size_t j = 0; j < found.gl_pathc; j++) {
             unsigned long long value = 0;
             if (read_ll_from_file(found.gl_pathv[j], &value) == 0 && value > max_khz) max_khz = value;
@@ -1249,8 +1259,12 @@ static const char *get_speed_range(void) {
     }
 
     if (min_khz == 0) read_ll_from_file("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_min_freq", &min_khz);
-    if (max_khz == 0 && read_ll_from_file("/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq", &max_khz) != 0)
-        read_ll_from_file("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq", &max_khz);
+    if (max_khz == 0) read_ll_from_file("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq", &max_khz);
+
+    const unsigned long long floor_khz = strtoull(device.cpu.min_freq_default, NULL, 10);
+    const unsigned long long cap_khz = configured_cap(config.danger.cpu_max, device.cpu.max_freq_default);
+    if (floor_khz > min_khz && floor_khz < max_khz) min_khz = floor_khz;
+    if (cap_khz && cap_khz > min_khz && cap_khz < max_khz) max_khz = cap_khz;
 
     if (min_khz == 0 || max_khz == 0) return lang.generic.unknown;
 
@@ -1334,6 +1348,7 @@ static void update_detail_info(void) {
     set_detail_value(ui_val_memory_detail, get_memory_usage());
     set_detail_value(ui_val_swap_detail, get_swap_usage());
     set_detail_value(ui_val_temp_detail, get_temperature());
+    set_detail_value(ui_val_fan_detail, get_fan_speed());
 
     set_detail_value(ui_val_cpu_detail, get_cpu_model());
     set_detail_value(ui_val_speed_detail, get_current_frequency());
@@ -1403,6 +1418,7 @@ static void export_diagnostics(void) {
     fprintf(f, "%s: %s\n", lang.muxdetail.label.memory, get_memory_usage());
     fprintf(f, "%s: %s\n", lang.muxdetail.label.swap, get_swap_usage());
     fprintf(f, "%s: %s\n", lang.muxdetail.label.temp, get_temperature());
+    fprintf(f, "%s: %s\n", lang.muxdetail.label.fan, get_fan_speed());
     fprintf(f, "%s: %s\n", lang.muxdetail.label.cpu, get_cpu_model());
     fprintf(f, "%s: %s\n", lang.muxdetail.label.speed, get_current_frequency());
     fprintf(f, "%s: %s\n", lang.muxdetail.label.speed_range, get_speed_range());
@@ -1477,6 +1493,7 @@ static void init_navigation_group(void) {
 #undef DETAIL
 
     if (!detail_value_available(get_temperature())) HIDE_VALUE_ITEM(detail, temp);
+    if (!detail_value_available(get_fan_speed())) HIDE_VALUE_ITEM(detail, fan);
 
     if (!detail_value_available(get_current_frequency())) HIDE_VALUE_ITEM(detail, speed);
     if (!detail_value_available(get_speed_range())) HIDE_VALUE_ITEM(detail, speed_range);

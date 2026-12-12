@@ -86,11 +86,17 @@ struct mux_device {
         char scaler[MAX_BUFFER_SIZE];
         char max_freq[MAX_BUFFER_SIZE];
         char max_freq_default[MAX_BUFFER_SIZE];
+        char min_freq_default[MAX_BUFFER_SIZE];
     } cpu;
 
     struct {
         char max_freq_default[MAX_BUFFER_SIZE];
     } gpu;
+
+    struct {
+        char state[MAX_BUFFER_SIZE];
+        char max[MAX_BUFFER_SIZE];
+    } fan;
 
     struct {
         char module[MAX_BUFFER_SIZE];

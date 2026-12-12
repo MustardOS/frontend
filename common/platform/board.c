@@ -45,6 +45,7 @@ static const board_info_t board_table[] = {
     {"TrimUI Brick", "tui-brick", board_special_tui_brick, nop, ev1, nop, NO_EVENT_OFFSET, goofy},
     {"TrimUI Brick Pro", "tui-brick-pro", board_special_tui_brick_pro, nop, ev1, nop, NO_EVENT_OFFSET, goofy},
     {"TrimUI Smart Pro", "tui-spoon", board_special_tui_spoon, ev0, ev1, nop, NO_EVENT_OFFSET, goofy},
+    {"TrimUI Smart Pro S", "tui-smpro-s", board_special_tui_smpro_s, ev0, ev2, nop, NO_EVENT_OFFSET, goofy},
 };
 
 #define BOARD_TABLE_SIZE (sizeof(board_table) / sizeof(board_table[0]))

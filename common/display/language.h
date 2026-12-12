@@ -1097,6 +1097,7 @@ struct mux_lang {
             char memory[MAX_BUFFER_SIZE];
             char swap[MAX_BUFFER_SIZE];
             char temp[MAX_BUFFER_SIZE];
+            char fan[MAX_BUFFER_SIZE];
             char cpu[MAX_BUFFER_SIZE];
             char cores[MAX_BUFFER_SIZE];
             char speed[MAX_BUFFER_SIZE];
@@ -1147,6 +1148,7 @@ struct mux_lang {
             char memory[MAX_BUFFER_SIZE];
             char swap[MAX_BUFFER_SIZE];
             char temp[MAX_BUFFER_SIZE];
+            char fan[MAX_BUFFER_SIZE];
             char cpu[MAX_BUFFER_SIZE];
             char cores[MAX_BUFFER_SIZE];
             char speed[MAX_BUFFER_SIZE];

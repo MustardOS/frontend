@@ -121,7 +121,8 @@
     DETAIL(tasks, "tasks")                                                                                             \
     DETAIL(memory, "memory")                                                                                           \
     DETAIL(swap, "swap")                                                                                               \
-    DETAIL(temp, "temp")
+    DETAIL(temp, "temp")                                                                                               \
+    DETAIL(fan, "fan")
 
 #define DETAIL_PROCESSOR_ELEMENTS                                                                                      \
     DETAIL(cpu, "cpu")                                                                                                 \

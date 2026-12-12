@@ -6,6 +6,7 @@ typedef enum {
     board_special_tui_brick,
     board_special_tui_brick_pro,
     board_special_tui_spoon,
+    board_special_tui_smpro_s,
     board_special_vita_pro,
     board_special_h700,
     board_special_pixel_2,

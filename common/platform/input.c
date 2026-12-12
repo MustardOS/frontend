@@ -635,6 +635,7 @@ static void init_input_maps(void) {
                 map_vol_buttons(joy_button_map, 13, 14);
                 break;
             case board_special_g350:
+            case board_special_tui_smpro_s:
                 break;
             default:
                 map_vol_buttons(joy_button_map, 1, 2);
