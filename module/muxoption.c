@@ -1,6 +1,7 @@
 #include "muxshare.h"
 #include <common/config/capability.h>
 #include <common/content/core/coredb.h>
+#include <common/platform/cpu_profile.h>
 #include <common/ui/orientation.h>
 #include <common/ui/list_frame.h>
 #include "ui/ui_muxoption.h"
@@ -279,6 +280,8 @@ static void populate_info_values(void) {
 }
 
 static void hide_unused_items(void) {
+    if (!cpu_profile_selectable()) HIDE_VALUE_ITEM(option, governor);
+
     if (is_dir) {
         HIDE_VALUE_ITEM(option, tag);
         HIDE_VALUE_ITEM(option, name);

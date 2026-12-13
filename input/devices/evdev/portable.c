@@ -24,6 +24,8 @@
 
 #define PRIVATE_DEVICE_DIR  "/dev/muinput"
 #define PIXEL_SWAP_PATH     "/run/muinput/input_dpad_to_joystick"
+#define KEYMAP_PATH         "/opt/muos/device/config/board/keymap"
+#define KEYMAP_MAX          32
 #define SOURCE_WAIT_TRIES   150
 #define SOURCE_WAIT_US      100000
 #define SELECT_MENU_HOLD_MS 600
@@ -64,7 +66,16 @@ struct portable_profile {
     int has_sticks;
     int calibrate_sticks;
     int dpad_switch;
+    int select_menu;
 };
+
+struct keymap_entry {
+    unsigned short from;
+    unsigned short to;
+};
+
+static struct keymap_entry keymap[KEYMAP_MAX];
+static size_t keymap_count;
 
 struct portable_state {
     struct gamepad *gamepad;
@@ -89,6 +100,11 @@ struct portable_state {
 static const unsigned short portable_keys[] = {
     KEY_VOLUMEDOWN, KEY_VOLUMEUP, BTN_SOUTH,  BTN_EAST,  BTN_NORTH, BTN_WEST,   BTN_TL,     BTN_TR,
     BTN_TL2,        BTN_TR2,      BTN_SELECT, BTN_START, BTN_MODE,  BTN_THUMBL, BTN_THUMBR,
+};
+
+static const unsigned short keyboard_keys[] = {
+    KEY_VOLUMEDOWN, KEY_VOLUMEUP, BTN_SOUTH,  BTN_EAST,  BTN_NORTH, BTN_WEST,   BTN_TL,     BTN_TR,
+    BTN_TL2,        BTN_TR2,      BTN_SELECT, BTN_START, BTN_MODE,  BTN_THUMBL, BTN_THUMBR, KEY_POWER,
 };
 
 static const unsigned short vita_keys[] = {
@@ -149,6 +165,8 @@ static const struct gamepad_desc rk_xu_mini_m_gamepad =
     PORTABLE_DESC(muos_product_rk_xu_mini_m, portable_axes_sticks, portable_keys);
 static const struct gamepad_desc rg_vita_pro_gamepad =
     PORTABLE_DESC(muos_product_rg_vita_pro, portable_axes_sticks, vita_keys);
+static const struct gamepad_desc rg300x_gamepad =
+    PORTABLE_DESC(muos_product_rg300x, portable_axes_stickless, keyboard_keys);
 
 #undef PORTABLE_DESC
 
@@ -160,7 +178,23 @@ static const struct portable_profile portable_profiles[] = {
     {"rk-bubble", "retrogame_joypad", NULL, &rk_bubble_gamepad, layout_bubble, rumble_rk_pwm, 1, 1, 0},
     {"rk-xu-mini-m", "GO-Super Gamepad", NULL, &rk_xu_mini_m_gamepad, layout_xu_mini_m, rumble_rk_pwm, 1, 0, 0},
     {"rg-vita-pro", "retrogame_joypad", "adc-keys", &rg_vita_pro_gamepad, layout_vita, rumble_vita_pwm, 1, 0, 0},
+    {"rg300x", "gpio-keys", NULL, &rg300x_gamepad, layout_standard, rumble_axp, 0, 0, 0, 1},
 };
+
+static void load_keymap(void) {
+    keymap_count = 0;
+    FILE *file = fopen(KEYMAP_PATH, "r");
+    if (!file) return;
+    unsigned int from;
+    unsigned int to;
+    while (keymap_count < KEYMAP_MAX && fscanf(file, " %u:%u", &from, &to) == 2) {
+        if (from >= KEY_CNT || to >= KEY_CNT) continue;
+        keymap[keymap_count].from = (unsigned short) from;
+        keymap[keymap_count].to = (unsigned short) to;
+        keymap_count++;
+    }
+    fclose(file);
+}
 
 static int grabs_auxiliary(const struct portable_profile *profile) {
     return profile->layout == layout_h36s;
@@ -335,6 +369,12 @@ static unsigned short map_dpad_key(unsigned short code) {
 }
 
 static unsigned short map_key(const struct portable_profile *profile, unsigned short code) {
+    for (size_t i = 0; i < keymap_count; ++i) {
+        if (keymap[i].from == code) {
+            code = keymap[i].to;
+            break;
+        }
+    }
     if (profile->layout == layout_vita) {
         if (code == KEY_F10) return BTN_MODE;
         if (code == KEY_VOLUMEDOWN || code == BTN_TRIGGER_HAPPY1) return BTN_TRIGGER_HAPPY4;
@@ -402,6 +442,7 @@ static unsigned short map_key(const struct portable_profile *profile, unsigned s
         case BTN_MODE:
         case BTN_THUMBL:
         case BTN_THUMBR:
+        case KEY_POWER:
             return code;
         default:
             return KEY_RESERVED;
@@ -590,6 +631,7 @@ static int portable_initialise(
     if (!state) return -1;
     state->profile = profile;
     state->gamepad = gamepad;
+    load_keymap();
     state->source.fd = -1;
     state->auxiliary.fd = -1;
     state->axes[0] = lx;
@@ -624,7 +666,7 @@ static uint64_t monotonic_ms(void) {
 }
 
 static int select_menu_key(struct portable_state *state, unsigned short code, int value) {
-    if (state->profile->layout != layout_h36s) return 0;
+    if (state->profile->layout != layout_h36s && !state->profile->select_menu) return 0;
     if (code != BTN_SELECT) {
         if (value == 1 && state->select_menu == select_pending) {
             gamepad_emit_key(state->gamepad, BTN_SELECT, 1);
@@ -779,6 +821,23 @@ static void portable_set_rumble_strength(void *context, unsigned int strength_pe
     if (state) device_rumble_set_strength(&state->rumble, strength_percent);
 }
 
+static int portable_wait_fds(void *context, int *fds, int max) {
+    const struct portable_state *state = context;
+    int count = 0;
+    if (count < max && state->source.fd >= 0) fds[count++] = state->source.fd;
+    if (count < max && state->auxiliary.fd >= 0) fds[count++] = state->auxiliary.fd;
+    const int pad = gamepad_get_fd(state->gamepad);
+    if (count < max && pad >= 0) fds[count++] = pad;
+    return count;
+}
+
+static int portable_busy(void *context) {
+    const struct portable_state *state = context;
+    if (state->select_menu == select_pending || state->select_menu == select_tapped) return 1;
+    if (state->profile->auxiliary_name && state->auxiliary.fd < 0) return 1;
+    return device_rumble_active(&state->rumble);
+}
+
 static void portable_close(void *context) {
     struct portable_state *state = context;
     if (!state) return;
@@ -802,7 +861,9 @@ static void portable_close(void *context) {
              .poll = portable_poll,                                                                                    \
              .refresh = portable_refresh,                                                                              \
              .set_rumble_strength = portable_set_rumble_strength,                                                      \
-             .close = portable_close},                                                                                 \
+             .close = portable_close,                                                                                  \
+             .wait_fds = portable_wait_fds,                                                                            \
+             .busy = portable_busy},                                                                                   \
         .poll_interval_us = 1000,                                                                                      \
     }
 
@@ -813,5 +874,6 @@ PORTABLE_BACKEND(rk_pixel_2_profile, "rk-pixel-2", "GKD PIXEL 2", rk_pixel_2_gam
 PORTABLE_BACKEND(rk_bubble_profile, "rk-bubble", "GKD BUBBLE", rk_bubble_gamepad, 1);
 PORTABLE_BACKEND(rk_xu_mini_m_profile, "rk-xu-mini-m", "MAGICX XU MINI M", rk_xu_mini_m_gamepad, 1);
 PORTABLE_BACKEND(rg_vita_pro_profile, "rg-vita-pro", "ANBERNIC RG VITA PRO", rg_vita_pro_gamepad, 0);
+PORTABLE_BACKEND(rg300x_profile, "rg300x", "ANBERNIC RG300X", rg300x_gamepad, 0);
 
 #undef PORTABLE_BACKEND

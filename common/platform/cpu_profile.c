@@ -307,6 +307,16 @@ int cpu_policies_load(struct cpu_policy *out, const int max) {
     return count;
 }
 
+int cpu_profile_selectable(void) {
+    struct cpu_policy policies[CPU_POLICY_MAX];
+    const int count = cpu_policies_load(policies, CPU_POLICY_MAX);
+
+    for (int i = 0; i < count; i++)
+        if (policies[i].freq_count != 1) return 1;
+
+    return 0;
+}
+
 static int governor_available(const struct cpu_policy *policy, const char *governor) {
     if (!governor || !*governor || !policy->governors[0]) return 0;
 

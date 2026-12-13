@@ -22,6 +22,9 @@ case "$EXT_ARCH" in
 			ASM_ARG="--disable-x86asm"
 		fi
 		;;
+	mips*)
+		ASM_ARG="--cpu=$(printf '%s' "$EXT_ARCH_FLAGS" | sed -n 's/.*-march=\([^ ]*\).*/\1/p')"
+		;;
 esac
 
 PROTOCOLS="file,http,https,tcp,tls,udp,crypto,cache,async,concat,pipe,rtp"

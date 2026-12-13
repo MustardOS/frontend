@@ -35,6 +35,11 @@ else ifeq ($(DEVICE), ARM32_A9)
 else ifeq ($(DEVICE), X86_64)
     ARCH = -march=x86-64-v2 -mtune=generic
 
+else ifeq ($(DEVICE), MIPS32)
+    ARCH = -march=mips32r2 -mhard-float -mabi=32 -mplt
+    PIE = 0
+    ARCH_LDLIBS = -latomic
+
 # generic 64 bit risc-v with the usual double float abi
 else ifeq ($(DEVICE), RISCV64)
     ARCH = -march=rv64gc -mabi=lp64d
@@ -59,7 +64,7 @@ ifeq ($(DEVICE), NATIVE)
     CC = ccache gcc
     NM = nm
 else
-    CC = ccache $(CROSS_COMPILE)gcc
+    CC = ccache $(CROSS_COMPILE)gcc $(if $(SYSROOT),--sysroot=$(SYSROOT))
     NM = $(CROSS_COMPILE)nm
 endif
 
@@ -82,12 +87,17 @@ include $(dir $(lastword $(MAKEFILE_LIST)))external/external.mk
 
 FREETYPE_CFLAGS = -I$(shell $(CC) -print-sysroot)/usr/include/freetype2
 
+PIE ?= 1
+PIE_CFLAGS = $(if $(filter 1,$(PIE)),-fPIE,-fno-pie)
+PIE_LDFLAGS = $(if $(filter 1,$(PIE)),-pie,-no-pie)
+LIB_PIC_CFLAGS = $(if $(filter 1,$(PIE)),,-fPIC)
+
 BASE_CFLAGS = $(ARCH) -std=c11 -O$(OPT_LEVEL) -pipe -flto=$(or $(ROUX_JOBS),auto) -MMD -MP \
               -ffunction-sections -fdata-sections \
               -Wall -Wpedantic -Wno-format-zero-length \
               -Wno-unused-function -fno-plt \
               -fstack-protector-strong -fstack-clash-protection \
-              -D_FORTIFY_SOURCE=3 -D_GNU_SOURCE -fPIE -fno-ident \
+              -D_FORTIFY_SOURCE=3 -D_GNU_SOURCE $(PIE_CFLAGS) -fno-ident \
               $(if $(filter 1,$(DEBUGSYM)),-g) \
               $(BUILD_FLAGS) $(EXTERNAL_CFLAGS) $(FREETYPE_CFLAGS)
 
@@ -99,9 +109,9 @@ STRICT_CFLAGS = -Werror=implicit-function-declaration -Werror=implicit-int \
 
 COMMON_LIBS = -lSDL2 -lSDL2_mixer -lSDL2_ttf -lSDL2_image -lharfbuzz -lfreetype -lpthread -lpng -lm
 
-BIN_LDFLAGS  = -Wl,--gc-sections -pie -Wl,-z,relro,-z,now \
+BIN_LDFLAGS  = -Wl,--gc-sections $(PIE_LDFLAGS) -Wl,-z,relro,-z,now \
                -Wl,--enable-new-dtags,-rpath,'$$ORIGIN/../lib' \
-               $(if $(filter 1,$(DEBUGSYM)),,-s)
+               $(if $(filter 1,$(DEBUGSYM)),,-s) $(ARCH_LDLIBS)
 LIB_LDFLAGS  = -Wl,-z,relro,-z,now \
                -Wl,--enable-new-dtags,-rpath,'$$ORIGIN'
 CLOSED_LIB_LDFLAGS = $(LIB_LDFLAGS) -Wl,-z,defs

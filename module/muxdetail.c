@@ -5,6 +5,7 @@
 #include <common/ui/orientation.h>
 #include <common/ui/list_frame.h>
 #include <common/platform/battery.h>
+#include <common/platform/cpu_profile.h>
 #include "ui/ui_muxdetail.h"
 
 #define DETAIL(NAME, UDATA) 1,
@@ -94,6 +95,14 @@ static int read_ll_from_file(const char *path, unsigned long long *val) {
     return 0;
 }
 
+static void strip_cpu_revision(char *model) {
+    for (char *p = strstr(model, " V"); p; p = strstr(p + 1, " V")) {
+        if (!isdigit((unsigned char) p[2])) continue;
+        *p = '\0';
+        return;
+    }
+}
+
 static const char *get_cpu_model(void) {
     static char cached[UI_BUFFER];
     static int cached_ok = 0;
@@ -113,7 +122,9 @@ static const char *get_cpu_model(void) {
 
             if (strncmp(trimmed, "processor", 9) == 0) {
                 cpu_cores++;
-            } else if (!model[0] && strncmp(trimmed, "model name", 10) == 0) {
+            } else if (!model[0]
+                       && (strncmp(trimmed, "model name", 10) == 0 || strncmp(trimmed, "cpu model", 9) == 0)) {
+                const int has_revision = *trimmed == 'c';
                 char *colon = strchr(trimmed, ':');
                 if (!colon) continue;
                 char *value = colon + 1;
@@ -124,6 +135,7 @@ static const char *get_cpu_model(void) {
                     --end;
                 *end = '\0';
                 snprintf(model, sizeof(model), "%s", value);
+                if (has_revision) strip_cpu_revision(model);
             }
         }
         fclose(fp);
@@ -154,9 +166,9 @@ static const char *get_cpu_model(void) {
         }
     }
 
-    if (!model[0]) return lang.generic.unknown;
+    if (!model[0] || strcmp(model, "-") == 0) return lang.generic.unknown;
 
-    if (cpu_cores > 0)
+    if (cpu_cores > 1)
         snprintf(cached, sizeof(cached), "%s (%llu %s)", model, cpu_cores, lang.muxdetail.label.cores);
     else
         snprintf(cached, sizeof(cached), "%s", model);
@@ -1496,8 +1508,9 @@ static void init_navigation_group(void) {
     if (!detail_value_available(get_fan_speed())) HIDE_VALUE_ITEM(detail, fan);
 
     if (!detail_value_available(get_current_frequency())) HIDE_VALUE_ITEM(detail, speed);
-    if (!detail_value_available(get_speed_range())) HIDE_VALUE_ITEM(detail, speed_range);
-    if (!detail_value_available(get_scaling_governor())) HIDE_VALUE_ITEM(detail, governor);
+    const int cpu_selectable = cpu_profile_selectable();
+    if (!cpu_selectable || !detail_value_available(get_speed_range())) HIDE_VALUE_ITEM(detail, speed_range);
+    if (!cpu_selectable || !detail_value_available(get_scaling_governor())) HIDE_VALUE_ITEM(detail, governor);
     if (!detail_value_available(get_gpu_model())) HIDE_VALUE_ITEM(detail, gpu);
     if (!detail_value_available(get_gpu_frequency())) HIDE_VALUE_ITEM(detail, gpu_speed);
     if (!detail_value_available(get_gpu_speed_range())) HIDE_VALUE_ITEM(detail, gpu_speed_range);
@@ -1505,6 +1518,9 @@ static void init_navigation_group(void) {
 
     const int has_battery = battery_is_available();
     if (has_battery) {
+        if (!detail_value_available(get_bat_status())) HIDE_VALUE_ITEM(detail, status);
+        if (!detail_value_available(get_bat_health())) HIDE_VALUE_ITEM(detail, health);
+        if (!detail_value_available(get_bat_design_cap())) HIDE_VALUE_ITEM(detail, design_cap);
         if (!battery_used_available()) HIDE_VALUE_ITEM(detail, battery_used);
         if (!power_off_history_available()) {
             HIDE_VALUE_ITEM(detail, shutdown_capacity);

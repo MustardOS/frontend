@@ -62,6 +62,7 @@ static SDL_AudioDeviceID audio_dev = 0;
 static int opened_freq = 0;
 static int opened_channels = 0;
 static int opened_period_frames = 0;
+static int requested_period_frames = 0;
 static int period_floor_frames = 0;
 static uint32_t opened_at_ms = 0;
 static int device_paused = 0;
@@ -145,6 +146,8 @@ static uint32_t pending_min_latency_ms = 0;
 static int min_latency_pending = 0;
 static uint32_t active_min_latency_ms = 0;
 static uint32_t frontend_latency_floor_ms = 0;
+static uint32_t catchup_floor_ms = 0;
+static uint32_t catchup_reserve_ms = 0;
 
 static retro_audio_buffer_status_callback_t buffer_status_cb = NULL;
 static uint32_t last_queued_ms_sample = 0;
@@ -155,6 +158,8 @@ static void audio_bridge_maybe_finish_resume(void);
 static int16_t *ui_sound_data[sound_total];
 static uint32_t ui_sound_frames[sound_total];
 static int ui_sound_type = 0;
+static int ui_loaded_type = 0;
+static int ui_loaded_freq = 0;
 static const int16_t *ui_voice = NULL;
 static uint32_t ui_voice_frames = 0;
 static uint32_t ui_voice_pos = 0;
@@ -215,6 +220,8 @@ static void ui_sounds_free(void) {
     ui_sounds_wait();
     audio_set_sound_hook(NULL);
     fe_snd = 0;
+    ui_loaded_type = 0;
+    ui_loaded_freq = 0;
 
     for (int i = 0; i < sound_total; i++) {
         free(ui_sound_data[i]);
@@ -223,8 +230,8 @@ static void ui_sounds_free(void) {
     }
 }
 
-static int ui_sounds_decode(void *unused) {
-    (void) unused;
+static int ui_sounds_decode(void *background) {
+    if (background) SDL_SetThreadPriority(SDL_THREAD_PRIORITY_LOW);
     int loaded = 0;
     for (int i = 0; i < sound_total; i++) {
         char path[MAX_BUFFER_SIZE];
@@ -263,12 +270,16 @@ static int ui_sounds_decode(void *unused) {
 }
 
 static void ui_sounds_load(void) {
+    if (ui_sound_type && opened_freq && ui_loaded_type == ui_sound_type && ui_loaded_freq == opened_freq) return;
+
     ui_sounds_free();
     if (!ui_sound_type || !opened_freq) return;
 
+    ui_loaded_type = ui_sound_type;
+    ui_loaded_freq = opened_freq;
     fe_snd = 1;
     audio_set_sound_hook(ui_sound_play);
-    ui_sound_loader = SDL_CreateThread(ui_sounds_decode, "ui-sounds", NULL);
+    ui_sound_loader = SDL_CreateThread(ui_sounds_decode, "ui-sounds", &ui_sound_type);
     if (!ui_sound_loader) ui_sounds_decode(NULL);
 }
 
@@ -656,6 +667,7 @@ int audio_bridge_open(const double core_sample_rate) {
     if (period_floor_frames > want_period) want_period = period_floor_frames;
 
     want.samples = (Uint16) want_period;
+    requested_period_frames = want_period;
     want.callback = audio_callback;
     want.userdata = NULL;
 
@@ -1108,6 +1120,9 @@ static void compute_latency_targets(const uint32_t floor_ms, uint32_t *low_ms, u
         high = low + spread;
     }
 
+    if (catchup_floor_ms > low) low = catchup_floor_ms;
+    if (low + catchup_reserve_ms > high) high = low + catchup_reserve_ms;
+
     *low_ms = low;
     *high_ms = high;
 }
@@ -1189,6 +1204,7 @@ static void period_stability_check(void) {
 
     int stepped = opened_period_frames * 2;
     if (stepped > AUDIO_PERIOD_SAFE_FRAMES) stepped = AUDIO_PERIOD_SAFE_FRAMES;
+    if (stepped <= requested_period_frames) return;
 
     LOG_WARN(
         mux_module, "Audio period of %d frames underran %u times; using %d frames for the rest of this session",
@@ -1340,6 +1356,11 @@ void audio_bridge_request_min_latency(const uint32_t ms) {
 
 void audio_bridge_set_latency_floor(const uint32_t ms) {
     frontend_latency_floor_ms = ms > CORE_MIN_LATENCY_CEILING_MS ? CORE_MIN_LATENCY_CEILING_MS : ms;
+}
+
+void audio_bridge_set_catchup_floor(const uint32_t floor_ms, const uint32_t reserve_ms) {
+    catchup_floor_ms = floor_ms;
+    catchup_reserve_ms = reserve_ms;
 }
 
 uint32_t audio_bridge_latency_floor_ms(void) {

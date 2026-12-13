@@ -1,6 +1,6 @@
 include ../common.mk
 
-CFLAGS = $(BASE_CFLAGS) $(STRICT_CFLAGS) -I. -I.. -I./ui -I../font -I../vendor
+CFLAGS = $(BASE_CFLAGS) $(LIB_PIC_CFLAGS) $(STRICT_CFLAGS) -I. -I.. -I./ui -I../font -I../vendor
 
 LDFLAGS = $(COMMON_LIBS) $(LIB_LDFLAGS) $(SHARED_PIC) \
           -L../bin/lib -lui -lmuxcom -lplutosvg

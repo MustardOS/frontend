@@ -4,7 +4,7 @@ BIN_DIR := ../bin
 LIB_DIR := $(BIN_DIR)/lib
 TARGET  := $(BIN_DIR)/module/muxretro
 
-CFLAGS  := $(BASE_CFLAGS) $(STRICT_CFLAGS) -DRC_CLIENT_SUPPORTS_HASH -fPIE -pthread
+CFLAGS  := $(BASE_CFLAGS) $(STRICT_CFLAGS) -DRC_CLIENT_SUPPORTS_HASH $(PIE_CFLAGS) -pthread
 LDFLAGS := $(COMMON_LIBS) -lcurl $(RETRO_EXTERNAL_LDFLAGS) $(BIN_LDFLAGS) -ldl -pthread -Wl,--export-dynamic-symbol=eglGetProcAddress \
 	-Wl,--export-dynamic-symbol=time -Wl,--export-dynamic-symbol=gettimeofday \
 	-Wl,--export-dynamic-symbol=clock_gettime

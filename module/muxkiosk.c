@@ -1,6 +1,7 @@
 #include "muxshare.h"
 #include <common/ui/orientation.h>
 #include <common/config/capability.h>
+#include <common/platform/cpu_profile.h>
 #include "ui/ui_muxkiosk.h"
 
 #define KIOSK(NAME, UDATA) 1,
@@ -220,6 +221,7 @@ static void init_navigation_group(void) {
         HIDE_OPTION_ITEM(kiosk, retro_arch);
         HIDE_OPTION_ITEM(kiosk, ra_config);
     }
+    if (!cpu_profile_selectable()) HIDE_OPTION_ITEM(kiosk, governor);
     if (!device.board.has_network) {
         HIDE_OPTION_ITEM(kiosk, network);
         HIDE_OPTION_ITEM(kiosk, net_adv);

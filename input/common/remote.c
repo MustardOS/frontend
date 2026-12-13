@@ -127,12 +127,21 @@ static int sdl_map_index(const char *map, const char *sdl_name, size_t *index) {
     return 0;
 }
 
-static unsigned short button_code(const struct gamepad *gp, const struct remote_button *button, const char *map) {
+static int map_buttons_first(const struct gamepad *gp, const char *map) {
+    size_t index;
+    unsigned short code;
+    return map && sdl_map_index(map, "volumedown", &index) && gamepad_key_at_index(gp, index, 1, &code)
+           && code == KEY_VOLUMEDOWN;
+}
+
+static unsigned short
+button_code(const struct gamepad *gp, const struct remote_button *button, const char *map, const int buttons_first) {
     if (button->kind != remote_key || !button->sdl_name || !map) return button->code;
 
     size_t index;
     unsigned short code;
-    if (!sdl_map_index(map, button->sdl_name, &index) || !gamepad_key_at_index(gp, index, &code)) return button->code;
+    if (!sdl_map_index(map, button->sdl_name, &index) || !gamepad_key_at_index(gp, index, buttons_first, &code))
+        return button->code;
     return code;
 }
 
@@ -161,8 +170,9 @@ struct remote_input *remote_input_open(struct gamepad *gp, const int verbose) {
 
     char map[1024];
     const char *sdl_map = read_sdl_map(map, sizeof(map)) ? map : NULL;
+    const int buttons_first = map_buttons_first(gp, sdl_map);
     for (size_t i = 0; i < REMOTE_BUTTON_COUNT; ++i) {
-        remote->codes[i] = button_code(gp, &remote_buttons[i], sdl_map);
+        remote->codes[i] = button_code(gp, &remote_buttons[i], sdl_map, buttons_first);
         remote->available[i] = button_available(gp, &remote_buttons[i], remote->codes[i]);
     }
 

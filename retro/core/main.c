@@ -57,6 +57,7 @@
 #include "paths.h"
 #include "perf.h"
 #include "power.h"
+#include "power_protocol.h"
 #include "../input/rumble.h"
 #include "../settings/settings.h"
 #include "../state/persistent.h"
@@ -64,9 +65,13 @@
 
 #include <common/platform/media.h>
 
-#define RESUME_COOLDOWN_MS  1500
-#define AUDIO_MAX_CATCHUP   3
-#define UI_TASK_INTERVAL_MS 16
+#define RESUME_COOLDOWN_MS 1500
+#define AUDIO_MAX_CATCHUP  3
+
+#define DRAW_CATCHUP_UNDERRUNS 8
+#define DRAW_CATCHUP_WINDOW_MS 2000
+#define DRAW_CATCHUP_QUIET_MS  10000
+#define UI_TASK_INTERVAL_MS    16
 
 #define PPSSPP_AUDIO_LATENCY_FLOOR_MS 112
 
@@ -400,6 +405,66 @@ static void idle_poll(void) {
 }
 
 static double core_run_ema_ms = 0.0;
+
+static int draw_catchup_active = 0;
+static int draw_catchup_hold = 0;
+static uint32_t draw_catchup_since_ms = 0;
+static uint32_t draw_catchup_events = 0;
+static uint32_t draw_catchup_quiet_ms = DRAW_CATCHUP_QUIET_MS;
+
+static void draw_catchup_stop(void) {
+    if (draw_catchup_active) LOG_INFO(mux_module, "Drawing keeps up again, every frame is shown");
+    draw_catchup_active = 0;
+    audio_bridge_set_catchup_floor(0, 0);
+}
+
+static unsigned draw_catchup_frames(const uint32_t now_ms) {
+    const int held = draw_catchup_hold;
+    draw_catchup_hold = 0;
+
+    const uint32_t events = audio_bridge_underrun_event_count();
+    const double frame_ms = 1000.0 / (target_fps > 0.0 ? target_fps : 60.0);
+
+    if (session_settings.fps_limit != fps_limit_auto || netplay_is_active() || link_is_engaged()
+        || hw_render_bridge_active() || active_core_threaded_run || core_content_needs_pacing()
+        || !audio_bridge_is_active() || audio_bridge_is_muted()) {
+        draw_catchup_stop();
+        draw_catchup_since_ms = now_ms;
+        draw_catchup_events = events;
+        return 0;
+    }
+
+    if (!draw_catchup_active) {
+        if (core_run_ema_ms <= 0.0 || core_run_ema_ms >= frame_ms) return 0;
+        if (events < draw_catchup_events || now_ms - draw_catchup_since_ms > DRAW_CATCHUP_WINDOW_MS) {
+            draw_catchup_since_ms = now_ms;
+            draw_catchup_events = events;
+            return 0;
+        }
+        if (events - draw_catchup_events < DRAW_CATCHUP_UNDERRUNS) return 0;
+
+        draw_catchup_active = 1;
+        draw_catchup_since_ms = now_ms;
+        audio_bridge_set_catchup_floor((uint32_t) (frame_ms * 3.0), (uint32_t) (frame_ms * 2.0));
+        LOG_INFO(mux_module, "Drawing falls behind, skipping drawn frames to keep the game at full speed");
+    }
+
+    const double short_ms = (double) audio_bridge_low_water_ms() - (double) audio_bridge_queued_ms();
+    if (short_ms <= 0.0) {
+        if (now_ms - draw_catchup_since_ms > draw_catchup_quiet_ms) {
+            draw_catchup_stop();
+            draw_catchup_quiet_ms *= 2;
+            draw_catchup_since_ms = now_ms;
+            draw_catchup_events = events;
+        }
+        return 0;
+    }
+
+    draw_catchup_since_ms = now_ms;
+    if (core_run_ema_ms >= frame_ms * 1.5) return 0;
+    draw_catchup_hold = !held && short_ms > frame_ms * 0.5;
+    return 1;
+}
 
 static unsigned run_core_batch(const unsigned frames) {
     hw_render_bridge_context_save();
@@ -936,6 +1001,7 @@ int main(const int argc, char *argv[]) {
 
     display_set_hard_sync_query(hard_sync_enabled);
     display_set_idle_saver_suppressed_query(idle_saver_suppressed);
+    display_set_stop_requested_query(power_protocol_pending);
 
     struct retro_system_av_info av_info = {0};
     hw_render_bridge_enter_core_call();
@@ -1262,6 +1328,7 @@ int main(const int argc, char *argv[]) {
         perf_end(perf_stage_maintenance, maintenance_start);
 
         int run_gameplay = 0;
+        int hold_present = 0;
         uint64_t control_start = perf_begin();
         if (paused) {
             if (!netplay_is_playing()) cheevo_idle();
@@ -1365,7 +1432,9 @@ int main(const int argc, char *argv[]) {
                 frames = 1 + extra;
             } else {
                 ff_frame_credit = 0.0;
+                if (!slowmo_active && !audio_bridge_is_prefilling()) frames += draw_catchup_frames(loop_now);
             }
+            hold_present = draw_catchup_hold && frames > 1;
 
             unsigned ran_frames;
             if (core_async_eligible(frames)) {
@@ -1469,7 +1538,7 @@ int main(const int argc, char *argv[]) {
             present_hold_recent--;
         }
 
-        if (!present_held) {
+        if (!present_held && !(hold_present && !ui_visible)) {
             const uint64_t present_start = core_ran ? perf_begin() : 0;
             if (display_ui_is_hidden()) {
                 display_composite_frame();

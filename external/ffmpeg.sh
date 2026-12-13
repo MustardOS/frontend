@@ -26,6 +26,9 @@ case "$EXT_ARCH" in
 			printf '         Decoding will be noticeably slower - install nasm to avoid this\n' 1>&2
 		fi
 		;;
+	mips*)
+		ASM_ARG="--cpu=$(printf '%s' "$EXT_ARCH_FLAGS" | sed -n 's/.*-march=\([^ ]*\).*/\1/p')"
+		;;
 esac
 
 ID="$VERSION|$SMALL|$EXT_ARCH_FLAGS|$ASM_ARG|$(printf '%s' "$COMPONENTS" | tr -s '[:space:]' ' ')"

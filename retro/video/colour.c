@@ -159,6 +159,50 @@ static const char *fs_src = "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
                             "    gl_FragColor = vec4(apply_vignette(apply_colour(t.bgr)), 1.0);"
                             "}";
 
+static const char *plain_vs_src = "attribute vec2 a_pos;\n"
+                                  "attribute vec2 a_uv;\n"
+                                  "#ifdef AREA_SCALE\n"
+                                  "uniform vec2 u_to_texel;\n"
+                                  "uniform vec2 u_half_step;\n"
+                                  "uniform vec2 u_from_texel;\n"
+                                  "varying highp vec4 v_edge;\n"
+                                  "#else\n"
+                                  "varying highp vec2 v_uv;\n"
+                                  "#endif\n"
+                                  "void main() {\n"
+                                  "    gl_Position = vec4(a_pos, 0.0, 1.0);\n"
+                                  "#ifdef AREA_SCALE\n"
+                                  "    vec2 edge = a_uv * u_to_texel + u_half_step;\n"
+                                  "    v_edge = vec4(edge, (edge + 0.5) * u_from_texel);\n"
+                                  "#else\n"
+                                  "    v_uv = a_uv;\n"
+                                  "#endif\n"
+                                  "}\n";
+
+static const char *plain_fs_src =
+    "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
+    "precision highp float;\n"
+    "#else\n"
+    "precision mediump float;\n"
+    "#endif\n"
+    "uniform sampler2D u_tex;\n"
+    "#ifdef AREA_SCALE\n"
+    "uniform vec2 u_scale;\n"
+    "uniform vec2 u_from_texel;\n"
+    "varying vec4 v_edge;\n"
+    "#else\n"
+    "varying vec2 v_uv;\n"
+    "#endif\n"
+    "void main() {\n"
+    "#ifdef AREA_SCALE\n"
+    "    vec2 part = fract(v_edge.xy);\n"
+    "    vec2 uv = v_edge.zw - (part + clamp(1.0 - part * u_scale, 0.0, 1.0)) * u_from_texel;\n"
+    "#else\n"
+    "    vec2 uv = v_uv;\n"
+    "#endif\n"
+    "    gl_FragColor = vec4(texture2D(u_tex, uv).bgr, 1.0);\n"
+    "}\n";
+
 static const char *shader_vs_src = "attribute vec2 a_pos;\n"
                                    "attribute vec2 a_uv;\n"
                                    "varying highp vec2 v_uv;\n"
@@ -191,6 +235,15 @@ static GLint u_colour_enabled = -1, u_gamma_enabled = -1, u_gamma_inv = -1;
 static GLint u_vig_shape = -1, u_vig_centre = -1, u_vig_scale = -1;
 static GLint u_vig_ramp = -1, u_vig_tone = -1, u_vig_amount = -1;
 static int prog_attempted = 0;
+
+typedef struct {
+    GLuint id;
+    GLint pos, uv;
+    GLint tex, to_texel, half_step, scale, from_texel;
+    int attempted;
+} plain_program_t;
+
+static plain_program_t plain_programs[2];
 static int prog_ready = 0;
 
 static GLuint shader_prog = 0;
@@ -1031,6 +1084,73 @@ static void ensure_program(void) {
     LOG_INFO(mux_module, "Colour: shader program ready");
 }
 
+static GLuint compile_plain_shader(const GLenum type, const int area_scale, const char *body) {
+    const char *define = area_scale ? "#define AREA_SCALE\n" : "";
+    const size_t size = strlen(define) + strlen(body) + 1;
+    char *src = malloc(size);
+    if (!src) return 0;
+
+    snprintf(src, size, "%s%s", define, body);
+    const GLuint shader = compile_shader(type, src);
+    free(src);
+    return shader;
+}
+
+static const plain_program_t *plain_program(const int area_scale) {
+    plain_program_t *plain = &plain_programs[area_scale ? 1 : 0];
+    if (plain->attempted) return plain->id ? plain : NULL;
+    plain->attempted = 1;
+
+    const GLuint vs = compile_plain_shader(GL_VERTEX_SHADER, area_scale, plain_vs_src);
+    const GLuint fs = vs ? compile_plain_shader(GL_FRAGMENT_SHADER, area_scale, plain_fs_src) : 0;
+
+    if (!vs || !fs) {
+        if (vs) gl->DeleteShader(vs);
+        if (fs) gl->DeleteShader(fs);
+        return NULL;
+    }
+
+    const GLuint id = gl->CreateProgram();
+    gl->AttachShader(id, vs);
+    gl->AttachShader(id, fs);
+    gl->BindAttribLocation(id, 3, "a_pos");
+    gl->BindAttribLocation(id, 4, "a_uv");
+    gl->LinkProgram(id);
+    gl->DeleteShader(vs);
+    gl->DeleteShader(fs);
+
+    GLint ok = 0;
+    gl->GetProgramiv(id, GL_LINK_STATUS, &ok);
+    if (!ok) {
+        char log[512];
+        gl->GetProgramInfoLog(id, sizeof(log), NULL, log);
+        LOG_ERROR(mux_module, "Colour: plain program link failed: %s", log);
+        gl->DeleteProgram(id);
+        return NULL;
+    }
+
+    plain->pos = gl->GetAttribLocation(id, "a_pos");
+    plain->uv = gl->GetAttribLocation(id, "a_uv");
+    plain->tex = gl->GetUniformLocation(id, "u_tex");
+    plain->to_texel = gl->GetUniformLocation(id, "u_to_texel");
+    plain->half_step = gl->GetUniformLocation(id, "u_half_step");
+    plain->scale = gl->GetUniformLocation(id, "u_scale");
+    plain->from_texel = gl->GetUniformLocation(id, "u_from_texel");
+    plain->id = id;
+    return plain;
+}
+
+static void set_plain_uniforms(
+    const plain_program_t *plain, const float dst_w, const float dst_h, const float src_w, const float src_h,
+    const float uv_w, const float uv_h
+) {
+    if (plain->tex >= 0) gl->Uniform1i(plain->tex, 0);
+    if (plain->to_texel >= 0) gl->Uniform2f(plain->to_texel, src_w / uv_w, src_h / uv_h);
+    if (plain->half_step >= 0) gl->Uniform2f(plain->half_step, 0.5f * src_w / dst_w, 0.5f * src_h / dst_h);
+    if (plain->scale >= 0) gl->Uniform2f(plain->scale, dst_w / src_w, dst_h / src_h);
+    if (plain->from_texel >= 0) gl->Uniform2f(plain->from_texel, uv_w / src_w, uv_h / src_h);
+}
+
 static char *read_shader_file(const char *path) {
     FILE *f = fopen(path, "r");
     if (!f) {
@@ -1681,12 +1801,15 @@ static int draw_gl_pass(
 
     gl->Viewport(vp_x, vp_y, vp_w, vp_h);
 
-    const GLint pass_a_pos = user_prog ? sh_a_pos : a_pos;
-    const GLint pass_a_uv = user_prog ? sh_a_uv : a_uv;
+    const plain_program_t *plain = user_prog || colour_adjustment_needed() ? NULL : plain_program(area_scale);
+    const GLint pass_a_pos = user_prog ? sh_a_pos : plain ? plain->pos : a_pos;
+    const GLint pass_a_uv = user_prog ? sh_a_uv : plain ? plain->uv : a_uv;
 
-    gl->UseProgram(user_prog ? shader_prog : prog);
+    gl->UseProgram(user_prog ? shader_prog : plain ? plain->id : prog);
 
-    if (user_prog) {
+    if (plain) {
+        set_plain_uniforms(plain, (float) res_w, (float) res_h, (float) src_w, (float) src_h, texw, texh);
+    } else if (user_prog) {
         set_shader_uniforms(res_w, res_h, src_w, src_h, texw, texh);
     } else {
         set_colour_uniforms(res_w, res_h, src_w, src_h, texw, texh, area_scale);

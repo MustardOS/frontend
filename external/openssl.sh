@@ -44,6 +44,7 @@ case "$EXT_ARCH" in
 	powerpc64le | ppc64le) TARGET="linux-ppc64le" ;;
 	loongarch64) TARGET="linux64-loongarch64" ;;
 	mips64*) TARGET="linux64-mips64" ;;
+	mips*) TARGET="linux-mips32" ;;
 	*)
 		if [ "$EXT_PTR_SIZE" = "4" ]; then
 			TARGET="linux-generic32"

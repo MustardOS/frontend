@@ -35,6 +35,7 @@ static const board_info_t board_table[] = {
 
     {"Anbernic RGCUBE-H", "rgcubexx-h", board_special_h700, nop, ev0, nop, NO_EVENT_OFFSET, regular},
     {"Anbernic RGSP", "rgsp", board_special_h700, nop, ev0, ev0, NO_EVENT_OFFSET, regular},
+    {"Anbernic RG300X", "rg300x", board_special_none, ev3, ev3, nop, NO_EVENT_OFFSET, regular},
     {"Anbernic Vita Pro", "rg-vita-pro", board_special_vita_pro, ev7, ev0, nop, TOUCH_EVENT_OFFSET(ev7, 1), regular},
 
     {"Batlexp G350", "rk-g350-v", board_special_g350, ev3, ev0, nop, NO_EVENT_OFFSET, regular},

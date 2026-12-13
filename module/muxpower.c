@@ -417,6 +417,11 @@ static void init_navigation_group(void) {
     apply_theme_list_drop_down(&theme, ui_lbl_battery_power, ui_dro_battery_power, battery_pct);
     free(battery_pct);
 
+    if (!cpu_profile_selectable()) {
+        HIDE_OPTION_ITEM(power, gov_idle);
+        HIDE_OPTION_ITEM(power, gov_default);
+    }
+
     reset_ui_groups();
     add_ui_groups(ui_objects, ui_objects_value, ui_objects_glyph, ui_objects_panel, 0);
 }

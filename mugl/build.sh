@@ -14,6 +14,11 @@ if [ -z "$CC64" ] || [ ! -x "$CC64" ]; then
 	exit 1
 fi
 
+if [ "$(printf '' | "$CC64" -dM -E - | sed -n 's/^#define __SIZEOF_POINTER__ //p')" != 8 ]; then
+	printf 'mugl: %s builds 32-bit programs, so there is no 32-bit GLES client to forward\n' "$CC64"
+	exit 0
+fi
+
 if [ -z "$SYS64" ]; then
 	SYS64=$("$CC64" -print-sysroot 2>/dev/null || true)
 fi

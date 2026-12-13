@@ -191,6 +191,8 @@ void audio_bridge_request_min_latency(unsigned ms);
 
 void audio_bridge_set_latency_floor(unsigned ms);
 
+void audio_bridge_set_catchup_floor(uint32_t floor_ms, uint32_t reserve_ms);
+
 uint32_t audio_bridge_latency_floor_ms(void);
 
 void audio_bridge_apply_pending_min_latency(void);

@@ -366,12 +366,16 @@ int gamepad_has_key(const struct gamepad *gp, const unsigned short code) {
     return 0;
 }
 
-int gamepad_key_at_index(const struct gamepad *gp, const size_t index, unsigned short *code) {
+static unsigned int key_rank(const unsigned short code, const int buttons_first) {
+    return buttons_first && code < BTN_JOYSTICK ? (unsigned int) code + KEY_CNT : code;
+}
+
+int gamepad_key_at_index(const struct gamepad *gp, const size_t index, const int buttons_first, unsigned short *code) {
     if (!gp || !gp->keys) return 0;
     for (size_t i = 0; i < gp->key_count; ++i) {
         size_t lower = 0;
         for (size_t j = 0; j < gp->key_count; ++j) {
-            if (gp->keys[j] < gp->keys[i]) ++lower;
+            if (key_rank(gp->keys[j], buttons_first) < key_rank(gp->keys[i], buttons_first)) ++lower;
         }
         if (lower == index) {
             *code = gp->keys[i];

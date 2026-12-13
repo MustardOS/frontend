@@ -1,4 +1,5 @@
 #include "muxshare.h"
+#include <common/platform/cpu_profile.h>
 #include <common/ui/orientation.h>
 #include "ui/ui_muxappcon.h"
 
@@ -95,6 +96,7 @@ static void init_navigation_group(void) {
     reset_ui_groups();
     add_ui_groups(ui_objects, ui_objects_value, ui_objects_glyph, ui_objects_panel, 0);
 
+    if (!cpu_profile_selectable()) HIDE_VALUE_ITEM(appcon, governor);
     if (strcasecmp(get_last_dir(app_dir), "RetroArch") != 0) HIDE_VALUE_ITEM(appcon, control);
 
     list_nav_move(direct_to_previous(ui_objects, ui_count_static, &nav_moved), +1);
@@ -113,7 +115,7 @@ static void list_nav_next(const int steps) {
 }
 
 static void handle_a(void) {
-    if (msgbox_active || hold_call) return;
+    if (msgbox_active || hold_call || !ui_count_static) return;
 
     typedef struct {
         const char *mux_name;
@@ -125,8 +127,14 @@ static void handle_a(void) {
         {"control", &kiosk.content.control},
     };
 
-    if ((unsigned) current_item_index >= ui_count_dynamic) return;
-    const menu_entry *entry = &entries[current_item_index];
+    const lv_obj_t *focused = lv_group_get_focused(ui_group);
+    const char *key = focused ? lv_obj_get_user_data(focused) : NULL;
+    if (!key) return;
+
+    const menu_entry *entry = NULL;
+    for (size_t i = 0; i < A_SIZE(entries); i++)
+        if (strcmp(entries[i].mux_name, key) == 0) entry = &entries[i];
+    if (!entry) return;
 
     if (is_ksk(*entry->kiosk_flag)) {
         kiosk_denied();

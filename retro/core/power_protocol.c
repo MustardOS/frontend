@@ -42,6 +42,10 @@ int power_protocol_init(void) {
     return 0;
 }
 
+int power_protocol_pending(void) {
+    return pending_sleep || pending_wake || pending_exit;
+}
+
 void power_protocol_take(power_protocol_events *events) {
     if (!events) return;
 

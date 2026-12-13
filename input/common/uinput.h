@@ -33,6 +33,7 @@ enum muos_gamepad_identity {
     muos_product_rg_vita_pro = 0x3503,
     muos_product_rk_bubble = 0x3504,
     muos_product_rk_xu_mini_m = 0x3505,
+    muos_product_rg300x = 0x4701,
 };
 
 struct gamepad_abs_desc {
@@ -71,7 +72,7 @@ void gamepad_emit_sw(struct gamepad *gp, unsigned short code, int value);
 
 int gamepad_has_key(const struct gamepad *gp, unsigned short code);
 
-int gamepad_key_at_index(const struct gamepad *gp, size_t index, unsigned short *code);
+int gamepad_key_at_index(const struct gamepad *gp, size_t index, int buttons_first, unsigned short *code);
 
 int gamepad_has_hat(const struct gamepad *gp);
 

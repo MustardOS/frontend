@@ -1,6 +1,6 @@
 include ../common.mk
 
-CFLAGS   = $(BASE_CFLAGS) $(STRICT_CFLAGS) -I.. -I../vendor \
+CFLAGS   = $(BASE_CFLAGS) $(LIB_PIC_CFLAGS) $(STRICT_CFLAGS) -I.. -I../vendor \
            -I../vendor/plutosvg/source -I../vendor/plutosvg/plutovg/include \
            -isystem ../vendor/miniz
 LDFLAGS  = $(COMMON_LIBS) $(COMMON_EXTERNAL_LDFLAGS) $(LIB_LDFLAGS) $(SHARED_PIC) -L../bin/lib -lplutosvg -lcrypto

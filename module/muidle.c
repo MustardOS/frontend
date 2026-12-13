@@ -192,7 +192,11 @@ static int read64(const uint64_t phys, uint64_t *value) {
 }
 
 static void sync_code(volatile void *address) {
+#if defined(__aarch64__)
     __asm__ volatile("dc cvau, %0\n\tdsb ish\n\tic ivau, %0\n\tdsb ish\n\tisb" : : "r"(address) : "memory");
+#else
+    __builtin___clear_cache((char *) address, (char *) address + sizeof(uint32_t));
+#endif
 }
 
 static int patch_word(const code_patch *patch, const uint32_t word) {

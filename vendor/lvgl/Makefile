@@ -1,6 +1,6 @@
 include ../../common.mk
 
-CFLAGS = $(BASE_CFLAGS) -I.. -I../..
+CFLAGS = $(BASE_CFLAGS) $(LIB_PIC_CFLAGS) -I.. -I../..
 LDFLAGS = $(COMMON_LIBS) $(LIB_LDFLAGS) $(SHARED_PIC)
 
 BUILD_DIR      = ./build

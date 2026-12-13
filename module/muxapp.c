@@ -4,6 +4,7 @@
 #include <common/ui/empty_state.h>
 #include <common/ui/orientation.h>
 #include <common/config/capability.h>
+#include <common/platform/cpu_profile.h>
 
 typedef struct {
     char *name;
@@ -13,6 +14,8 @@ typedef struct {
 
     int16_t *(*kiosk_flag)(void);
 } mux_apps;
+
+static int cpu_selectable;
 
 static int16_t *flag_archive(void) {
     return &kiosk.application.archive;
@@ -385,12 +388,17 @@ clean_up:
         theme.grid.enabled ? lv_obj_update_layout(ui_pnl_grid) : lv_obj_update_layout(ui_pnl_content);
 }
 
+static int app_has_options(const char *item_name) {
+    return cpu_selectable || strcasecmp(item_name, "RetroArch") == 0;
+}
+
 static void check_focus(void) {
     char *extra_data_dup = strdup(items[current_item_index].extra_data);
-    const mux_apps *mux_app = get_mux_app(get_last_dir(extra_data_dup));
+    const char *item_name = get_last_dir(extra_data_dup);
+    const int has_options = !get_mux_app(item_name) && app_has_options(item_name);
     free(extra_data_dup);
 
-    if (mux_app) {
+    if (!has_options) {
         lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
         lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
     } else {
@@ -533,6 +541,11 @@ static void handle_x(void) {
         }
     }
 
+    if (!app_has_options(item_name)) {
+        free(extra_data_dup);
+        return;
+    }
+
     load_assign(MUOS_APL_LOAD, item_name, items[current_item_index].extra_data, "none", 0, 1);
     free(extra_data_dup);
 
@@ -576,6 +589,8 @@ static void ui_refresh_task(lv_timer_t *timer __attribute__((unused))) {
 int muxapp_main(void) {
     init_module(__func__);
     init_theme(1, 1);
+
+    cpu_selectable = cpu_profile_selectable();
 
     init_ui_common_screen(&theme, &device, &lang, lang.muxlaunch.apps);
 

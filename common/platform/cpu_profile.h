@@ -46,6 +46,8 @@ void cpu_profile_windows(int count, int lo[cpu_profile_count], int hi[cpu_profil
 
 int cpu_policies_load(struct cpu_policy *out, int max);
 
+int cpu_profile_selectable(void);
+
 int cpu_profile_resolve(const struct cpu_policy *policy, int id, struct cpu_target *target);
 
 int cpu_profile_setting(const char *key);
