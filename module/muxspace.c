@@ -159,7 +159,7 @@ static int extract_kv(const char *line, const char *key, char *out, const size_t
     return 1;
 }
 
-static void strip_paren_suffix(const char *s) {
+static void strip_paren_suffix(char *s) {
     char *paren = strrchr(s, '(');
     if (!paren || paren == s) return;
 

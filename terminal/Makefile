@@ -6,7 +6,7 @@ TARGET  := $(BIN_DIR)/module/muxterm
 
 CFLAGS  := $(BASE_CFLAGS) $(STRICT_CFLAGS) -I.. -I../module -I../module/ui -I../vendor
 LDFLAGS := $(COMMON_LIBS) $(BIN_LDFLAGS) -lutil
-LDLIBS  := -L$(LIB_DIR) -lui -lmuxcom -lmuxmod -lplutosvg
+LDLIBS  := -L$(LIB_DIR) -lui -lmuxcom -lmuxshare -lplutosvg
 
 SRC := main.c config.c input.c menu.c osk.c render.c sixel.c vt.c
 OBJ := $(SRC:.c=.o)

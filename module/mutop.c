@@ -18,6 +18,7 @@
 #include <termios.h>
 #include <time.h>
 #include <unistd.h>
+#include <common/platform/thermal.h>
 
 #define PF_KTHREAD    0x00200000ULL
 #define MAX_CORES     256
@@ -408,10 +409,9 @@ static void read_hardware(struct snapshot *s) {
 
     read_battery(s);
 
-    if (read_text("/sys/class/thermal/thermal_zone0/temp", buf, sizeof(buf))) {
-        const long val = strtol(buf, NULL, 10);
-        if (val > -100000 && val < 200000) snprintf(s->thermal, sizeof(s->thermal), "%.1fC", (double) val / 1000.0);
-    }
+    long long mc;
+    if (read_device_temperature(&mc) && mc < 200000)
+        snprintf(s->thermal, sizeof(s->thermal), "%.1fC", (double) mc / 1000.0);
 }
 
 static bool capture(struct snapshot *s) {

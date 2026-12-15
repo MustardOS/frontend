@@ -31,7 +31,7 @@ static void populate_paired_device_list(void) {
         char name[64] = {0};
 
         const char *tok = line;
-        char *sp = strchr(tok, ' ');
+        const char *sp = strchr(tok, ' ');
         if (!sp || sp - tok > 17) continue;
         memcpy(mac, tok, sp - tok);
         mac[sp - tok] = '\0';

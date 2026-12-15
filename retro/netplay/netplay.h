@@ -72,7 +72,37 @@ int netplay_direct_host(uint16_t port);
 
 int netplay_direct_join(const char *address, uint16_t port);
 
-int netplay_discover(void);
+int netplay_can_start_now(void);
+
+int netplay_start_now(void);
+
+unsigned netplay_get_reconnect(void);
+
+int netplay_set_reconnect(unsigned seconds);
+
+int netplay_discover_watch(void);
+
+void netplay_discover_stop(void);
+
+int netplay_in_session(void);
+
+unsigned netplay_get_fixed_delay(void);
+
+int netplay_set_fixed_delay(unsigned frames);
+
+unsigned netplay_get_timeout(void);
+
+int netplay_set_timeout(unsigned seconds);
+
+uint16_t netplay_get_host_port(void);
+
+int netplay_set_host_port(uint16_t port);
+
+void netplay_get_last_address(char *address, size_t size);
+
+void netplay_save_last_address(const char *address);
+
+int netplay_local_address(char *address, size_t size);
 
 unsigned netplay_discovered_count(void);
 

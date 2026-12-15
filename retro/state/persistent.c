@@ -85,15 +85,24 @@ static int parent_directory(const char *path, char *directory, const size_t dire
     return 1;
 }
 
-static void synchronise_parent_directory(const char *path) {
+static int synchronise_parent_directory(const char *path) {
     char directory[MAX_BUFFER_SIZE];
-    if (!parent_directory(path, directory, sizeof(directory))) return;
+    if (!parent_directory(path, directory, sizeof(directory))) return -1;
 
     const int descriptor = open(directory, O_RDONLY | O_CLOEXEC);
-    if (descriptor < 0) return;
-    if (fsync(descriptor) != 0 && errno != EINVAL && errno != EROFS)
+    if (descriptor < 0) {
+        LOG_WARN(mux_module, "Could not open persistent-memory directory '%s': %s", directory, strerror(errno));
+        return -1;
+    }
+    int result;
+    do {
+        result = fsync(descriptor);
+    } while (result < 0 && errno == EINTR);
+    if (result < 0 && errno == EINVAL) result = 0; // Filesystem lacks directory sync.
+    if (result < 0)
         LOG_WARN(mux_module, "Could not synchronise persistent-memory directory '%s': %s", directory, strerror(errno));
     close(descriptor);
+    return result;
 }
 
 static int atomic_write_file(const char *path, const void *data, const size_t size) {
@@ -138,9 +147,7 @@ static int atomic_write_file(const char *path, const void *data, const size_t si
         return -1;
     }
 
-    synchronise_parent_directory(path);
-
-    return 0;
+    return synchronise_parent_directory(path);
 }
 
 static int checksum_path(const char *path, char *output, const size_t output_size) {
@@ -350,7 +357,7 @@ static int publish_snapshot(const persistent_region *region, const persistent_sn
         unlink(staged_sum);
         LOG_WARN(mux_module, "Saved %s without a checksum sidecar: %s", region->name, region->path);
     }
-    synchronise_parent_directory(region->path);
+    if (synchronise_parent_directory(region->path) != 0) return -1;
 
     LOG_SUCCESS(mux_module, "Saved %s: %s (%zu bytes)", region->name, region->path, snapshot->size);
     return 0;

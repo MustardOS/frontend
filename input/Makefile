@@ -9,7 +9,7 @@ SRCS := main.c runtime.c $(shell find $(SOURCE_DIRS) -type f -name '*.c' | sort)
 OBJS := $(SRCS:%.c=$(OBJDIR)/%.o)
 DEPS := $(OBJS:.o=.d)
 
-BASE_CFLAGS := -std=c11 -O2 -pipe -flto=auto -ffunction-sections \
+BASE_CFLAGS := -std=c17 -O2 -pipe -flto=auto -ffunction-sections \
 	-fdata-sections -fstack-protector-strong -D_FORTIFY_SOURCE=3 \
 	-DNDEBUG -Wall -Wextra -Wpedantic
 CFLAGS ?= $(BASE_CFLAGS)

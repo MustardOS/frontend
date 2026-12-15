@@ -366,7 +366,9 @@ int cpu_profile_resolve(const struct cpu_policy *policy, const int id, struct cp
     target->min = policy->freq[lo[profile]];
     target->max = policy->freq[hi[profile]];
 
-    if (profile == cpu_profile_powersave && governor_available(policy, "powersave")) {
+    if (policy->freq_count == 1 && governor_available(policy, "performance")) {
+        snprintf(target->governor, sizeof(target->governor), "performance");
+    } else if (profile == cpu_profile_powersave && governor_available(policy, "powersave")) {
         snprintf(target->governor, sizeof(target->governor), "powersave");
     } else if (profile == cpu_profile_extreme && governor_available(policy, "performance")) {
         snprintf(target->governor, sizeof(target->governor), "performance");

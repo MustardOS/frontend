@@ -158,7 +158,7 @@ static void remove_double_slashes(char *str) {
     *new_str = '\0';
 }
 
-static void strip_libretro(const char *str) {
+static void strip_libretro(char *str) {
     char *new_str = strstr(str, "_libretro.so");
     if (new_str) *new_str = '\0';
 }

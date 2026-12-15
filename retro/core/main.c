@@ -1134,10 +1134,8 @@ int main(const int argc, char *argv[]) {
         pause_menu_show_toast(patch_toast);
     }
 
-    if (state_preserved || load_blocked) {
-        pause_menu_toggle();
-        gamestate_notice_open();
-    }
+    if (state_preserved || load_blocked)
+        pause_menu_show_toast_timed(lang.muxretro.gamestate.mismatch_notice, tst_wait_l * 3);
 
     const cheevo_status startup_cheevo_status = cheevo_get_status();
     if (show_startup_messages && !cheevo_connecting_background && startup_cheevo_status == cheevo_status_active) {
@@ -1541,7 +1539,7 @@ int main(const int argc, char *argv[]) {
         if (!present_held && !(hold_present && !ui_visible)) {
             const uint64_t present_start = core_ran ? perf_begin() : 0;
             if (display_ui_is_hidden()) {
-                display_composite_frame();
+                if (!video_bridge_scanout_present()) display_composite_frame();
             } else {
                 const uint64_t present_before_refresh = display_present_serial();
                 lv_refr_now(NULL);
@@ -1581,6 +1579,7 @@ int main(const int argc, char *argv[]) {
             LOG_INFO(mux_module, "Performance capture written to " RETRO_SHARE_PATH "performance.csv");
     }
 
+    video_bridge_scanout_leave();
     display_mirror_to_fb();
     display_set_composite_suppressed(1);
 

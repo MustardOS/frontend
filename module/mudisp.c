@@ -10,8 +10,8 @@
 #include <unistd.h>
 #include <linux/fb.h>
 #include <sys/ioctl.h>
+#include <common/platform/device_key.h>
 
-#define DISP_DEV          "/dev/disp"
 #define DISP_SET_CONFIG   0x14
 #define DISP_GET_CONFIG   0x15
 #define DISP_SUPPORT_MODE 0xc4
@@ -23,7 +23,6 @@
 
 #define DISP_OUTPUT_HDMI 4
 
-#define FB_DEV         "/dev/fb0"
 #define FBIOGET_DMABUF 0x80084621
 
 #define LAYER2_SIZE       224
@@ -106,11 +105,21 @@ static int parse_uint(const char *text, uint32_t *out) {
     return 1;
 }
 
-static int disp_open(void) {
-    const int fd = open(DISP_DEV, O_RDWR);
-    if (fd < 0) fprintf(stderr, "mudisp: cannot open %s: %s\n", DISP_DEV, strerror(errno));
+static int open_device_key(const char *key, const int flags) {
+    char path[256];
+    if (!read_device_key(key, path, sizeof path)) {
+        fprintf(stderr, "mudisp: device key %s is empty\n", key);
+        return -1;
+    }
+
+    const int fd = open(path, flags);
+    if (fd < 0) fprintf(stderr, "mudisp: cannot open %s: %s\n", path, strerror(errno));
 
     return fd;
+}
+
+static int disp_open(void) {
+    return open_device_key("screen/path_disp", O_RDWR);
 }
 
 static int get_config(const int fd, const uint32_t screen, struct disp_device_config *cfg) {
@@ -303,9 +312,8 @@ static int cmd_mirror(const uint32_t screen) {
     const int disp = disp_open();
     if (disp < 0) return 1;
 
-    const int fb = open(FB_DEV, O_RDONLY);
+    const int fb = open_device_key("screen/path_fb", O_RDONLY);
     if (fb < 0) {
-        fprintf(stderr, "mudisp: cannot open %s: %s\n", FB_DEV, strerror(errno));
         close(disp);
         return 1;
     }

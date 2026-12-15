@@ -1417,6 +1417,7 @@ static void init_navigation_group(void) {
     if (!capable(cap_retroarch)) HIDE_OPTION_ITEM(custom, config);
     if (!capable(cap_catalogue)) HIDE_OPTION_ITEM(custom, catalogue);
     if (!capable(cap_background_play)) HIDE_OPTION_ITEM(custom, track_notice);
+    if (!capable(cap_chime)) HIDE_OPTION_ITEM(custom, chime);
     if (!capable(cap_wallpaper)) {
         HIDE_OPTION_ITEM(custom, video_wallpaper);
         HIDE_OPTION_ITEM(custom, background_scale);

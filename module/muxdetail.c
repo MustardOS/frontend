@@ -7,6 +7,8 @@
 #include <common/platform/battery.h>
 #include <common/platform/cpu_profile.h>
 #include "ui/ui_muxdetail.h"
+#include <common/platform/device_key.h>
+#include <common/platform/thermal.h>
 
 #define DETAIL(NAME, UDATA) 1,
 enum { ui_count_dynamic = E_SIZE(DETAIL_ELEMENTS) };
@@ -116,7 +118,7 @@ static const char *get_cpu_model(void) {
     if (fp) {
         char line[256];
         while (fgets(line, sizeof(line), fp)) {
-            const char *trimmed = line;
+            char *trimmed = line;
             while (*trimmed && isspace((unsigned char) *trimmed))
                 trimmed++;
 
@@ -251,13 +253,19 @@ static int gpu_devfreq_path(const char *leaf, char *out) {
 static const char *get_gpu_model(void) {
     static char buffer[UI_BUFFER];
 
-    if (read_file_trim("/sys/devices/platform/gpu/gpuinfo", buffer) == 0 && *buffer) {
-        char *space = strchr(buffer, ' ');
-        if (space) *space = '\0';
-        return buffer;
-    }
+    char gpu_dir[UI_BUFFER];
+    const int has_gpu_dir = read_device_key("gpu/max_path", gpu_dir, sizeof(gpu_dir));
 
     char path[UI_BUFFER];
+    if (has_gpu_dir) {
+        snprintf(path, sizeof(path), "%s/gpuinfo", gpu_dir);
+        if (read_file_trim(path, buffer) == 0 && *buffer) {
+            char *space = strchr(buffer, ' ');
+            if (space) *space = '\0';
+            return buffer;
+        }
+    }
+
     if (first_glob_path("/sys/devices/platform/*gpu*/gpuinfo", path, sizeof(path)) == 0
         && read_file_trim(path, buffer) == 0 && *buffer) {
         char *space = strchr(buffer, ' ');
@@ -266,7 +274,8 @@ static const char *get_gpu_model(void) {
     }
 
     char compatible[UI_BUFFER];
-    if (read_file_trim("/sys/devices/platform/gpu/of_node/compatible", compatible) == 0) {
+    if (has_gpu_dir) snprintf(path, sizeof(path), "%s/of_node/compatible", gpu_dir);
+    if (has_gpu_dir && read_file_trim(path, compatible) == 0) {
         if (strstr(compatible, "img")) {
             snprintf(buffer, sizeof(buffer), "PowerVR Rogue");
             return buffer;
@@ -294,7 +303,7 @@ static const char *get_gpu_frequency(void) {
     unsigned long long hz = 0;
 
     if (gpu_devfreq_path("cur_freq", path) == 0) read_ll_from_file(path, &hz);
-    if (hz == 0) read_ll_from_file("/sys/kernel/debug/clk/pll_gpu/clk_rate", &hz);
+    if (hz == 0 && read_device_key("gpu/path_clock", path, sizeof(path))) read_ll_from_file(path, &hz);
 
     if (hz == 0) {
         snprintf(buffer, sizeof(buffer), "%s", lang.generic.unknown);
@@ -430,25 +439,13 @@ static const char *get_swap_usage(void) {
 static const char *get_temperature(void) {
     static char buffer[UI_BUFFER];
 
-    const char *paths[] = {
-        "/sys/class/thermal/thermal_zone0/temp",
-        "/sys/class/thermal/thermal_zone1/temp",
-    };
-
-    unsigned long long mc = 0;
-    for (size_t i = 0; i < A_SIZE(paths); i++) {
-        if (read_ll_from_file(paths[i], &mc) == 0 && mc > 0) break;
-    }
-
-    if (mc == 0) {
+    long long mc = 0;
+    if (!read_device_temperature(&mc)) {
         snprintf(buffer, sizeof(buffer), "%s", lang.generic.unknown);
         return buffer;
     }
 
-    const unsigned long long c_whole = mc / 1000ULL;
-    const unsigned long long c_frac = mc % 1000ULL / 10ULL;
-
-    snprintf(buffer, sizeof(buffer), "%llu.%02llu\u00B0C", c_whole, c_frac);
+    snprintf(buffer, sizeof(buffer), "%lld.%02lld\u00B0C", mc / 1000LL, mc % 1000LL / 10LL);
     return buffer;
 }
 

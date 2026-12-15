@@ -524,7 +524,7 @@ static int try_one_patch(
 static void patch_stem(const char *base_path, char *stem) {
     snprintf(stem, PATH_MAX, "%s", base_path);
 
-    const char *last_slash = strrchr(stem, '/');
+    char *last_slash = strrchr(stem, '/');
     char *last_dot = strrchr(last_slash ? last_slash : stem, '.');
     if (last_dot) *last_dot = '\0';
 }

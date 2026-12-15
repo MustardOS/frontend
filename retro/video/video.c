@@ -17,6 +17,7 @@
 #include "../core/muxretro.h"
 #include "../core/perf.h"
 #include "overlay_bridge.h"
+#include "scanout.h"
 #include "../link/link.h"
 #include "../settings/settings.h"
 
@@ -26,6 +27,10 @@ static int frame_h = 0;
 static int tex_w = 0;
 static int tex_h = 0;
 static Uint32 tex_format = 0;
+#if defined(__mips__)
+static uint8_t *previous_rgb565;
+static int previous_rgb565_valid;
+#endif
 static SDL_Rect dest_rect = {0};
 static SDL_Rect crop_src_rect = {0};
 static SDL_Rect last_output_rect = {0};
@@ -43,6 +48,7 @@ static int raw_frame_valid = 0;
 static uint64_t direct_upload_frames = 0;
 static uint64_t staged_upload_frames = 0;
 static uint64_t staged_upload_bytes = 0;
+static uint64_t scanout_frames = 0;
 
 static uint8_t *scaled_buf = NULL;
 static size_t scaled_buf_cap = 0;
@@ -241,10 +247,9 @@ static Uint32 sdl_format_for_pixel_format(const enum retro_pixel_format fmt) {
         case RETRO_PIXEL_FORMAT_XRGB8888:
             return SDL_PIXELFORMAT_XRGB8888;
         case RETRO_PIXEL_FORMAT_RGB565:
-            return SDL_PIXELFORMAT_RGB565;
         case RETRO_PIXEL_FORMAT_0RGB1555:
         default:
-            return SDL_PIXELFORMAT_XRGB1555;
+            return SDL_PIXELFORMAT_RGB565;
     }
 }
 
@@ -265,6 +270,19 @@ static int split_frame_w(void) {
 
 static int split_frame_h(void) {
     return link_single_screen() && !link_split_is_horizontal() ? frame_h / 2 : frame_h;
+}
+
+static uint32_t drm_format_for_pixel_format(const enum retro_pixel_format fmt) {
+    switch (fmt) {
+        case RETRO_PIXEL_FORMAT_RGB565:
+            return 0x36314752;
+        case RETRO_PIXEL_FORMAT_XRGB8888:
+            return 0x34325258;
+        case RETRO_PIXEL_FORMAT_0RGB1555:
+            return 0x35315258;
+        default:
+            return 0;
+    }
 }
 
 static int clamp_crop(int value, const int max) {
@@ -977,6 +995,11 @@ static int ensure_frame_tex(const int want_w, const int want_h, const Uint32 wan
 
     if (frame_tex) SDL_DestroyTexture(frame_tex);
 
+#if defined(__mips__)
+    free(previous_rgb565);
+    previous_rgb565 = NULL;
+    previous_rgb565_valid = 0;
+#endif
     frame_tex = SDL_CreateTexture(display_get_renderer(), want_format, SDL_TEXTUREACCESS_STREAMING, want_w, want_h);
 
     if (!frame_tex) {
@@ -990,11 +1013,91 @@ static int ensure_frame_tex(const int want_w, const int want_h, const Uint32 wan
     tex_w = want_w;
     tex_h = want_h;
     tex_format = want_format;
+#if defined(__mips__)
+    // Bound the comparison buffer on small handhelds. Larger textures use the normal upload path.
+    if (want_format == SDL_PIXELFORMAT_RGB565 && raw_frame_format == RETRO_PIXEL_FORMAT_RGB565
+        && (size_t) want_w <= (512 * 1024u / 2) / (size_t) want_h)
+        previous_rgb565 = malloc((size_t) want_w * want_h * 2);
+#endif
     apply_texture_filter();
     return 1;
 }
 
+#if defined(__mips__)
+// Every upload is a CPU copy into the texture. Leave unchanged scanlines in the texture.
+static int upload_changed_rgb565(const uint8_t *pixels, const size_t pitch) {
+    if (!previous_rgb565) return 0;
+
+    const size_t row = (size_t) tex_w * 2;
+    int first = 0, end = tex_h;
+    if (previous_rgb565_valid) {
+        while (first < end && !memcmp(previous_rgb565 + first * row, pixels + first * pitch, row))
+            first++;
+        if (first == end) return 1;
+        while (end > first + 1 && !memcmp(previous_rgb565 + (end - 1) * row, pixels + (end - 1) * pitch, row))
+            end--;
+    }
+
+    const SDL_Rect changed = {0, first, tex_w, end - first};
+    void *target;
+    int target_pitch;
+    if (pitch == row || SDL_LockTexture(frame_tex, &changed, &target, &target_pitch) != 0) {
+        if (SDL_UpdateTexture(frame_tex, &changed, pixels + first * pitch, (int) pitch) != 0) {
+            previous_rgb565_valid = 0;
+            return 0;
+        }
+    } else {
+        for (int y = first; y < end; y++)
+            memcpy((uint8_t *) target + (size_t) (y - first) * target_pitch, pixels + y * pitch, row);
+        SDL_UnlockTexture(frame_tex);
+    }
+    if (pitch == row)
+        memcpy(previous_rgb565 + first * row, pixels + first * pitch, (end - first) * row);
+    else
+        for (int y = first; y < end; y++)
+            memcpy(previous_rgb565 + y * row, pixels + y * pitch, row);
+    previous_rgb565_valid = 1;
+    return 1;
+}
+#endif
+
+static inline uint16_t rgb1555_to_565(const uint16_t v) {
+    return (uint16_t) (((v & 0x7fe0u) << 1) | ((v >> 4) & 0x20u) | (v & 0x1fu));
+}
+
+static void convert_1555_row(uint16_t *restrict out, const uint16_t *restrict in, const int width) {
+    int x = 0;
+    for (; x + 8 <= width; x += 8)
+        for (int k = 0; k < 8; k++)
+            out[x + k] = rgb1555_to_565(in[x + k]);
+    for (; x < width; x++)
+        out[x] = rgb1555_to_565(in[x]);
+}
+
+static void convert_1555_rows(
+    uint8_t *dst, const int dst_pitch, const uint8_t *src, const size_t src_pitch, const int width, const int height
+) {
+    for (int y = 0; y < height; y++)
+        convert_1555_row(
+            (uint16_t *) (dst + (size_t) y * dst_pitch), (const uint16_t *) (src + (size_t) y * src_pitch), width
+        );
+}
+
+static int upload_1555_tex(const void *pixels, const int width, const int height, const size_t pitch) {
+    if (raw_frame_format != RETRO_PIXEL_FORMAT_0RGB1555) return 0;
+
+    void *target;
+    int target_pitch;
+    if (SDL_LockTexture(frame_tex, NULL, &target, &target_pitch) == 0) {
+        convert_1555_rows(target, target_pitch, pixels, pitch, width, height);
+        SDL_UnlockTexture(frame_tex);
+    }
+    return 1;
+}
+
 static void upload_frame_tex(const void *pixels, const int width, const int height, const size_t pitch) {
+    if (upload_1555_tex(pixels, width, height, pitch)) return;
+
     const size_t row = (size_t) width * raw_frame_bpp;
     void *target;
     int target_pitch;
@@ -1039,11 +1142,13 @@ static void upload_frame(void) {
     );
     perf_end(perf_stage_texture_filter, filter_start);
 
-    SDL_UpdateTexture(frame_tex, NULL, scaled_buf, want_w * (int) raw_frame_bpp);
+    if (!upload_1555_tex(scaled_buf, want_w, want_h, (size_t) want_w * raw_frame_bpp))
+        SDL_UpdateTexture(frame_tex, NULL, scaled_buf, want_w * (int) raw_frame_bpp);
 }
 
 void video_bridge_init(void) {
     display_set_video_background(draw_video_background);
+    display_set_present_guard(video_bridge_scanout_leave);
 }
 
 static void draw_crt_snapshot(SDL_Renderer *renderer, const SDL_Rect *rect, void *userdata) {
@@ -1150,6 +1255,14 @@ void video_bridge_set_core_rotation(const int quarter_turns) {
 }
 
 void video_bridge_shutdown(void) {
+    display_set_present_guard(NULL);
+    video_bridge_scanout_leave();
+    scanout_shutdown();
+#if defined(__mips__)
+    free(previous_rgb565);
+    previous_rgb565 = NULL;
+    previous_rgb565_valid = 0;
+#endif
     display_clear_video_background();
 
     if (frame_tex) {
@@ -1340,6 +1453,77 @@ void mux_retro_video_refresh_cb(const void *data, const unsigned width, const un
     stage_state = 1;
 }
 
+static int scanout_wanted(void) {
+    if (!device.screen.hardware_scaler || !config.settings.advanced.hardware_scaler) return 0;
+    if (!display_ui_is_hidden() || display_video_needs_logical_target()) return 0;
+    if (hw_render_bridge_active() || cpu_filter_active || session_settings.anti_flicker) return 0;
+    if (session_settings.texture_filter == texture_filter_sharp_bilinear) return 0;
+    if (effective_rotation() != video_rotate_0 || session_settings.mirrored) return 0;
+    if (session_settings.border_colour != border_colour_black) return 0;
+    if (colour_pass_needed() || overlay_bridge_active()) return 0;
+    return !crt_power_off_start && !crt_power_on_start && !crt_degauss_start;
+}
+
+static int scanout_frame(const void *data, const unsigned width, const unsigned height, const size_t pitch) {
+    if (!scanout_wanted()) return 0;
+
+    SDL_Rect output = dest_rect;
+    display_map_logical_rect(&dest_rect, &output);
+
+    const SDL_Rect source = crop_active ? crop_src_rect : (SDL_Rect) {0, 0, split_frame_w(), split_frame_h()};
+    if (session_settings.shimmer_fix) video_geometry_snap_integer(&output, source.w, source.h);
+
+    if (!scanout_take_frame(
+            data, (int) width, (int) height, pitch, drm_format_for_pixel_format(raw_frame_format), raw_frame_bpp,
+            &source, &output
+        ))
+        return 0;
+
+    last_output_rect = output;
+    scanout_frames++;
+    return 1;
+}
+
+void video_bridge_scanout_leave(void) {
+    if (!scanout_active()) return;
+
+    const void *pixels;
+    int width, height;
+    size_t pitch;
+    if (!scanout_leave(&pixels, &width, &height, &pitch)) return;
+
+#if defined(__mips__)
+    previous_rgb565_valid = 0;
+#endif
+    if (ensure_frame_tex(width, height, sdl_format_for_pixel_format(raw_frame_format)))
+        upload_frame_tex(pixels, width, height, pitch);
+}
+
+int video_bridge_lend_framebuffer(struct retro_framebuffer *fb) {
+    if (!fb || (fb->access_flags & RETRO_MEMORY_ACCESS_READ) || !scanout_active() || !scanout_wanted()) return 0;
+
+    const uint32_t format = drm_format_for_pixel_format(raw_frame_format);
+    if (!format) return 0;
+
+    void *pixels;
+    size_t pitch;
+    if (!scanout_lend((int) fb->width, (int) fb->height, format, &pixels, &pitch)) return 0;
+
+    fb->data = pixels;
+    fb->pitch = pitch;
+    fb->format = raw_frame_format;
+    fb->memory_flags = 0;
+    return 1;
+}
+
+int video_bridge_scanout_present(void) {
+    return scanout_present();
+}
+
+uint64_t video_bridge_scanout_frames(void) {
+    return scanout_frames;
+}
+
 static void video_refresh_apply(const void *data, const unsigned width, const unsigned height, const size_t pitch) {
     if (frame_skip) return;
 
@@ -1353,6 +1537,7 @@ static void video_refresh_apply(const void *data, const unsigned width, const un
         frame_h = (int) height;
         if (size_changed) recompute_dest_rect();
 
+        video_bridge_scanout_leave();
         hw_render_bridge_notify_frame(width, height);
         frame_fresh = 1;
         return;
@@ -1383,16 +1568,28 @@ static void video_refresh_apply(const void *data, const unsigned width, const un
 
     atmosphere_sample(data, width, height, pitch);
 
+    if (scanout_frame(data, width, height, pitch)) {
+        perf_end(perf_stage_video_upload, upload_start);
+        return;
+    }
+    video_bridge_scanout_leave();
+
     if (!session_settings.anti_flicker && !cpu_filter_active) {
         raw_frame_valid = 0;
         if (ensure_frame_tex(frame_w, frame_h, sdl_format_for_pixel_format(pixel_format))) {
-            upload_frame_tex(data, tex_w, tex_h, pitch);
+#if defined(__mips__)
+            if (pixel_format != RETRO_PIXEL_FORMAT_RGB565 || !upload_changed_rgb565(data, pitch))
+#endif
+                upload_frame_tex(data, tex_w, tex_h, pitch);
             direct_upload_frames++;
         }
         perf_end(perf_stage_video_upload, upload_start);
         return;
     }
 
+#if defined(__mips__)
+    previous_rgb565_valid = 0;
+#endif
     const size_t raw_needed = pitch * height;
     if (raw_needed > raw_frame_buf_cap) {
         void *grown = malloc(raw_needed);

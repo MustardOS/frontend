@@ -15,6 +15,7 @@
 #include <common/base/json_tree.h>
 #include <common/content/activity_record.h>
 #include <common/storage/fileio.h>
+#include <common/platform/thermal.h>
 
 #ifndef TRACK_DIR
 #define TRACK_DIR INFO_ACT_PATH
@@ -260,14 +261,18 @@ static json_node *read_number(const char *path) {
     return node;
 }
 
+static json_node *read_temperature(void) {
+    long long mc;
+    if (!read_device_temperature(&mc)) return json_tree_null();
+
+    char value[32];
+    snprintf(value, sizeof value, "%lld", mc);
+    return json_tree_number(value);
+}
+
 static char *read_governor(void) {
     char *path = get_var(CONF_DEVICE_PATH, "cpu/governor");
-    if (!*path) {
-        free(path);
-        path = strdup("/sys/devices/system/cpu/cpufreq/policy0/scaling_governor");
-    }
-
-    char *value = path ? read_line(path, 1, 0) : NULL;
+    char *value = path && *path ? read_line(path, 1, 0) : NULL;
     free(path);
     return value ? value : strdup("");
 }
@@ -643,7 +648,8 @@ static int finalise(const char *record, const char *ended, const char *exit_code
     const char *core = json_tree_string_or(json_tree_get(active, "core"), "");
     const char *device = json_tree_string_or(json_tree_get(active, "device"), "");
     const char *mode = json_tree_string_or(json_tree_get(active, "mode"), "");
-    const char *runtime = json_tree_string_or(json_tree_get(active, "runtime"), "");
+    char runtime[64];
+    snprintf(runtime, sizeof(runtime), "%s", json_tree_string_or(json_tree_get(active, "runtime"), ""));
 
     add_int(root, "total_time", seconds);
     set_int(root, "last_session", seconds);
@@ -782,7 +788,7 @@ static int start_tracking(void) {
     add_to_map(root, "modes", track_mode, "launches", 1);
 
     char *governor = read_governor();
-    json_node *temperature = read_number("/sys/class/thermal/thermal_zone0/temp");
+    json_node *temperature = read_temperature();
     json_node *active = json_tree_object();
 
     set_string(active, "id", session_id);
@@ -855,7 +861,7 @@ static int suspend_tracking(void) {
     }
 
     json_node *active = json_tree_get(root, "active");
-    json_node *temperature = read_number("/sys/class/thermal/thermal_zone0/temp");
+    json_node *temperature = read_temperature();
 
     set_int(active, "accumulated", accumulated);
     set_string(active, "state", "suspended");
@@ -889,7 +895,7 @@ static int resume_tracking(void) {
     }
 
     json_node *active = json_tree_get(root, "active");
-    json_node *temperature = read_number("/sys/class/thermal/thermal_zone0/temp");
+    json_node *temperature = read_temperature();
 
     set_int(active, "start_time", now_valid ? now : 0);
     set_int(active, "start_uptime", uptime_now);
@@ -928,7 +934,7 @@ static int checkpoint_tracking(void) {
     }
 
     json_node *active = json_tree_get(root, "active");
-    json_node *temperature = read_number("/sys/class/thermal/thermal_zone0/temp");
+    json_node *temperature = read_temperature();
 
     set_int(active, "accumulated", info.accumulated + counted);
     set_int(active, "start_time", now_valid ? now : 0);

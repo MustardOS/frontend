@@ -87,6 +87,7 @@ static uint32_t last_saver_exit = 0;
 static int (*idle_saver_suppressed_query)(void) = NULL;
 static int (*stop_requested_query)(void) = NULL;
 static void (*first_present_gate)(void) = NULL;
+static void (*present_guard)(void) = NULL;
 static int idle_saver_was_suppressed = 0;
 static uint8_t display_fade_alpha = 0;
 static int gradient_captured = 0;
@@ -927,6 +928,7 @@ void sdl_init(void) {
                 SDL_SetRenderDrawColor(monitor.renderer, 0, 0, 0, 255);
                 SDL_RenderClear(monitor.renderer);
                 render_startup_splash();
+                if (present_guard) present_guard();
                 SDL_RenderPresent(monitor.renderer);
                 present_serial++;
             }
@@ -1066,6 +1068,7 @@ static void render_saver_frame(void) {
     fe_perf_end(fe_perf_stage_saver_render, render_start);
 
     const uint64_t present_start = fe_perf_begin();
+    if (present_guard) present_guard();
     SDL_RenderPresent(monitor.renderer);
     fe_perf_end(fe_perf_stage_saver_present, present_start);
     present_serial++;
@@ -1308,6 +1311,13 @@ int display_video_needs_logical_target(void) {
 void display_map_logical_rect(const SDL_Rect *logical, SDL_Rect *physical) {
     if (!logical || !physical || device.mux.width <= 0 || device.mux.height <= 0) return;
 
+    if (monitor.dest_rect.w == device.mux.width && monitor.dest_rect.h == device.mux.height) {
+        *physical = *logical;
+        physical->x += monitor.dest_rect.x;
+        physical->y += monitor.dest_rect.y;
+        return;
+    }
+
     const int64_t left = (int64_t) logical->x * monitor.dest_rect.w;
     const int64_t top = (int64_t) logical->y * monitor.dest_rect.h;
     const int64_t right = (int64_t) (logical->x + logical->w) * monitor.dest_rect.w;
@@ -1363,6 +1373,7 @@ static void finish_present(const uint64_t timing_start, const uint64_t draw_done
         gate();
     }
 
+    if (present_guard) present_guard();
     SDL_RenderPresent(monitor.renderer);
     present_serial++;
 
@@ -1773,6 +1784,10 @@ void display_check_idle_saver(void) {
 
 void display_set_idle_saver_suppressed_query(int (*fn)(void)) {
     idle_saver_suppressed_query = fn;
+}
+
+void display_set_present_guard(void (*fn)(void)) {
+    present_guard = fn;
 }
 
 void display_set_first_present_gate(void (*fn)(void)) {

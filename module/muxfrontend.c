@@ -126,7 +126,11 @@ static void cleanup_all(void) {
     cleanup_screen();
     fade_reset();
 
-    if (preserve_exit_frame) display_mirror_to_fb();
+    if (preserve_exit_frame) {
+        display_mirror_to_fb();
+    } else {
+        display_blank_fb();
+    }
 
     sdl_cleanup_exit();
 }

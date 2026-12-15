@@ -21,7 +21,7 @@
 #define AUDIO_PERIOD_SETTLE_MS          3000
 #define AUDIO_PERIOD_UNDERRUN_TOLERANCE 8
 
-#define AUDIO_DEVICE_MAX_RATE 48000
+#define AUDIO_DEVICE_DEFAULT_RATE 44100
 
 #define AUDIO_FADE_IN_MS            8
 #define AUDIO_UNDERRUN_RAMP_MS      1
@@ -320,7 +320,7 @@ static void audio_filter_recompute(void) {
             return;
     }
 
-    const double freq = core_native_rate > 0.0 ? core_native_rate : (double) AUDIO_DEVICE_MAX_RATE;
+    const double freq = core_native_rate > 0.0 ? core_native_rate : (double) AUDIO_DEVICE_DEFAULT_RATE;
     const double dt = 1.0 / freq;
     const double rc = 1.0 / (2.0 * 3.14159265358979323846 * cutoff_hz);
 
@@ -659,7 +659,7 @@ int audio_bridge_open(const double core_sample_rate) {
         return -1;
     }
 
-    want.freq = session_settings.sample_rate > 0 ? session_settings.sample_rate : AUDIO_DEVICE_MAX_RATE;
+    want.freq = session_settings.sample_rate > 0 ? session_settings.sample_rate : AUDIO_DEVICE_DEFAULT_RATE;
     want.format = AUDIO_S16SYS;
     want.channels = 2;
 
@@ -955,7 +955,7 @@ void audio_bridge_get_info(int *freq, int *channels) {
 unsigned audio_bridge_target_sample_rate(void) {
     if (opened_freq > 0) return (unsigned) opened_freq;
     if (session_settings.sample_rate > 0) return (unsigned) session_settings.sample_rate;
-    return AUDIO_DEVICE_MAX_RATE;
+    return AUDIO_DEVICE_DEFAULT_RATE;
 }
 
 int audio_bridge_is_active(void) {

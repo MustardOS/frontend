@@ -92,4 +92,6 @@ void migrate_history_entry(const char *old_file, const char *new_path, const cha
 
 void check_collection(const char *col_file);
 
+int collection_add_finished(void);
+
 void add_to_collection(char *filename, const char *pointer, char *sys_dir);

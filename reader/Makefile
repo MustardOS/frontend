@@ -6,7 +6,7 @@ TARGET  := $(BIN_DIR)/module/muxreader
 
 CFLAGS  := $(BASE_CFLAGS) $(STRICT_CFLAGS) -I. -I.. -I../module -I../module/ui -I../vendor
 LDFLAGS := $(COMMON_LIBS) -lcurl -lcrypto $(MUPDF_LIBS) $(EXTERNAL_HIDE) $(BIN_LDFLAGS)
-LDLIBS  := -L$(LIB_DIR) -lui -lmuxcom -lmuxmod -lplutosvg
+LDLIBS  := -L$(LIB_DIR) -lui -lmuxcom -lmuxshare -lplutosvg
 
 SRC := main.c menu.c settings.c view.c engine/document.c
 OBJ := $(SRC:.c=.o) filter_assets.o filter_catalogue.o

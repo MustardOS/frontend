@@ -23,9 +23,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
-
-// Where the display engine says it is reading pixels from
-#define SCANOUT_PATH "/sys/class/disp/disp/attr/sys"
+#include <common/platform/device_key.h>
 
 #define DURATION_FINISH (-1)
 #define DURATION_PRESS  (-2)
@@ -155,9 +153,17 @@ __attribute__((format(printf, 1, 2))) static void trace(const char *fmt, ...) {
 
 // Ask the display engine which address it is actually scanning out
 static unsigned long read_scanout_addr(void) {
+    static char scanout_path[256];
+    static int scanout_loaded = 0;
+    if (!scanout_loaded) {
+        read_device_key("screen/path_scanout", scanout_path, sizeof scanout_path);
+        scanout_loaded = 1;
+    }
+    if (!scanout_path[0]) return 0;
+
     char buffer[8192];
 
-    const int fd = open(SCANOUT_PATH, O_RDONLY);
+    const int fd = open(scanout_path, O_RDONLY);
     if (fd < 0) return 0;
 
     const ssize_t got = read(fd, buffer, sizeof(buffer) - 1);

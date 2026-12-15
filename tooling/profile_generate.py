@@ -358,8 +358,8 @@ PROFILE_DENIED = {
 }
 
 CONFIG_FIELD = re.compile(
-    r'\{CONF_CONFIG_PATH "([^"]+)", "([^"]+)", CFG_OFF\([^)]*\), (\d+), \{\.([is]) = ("(?:[^"\\]|\\.)*"|-?\d+|[A-Z][A-Z0-9_]*)\}'
-    r'(?:, (\d+), (-?\d+), (-?\d+))?\}'
+    r'\{CONF_CONFIG_PATH\s+"([^"]+)",\s*"([^"]+)",\s*CFG_OFF\([^)]*\),\s*(\d+),\s*\{\.([is])\s*=\s*("(?:[^"\\]|\\.)*"|-?\d+|[A-Z][A-Z0-9_]*)\}'
+    r'(?:,\s*(\d+),\s*(-?\d+),\s*(-?\d+))?\s*\}'
 )
 DEFINE_NUMBER = re.compile(r"^#define ([A-Z][A-Z0-9_]*) (-?\d+)\s*$", re.MULTILINE)
 KIOSK_FIELD = re.compile(r'CFG_INT_FIELD\([^,]+, CONF_KIOSK_PATH "([^"]+)", (-?\d+)\)')

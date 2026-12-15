@@ -875,6 +875,24 @@ void migrate_history_entry(const char *old_file, const char *new_path, const cha
     mark_history_dirty();
 }
 
+int collection_add_finished(void) {
+    if (!file_exist(ADD_MODE_DONE)) return 0;
+
+    int added = 0;
+    char *done_content = read_all_char_from(ADD_MODE_DONE);
+    if (done_content && strncasecmp(done_content, "DONE", 4) == 0) {
+        char *col_file = read_line_char_from(ADD_MODE_DONE, 2);
+        if (col_file && *col_file) check_collection(col_file);
+
+        free(col_file);
+        added = 1;
+    }
+
+    free(done_content);
+    remove(ADD_MODE_DONE);
+    return added;
+}
+
 void check_collection(const char *col_file) {
     if (!col_file || !*col_file) return;
 

@@ -1862,19 +1862,9 @@ int muxplore_main(const int index, char *dir) {
 
     update_file_counter(ui_lbl_counter_explore, file_count);
 
-    if (file_exist(ADD_MODE_DONE)) {
-        char *done_content = read_all_char_from(ADD_MODE_DONE);
-        if (done_content && strncasecmp(done_content, "DONE", 4) == 0) {
-            char *col_file = read_line_char_from(ADD_MODE_DONE, 2);
-            if (col_file && *col_file) check_collection(col_file);
-
-            free(col_file);
-            refresh_screen(ui_screen, 1);
-            toast_message(lang.generic.add_collect, tst_wait_s);
-        }
-
-        free(done_content);
-        remove(ADD_MODE_DONE);
+    if (collection_add_finished()) {
+        refresh_screen(ui_screen, 1);
+        toast_message(lang.generic.add_collect, tst_wait_s);
     }
     init_timer(ui_refresh_task, NULL);
     transition_box_art_init(image_refresh_transition);

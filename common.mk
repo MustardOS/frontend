@@ -39,6 +39,7 @@ else ifeq ($(DEVICE), MIPS32)
     ARCH = -march=mips32r2 -mhard-float -mabi=32 -mplt
     PIE = 0
     ARCH_LDLIBS = -latomic
+    RETRO_ARCH_LDFLAGS = -Wl,-Ttext-segment=0x20000000
 
 # generic 64 bit risc-v with the usual double float abi
 else ifeq ($(DEVICE), RISCV64)
@@ -68,6 +69,11 @@ else
     NM = $(CROSS_COMPILE)nm
 endif
 
+CC_MAJOR := $(firstword $(subst ., ,$(shell $(CC) -dumpversion 2>/dev/null)))
+ifneq ($(shell [ "$(CC_MAJOR)" -ge 14 ] 2>/dev/null && echo ok),ok)
+    $(error GCC 14 or newer is required, $(CC) reports "$(CC_MAJOR)")
+endif
+
 DEBUG  ?= 0
 VERBOSE = $(if $(filter 2,$(DEBUG)),, @)
 QUIET   = $(if $(filter 0,$(DEBUG)),>/dev/null 2>&1,)
@@ -92,7 +98,7 @@ PIE_CFLAGS = $(if $(filter 1,$(PIE)),-fPIE,-fno-pie)
 PIE_LDFLAGS = $(if $(filter 1,$(PIE)),-pie,-no-pie)
 LIB_PIC_CFLAGS = $(if $(filter 1,$(PIE)),,-fPIC)
 
-BASE_CFLAGS = $(ARCH) -std=c11 -O$(OPT_LEVEL) -pipe -flto=$(or $(ROUX_JOBS),auto) -MMD -MP \
+BASE_CFLAGS = $(ARCH) -std=c17 -O$(OPT_LEVEL) -pipe -flto=$(or $(ROUX_JOBS),auto) -MMD -MP \
               -ffunction-sections -fdata-sections \
               -Wall -Wpedantic -Wno-format-zero-length \
               -Wno-unused-function -fno-plt \
@@ -101,13 +107,12 @@ BASE_CFLAGS = $(ARCH) -std=c11 -O$(OPT_LEVEL) -pipe -flto=$(or $(ROUX_JOBS),auto
               $(if $(filter 1,$(DEBUGSYM)),-g) \
               $(BUILD_FLAGS) $(EXTERNAL_CFLAGS) $(FREETYPE_CFLAGS)
 
-STRICT_CFLAGS = -Werror=implicit-function-declaration -Werror=implicit-int \
-                -Werror=incompatible-pointer-types -Werror=return-type \
+STRICT_CFLAGS = -Werror=return-type \
                 -Wformat=2 -Wno-format-nonliteral -Werror=format-security \
                 -Wformat-truncation=2 -Werror=format-truncation \
                 -Werror=unused-function
 
-COMMON_LIBS = -lSDL2 -lSDL2_mixer -lSDL2_ttf -lSDL2_image -lharfbuzz -lfreetype -lpthread -lpng -lm
+COMMON_LIBS = -Wl,--as-needed -lSDL2 -lSDL2_mixer -lSDL2_ttf -lSDL2_image -lharfbuzz -lfreetype -lpthread -lpng -lm
 
 BIN_LDFLAGS  = -Wl,--gc-sections $(PIE_LDFLAGS) -Wl,-z,relro,-z,now \
                -Wl,--enable-new-dtags,-rpath,'$$ORIGIN/../lib' \

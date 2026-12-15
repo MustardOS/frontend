@@ -14,7 +14,7 @@ MUPDF_DEFINES="-DTOFU_EMOJI -DTOFU_HISTORIC -DTOFU_SIL -DTOFU_SYMBOL \
 -DFZ_ENABLE_OFFICE=0 -DFZ_ENABLE_FB2=0 -DFZ_ENABLE_MD=0 -DFZ_ENABLE_MOBI=0 \
 -DFZ_ENABLE_OCR_OUTPUT=0 -DFZ_ENABLE_ODT_OUTPUT=0"
 
-ID="$VERSION|static|system-ft-hb-jpeg-z|$EXT_ARCH_FLAGS|$MUPDF_DEFINES"
+ID="$VERSION|static|system-ft-hb-jpeg-z|rodata-fonts|$EXT_ARCH_FLAGS|$MUPDF_DEFINES"
 
 EXT_UP_TO_DATE mupdf lib/libmupdf.a "$ID" && exit 0
 
@@ -32,6 +32,7 @@ make -C "$EXT_SRC/$SOURCE" -j"$EXT_JOBS" libs \
 	CXX="${CROSS_COMPILE-}g++" \
 	AR="$EXT_AR" \
 	LD="${CROSS_COMPILE-}ld" \
+	HAVE_OBJCOPY=no \
 	shared=no \
 	HAVE_X11=no HAVE_GLUT=no HAVE_WAYLAND=no HAVE_LIBCRYPTO=no HAVE_CURL=no \
 	mujs=no xps=no svg=no extract=no brotli=no barcode=no tofu_cjk=yes \

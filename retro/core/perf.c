@@ -137,36 +137,24 @@ static double mean(const perf_series *s) {
     return s->count ? s->sum / (double) s->count : 0.0;
 }
 
-static double peak(const perf_series *s) {
-    double highest = 0.0;
-    for (unsigned i = 0; i < s->count; i++)
-        if (s->samples[i] > highest) highest = s->samples[i];
-
-    return highest;
-}
-
 static int compare_sample(const void *a, const void *b) {
     const float x = *(const float *) a;
     const float y = *(const float *) b;
     return x < y ? -1 : x > y;
 }
 
-static double percentile(const perf_series *s, const unsigned rank) {
-    if (!s->count) return 0.0;
+typedef struct {
+    float p50, p95, p99, peak;
+} perf_quantiles;
+
+static perf_quantiles quantiles(const perf_series *s) {
+    if (!s->count) return (perf_quantiles) {0};
 
     static float sorted[PERF_HISTORY];
+    const unsigned last = s->count - 1;
     memcpy(sorted, s->samples, sizeof(float) * s->count);
     qsort(sorted, s->count, sizeof(float), compare_sample);
-
-    return sorted[(s->count - 1) * rank / 100];
-}
-
-static double percentile95(const perf_series *s) {
-    return percentile(s, 95);
-}
-
-static double percentile99(const perf_series *s) {
-    return percentile(s, 99);
+    return (perf_quantiles) {sorted[last * 50 / 100], sorted[last * 95 / 100], sorted[last * 99 / 100], sorted[last]};
 }
 
 static void reset(void) {
@@ -285,7 +273,7 @@ double perf_stage_mean_ms(const enum perf_stage stage) {
 }
 
 double perf_stage_p95_ms(const enum perf_stage stage) {
-    return (unsigned) stage < perf_stage_count ? percentile95(&series[stage]) : 0.0;
+    return (unsigned) stage < perf_stage_count ? quantiles(&series[stage]).p95 : 0.0;
 }
 
 int perf_external_stage_active(void) {
@@ -474,11 +462,12 @@ void perf_format_hud(char *buf, const size_t len, const double fps) {
 
     char lag_text[32];
     if (lag->count) {
-        snprintf(lag_text, sizeof(lag_text), "%.2f/%.2f ms", mean(lag), percentile95(lag));
+        snprintf(lag_text, sizeof(lag_text), "%.2f/%.2f ms", mean(lag), quantiles(lag).p95);
     } else {
         snprintf(lag_text, sizeof(lag_text), "n/a");
     }
 
+    const perf_quantiles frame = quantiles(&series[perf_stage_frame]);
     const double gl_ms = mean(&series[perf_stage_gl_enter]) + mean(&series[perf_stage_gl_leave]);
 
     char netplay_text[96] = "";
@@ -496,9 +485,8 @@ void perf_format_hud(char *buf, const size_t len, const double fps) {
         "Draw %.2f  Flip %.2f ms\nAudio %.2f ms  Lag "
         "%s\nIdle %.2f ms  Delay %.2f ms\nQueue %u ms  GL %.2f ms\nSvc %.2f  UI %.2f/%.2f ms\nMissed %u  "
         "Dupes %u\nSubmit %.2f  Rotate %.2f  Pace %.2f ms%s",
-        fps, mean(&series[perf_stage_frame]), percentile95(&series[perf_stage_frame]),
-        percentile99(&series[perf_stage_frame]), mean(&series[perf_stage_core]), mean(&series[perf_stage_video]),
-        mean(&series[perf_stage_video_upload]), mean(&series[perf_stage_present_draw]),
+        fps, mean(&series[perf_stage_frame]), frame.p95, frame.p99, mean(&series[perf_stage_core]),
+        mean(&series[perf_stage_video]), mean(&series[perf_stage_video_upload]), mean(&series[perf_stage_present_draw]),
         mean(&series[perf_stage_present_flip]), mean(&series[perf_stage_audio_wait]), lag_text,
         mean(&series[perf_stage_present_to_poll]), mean(&series[perf_stage_frame_delay]), audio_bridge_queued_ms(),
         gl_ms, mean(&series[perf_stage_services]), mean(&series[perf_stage_ui_logic]),
@@ -662,6 +650,7 @@ int perf_export_trace(const char *path) {
 
     fputs("stage,parent,scope,mean_ms,exclusive_mean_ms,p50_ms,p95_ms,p99_ms,peak_ms,samples\n", f);
     for (int i = 0; i < perf_stage_count; i++) {
+        const perf_quantiles q = quantiles(&series[i]);
         double child_sum = 0.0;
         for (int child = 0; child < perf_stage_count; child++)
             if (parents[child] == i) child_sum += series[child].sum;
@@ -669,8 +658,7 @@ int perf_export_trace(const char *path) {
         if (exclusive < 0.0) exclusive = 0.0;
         fprintf(
             f, "%s,%s,%s,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%u\n", names[i], parents[i] >= 0 ? names[parents[i]] : "none",
-            scopes[i], mean(&series[i]), exclusive, percentile(&series[i], 50), percentile95(&series[i]),
-            percentile99(&series[i]), peak(&series[i]), series[i].count
+            scopes[i], mean(&series[i]), exclusive, q.p50, q.p95, q.p99, q.peak, series[i].count
         );
     }
 
@@ -685,23 +673,25 @@ int perf_export_trace(const char *path) {
                                                               "digest_jobs",      "ping_ms",
                                                               "jitter_ms"};
     fputs("\nnetplay_metric,mean,p50,p95,p99,peak,samples\n", f);
-    for (int i = 0; i < netplay_metric_count; i++)
+    for (int i = 0; i < netplay_metric_count; i++) {
+        const perf_quantiles q = quantiles(&netplay_series[i]);
         fprintf(
-            f, "%s,%.4f,%.4f,%.4f,%.4f,%.4f,%u\n", netplay_names[i], mean(&netplay_series[i]),
-            percentile(&netplay_series[i], 50), percentile95(&netplay_series[i]), percentile99(&netplay_series[i]),
-            peak(&netplay_series[i]), netplay_series[i].count
+            f, "%s,%.4f,%.4f,%.4f,%.4f,%.4f,%u\n", netplay_names[i], mean(&netplay_series[i]), q.p50, q.p95, q.p99,
+            q.peak, netplay_series[i].count
         );
+    }
 
     static const char *cheevo_names[cheevo_metric_count] = {
         "request_queue", "completion_queue", "preview_queue", "oldest_job_ms"
     };
     fputs("\nachievement_metric,mean,p50,p95,p99,peak,samples\n", f);
-    for (int i = 0; i < cheevo_metric_count; i++)
+    for (int i = 0; i < cheevo_metric_count; i++) {
+        const perf_quantiles q = quantiles(&cheevo_series[i]);
         fprintf(
-            f, "%s,%.4f,%.4f,%.4f,%.4f,%.4f,%u\n", cheevo_names[i], mean(&cheevo_series[i]),
-            percentile(&cheevo_series[i], 50), percentile95(&cheevo_series[i]), percentile99(&cheevo_series[i]),
-            peak(&cheevo_series[i]), cheevo_series[i].count
+            f, "%s,%.4f,%.4f,%.4f,%.4f,%.4f,%u\n", cheevo_names[i], mean(&cheevo_series[i]), q.p50, q.p95, q.p99,
+            q.peak, cheevo_series[i].count
         );
+    }
 
     fputs("\nmetric,value\n", f);
     fprintf(f, "core_batch_mean_frames,%.4f\n", batch_mean_frames());
@@ -910,6 +900,7 @@ int perf_export_trace(const char *path) {
     fprintf(f, "anti_flicker_thread_threshold_pixels,%zu\n", interframe_blend_thread_threshold_pixels());
     fprintf(f, "cpu_texture_filter_active,%d\n", video_bridge_cpu_filter_active());
     fprintf(f, "video_direct_upload_frames,%llu\n", (unsigned long long) video_bridge_direct_upload_frames());
+    fprintf(f, "video_scanout_frames,%llu\n", (unsigned long long) video_bridge_scanout_frames());
     fprintf(f, "video_staged_upload_frames,%llu\n", (unsigned long long) video_bridge_staged_upload_frames());
     fprintf(f, "video_staged_upload_bytes,%llu\n", (unsigned long long) video_bridge_staged_upload_bytes());
     fprintf(f, "shimmer_fix,%d\n", session_settings.shimmer_fix);

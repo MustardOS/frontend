@@ -23,7 +23,16 @@ case "$EXT_ARCH" in
 		fi
 		;;
 	mips*)
-		ASM_ARG="--cpu=$(printf '%s' "$EXT_ARCH_FLAGS" | sed -n 's/.*-march=\([^ ]*\).*/\1/p')"
+		MIPS_CPU=$(printf '%s' "$EXT_ARCH_FLAGS" | sed -n 's/.*-march=\([^ ]*\).*/\1/p')
+		ASM_ARG="--cpu=$MIPS_CPU"
+		case "$MIPS_CPU" in
+			mips32r5 | mips32r6 | mips64r5 | mips64r6 | p5600 | i6400 | i6500) ;;
+			*) ASM_ARG="$ASM_ARG --disable-msa" ;;
+		esac
+		case "$MIPS_CPU" in
+			loongson*) ;;
+			*) ASM_ARG="$ASM_ARG --disable-mmi" ;;
+		esac
 		;;
 esac
 

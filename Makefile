@@ -4,12 +4,12 @@ BIN_DIR = ./bin
 LIB_DIR = $(BIN_DIR)/lib
 
 MODULE_DIR = module
-MODULES = mubattery mucredits mufbset muhotkey mulog mulookup musplash muwarn muxcharge muxfrontend muxmessage muremap
+MODULES = mubattery mucredits mufbset muhotkey mulookup musplash muwarn muxcharge muxfrontend muxmessage muremap
 
 MODULE_DAEMONS = muaudio mudns mulink muweb
 INPUT_DAEMON = muinput
 DAEMONS = $(MODULE_DAEMONS) $(INPUT_DAEMON)
-SOURCE_TOOLS = muarchive mubind mubootlogo mulibpack muvarctl mudisp murgb musftpjail mustate mususpend muswitch muverify muscreen mucpu muexfat muidle mustick mutop mutrack
+SOURCE_TOOLS = muarchive mubind mubootlogo mulibpack mulog muvarctl mudisp murgb musftpjail mustate mususpend muswitch muverify muscreen mucpu muexfat muidle mustick mutop mutrack
 EXTERNAL_TOOLS = muadb mumtp
 TOOLS = $(SOURCE_TOOLS) $(EXTERNAL_TOOLS)
 CURSOR_LIB = $(LIB_DIR)/libmucursor.so
@@ -28,13 +28,16 @@ musftpjail_SRC = common/storage/mount.c common/storage/view.c
 mustate_LDLIBS = -lz -lzstd
 mubootlogo_LDLIBS = -lpng -lz
 musplash_LDLIBS = $(FFMPEG_LIBS)
+muxfrontend_LDLIBS = -lmuxmod
 
 muvarctl_SRC = common/config/var_store.c
 mucpu_SRC = common/platform/cpu_profile.c
 mustick_SRC = common/platform/h700.c common/platform/stickpoll.c
 muidle_SRC = common/platform/h700.c
-mutrack_SRC = common/base/json_tree.c common/content/activity_record.c vendor/json/json.c
+mutrack_SRC = common/base/json_tree.c common/content/activity_record.c vendor/json/json.c common/platform/device_key.c common/platform/thermal.c
 mutrack_LDLIBS = -lm
+mutop_SRC = common/platform/device_key.c common/platform/thermal.c
+mudisp_SRC = common/platform/device_key.c
 
 murgb_SRC = common/tooling/rgb_args.c common/config/config.c common/config/config_value.c common/config/capability.c \
             common/display/colour.c common/storage/fileio_lite.c common/base/strpath.c \
@@ -61,7 +64,7 @@ CFLAGS = $(BASE_CFLAGS) $(STRICT_CFLAGS)
 
 INCLUDES = -I. -I./module/ui -I./vendor
 
-LDLIBS = -L$(LIB_DIR) -lui -lmuxcom -lmuxmod -lplutosvg
+LDLIBS = -L$(LIB_DIR) -lui -lmuxcom -lmuxshare -lplutosvg
 
 LDFLAGS = $(COMMON_LIBS) $(BIN_LDFLAGS)
 
@@ -156,7 +159,7 @@ prebuild: dep-stage dep-retro dep-terminal dep-video dep-reader $(MUGL_DEP)
 
 clean:
 	$(VERBOSE)rm -rf $(BIN_DIR) $(CONFIG_STAMP) $(DEP_ROOT) vendor/lvgl/build mugl/.gen \
-		common/generated/language.json common/generated/thirdparty.h
+		common/generated/language.json common/generated/thirdparty.h common/generated/lookup_data.h
 	$(VERBOSE)find . \( -name "*.o" -o -name "*.d" -o -name "*.gcno" -o -name "*.gcda" \) \
 		-not -path "./.git/*" -not -path "./external/*" -exec rm -f {} +
 

@@ -1,5 +1,6 @@
 #include <limits.h>
 #include <pthread.h>
+#include <sched.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -174,6 +175,9 @@ static void compute_one(const enum content_hash_kind kind, const char *path) {
 
 static void *compute_thread(void *arg) {
     hash_job_t *job = arg;
+
+    const struct sched_param idle = {0};
+    pthread_setschedparam(pthread_self(), SCHED_IDLE, &idle);
 
     compute_one(content_hash_archive, job->archive_path);
     compute_one(content_hash_content, job->content_path);

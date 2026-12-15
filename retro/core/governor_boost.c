@@ -26,6 +26,7 @@
 
 static unsigned boost_depth = 0;
 static int governor_changed = 0;
+static int selectable_policy = -1;
 static int cleanup_registered = 0;
 static char saved_governor[GOVERNOR_NAME_MAX] = "";
 static int gameplay_boost_active = 0;
@@ -79,6 +80,9 @@ void governor_boost_begin(const char *reason) {
 
     governor_changed = 0;
     saved_governor[0] = '\0';
+    if (selectable_policy < 0) selectable_policy = cpu_profile_selectable();
+    if (!selectable_policy) return;
+
     if (read_governor(saved_governor) != 0) {
         LOG_WARN(mux_module, "Governor boost unavailable: could not read current governor");
         return;

@@ -2448,7 +2448,6 @@ struct mux_lang {
         } link;
         struct {
             char status[MAX_BUFFER_SIZE];
-            char find_lan[MAX_BUFFER_SIZE];
             char join_found[MAX_BUFFER_SIZE];
             char join_address[MAX_BUFFER_SIZE];
             char host_network[MAX_BUFFER_SIZE];
@@ -2464,8 +2463,6 @@ struct mux_lang {
             char confirm_pairing[MAX_BUFFER_SIZE];
             char connection[MAX_BUFFER_SIZE];
             char disconnect[MAX_BUFFER_SIZE];
-            char found[MAX_BUFFER_SIZE];
-            char none_found[MAX_BUFFER_SIZE];
             char address_hostname[MAX_BUFFER_SIZE];
             char not_required[MAX_BUFFER_SIZE];
             char ping_core[MAX_BUFFER_SIZE];
@@ -2478,7 +2475,6 @@ struct mux_lang {
             char connecting_host[MAX_BUFFER_SIZE];
             char selected_unavailable[MAX_BUFFER_SIZE];
             char invalid_address[MAX_BUFFER_SIZE];
-            char looking_lan[MAX_BUFFER_SIZE];
             char no_discovered[MAX_BUFFER_SIZE];
             char host_ready[MAX_BUFFER_SIZE];
             char host_name_saved[MAX_BUFFER_SIZE];
@@ -2527,6 +2523,25 @@ struct mux_lang {
             char status_connected[MAX_BUFFER_SIZE];
             char status_reconnecting[MAX_BUFFER_SIZE];
             char status_failed[MAX_BUFFER_SIZE];
+            char advanced[MAX_BUFFER_SIZE];
+            char advanced_menu_desc[MAX_BUFFER_SIZE];
+            char this_device[MAX_BUFFER_SIZE];
+            char no_address[MAX_BUFFER_SIZE];
+            char searching[MAX_BUFFER_SIZE];
+            char input_delay[MAX_BUFFER_SIZE];
+            char delay_auto[MAX_BUFFER_SIZE];
+            char delay_frames[MAX_BUFFER_SIZE];
+            char timeout[MAX_BUFFER_SIZE];
+            char timeout_seconds[MAX_BUFFER_SIZE];
+            char start_now[MAX_BUFFER_SIZE];
+            char joined_count[MAX_BUFFER_SIZE];
+            char reconnect[MAX_BUFFER_SIZE];
+            char reconnect_off[MAX_BUFFER_SIZE];
+            char reconnecting[MAX_BUFFER_SIZE];
+            char waiting_reconnect[MAX_BUFFER_SIZE];
+            char reconnected[MAX_BUFFER_SIZE];
+            char reconnect_failed[MAX_BUFFER_SIZE];
+            char started_early[MAX_BUFFER_SIZE];
         } netplay;
         struct {
             char account[MAX_BUFFER_SIZE];
@@ -3405,9 +3420,13 @@ struct mux_lang {
                 char pairing_code[MAX_BUFFER_SIZE];
                 char confirm_pairing[MAX_BUFFER_SIZE];
                 char connection[MAX_BUFFER_SIZE];
-                char find_lan[MAX_BUFFER_SIZE];
                 char join_found[MAX_BUFFER_SIZE];
                 char join_address[MAX_BUFFER_SIZE];
+                char advanced[MAX_BUFFER_SIZE];
+                char this_device[MAX_BUFFER_SIZE];
+                char input_delay[MAX_BUFFER_SIZE];
+                char timeout[MAX_BUFFER_SIZE];
+                char reconnect[MAX_BUFFER_SIZE];
             } netplay;
             struct {
                 char mode[MAX_BUFFER_SIZE];
@@ -4102,6 +4121,7 @@ struct mux_lang {
         char dispsuspend[MAX_BUFFER_SIZE];
         char stageoverlay[MAX_BUFFER_SIZE];
         char hwrendereffects[MAX_BUFFER_SIZE];
+        char hardwarescaler[MAX_BUFFER_SIZE];
         char secondpart[MAX_BUFFER_SIZE];
         char usbpart[MAX_BUFFER_SIZE];
         char incbright[MAX_BUFFER_SIZE];
@@ -4181,6 +4201,7 @@ struct mux_lang {
             char disp_suspend[MAX_BUFFER_SIZE];
             char stage_overlay[MAX_BUFFER_SIZE];
             char hw_render_effects[MAX_BUFFER_SIZE];
+            char hardware_scaler[MAX_BUFFER_SIZE];
             char second_part[MAX_BUFFER_SIZE];
             char usb_part[MAX_BUFFER_SIZE];
             char inc_bright[MAX_BUFFER_SIZE];

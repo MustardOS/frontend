@@ -652,9 +652,25 @@ static void handle_x(void) {
 static void handle_y(void) {
     if (msgbox_active || hold_call || video_preview_active()) return;
 
-    if (key_show) key_space(ui_txt_entry_search);
+    if (key_show) {
+        key_space(ui_txt_entry_search);
+        return;
+    }
 
-    // TODO: A way to directly add the item to a collection
+    const content_item *result = focused_result();
+    if (!result || result->content_type != content_type_item) return;
+
+    if (is_ksk(kiosk.launch.collection) || is_ksk(kiosk.collect.add_con)) {
+        kiosk_denied();
+        return;
+    }
+
+    char selected_path[MAX_BUFFER_SIZE];
+    snprintf(selected_path, sizeof(selected_path), "%s", result->extra_data);
+    remove_double_slashes(selected_path);
+
+    write_text_to_file(ADD_MODE_FROM, "w", CHAR, "search");
+    if (!load_content(1, selected_path)) remove(ADD_MODE_FROM);
 }
 
 static void handle_help(void) {
@@ -752,17 +768,24 @@ static void init_elements(void) {
                                   {ui_lbl_nav_b, lang.generic.back, 0},
                                   {ui_lbl_nav_x_glyph, "", 0},
                                   {ui_lbl_nav_x, "", 0},
+                                  {ui_lbl_nav_y_glyph, "", 0},
+                                  {ui_lbl_nav_y, lang.generic.collect, 0},
                                   {NULL, NULL, 0}});
 
     lv_label_set_text(ui_lbl_nav_a, lang.generic.select);
     lv_label_set_text(ui_lbl_nav_b, lang.generic.back);
     lv_label_set_text(ui_lbl_nav_x, lang.generic.clear);
 
-    lv_obj_t *nav_hide[] = {ui_lbl_nav_a_glyph, ui_lbl_nav_a,       ui_lbl_nav_b_glyph,
-                            ui_lbl_nav_b,       ui_lbl_nav_x_glyph, ui_lbl_nav_x};
+    lv_obj_t *nav_hide[] = {ui_lbl_nav_a_glyph, ui_lbl_nav_a, ui_lbl_nav_b_glyph, ui_lbl_nav_b,
+                            ui_lbl_nav_x_glyph, ui_lbl_nav_x, ui_lbl_nav_y_glyph, ui_lbl_nav_y};
 
     for (int i = 0; i < A_SIZE(nav_hide); i++) {
         lv_obj_clear_flag(nav_hide[i], MU_OBJ_FLAG_HIDE_FLOAT);
+    }
+
+    if (is_ksk(kiosk.launch.collection) || is_ksk(kiosk.collect.add_con)) {
+        lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+        lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
     }
 
 #define SEARCH(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_search, UDATA);
@@ -874,6 +897,8 @@ int muxsearch_main(char *dir) {
     }
 
     init_osk(ui_pnl_entry_search, ui_txt_entry_search, 0, 0, OSK_MAX);
+
+    if (collection_add_finished()) toast_message(lang.generic.add_collect, tst_wait_s);
 
     init_timer(ui_refresh_task, NULL);
 

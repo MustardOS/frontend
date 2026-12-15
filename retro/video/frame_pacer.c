@@ -10,6 +10,7 @@
 #include "../core/muxretro.h"
 #include "../settings/settings.h"
 #include "hw_render.h"
+#include <common/platform/device_key.h>
 
 #define FRAME_PACER_EMERGENCY_AUDIO_MS 20
 #define FRAME_PACER_MISS_RATIO         1.5
@@ -37,8 +38,6 @@
 
 #define FRAME_PACER_VSYNC_PROBE_FRAMES 8
 #define FRAME_PACER_VSYNC_FAST_RATIO   0.90
-
-#define FRAME_PACER_DRM_NODE "/dev/dri/card0"
 
 static double work_samples_ns[FRAME_PACER_WORK_HISTORY];
 static int work_count = 0;
@@ -84,7 +83,10 @@ static int64_t mono_ns(void) {
 // Timestamp of the most recent vblank on CLOCK_MONOTONIC, or 0 when the DRM node cannot report one.
 // A relative wait of zero returns at once with the current count and the time it was reached.
 static int64_t query_last_vblank_ns(void) {
-    if (vblank_fd == -2) vblank_fd = open(FRAME_PACER_DRM_NODE, O_RDWR | O_CLOEXEC);
+    if (vblank_fd == -2) {
+        char node[256];
+        vblank_fd = read_device_key("screen/path_drm", node, sizeof node) ? open(node, O_RDWR | O_CLOEXEC) : -1;
+    }
     if (vblank_fd < 0) return 0;
 
     union drm_wait_vblank vbl;

@@ -1890,6 +1890,7 @@ static void apply_session_changes(struct session_settings_t *layer) {
     if (shader_params_differ(now, was)) {
         memcpy(layer->shader_params_for, now->shader_params_for, sizeof(layer->shader_params_for));
         memcpy(layer->shader_params, now->shader_params, sizeof(layer->shader_params));
+        layer->shader_param_count = now->shader_param_count;
     }
 
     for (int i = 0; i < MUX_INPUT_PORT_COUNT; i++) {

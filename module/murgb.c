@@ -22,10 +22,12 @@ char mux_module[MAX_BUFFER_SIZE];
 
 #define MUOS_CONFIG_PATH "/opt/muos/config/"
 
-#define LED_SYS "/sys/class/led_anim"
-#define JOY_SYS "/sys/devices/platform/singleadc-joypad"
-#define SER_DEV "/dev/ttyS5"
-#define MCU_DEV "/sys/class/power_supply/axp2202-battery/mcu_pwr"
+#define LED_PATH_SIZE 256
+
+static char led_sys[LED_PATH_SIZE];
+static char joy_sys[LED_PATH_SIZE];
+static char ser_dev[LED_PATH_SIZE];
+static char mcu_dev[LED_PATH_SIZE];
 
 #define SER_BRI 60
 #define MCU_BRI 255
@@ -61,12 +63,27 @@ static int parse_int(const char *s, const char *what) {
     return (int) v;
 }
 
+static void load_led_path(char *dest, const char *key) {
+    char *text = read_line_char_from(key, 1);
+    snprintf(dest, LED_PATH_SIZE, "%s", text ? text : "");
+    free(text);
+}
+
+static void load_led_paths(void) {
+    load_led_path(led_sys, CONF_DEVICE_PATH "led/path_sysfs");
+    load_led_path(joy_sys, CONF_DEVICE_PATH "led/path_joypad");
+    load_led_path(ser_dev, CONF_DEVICE_PATH "led/path_serial");
+    load_led_path(mcu_dev, CONF_DEVICE_PATH "led/path_mcu");
+}
+
 static int dir_exists(const char *path) {
+    if (!*path) return 0;
     struct stat st;
     return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
 }
 
 static int char_dev_exists(const char *path) {
+    if (!*path) return 0;
     struct stat st;
     return stat(path, &st) == 0 && S_ISCHR(st.st_mode);
 }
@@ -83,14 +100,14 @@ static int write_string(const char *path, const char *value) {
 
 static int sysfs_writable(const char *leaf) {
     char path[512];
-    snprintf(path, sizeof path, "%s/%s", LED_SYS, leaf);
+    snprintf(path, sizeof path, "%s/%s", led_sys, leaf);
 
     return access(path, W_OK) == 0;
 }
 
 static int sysfs_write(const char *leaf, const char *value) {
     char path[512];
-    snprintf(path, sizeof path, "%s/%s", LED_SYS, leaf);
+    snprintf(path, sizeof path, "%s/%s", led_sys, leaf);
 
     if (access(path, W_OK) != 0) return -1;
 
@@ -106,14 +123,14 @@ static int sysfs_write_int(const char *leaf, const int v) {
 
 static int joypad_writable(void) {
     char path[512];
-    snprintf(path, sizeof path, "%s/%s", JOY_SYS, "led_set");
+    snprintf(path, sizeof path, "%s/%s", joy_sys, "led_set");
 
     return access(path, W_OK) == 0;
 }
 
 static int joypad_write(const char *leaf, const char *value) {
     char path[512];
-    snprintf(path, sizeof path, "%s/%s", JOY_SYS, leaf);
+    snprintf(path, sizeof path, "%s/%s", joy_sys, leaf);
 
     if (access(path, W_OK) != 0) return -1;
 
@@ -157,15 +174,15 @@ static backend_t detect_backend(const backend_t requested) {
 
     const backend_t from_device = detect_device_backend();
 
-    if (from_device == be_joypad && dir_exists(JOY_SYS) && joypad_writable()) return be_joypad;
-    if (from_device == be_sysfs && dir_exists(LED_SYS)) return be_sysfs;
-    if (from_device == be_serial && char_dev_exists(SER_DEV)) return be_serial;
+    if (from_device == be_joypad && dir_exists(joy_sys) && joypad_writable()) return be_joypad;
+    if (from_device == be_sysfs && dir_exists(led_sys)) return be_sysfs;
+    if (from_device == be_serial && char_dev_exists(ser_dev)) return be_serial;
 
-    if (dir_exists(JOY_SYS) && joypad_writable()) return be_joypad;
-    if (dir_exists(LED_SYS)) return be_sysfs;
-    if (char_dev_exists(SER_DEV)) return be_serial;
+    if (dir_exists(joy_sys) && joypad_writable()) return be_joypad;
+    if (dir_exists(led_sys)) return be_sysfs;
+    if (char_dev_exists(ser_dev)) return be_serial;
 
-    die("Error: no supported LED backend found (missing %s, %s and %s)", JOY_SYS, LED_SYS, SER_DEV);
+    die("Error: no supported LED backend found (missing %s, %s and %s)", joy_sys, led_sys, ser_dev);
 
     return be_auto;
 }
@@ -264,7 +281,7 @@ static void hex3(char *out, int r, int g, int b);
 static int serial_fd = -1;
 
 static int mcu_already_powered(void) {
-    FILE *f = fopen(MCU_DEV, "r");
+    FILE *f = fopen(mcu_dev, "r");
     if (!f) return 0;
 
     char buf[8] = {0};
@@ -277,10 +294,10 @@ static int mcu_already_powered(void) {
 static void serial_prepare(void) {
     const int mcu_was_on = mcu_already_powered();
 
-    if (access(MCU_DEV, W_OK) == 0) write_string(MCU_DEV, "1\n");
+    if (access(mcu_dev, W_OK) == 0) write_string(mcu_dev, "1\n");
 
-    serial_fd = open(SER_DEV, O_WRONLY | O_NOCTTY);
-    if (serial_fd < 0) die("Error: cannot open %s: %s", SER_DEV, strerror(errno));
+    serial_fd = open(ser_dev, O_WRONLY | O_NOCTTY);
+    if (serial_fd < 0) die("Error: cannot open %s: %s", ser_dev, strerror(errno));
 
     struct termios tio;
     if (tcgetattr(serial_fd, &tio) == 0) {
@@ -392,7 +409,7 @@ static void dispatch_off(void) {
     fl.cyc_all = fl.cyc_l = fl.cyc_r = fl.cyc_m = fl.cyc_f1 = fl.cyc_f2 = INT32_MIN;
 
     if (use == be_joypad) {
-        if (!dir_exists(JOY_SYS)) die("Error: JOYPAD backend selected but %s not present.", JOY_SYS);
+        if (!dir_exists(joy_sys)) die("Error: JOYPAD backend selected but %s not present.", joy_sys);
 
         joypad_write_int("led_switch", 0);
         joypad_commit();
@@ -401,7 +418,7 @@ static void dispatch_off(void) {
     }
 
     if (use == be_sysfs) {
-        if (!dir_exists(LED_SYS)) die("Error: SYSFS backend selected but %s not present.", LED_SYS);
+        if (!dir_exists(led_sys)) die("Error: SYSFS backend selected but %s not present.", led_sys);
 
         char *zero_argv[] = {
             "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0",
@@ -411,7 +428,7 @@ static void dispatch_off(void) {
         return;
     }
 
-    if (!char_dev_exists(SER_DEV)) die("Error: SERIAL backend selected but %s not present.", SER_DEV);
+    if (!char_dev_exists(ser_dev)) die("Error: SERIAL backend selected but %s not present.", ser_dev);
 
     char *zero_argv[] = {"0", "0", "0", "0", "0", "0"};
     apply_serial(1, 0, 6, zero_argv);
@@ -421,7 +438,7 @@ static void dispatch_off(void) {
         serial_fd = -1;
     }
 
-    if (access(MCU_DEV, W_OK) == 0) write_string(MCU_DEV, "0\n");
+    if (access(mcu_dev, W_OK) == 0) write_string(mcu_dev, "0\n");
 }
 
 static backend_t restore_backend_from_config(const int saved) {
@@ -517,16 +534,16 @@ static int dispatch_wire_command(
     const backend_t use, const int wire_mode, const int bright_byte, const int n, char **argv_buf, const flags_t *fl
 ) {
     if (use == be_joypad) {
-        if (!dir_exists(JOY_SYS)) die("Error: JOYPAD backend selected but %s not present!", JOY_SYS);
+        if (!dir_exists(joy_sys)) die("Error: JOYPAD backend selected but %s not present!", joy_sys);
         return apply_joypad(wire_mode, bright_byte, n, argv_buf);
     }
 
     if (use == be_sysfs) {
-        if (!dir_exists(LED_SYS)) die("Error: SYSFS backend selected but %s not present!", LED_SYS);
+        if (!dir_exists(led_sys)) die("Error: SYSFS backend selected but %s not present!", led_sys);
         return apply_sysfs(wire_mode, bright_byte, n, argv_buf, fl);
     }
 
-    if (!char_dev_exists(SER_DEV)) die("Error: SERIAL backend selected but %s not present!", SER_DEV);
+    if (!char_dev_exists(ser_dev)) die("Error: SERIAL backend selected but %s not present!", ser_dev);
     const int rc = apply_serial(wire_mode, bright_byte, n, argv_buf);
 
     if (serial_fd >= 0) {
@@ -954,10 +971,7 @@ static void usage(void) {
         "                  (read from " MUOS_CONFIG_PATH "settings/rgb/).\n"
         "                  Useful for boot, suspend resume, etc.  Takes no\n"
         "                  other args.\n"
-        "\nBackends:\n"
-        "  JOYPAD : " JOY_SYS "\n"
-        "  SYSFS  : " LED_SYS "\n"
-        "  SERIAL : " SER_DEV "\n"
+        "\nBackends (paths from " CONF_DEVICE_PATH "led/path_*):\n"
         "  AUTO   : prefer JOYPAD if present, else SYSFS, else SERIAL\n",
         stderr
     );
@@ -976,6 +990,7 @@ int main(const int argc, char **argv) {
     }
 
     load_config(&config);
+    load_led_paths();
     if ((args.command == rgb_command_off || args.command == rgb_command_restore)
         && read_config_int("settings/rgb/mode", RGB_MODE_OFF) == RGB_MODE_EXTERNAL)
         return 0;

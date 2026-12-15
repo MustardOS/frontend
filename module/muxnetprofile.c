@@ -1179,7 +1179,7 @@ static int derive_psk(const char *ssid, const char *pass, char *out) {
                 return 1;
             }
         }
-        char *eol = strchr(p, '\n');
+        const char *eol = strchr(p, '\n');
         if (!eol) break;
         p = eol + 1;
     }

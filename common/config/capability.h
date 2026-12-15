@@ -16,6 +16,7 @@ enum capability {
     cap_stage_overlay,
     cap_extra_cores,
     cap_hook,
+    cap_chime,
     cap_count
 };
 

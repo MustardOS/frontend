@@ -673,17 +673,17 @@ void remove_double_slashes(char *str) {
 }
 
 char *get_last_dir(const char *text) {
-    char *last_slash = strrchr(text, '/');
+    const char *last_slash = strrchr(text, '/');
 
-    if (last_slash != NULL) return last_slash + 1;
+    if (last_slash != NULL) return (char *) last_slash + 1;
 
     return "";
 }
 
 char *get_file_name(const char *text) {
-    char *last_slash = strrchr(text, '/');
+    const char *last_slash = strrchr(text, '/');
 
-    if (last_slash != NULL) return last_slash + 1;
+    if (last_slash != NULL) return (char *) last_slash + 1;
 
     return (char *) text;
 }

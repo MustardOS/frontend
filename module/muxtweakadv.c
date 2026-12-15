@@ -165,6 +165,7 @@ static void save_tweak_options(void) {
     CHECK_AND_SAVE_STD(tweakadv, disp_suspend, "settings/advanced/disp_suspend", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, stage_overlay, "settings/advanced/stage_overlay", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, hw_render_effects, "settings/advanced/hw_render_effects", INT, 0);
+    CHECK_AND_SAVE_STD(tweakadv, hardware_scaler, "settings/advanced/hardware_scaler", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, max_gpu, "settings/advanced/maxgpu", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, double_buffer, "settings/advanced/double_buffer", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, audio_ready, "settings/advanced/audio_ready", INT, 0);
@@ -259,6 +260,7 @@ static void init_navigation_group(void) {
     INIT_OPTION_ITEM(-1, tweakadv, lid_switch, lang.muxtweakadv.lidswitch, "lidswitch", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, stage_overlay, lang.muxtweakadv.stageoverlay, "stageoverlay", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, hw_render_effects, lang.muxtweakadv.hwrendereffects, "shader", disabled_enabled, 2);
+    INIT_OPTION_ITEM(-1, tweakadv, hardware_scaler, lang.muxtweakadv.hardwarescaler, "hwscaler", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, box_art_pad_div, lang.muxtweakadv.box_art_pad_div, "boxartpaddiv", NULL, 0);
     INIT_OPTION_ITEM(-1, tweakadv, volume, lang.muxtweakadv.volume.title, "volume", volume_options, 4);
     INIT_OPTION_ITEM(-1, tweakadv, inc_volume, lang.muxtweakadv.incvolume, "incvolume", NULL, 0);
@@ -360,6 +362,7 @@ static void init_navigation_group(void) {
         HIDE_OPTION_ITEM(tweakadv, retro_cache);
     }
     if (!capable(cap_stage_overlay)) HIDE_OPTION_ITEM(tweakadv, stage_overlay);
+    if (!device.screen.hardware_scaler) HIDE_OPTION_ITEM(tweakadv, hardware_scaler);
     if (!capable(cap_extra_cores)) HIDE_OPTION_ITEM(tweakadv, extra_cores);
     if (!capable(cap_hook)) HIDE_OPTION_ITEM(tweakadv, user_init);
     if (!device.board.has_bluetooth) {

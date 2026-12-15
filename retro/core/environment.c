@@ -212,6 +212,14 @@ bool mux_retro_environment_cb(const unsigned cmd, void *data) {
             return data != NULL;
         }
 
+        case RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER: {
+            return hw_render_bridge_preferred(data);
+        }
+
+        case RETRO_ENVIRONMENT_GET_CURRENT_SOFTWARE_FRAMEBUFFER: {
+            return video_bridge_lend_framebuffer(data);
+        }
+
         case RETRO_ENVIRONMENT_GET_CAN_DUPE: {
             *(bool *) data = true;
             return true;

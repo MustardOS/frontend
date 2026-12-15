@@ -48,3 +48,4 @@ Thumbs.db
 
 # mugl generated sources
 mugl/.gen/
+common/generated/lookup_data.h

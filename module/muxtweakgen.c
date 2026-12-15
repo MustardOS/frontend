@@ -379,7 +379,7 @@ static char **load_combos(const char *filename, int *count) {
     }
 
     for (int i = 0; i < line_count; i++) {
-        const char *combo = combos[i];
+        char *combo = combos[i];
 
         char *open_bracket = strchr(combo, '[');
         char *close_bracket = strrchr(combo, ']');

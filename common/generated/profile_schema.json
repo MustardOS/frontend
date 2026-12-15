@@ -463,6 +463,48 @@
       "help": "Select the font source: Language contains fonts for different writing systems, Theme uses fonts provided by the active theme, Internal contains the standard built-in fonts, and Custom contains your own font files."
     },
     {
+      "key": "settings/advanced/hardware_scaler",
+      "group": "advanced",
+      "type": "int",
+      "default": "1",
+      "min": 0,
+      "max": 1,
+      "label": "Pickles Hardware Scaler",
+      "module": "muxtweakadv",
+      "help": "Lets the display hardware scale the picture of software cores instead of the graphics chip, so they keep up with the screen.\n\nPickles goes back to the graphics chip while its menu or a picture effect such as a shader, overlay, filter, border or rotation is in use, and the screen blanks for a moment each time it switches. Turn it off if that bothers you. Takes effect on the next content launch.",
+      "options": [
+        {
+          "value": "0",
+          "label": "Disabled"
+        },
+        {
+          "value": "1",
+          "label": "Enabled"
+        }
+      ]
+    },
+    {
+      "key": "settings/advanced/hw_render_effects",
+      "group": "advanced",
+      "type": "int",
+      "default": "0",
+      "min": 0,
+      "max": 1,
+      "label": "Pickles Hardware Effects",
+      "module": "muxtweakadv",
+      "help": "Shows and applies Pickles colour filters, shaders and colour adjustments when a core uses hardware rendering.\n\nThis adds extra rendering work and may reduce performance or cause display issues. Leave it off unless you want to experiment. Takes effect on the next content launch.",
+      "options": [
+        {
+          "value": "0",
+          "label": "Disabled"
+        },
+        {
+          "value": "1",
+          "label": "Enabled"
+        }
+      ]
+    },
+    {
       "key": "settings/advanced/incbright",
       "group": "advanced",
       "type": "int",
@@ -855,6 +897,27 @@
         }
       ],
       "help": "Raises the volume ceiling from 100% to 200%, for headphones or speakers that are simply too quiet.\n\nAnything above 100% is pushing the output past what it was built for, so expect distortion and go up gently."
+    },
+    {
+      "key": "settings/advanced/perf_counters",
+      "group": "advanced",
+      "type": "int",
+      "default": "0",
+      "min": 0,
+      "max": 1,
+      "label": "Debug Measurement",
+      "module": "muxtweakadv",
+      "help": "Captures menu and screensaver timing, missed saver deadlines, and draw submissions. On exit it writes frontend.csv and a privacy-safe frontend-support.txt to MUOS/performance.\n\nThe support file excludes content names, paths, network details, credentials, and serial identifiers. Capture adds a little overhead, so leave it off unless diagnosing a problem.",
+      "options": [
+        {
+          "value": "0",
+          "label": "Disabled"
+        },
+        {
+          "value": "1",
+          "label": "Enabled"
+        }
+      ]
     },
     {
       "key": "settings/advanced/random_theme",

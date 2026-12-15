@@ -128,6 +128,7 @@ void load_device(struct mux_device *device) {
     cfg_dir_scan(&d, CONF_DEVICE_PATH "screen");
     DEV_INT_RANGE(device->screen.bright, "bright", 0, 1, INT16_MAX);
     DEV_INT_RANGE(device->screen.wait, "wait", 0, 0, INT16_MAX);
+    DEV_INT_RANGE(device->screen.hardware_scaler, "hardware_scaler", 0, 0, 1);
     DEV_INT_RANGE(device->screen.kms_rotation, "kms_rotation", 0, 0, 359);
     DEV_STR(device->screen.device, "device");
     DEV_STR(device->screen.hdmi, "hdmi");

@@ -127,7 +127,7 @@ static void handle_a(void) {
         {"control", &kiosk.content.control},
     };
 
-    const lv_obj_t *focused = lv_group_get_focused(ui_group);
+    lv_obj_t *focused = lv_group_get_focused(ui_group);
     const char *key = focused ? lv_obj_get_user_data(focused) : NULL;
     if (!key) return;
 

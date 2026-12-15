@@ -5,6 +5,7 @@
 #include <net/if.h>
 #include <sys/eventfd.h>
 #include <limits.h>
+#include <math.h>
 #include <netdb.h>
 #include <netinet/tcp.h>
 #include <poll.h>
@@ -62,6 +63,20 @@
 #define NETPLAY_HOST_NAME_FILE         NETPLAY_SETTINGS_DIR "/host-name"
 #define NETPLAY_MODE_FILE              NETPLAY_SETTINGS_DIR "/play-mode"
 #define NETPLAY_SLOTS_FILE             NETPLAY_SETTINGS_DIR "/client-slots"
+#define NETPLAY_DELAY_FILE             NETPLAY_SETTINGS_DIR "/input-delay"
+#define NETPLAY_TIMEOUT_FILE           NETPLAY_SETTINGS_DIR "/timeout"
+#define NETPLAY_PORT_FILE              NETPLAY_SETTINGS_DIR "/host-port"
+#define NETPLAY_ADDRESS_FILE           NETPLAY_SETTINGS_DIR "/last-address"
+#define NETPLAY_RECONNECT_FILE         NETPLAY_SETTINGS_DIR "/reconnect"
+#define NETPLAY_RECONNECT_DEFAULT      30U
+#define NETPLAY_RECONNECT_MAX          120U
+#define NETPLAY_REDIAL_TIMEOUT_MS      2000U
+#define NETPLAY_GOODBYE_WAIT_MS        300U
+#define NETPLAY_DELAY_MIN              2U
+#define NETPLAY_DELAY_MAX              8U
+#define NETPLAY_DELAY_SETTLE_MS        5000U
+#define NETPLAY_TIMEOUT_DEFAULT        10U
+#define NETPLAY_DISCOVERY_EXPIRE_MS    3500U
 #define NETPLAY_PACKET_CAP             (64U * 1024U)
 #define NETPLAY_PACKET_QUEUE_CAP       256U
 #define NETPLAY_PACKET_QUEUE_BYTES_CAP (2U * 1024U * 1024U)
@@ -84,7 +99,9 @@ enum {
     netplay_message_digest,
     netplay_message_disconnect,
     netplay_message_netpacket,
-    netplay_message_delay
+    netplay_message_delay,
+    netplay_message_roster,
+    netplay_message_hold
 };
 
 typedef struct {
@@ -123,6 +140,15 @@ typedef struct {
     uint32_t ping_nonce;
     uint32_t ping_sent_at;
     uint32_t next_ping_at;
+    uint32_t last_rx_at;
+    atomic_int finished;
+    int rejoin;
+    int said_goodbye;
+    int roster_pending;
+    uint64_t sent_hold_generation;
+    double srtt;
+    double rttvar;
+    int rtt_valid;
     unsigned owner_port;
     char pairing_code[8];
     uint64_t sent_input_frame[NETPLAY_PORT_COUNT];
@@ -199,7 +225,29 @@ typedef struct {
     int discovery_running;
     atomic_int discovery_stop;
     netplay_discovered_host discovered[8];
+    uint32_t discovered_seen[8];
     unsigned discovered_count;
+    atomic_uint discovery_lease;
+    atomic_int discovery_alive;
+    atomic_uint discovery_retry_at;
+    unsigned fixed_delay;
+    unsigned timeout_s;
+    uint16_t host_port;
+    uint32_t delay_low_since;
+    atomic_int accept_done;
+    atomic_int accept_closed;
+    atomic_int goodbye;
+    unsigned saved_slots;
+    int session_started;
+    unsigned reconnect_s;
+    uint32_t reconnect_deadline;
+    unsigned lost_mask;
+    int reconnect_announced;
+    int resume_pending;
+    int recovering;
+    uint64_t hold_generation;
+    uint8_t slot_identity[NETPLAY_CLIENT_CAPACITY][SHA256_DIGEST_LENGTH];
+    uint8_t host_identity[SHA256_DIGEST_LENGTH];
     int digest_due;
     uint64_t digest_send_generation;
     uint64_t delay_send_generation;
@@ -254,6 +302,7 @@ static void set_status(const netplay_status status) {
     const netplay_status previous = netplay.status;
     netplay.status = status;
     netplay.public_info.status = status;
+    if (status == netplay_status_playing) netplay.session_started = 1;
     pthread_mutex_unlock(&netplay.mutex);
     atomic_store(&netplay_fast_status, status);
     if (previous != status) LOG_INFO(mux_module, "netplay: %s", netplay_status_name(status));
@@ -355,6 +404,15 @@ static void host_session_settings_load(void) {
     const int slots = cfg_file_read_int(NETPLAY_SLOTS_FILE, 1);
     netplay.host_mode = mode == netplay_mode_play_together ? netplay_mode_play_together : netplay_mode_separate;
     netplay.host_slots = slots >= 1 && slots <= (int) NETPLAY_CLIENT_CAPACITY ? (unsigned) slots : 1U;
+    const int delay = cfg_file_read_int(NETPLAY_DELAY_FILE, 0);
+    netplay.fixed_delay = delay >= (int) NETPLAY_DELAY_MIN && delay <= (int) NETPLAY_DELAY_MAX ? (unsigned) delay : 0U;
+    const int timeout = cfg_file_read_int(NETPLAY_TIMEOUT_FILE, NETPLAY_TIMEOUT_DEFAULT);
+    netplay.timeout_s = timeout >= 3 && timeout <= 120 ? (unsigned) timeout : NETPLAY_TIMEOUT_DEFAULT;
+    const int port = cfg_file_read_int(NETPLAY_PORT_FILE, NETPLAY_DEFAULT_PORT);
+    netplay.host_port = port > 0 && port <= 65535 ? (uint16_t) port : NETPLAY_DEFAULT_PORT;
+    const int reconnect = cfg_file_read_int(NETPLAY_RECONNECT_FILE, NETPLAY_RECONNECT_DEFAULT);
+    netplay.reconnect_s =
+        reconnect >= 0 && reconnect <= (int) NETPLAY_RECONNECT_MAX ? (unsigned) reconnect : NETPLAY_RECONNECT_DEFAULT;
 }
 
 static int hash_file(const char *path, uint8_t digest[SHA256_DIGEST_LENGTH]) {
@@ -537,9 +595,16 @@ static int tls_create(void) {
     X509_gmtime_adj(X509_get_notBefore(certificate), -60);
     X509_gmtime_adj(X509_get_notAfter(certificate), 24 * 60 * 60);
     X509_set_pubkey(certificate, key);
-    X509_NAME *name = X509_get_subject_name(certificate);
+    X509_NAME *name = X509_NAME_new();
+    if (!name) {
+        X509_free(certificate);
+        EVP_PKEY_free(key);
+        return -1;
+    }
     X509_NAME_add_entry_by_txt(name, "CN", MBSTRING_ASC, (const unsigned char *) "Pickles Network Play", -1, -1, 0);
+    X509_set_subject_name(certificate, name);
     X509_set_issuer_name(certificate, name);
+    X509_NAME_free(name);
     if (X509_sign(certificate, key, EVP_sha256()) <= 0) {
         X509_free(certificate);
         EVP_PKEY_free(key);
@@ -634,12 +699,13 @@ static int tls_handshake(SSL *ssl, const int fd, const int server) {
 
 static int ssl_transfer(SSL *ssl, const int fd, uint8_t *data, const size_t size, const int writing) {
     size_t offset = 0;
-    const uint32_t deadline = SDL_GetTicks() + NETPLAY_IO_TIMEOUT_MS;
+    uint32_t deadline = SDL_GetTicks() + NETPLAY_IO_TIMEOUT_MS;
     while (offset < size) {
         const int chunk = size - offset > INT_MAX ? INT_MAX : (int) (size - offset);
         const int result = writing ? SSL_write(ssl, data + offset, chunk) : SSL_read(ssl, data + offset, chunk);
         if (result > 0) {
             offset += (size_t) result;
+            deadline = SDL_GetTicks() + NETPLAY_IO_TIMEOUT_MS;
             continue;
         }
 
@@ -744,6 +810,18 @@ static int derive_pairing_code(netplay_peer *peer) {
     }
     X509_free(peer_certificate);
 
+    pthread_mutex_lock(&netplay.mutex);
+    const unsigned slot = (unsigned) (peer - netplay.peers);
+    uint8_t *known = netplay.role == netplay_role_host ? netplay.slot_identity[slot] : netplay.host_identity;
+    const int recognised = memcmp(known, peer_digest, SHA256_DIGEST_LENGTH) == 0;
+    if (!peer->rejoin) memcpy(known, peer_digest, SHA256_DIGEST_LENGTH);
+    pthread_mutex_unlock(&netplay.mutex);
+    if (peer->rejoin && !recognised) {
+        LOG_WARN(mux_module, "netplay: a different device answered while reconnecting, so it was refused");
+        errno = EACCES;
+        return -1;
+    }
+
     uint8_t combined[SHA256_DIGEST_LENGTH * 2];
     if (memcmp(local_digest, peer_digest, SHA256_DIGEST_LENGTH) < 0) {
         memcpy(combined, local_digest, SHA256_DIGEST_LENGTH);
@@ -760,7 +838,7 @@ static int derive_pairing_code(netplay_peer *peer) {
     pthread_mutex_lock(&netplay.mutex);
     snprintf(peer->pairing_code, sizeof(peer->pairing_code), "%06u", code);
     snprintf(netplay.public_info.pairing_code, sizeof(netplay.public_info.pairing_code), "%s", peer->pairing_code);
-    peer->local_confirmed = netplay.pairing_trusted;
+    peer->local_confirmed = netplay.pairing_trusted || peer->rejoin;
     netplay.public_info.pairing_local_confirmed = peer->local_confirmed;
     netplay.public_info.pairing_peer_confirmed = 0;
     if (netplay.role == netplay_role_host)
@@ -814,6 +892,42 @@ static void update_host_menu_pause_locked(void) {
     netplay.menu_pause_generation++;
 }
 
+static void schedule_delay_locked(const unsigned value) {
+    netplay.delay_send_value = (uint8_t) value;
+    netplay.delay_send_frame = netplay.frame + 30;
+    netplay.delay_send_generation++;
+    netplay.delay_change_value = (uint8_t) value;
+    netplay.delay_change_frame = netplay.delay_send_frame;
+    netplay.delay_change_pending = 1;
+}
+
+static void update_delay_locked(const uint32_t now, const double rtt, const double variance) {
+    unsigned target = netplay.fixed_delay;
+    if (!target) {
+        const double fps = core_get_target_fps();
+        const double frame_ms = 1000.0 / (fps > 0.0 ? fps : 60.0);
+        const double frames = ceil((rtt / 2.0 + variance) / frame_ms) + 1.0;
+        target = frames < NETPLAY_DELAY_MIN   ? NETPLAY_DELAY_MIN
+                 : frames > NETPLAY_DELAY_MAX ? NETPLAY_DELAY_MAX
+                                              : (unsigned) frames;
+    }
+    const unsigned current =
+        netplay.delay_change_pending ? netplay.delay_change_value : netplay.public_info.input_delay;
+    if (target > current || (netplay.fixed_delay && target != current && !netplay.delay_change_pending)) {
+        netplay.delay_low_since = 0;
+        schedule_delay_locked(target);
+    } else if (target < current && !netplay.delay_change_pending) {
+        if (!netplay.delay_low_since) {
+            netplay.delay_low_since = now ? now : 1U;
+        } else if (now - netplay.delay_low_since >= NETPLAY_DELAY_SETTLE_MS) {
+            netplay.delay_low_since = 0;
+            schedule_delay_locked(current - 1U);
+        }
+    } else {
+        netplay.delay_low_since = 0;
+    }
+}
+
 static int receive_message(netplay_peer *peer) {
     uint8_t header[NETPLAY_HEADER_SIZE];
     if (ssl_transfer(peer->ssl, peer->socket_fd, header, sizeof(header), 0) != 0) return -1;
@@ -831,6 +945,7 @@ static int receive_message(netplay_peer *peer) {
     if (size > cap || sequence <= peer->rx_sequence || (peer->hello_received && session != netplay.session_id))
         return -1;
     peer->rx_sequence = sequence;
+    peer->last_rx_at = SDL_GetTicks();
 
     const int payload_kept = type == netplay_message_state || type == netplay_message_netpacket;
     if (payload_kept && (!peer->compatible || (type == netplay_message_state && netplay.role != netplay_role_client))) {
@@ -938,25 +1053,28 @@ static int receive_message(netplay_peer *peer) {
     } else if (type == netplay_message_ping && size == 4) {
         result = send_message(peer, netplay_message_pong, frame, payload, size);
     } else if (type == netplay_message_pong && size == 4 && netplay_wire_read_u32(payload) == peer->ping_nonce) {
-        const unsigned elapsed = SDL_GetTicks() - peer->ping_sent_at;
+        const uint32_t now = SDL_GetTicks();
+        const double sample = (double) (now - peer->ping_sent_at);
         pthread_mutex_lock(&netplay.mutex);
-        const unsigned previous = netplay.public_info.ping_ms;
-        netplay.public_info.ping_ms = elapsed;
-        netplay.public_info.jitter_ms = previous > elapsed ? previous - elapsed : elapsed - previous;
-        if (netplay.role == netplay_role_host && !netplay.netpacket_available) {
-            unsigned delay = (elapsed / 2 + netplay.public_info.jitter_ms + 16) / 17 + 1;
-            if (delay < 2) delay = 2;
-            if (delay > 8) delay = 8;
-            if (delay > netplay.public_info.input_delay
-                && (!netplay.delay_change_pending || delay > netplay.delay_change_value)) {
-                netplay.delay_send_value = (uint8_t) delay;
-                netplay.delay_send_frame = netplay.frame + 30;
-                netplay.delay_send_generation++;
-                netplay.delay_change_value = (uint8_t) delay;
-                netplay.delay_change_frame = netplay.delay_send_frame;
-                netplay.delay_change_pending = 1;
-            }
+        if (!peer->rtt_valid) {
+            peer->srtt = sample;
+            peer->rttvar = sample / 2.0;
+            peer->rtt_valid = 1;
+        } else {
+            peer->rttvar = peer->rttvar * 0.75 + fabs(peer->srtt - sample) * 0.25;
+            peer->srtt = peer->srtt * 0.875 + sample * 0.125;
         }
+        double rtt = 0.0;
+        double variance = 0.0;
+        for (unsigned index = 0; index < netplay.peer_count; index++) {
+            const netplay_peer *other = &netplay.peers[index];
+            if (!other->rtt_valid) continue;
+            if (other->srtt > rtt) rtt = other->srtt;
+            if (other->rttvar > variance) variance = other->rttvar;
+        }
+        netplay.public_info.ping_ms = (unsigned) lround(rtt);
+        netplay.public_info.jitter_ms = (unsigned) lround(variance);
+        if (netplay.role == netplay_role_host && !netplay.netpacket_available) update_delay_locked(now, rtt, variance);
         pthread_mutex_unlock(&netplay.mutex);
     } else if (type == netplay_message_menu_state && netplay.role == netplay_role_host && size == 1
                && payload[0] <= 1) {
@@ -1007,7 +1125,26 @@ static int receive_message(netplay_peer *peer) {
         netplay.delay_change_frame = frame;
         netplay.delay_change_pending = 1;
         pthread_mutex_unlock(&netplay.mutex);
+    } else if (type == netplay_message_roster && netplay.role == netplay_role_client && size == 1 && payload[0] >= 1
+               && payload[0] <= NETPLAY_CLIENT_CAPACITY) {
+        pthread_mutex_lock(&netplay.mutex);
+        if (netplay.public_info.local_port <= payload[0]) {
+            netplay.public_info.player_count = payload[0] + 1U;
+        } else {
+            result = -1;
+            errno = EPROTO;
+        }
+        pthread_mutex_unlock(&netplay.mutex);
+    } else if (type == netplay_message_hold && netplay.role == netplay_role_client && size == 1 && payload[0] <= 1) {
+        if (payload[0]) {
+            pthread_mutex_lock(&netplay.mutex);
+            netplay.reconnect_announced = 0;
+            netplay.resume_pending = 1;
+            pthread_mutex_unlock(&netplay.mutex);
+            set_status(netplay_status_reconnecting);
+        }
     } else if (type == netplay_message_disconnect) {
+        peer->said_goodbye = 1;
         result = -1;
         errno = ECONNRESET;
     } else {
@@ -1034,6 +1171,30 @@ static int peer_send_pending(netplay_peer *peer) {
             || (netplay.peer_count >= netplay.host_slots && peer_count_with(0) >= netplay.host_slots);
         pthread_mutex_unlock(&netplay.mutex);
         if (ready_to_check) set_status(netplay_status_checking);
+    }
+
+    if (netplay.role == netplay_role_host && peer->hello_sent) {
+        pthread_mutex_lock(&netplay.mutex);
+        const int roster_due = peer->roster_pending;
+        const uint8_t slots = (uint8_t) netplay.host_slots;
+        const int hold_due = peer->sent_hold_generation != netplay.hold_generation;
+        peer->roster_pending = 0;
+        peer->sent_hold_generation = netplay.hold_generation;
+        pthread_mutex_unlock(&netplay.mutex);
+        if (roster_due) {
+            if (send_message(peer, netplay_message_roster, 0, &slots, 1) != 0) return -1;
+            pthread_mutex_lock(&netplay.mutex);
+            int everyone = netplay.peer_count >= netplay.host_slots && peer_count_with(0) >= netplay.host_slots;
+            for (unsigned index = 0; index < netplay.peer_count; index++)
+                everyone = everyone && netplay.peers[index].hello_sent;
+            pthread_mutex_unlock(&netplay.mutex);
+            if (everyone && atomic_load(&netplay_fast_status) == netplay_status_pairing)
+                set_status(netplay_status_checking);
+        }
+        if (hold_due) {
+            const uint8_t hold = 1;
+            if (send_message(peer, netplay_message_hold, 0, &hold, 1) != 0) return -1;
+        }
     }
 
     if (peer->hello_sent && peer->hello_received && peer->compatible
@@ -1242,7 +1403,7 @@ static int peer_send_pending(netplay_peer *peer) {
         peer->sent_menu_pause_generation = menu_pause_generation;
 
     const uint32_t now = SDL_GetTicks();
-    if (status == netplay_status_playing && SDL_TICKS_PASSED(now, peer->next_ping_at)) {
+    if ((status == netplay_status_playing || netplay.session_started) && SDL_TICKS_PASSED(now, peer->next_ping_at)) {
         if (RAND_bytes((uint8_t *) &peer->ping_nonce, sizeof(peer->ping_nonce)) != 1) return -1;
         peer->ping_sent_at = now;
         peer->next_ping_at = now + 1000;
@@ -1257,12 +1418,66 @@ static int peer_send_pending(netplay_peer *peer) {
     return send_backlog;
 }
 
-static void *peer_thread(void *userdata) {
-    netplay_peer *peer = userdata;
-    if (derive_pairing_code(peer) != 0) return NULL;
+static int reconnect_allowed(const netplay_peer *peer, const int error) {
+    return netplay.reconnect_s && netplay.session_started && !netplay.netpacket_available && !netplay.pairing_trusted
+           && !peer->said_goodbye && error != EPROTO && error != ENOBUFS && error != EOVERFLOW;
+}
+
+static void begin_resync_locked(void) {
+    netplay.sync_state_sent = 0;
+    netplay.digest_due = 0;
+    netplay.local_digest_frame = 0;
+    for (unsigned index = 0; index < netplay.peer_count; index++) {
+        netplay.peers[index].ready_received = 0;
+        netplay.peers[index].ready_sent = 0;
+    }
+    memset(netplay.remote_digest_pending, 0, sizeof(netplay.remote_digest_pending));
+}
+
+static void begin_reconnect(netplay_peer *peer, const int error) {
+    const uint32_t now = SDL_GetTicks();
+    pthread_mutex_lock(&netplay.mutex);
+    const unsigned slot = (unsigned) (peer - netplay.peers);
+    if (!netplay.recovering) netplay.reconnect_deadline = now + netplay.reconnect_s * 1000U;
+    netplay.recovering = 1;
+    netplay.lost_mask |= 1U << slot;
+    if (peer->tx_state_pending && netplay.sync_state && netplay.sync_state_refs && !--netplay.sync_state_refs) {
+        free(netplay.sync_state);
+        netplay.sync_state = NULL;
+        netplay.sync_state_size = 0;
+    }
+    peer->tx_state_pending = 0;
+    if (netplay.role == netplay_role_host) {
+        begin_resync_locked();
+        netplay.hold_generation++;
+    }
+    netplay.reconnect_announced = 0;
+    netplay.resume_pending = 1;
+    pthread_mutex_unlock(&netplay.mutex);
+    set_status(netplay_status_reconnecting);
+    LOG_WARN(
+        mux_module, "netplay: lost player %u (%s), waiting %u s for them",
+        netplay.role == netplay_role_host ? slot + 2U : 1U, strerror(error), netplay.reconnect_s
+    );
+}
+
+static void peer_run(netplay_peer *peer) {
+    errno = 0;
+    if (derive_pairing_code(peer) != 0) {
+        const int error = errno ? errno : EPROTO;
+        if (!atomic_load(&netplay.stop) && atomic_load(&netplay_fast_status) != netplay_status_failed
+            && reconnect_allowed(peer, error == EACCES ? ECONNRESET : error))
+            begin_reconnect(peer, error);
+        return;
+    }
     int transport_error = 0;
 
     while (!atomic_load(&netplay.stop)) {
+        if (atomic_load(&netplay.goodbye)) {
+            send_message(peer, netplay_message_disconnect, 0, NULL, 0);
+            return;
+        }
+
         pthread_mutex_lock(&netplay.mutex);
         const int confirmed = peer->local_confirmed;
         pthread_mutex_unlock(&netplay.mutex);
@@ -1290,6 +1505,18 @@ static void *peer_thread(void *userdata) {
         }
         if (receive_failed) break;
 
+        const uint32_t now = SDL_GetTicks();
+        const netplay_status watched = (netplay_status) atomic_load(&netplay_fast_status);
+        const int listening =
+            watched == netplay_status_playing || (netplay.session_started && watched != netplay_status_synchronising);
+        if (!listening || !peer->last_rx_at) {
+            peer->last_rx_at = now;
+        } else if (now - peer->last_rx_at >= netplay.timeout_s * 1000U) {
+            LOG_WARN(mux_module, "netplay: nothing heard from peer %u for %u s", peer->owner_port, netplay.timeout_s);
+            transport_error = ETIMEDOUT;
+            break;
+        }
+
         errno = 0;
         const int send_result = peer_send_pending(peer);
         if (send_result < 0) {
@@ -1310,6 +1537,12 @@ static void *peer_thread(void *userdata) {
         }
     }
 
+    if (atomic_load(&netplay.goodbye)) return;
+    if (!atomic_load(&netplay.stop) && atomic_load(&netplay_fast_status) != netplay_status_failed
+        && reconnect_allowed(peer, transport_error)) {
+        begin_reconnect(peer, transport_error);
+        return;
+    }
     if (!atomic_load(&netplay.stop) && atomic_load(&netplay_fast_status) != netplay_status_failed) {
         if (transport_error == ETIMEDOUT)
             set_failure(lang.muxretro.netplay.peer_timed_out);
@@ -1324,6 +1557,12 @@ static void *peer_thread(void *userdata) {
         else
             set_failure(lang.muxretro.netplay.peer_disconnected);
     }
+}
+
+static void *peer_thread(void *userdata) {
+    netplay_peer *peer = userdata;
+    peer_run(peer);
+    atomic_store(&peer->finished, 1);
     return NULL;
 }
 
@@ -1363,6 +1602,8 @@ static int peer_start(const int socket_fd, const int server, const unsigned inde
     peer->socket_fd = socket_fd;
     peer->wake_fd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     peer->owner_port = server ? index + 1U : 1U;
+    peer->rejoin = (netplay.lost_mask >> index) & 1U;
+    peer->sent_hold_generation = netplay.hold_generation;
     if (netplay.peer_count <= index) netplay.peer_count = index + 1U;
     pthread_mutex_unlock(&netplay.mutex);
 
@@ -1377,6 +1618,30 @@ static int peer_start(const int socket_fd, const int server, const unsigned inde
     }
 
     pthread_mutex_lock(&netplay.mutex);
+    peer_release(peer);
+    pthread_mutex_unlock(&netplay.mutex);
+    return -1;
+}
+
+static int peer_adopt(const int socket_fd, SSL *ssl, const unsigned index) {
+    netplay_peer *peer = &netplay.peers[index];
+    pthread_mutex_lock(&netplay.mutex);
+    if (peer->running) {
+        pthread_mutex_unlock(&netplay.mutex);
+        return -1;
+    }
+    peer_release(peer);
+    peer->socket_fd = socket_fd;
+    peer->wake_fd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    peer->owner_port = index + 1U;
+    peer->rejoin = 1;
+    peer->sent_hold_generation = netplay.hold_generation;
+    peer->ssl = ssl;
+    pthread_mutex_unlock(&netplay.mutex);
+    peer->running = pthread_create(&peer->thread, NULL, peer_thread, peer) == 0;
+    if (peer->running) return 0;
+    pthread_mutex_lock(&netplay.mutex);
+    peer->ssl = NULL;
     peer_release(peer);
     pthread_mutex_unlock(&netplay.mutex);
     return -1;
@@ -1429,6 +1694,8 @@ static void *discovery_thread(void *unused) {
     (void) unused;
     const int socket_fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
     if (socket_fd < 0) {
+        atomic_store(&netplay.discovery_retry_at, SDL_GetTicks() + 10000U);
+        atomic_store(&netplay.discovery_alive, 0);
         set_failure(lang.muxretro.netplay.discovery_start_failed);
         return NULL;
     }
@@ -1440,12 +1707,32 @@ static void *discovery_thread(void *unused) {
     };
     if (bind(socket_fd, (struct sockaddr *) &address, sizeof(address)) != 0) {
         close(socket_fd);
+        atomic_store(&netplay.discovery_retry_at, SDL_GetTicks() + 10000U);
+        atomic_store(&netplay.discovery_alive, 0);
         set_failure(lang.muxretro.netplay.discovery_listen_failed);
         return NULL;
     }
 
-    const uint32_t deadline = SDL_GetTicks() + 5000;
-    while (!atomic_load(&netplay.discovery_stop) && !SDL_TICKS_PASSED(SDL_GetTicks(), deadline)) {
+    while (!atomic_load(&netplay.discovery_stop)
+           && !SDL_TICKS_PASSED(SDL_GetTicks(), atomic_load(&netplay.discovery_lease))) {
+        const uint32_t now = SDL_GetTicks();
+        pthread_mutex_lock(&netplay.mutex);
+        for (unsigned index = 0; index < netplay.discovered_count;) {
+            if (now - netplay.discovered_seen[index] < NETPLAY_DISCOVERY_EXPIRE_MS) {
+                index++;
+                continue;
+            }
+            netplay.discovered_count--;
+            memmove(
+                &netplay.discovered[index], &netplay.discovered[index + 1],
+                (netplay.discovered_count - index) * sizeof(netplay.discovered[0])
+            );
+            memmove(
+                &netplay.discovered_seen[index], &netplay.discovered_seen[index + 1],
+                (netplay.discovered_count - index) * sizeof(netplay.discovered_seen[0])
+            );
+        }
+        pthread_mutex_unlock(&netplay.mutex);
         if (wait_socket(socket_fd, POLLIN, 100) <= 0) continue;
         uint8_t message[64];
         struct sockaddr_in source;
@@ -1476,11 +1763,13 @@ static void *discovery_thread(void *unused) {
                 netplay.discovered[index].address, sizeof(netplay.discovered[index].address), "%s", source_address
             );
             netplay.discovered[index].port = port;
+            netplay.discovered_seen[index] = SDL_GetTicks();
         }
         pthread_mutex_unlock(&netplay.mutex);
     }
 
     close(socket_fd);
+    atomic_store(&netplay.discovery_alive, 0);
     pthread_mutex_lock(&netplay.mutex);
     if (netplay.status == netplay_status_discovering) {
         netplay.status = netplay_status_idle;
@@ -1494,14 +1783,17 @@ static void *discovery_thread(void *unused) {
 
 static void *accept_thread(void *unused) {
     (void) unused;
-    if (prepare_manifest() != 0) return NULL;
+    if (prepare_manifest() != 0) {
+        atomic_store(&netplay.accept_done, 1);
+        return NULL;
+    }
 
     const int discovery_fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
     int broadcast = 1;
     if (discovery_fd >= 0) setsockopt(discovery_fd, SOL_SOCKET, SO_BROADCAST, &broadcast, sizeof(broadcast));
     uint32_t next_announcement = 0;
 
-    while (!atomic_load(&netplay.stop)) {
+    while (!atomic_load(&netplay.stop) && !atomic_load(&netplay.accept_closed)) {
         const uint32_t now = SDL_GetTicks();
         if (discovery_fd >= 0 && SDL_TICKS_PASSED(now, next_announcement)) {
             send_discovery(discovery_fd);
@@ -1514,7 +1806,7 @@ static void *accept_thread(void *unused) {
         const int socket_fd = accept4(netplay.listen_fd, (struct sockaddr *) &address, &address_size, SOCK_CLOEXEC);
         if (socket_fd < 0) continue;
 
-        char host[NI_MAXHOST];
+        char host[NI_MAXHOST] = "unknown";
         if (getnameinfo((struct sockaddr *) &address, address_size, host, sizeof(host), NULL, 0, NI_NUMERICHOST) == 0) {
             pthread_mutex_lock(&netplay.mutex);
             snprintf(netplay.public_info.peer, sizeof(netplay.public_info.peer), "%s", host);
@@ -1530,20 +1822,113 @@ static void *accept_thread(void *unused) {
         if (index >= netplay.host_slots || peer_start(socket_fd, 1, index) != 0) {
             close(socket_fd);
             if (index < NETPLAY_CLIENT_CAPACITY) {
+                pthread_mutex_lock(&netplay.mutex);
                 netplay.peers[index].socket_fd = -1;
                 netplay.peers[index].wake_fd = -1;
+                if (netplay.peer_count == index + 1U) netplay.peer_count = index;
+                netplay.public_info.peer[0] = '\0';
+                pthread_mutex_unlock(&netplay.mutex);
             }
-            set_failure(lang.muxretro.netplay.secure_connection_failed);
-            break;
+            LOG_WARN(
+                mux_module, "netplay: dropped a connection from %s that did not complete the secure handshake", host
+            );
+            continue;
         }
         if (index + 1U >= netplay.host_slots) break;
     }
 
     if (discovery_fd >= 0) close(discovery_fd);
+    atomic_store(&netplay.accept_done, 1);
     return NULL;
 }
 
-static int connect_address(const char *address, const uint16_t port) {
+static int peer_identity(SSL *ssl, uint8_t digest[SHA256_DIGEST_LENGTH]) {
+    unsigned size = 0;
+    X509 *certificate = SSL_get1_peer_certificate(ssl);
+    const int okay = certificate && X509_digest(certificate, EVP_sha256(), digest, &size) == 1;
+    X509_free(certificate);
+    return okay ? 0 : -1;
+}
+
+static int connect_address(const char *address, uint16_t port, uint32_t timeout_ms);
+
+static void *rejoin_thread(void *unused) {
+    (void) unused;
+    for (;;) {
+        pthread_mutex_lock(&netplay.mutex);
+        const unsigned lost = netplay.lost_mask;
+        pthread_mutex_unlock(&netplay.mutex);
+        if (!lost || atomic_load(&netplay.stop) || netplay.listen_fd < 0) break;
+        if (wait_socket(netplay.listen_fd, POLLIN, 100) <= 0) continue;
+
+        const int socket_fd = accept4(netplay.listen_fd, NULL, NULL, SOCK_CLOEXEC);
+        if (socket_fd < 0) continue;
+        int one = 1;
+        setsockopt(socket_fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+        set_nonblocking(socket_fd);
+
+        SSL *ssl = SSL_new(netplay.tls);
+        uint8_t digest[SHA256_DIGEST_LENGTH];
+        int slot = -1;
+        if (ssl && SSL_set_fd(ssl, socket_fd) == 1 && tls_handshake(ssl, socket_fd, 1) == 0
+            && peer_identity(ssl, digest) == 0) {
+            pthread_mutex_lock(&netplay.mutex);
+            for (unsigned index = 0; index < NETPLAY_CLIENT_CAPACITY && slot < 0; index++)
+                if ((netplay.lost_mask >> index & 1U) && !netplay.peers[index].running
+                    && memcmp(netplay.slot_identity[index], digest, SHA256_DIGEST_LENGTH) == 0)
+                    slot = (int) index;
+            pthread_mutex_unlock(&netplay.mutex);
+        }
+        if (slot < 0 || peer_adopt(socket_fd, ssl, (unsigned) slot) != 0) {
+            LOG_WARN(mux_module, "netplay: refused a connection that is not a player who dropped out");
+            SSL_free(ssl);
+            close(socket_fd);
+            continue;
+        }
+        pthread_mutex_lock(&netplay.mutex);
+        netplay.lost_mask &= ~(1U << slot);
+        pthread_mutex_unlock(&netplay.mutex);
+        LOG_INFO(mux_module, "netplay: player %d is back", slot + 2);
+    }
+    atomic_store(&netplay.accept_done, 1);
+    return NULL;
+}
+
+static void *redial_thread(void *unused) {
+    (void) unused;
+    while (!atomic_load(&netplay.stop)) {
+        pthread_mutex_lock(&netplay.mutex);
+        const int lost = netplay.lost_mask & 1U;
+        const uint32_t deadline = netplay.reconnect_deadline;
+        pthread_mutex_unlock(&netplay.mutex);
+        if (!lost || SDL_TICKS_PASSED(SDL_GetTicks(), deadline)) break;
+
+        const uint32_t started = SDL_GetTicks();
+        const int socket_fd = connect_address(netplay.join_address, netplay.port, NETPLAY_REDIAL_TIMEOUT_MS);
+        if (socket_fd >= 0) {
+            int one = 1;
+            setsockopt(socket_fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+            set_nonblocking(socket_fd);
+            if (peer_start(socket_fd, 0, 0) == 0) {
+                pthread_mutex_lock(&netplay.mutex);
+                netplay.lost_mask &= ~1U;
+                pthread_mutex_unlock(&netplay.mutex);
+                break;
+            }
+            close(socket_fd);
+            pthread_mutex_lock(&netplay.mutex);
+            netplay.peers[0].socket_fd = -1;
+            netplay.peers[0].wake_fd = -1;
+            pthread_mutex_unlock(&netplay.mutex);
+        }
+        while (!atomic_load(&netplay.stop) && SDL_GetTicks() - started < 1000U)
+            usleep(50000);
+    }
+    atomic_store(&netplay.accept_done, 1);
+    return NULL;
+}
+
+static int connect_address(const char *address, const uint16_t port, const uint32_t timeout_ms) {
     char port_text[8];
     snprintf(port_text, sizeof(port_text), "%u", port);
     struct addrinfo hints = {.ai_family = AF_UNSPEC, .ai_socktype = SOCK_STREAM, .ai_protocol = IPPROTO_TCP};
@@ -1559,7 +1944,7 @@ static int connect_address(const char *address, const uint16_t port) {
             continue;
         }
         int connected = connect(fd, entry->ai_addr, entry->ai_addrlen) == 0;
-        if (!connected && errno == EINPROGRESS && wait_socket(fd, POLLOUT, NETPLAY_IO_TIMEOUT_MS) > 0) {
+        if (!connected && errno == EINPROGRESS && wait_socket(fd, POLLOUT, timeout_ms) > 0) {
             int socket_error = 0;
             socklen_t error_size = sizeof(socket_error);
             connected = getsockopt(fd, SOL_SOCKET, SO_ERROR, &socket_error, &error_size) == 0 && socket_error == 0;
@@ -1576,10 +1961,14 @@ static int connect_address(const char *address, const uint16_t port) {
 
 static void *connect_thread(void *unused) {
     (void) unused;
-    if (prepare_manifest() != 0) return NULL;
-    const int socket_fd = connect_address(netplay.join_address, netplay.port);
+    if (prepare_manifest() != 0) {
+        atomic_store(&netplay.accept_done, 1);
+        return NULL;
+    }
+    const int socket_fd = connect_address(netplay.join_address, netplay.port, NETPLAY_IO_TIMEOUT_MS);
     if (socket_fd < 0) {
         set_failure(lang.muxretro.netplay.host_unreachable);
+        atomic_store(&netplay.accept_done, 1);
         return NULL;
     }
 
@@ -1592,6 +1981,7 @@ static void *connect_thread(void *unused) {
         netplay.peers[0].wake_fd = -1;
         set_failure(lang.muxretro.netplay.secure_connection_failed);
     }
+    atomic_store(&netplay.accept_done, 1);
     return NULL;
 }
 
@@ -1896,6 +2286,12 @@ int netplay_init(const char *core_path, const char *content_path) {
     atomic_init(&netplay.disconnecting, 0);
     atomic_init(&netplay.disconnect_requested, 0);
     atomic_init(&netplay.discovery_stop, 0);
+    atomic_init(&netplay.discovery_lease, 0);
+    atomic_init(&netplay.discovery_alive, 0);
+    atomic_init(&netplay.discovery_retry_at, 0);
+    atomic_init(&netplay.accept_done, 0);
+    atomic_init(&netplay.accept_closed, 0);
+    atomic_init(&netplay.goodbye, 0);
     netplay_initialised = 1;
     netplay.listen_fd = -1;
     for (unsigned index = 0; index < NETPLAY_CLIENT_CAPACITY; index++) {
@@ -1940,18 +2336,16 @@ void netplay_shutdown(void) {
     netplay_initialised = 0;
 }
 
+static void discovery_end(void);
+
 static int netplay_host_begin(const uint16_t requested_port, const int pairing_trusted) {
     if (!netplay_initialised || !state_saves_supported()) return -1;
     if (atomic_load(&netplay_fast_status) == netplay_status_failed) netplay_disconnect();
+    discovery_end();
     if (netplay_is_active()) return -1;
     if (!netplay.tls && tls_create() != 0) {
         set_failure(lang.muxretro.netplay.encryption_init_failed);
         return -1;
-    }
-    if (netplay.discovery_running) {
-        atomic_store(&netplay.discovery_stop, 1);
-        pthread_join(netplay.discovery_thread, NULL);
-        netplay.discovery_running = 0;
     }
     netplay.port = requested_port ? requested_port : NETPLAY_DEFAULT_PORT;
     netplay.pairing_trusted = pairing_trusted;
@@ -2017,15 +2411,11 @@ int netplay_direct_host(const uint16_t requested_port) {
 static int netplay_join_begin(const char *address, const uint16_t requested_port, const int pairing_trusted) {
     if (!netplay_initialised || !state_saves_supported() || !address || !address[0]) return -1;
     if (atomic_load(&netplay_fast_status) == netplay_status_failed) netplay_disconnect();
+    discovery_end();
     if (netplay_is_active()) return -1;
     if (!netplay.tls && tls_create() != 0) {
         set_failure(lang.muxretro.netplay.encryption_init_failed);
         return -1;
-    }
-    if (netplay.discovery_running) {
-        atomic_store(&netplay.discovery_stop, 1);
-        pthread_join(netplay.discovery_thread, NULL);
-        netplay.discovery_running = 0;
     }
     netplay.port = requested_port ? requested_port : NETPLAY_DEFAULT_PORT;
     netplay.pairing_trusted = pairing_trusted;
@@ -2074,6 +2464,20 @@ void netplay_confirm_pairing(void) {
 void netplay_disconnect(void) {
     if (!netplay_initialised) return;
     if (atomic_exchange(&netplay.disconnecting, 1)) return;
+    int talking = 0;
+    for (unsigned index = 0; index < NETPLAY_CLIENT_CAPACITY; index++)
+        talking |= netplay.peers[index].running && !atomic_load(&netplay.peers[index].finished);
+    if (talking) {
+        atomic_store(&netplay.goodbye, 1);
+        wake_peers();
+        const uint32_t started = SDL_GetTicks();
+        while (talking && SDL_GetTicks() - started < NETPLAY_GOODBYE_WAIT_MS) {
+            usleep(10000);
+            talking = 0;
+            for (unsigned index = 0; index < NETPLAY_CLIENT_CAPACITY; index++)
+                talking |= netplay.peers[index].running && !atomic_load(&netplay.peers[index].finished);
+        }
+    }
     atomic_store(&netplay.stop, 1);
     atomic_store(&netplay.discovery_stop, 1);
     pthread_mutex_lock(&netplay.mutex);
@@ -2119,6 +2523,21 @@ void netplay_disconnect(void) {
     netplay.listen_fd = -1;
     netplay.accept_running = 0;
     netplay.discovery_running = 0;
+    netplay.delay_low_since = 0;
+    atomic_store(&netplay.accept_done, 0);
+    atomic_store(&netplay.accept_closed, 0);
+    atomic_store(&netplay.goodbye, 0);
+    if (netplay.saved_slots) netplay.host_slots = netplay.saved_slots;
+    netplay.saved_slots = 0;
+    netplay.session_started = 0;
+    netplay.reconnect_deadline = 0;
+    netplay.lost_mask = 0;
+    netplay.reconnect_announced = 0;
+    netplay.resume_pending = 0;
+    netplay.recovering = 0;
+    netplay.hold_generation = 0;
+    memset(netplay.slot_identity, 0, sizeof(netplay.slot_identity));
+    memset(netplay.host_identity, 0, sizeof(netplay.host_identity));
     netplay.status = netplay_status_idle;
     memset(&netplay.public_info, 0, sizeof(netplay.public_info));
     netplay.public_info.status = netplay_status_idle;
@@ -2187,15 +2606,27 @@ void netplay_request_disconnect(void) {
     atomic_store(&netplay.disconnect_requested, 1);
 }
 
-int netplay_discover(void) {
-    if (!netplay_initialised) return -1;
-    if (atomic_load(&netplay_fast_status) == netplay_status_failed) netplay_disconnect();
-    if (netplay_is_active()) return -1;
-    if (netplay.discovery_running) {
-        atomic_store(&netplay.discovery_stop, 1);
-        pthread_join(netplay.discovery_thread, NULL);
-        netplay.discovery_running = 0;
+static void discovery_end(void) {
+    atomic_store(&netplay.discovery_stop, 1);
+    if (netplay.discovery_running) pthread_join(netplay.discovery_thread, NULL);
+    netplay.discovery_running = 0;
+    pthread_mutex_lock(&netplay.mutex);
+    if (netplay.status == netplay_status_discovering) {
+        netplay.status = netplay_status_idle;
+        netplay.public_info.status = netplay_status_idle;
+        atomic_store(&netplay_fast_status, netplay_status_idle);
     }
+    pthread_mutex_unlock(&netplay.mutex);
+}
+
+int netplay_discover_watch(void) {
+    if (!netplay_initialised || netplay_in_session()) return -1;
+    const uint32_t now = SDL_GetTicks();
+    atomic_store(&netplay.discovery_lease, now + 1500U);
+    if (atomic_load(&netplay.discovery_alive)) return 0;
+    const uint32_t retry_at = atomic_load(&netplay.discovery_retry_at);
+    if (retry_at && !SDL_TICKS_PASSED(now, retry_at)) return -1;
+    discovery_end();
     pthread_mutex_lock(&netplay.mutex);
     netplay.discovered_count = 0;
     memset(netplay.discovered, 0, sizeof(netplay.discovered));
@@ -2204,12 +2635,18 @@ int netplay_discover(void) {
     atomic_store(&netplay_fast_status, netplay_status_discovering);
     pthread_mutex_unlock(&netplay.mutex);
     atomic_store(&netplay.discovery_stop, 0);
+    atomic_store(&netplay.discovery_alive, 1);
     netplay.discovery_running = pthread_create(&netplay.discovery_thread, NULL, discovery_thread, NULL) == 0;
     if (!netplay.discovery_running) {
+        atomic_store(&netplay.discovery_alive, 0);
         set_failure(lang.muxretro.netplay.discovery_start_failed);
         return -1;
     }
     return 0;
+}
+
+void netplay_discover_stop(void) {
+    if (netplay_initialised) discovery_end();
 }
 
 unsigned netplay_discovered_count(void) {
@@ -2232,14 +2669,7 @@ int netplay_discovered_get(const unsigned index, netplay_discovered_host *host) 
 int netplay_join_discovered(const unsigned index) {
     netplay_discovered_host host;
     if (netplay_discovered_get(index, &host) != 0) return -1;
-    atomic_store(&netplay.discovery_stop, 1);
-    if (netplay.discovery_running) pthread_join(netplay.discovery_thread, NULL);
-    netplay.discovery_running = 0;
-    pthread_mutex_lock(&netplay.mutex);
-    netplay.status = netplay_status_idle;
-    netplay.public_info.status = netplay_status_idle;
-    atomic_store(&netplay_fast_status, netplay_status_idle);
-    pthread_mutex_unlock(&netplay.mutex);
+    discovery_end();
     return netplay_join(host.address, host.port);
 }
 
@@ -2351,6 +2781,92 @@ static void record_perf_snapshot(void) {
     perf_note_netplay(&snapshot);
 }
 
+static void reconnect_tick(const netplay_status status) {
+    pthread_mutex_lock(&netplay.mutex);
+    const unsigned lost = netplay.lost_mask;
+    const uint32_t deadline = netplay.reconnect_deadline;
+    const int announce = (lost || status == netplay_status_reconnecting) && !netplay.reconnect_announced;
+    const int resumed = status == netplay_status_playing && netplay.resume_pending && !lost;
+    if (announce) netplay.reconnect_announced = 1;
+    if (resumed) {
+        netplay.resume_pending = 0;
+        netplay.recovering = 0;
+    }
+    pthread_mutex_unlock(&netplay.mutex);
+
+    if (announce)
+        pause_menu_show_toast_timed(
+            lost && netplay.role == netplay_role_client ? lang.muxretro.netplay.reconnecting
+                                                        : lang.muxretro.netplay.waiting_reconnect,
+            (netplay.reconnect_s ? netplay.reconnect_s : NETPLAY_RECONNECT_DEFAULT) * 1000U
+        );
+    if (resumed) {
+        pause_menu_show_toast(lang.muxretro.netplay.reconnected);
+        LOG_INFO(mux_module, "netplay: every player is connected again");
+    }
+    if (!lost) return;
+
+    if (SDL_TICKS_PASSED(SDL_GetTicks(), deadline)) {
+        set_failure(lang.muxretro.netplay.reconnect_failed);
+        return;
+    }
+
+    for (unsigned index = 0; index < NETPLAY_CLIENT_CAPACITY; index++) {
+        netplay_peer *peer = &netplay.peers[index];
+        if (!(lost >> index & 1U) || !peer->running || !atomic_load(&peer->finished)) continue;
+        pthread_join(peer->thread, NULL);
+        pthread_mutex_lock(&netplay.mutex);
+        if (peer->socket_fd >= 0) close(peer->socket_fd);
+        peer_release(peer);
+        pthread_mutex_unlock(&netplay.mutex);
+    }
+
+    if (netplay.accept_running && atomic_load(&netplay.accept_done)) {
+        pthread_join(netplay.accept_thread, NULL);
+        netplay.accept_running = 0;
+    }
+    if (netplay.accept_running) return;
+    for (unsigned index = 0; index < NETPLAY_CLIENT_CAPACITY; index++)
+        if ((lost >> index & 1U) && netplay.peers[index].running) return;
+
+    atomic_store(&netplay.accept_done, 0);
+    netplay.accept_running =
+        pthread_create(
+            &netplay.accept_thread, NULL, netplay.role == netplay_role_host ? rejoin_thread : redial_thread, NULL
+        )
+        == 0;
+    if (!netplay.accept_running) set_failure(lang.muxretro.netplay.reconnect_failed);
+}
+
+int netplay_can_start_now(void) {
+    if (!netplay_initialised || netplay.role != netplay_role_host || netplay.netpacket_available) return 0;
+    const netplay_status status = (netplay_status) atomic_load(&netplay_fast_status);
+    if (status != netplay_status_hosting && status != netplay_status_pairing) return 0;
+    pthread_mutex_lock(&netplay.mutex);
+    int ready = netplay.peer_count >= 1 && netplay.peer_count < netplay.host_slots;
+    for (unsigned index = 0; index < netplay.peer_count; index++)
+        ready = ready && netplay.peers[index].peer_confirmed && netplay.peers[index].hello_sent;
+    pthread_mutex_unlock(&netplay.mutex);
+    return ready;
+}
+
+int netplay_start_now(void) {
+    if (!netplay_can_start_now()) return -1;
+    pthread_mutex_lock(&netplay.mutex);
+    if (!netplay.saved_slots) netplay.saved_slots = netplay.host_slots;
+    netplay.host_slots = netplay.peer_count;
+    netplay.public_info.player_count = netplay.peer_count + 1U;
+    refresh_pairing_info();
+    for (unsigned index = 0; index < netplay.peer_count; index++)
+        netplay.peers[index].roster_pending = 1;
+    const unsigned players = netplay.peer_count + 1U;
+    pthread_mutex_unlock(&netplay.mutex);
+    atomic_store(&netplay.accept_closed, 1);
+    wake_peers();
+    LOG_INFO(mux_module, "netplay: starting early with %u players", players);
+    return 0;
+}
+
 void netplay_tick(void) {
     if (!netplay_initialised) return;
     if (atomic_exchange(&netplay.disconnect_requested, 0)) {
@@ -2394,6 +2910,11 @@ void netplay_tick(void) {
         pause_menu_show_toast_timed(failure, 5000);
         netplay_disconnect();
         return;
+    }
+
+    if (routes_input) {
+        reconnect_tick(status);
+        if (atomic_load(&netplay_fast_status) == netplay_status_failed) return;
     }
 
     if (status == netplay_status_synchronising && netplay.netpacket_available && !sync_state_sent) {
@@ -2456,6 +2977,7 @@ void netplay_tick(void) {
                 continue;
             const int mismatch = memcmp(netplay.local_digest, netplay.remote_digest[port], SHA256_DIGEST_LENGTH) != 0;
             netplay.remote_digest_pending[port] = 0;
+            if (!mismatch && netplay.role == netplay_role_host) netplay.resynchronisations = 0;
             if (mismatch && netplay.role == netplay_role_host) {
                 if (netplay.resynchronisations == 0) {
                     LOG_WARN(
@@ -2466,14 +2988,7 @@ void netplay_tick(void) {
                     netplay.status = netplay_status_synchronising;
                     netplay.public_info.status = netplay_status_synchronising;
                     atomic_store(&netplay_fast_status, netplay_status_synchronising);
-                    netplay.sync_state_sent = 0;
-                    netplay.digest_due = 0;
-                    netplay.local_digest_frame = 0;
-                    for (unsigned index = 0; index < netplay.peer_count; index++) {
-                        netplay.peers[index].ready_received = 0;
-                        netplay.peers[index].ready_sent = 0;
-                    }
-                    memset(netplay.remote_digest_pending, 0, sizeof(netplay.remote_digest_pending));
+                    begin_resync_locked();
                     break;
                 }
                 LOG_WARN(
@@ -2594,6 +3109,95 @@ void netplay_after_frame(void) {
         netplay.digest_next_frame = netplay.frame + netplay.digest_interval;
     }
     pthread_mutex_unlock(&netplay.mutex);
+}
+
+int netplay_in_session(void) {
+    if (!netplay_initialised) return 0;
+    const netplay_status status = (netplay_status) atomic_load(&netplay_fast_status);
+    return status != netplay_status_idle && status != netplay_status_discovering;
+}
+
+unsigned netplay_get_fixed_delay(void) {
+    return netplay_initialised ? netplay.fixed_delay : 0U;
+}
+
+int netplay_set_fixed_delay(const unsigned frames) {
+    if (!netplay_initialised || (frames && (frames < NETPLAY_DELAY_MIN || frames > NETPLAY_DELAY_MAX))) return -1;
+    create_directories(NETPLAY_SETTINGS_DIR, 0);
+    write_text_to_file_atomic(NETPLAY_DELAY_FILE, INT, (int) frames);
+    pthread_mutex_lock(&netplay.mutex);
+    netplay.fixed_delay = frames;
+    netplay.delay_low_since = 0;
+    pthread_mutex_unlock(&netplay.mutex);
+    return 0;
+}
+
+unsigned netplay_get_timeout(void) {
+    return netplay_initialised ? netplay.timeout_s : NETPLAY_TIMEOUT_DEFAULT;
+}
+
+int netplay_set_timeout(const unsigned seconds) {
+    if (!netplay_initialised || seconds < 3 || seconds > 120) return -1;
+    create_directories(NETPLAY_SETTINGS_DIR, 0);
+    write_text_to_file_atomic(NETPLAY_TIMEOUT_FILE, INT, (int) seconds);
+    netplay.timeout_s = seconds;
+    return 0;
+}
+
+unsigned netplay_get_reconnect(void) {
+    return netplay_initialised ? netplay.reconnect_s : NETPLAY_RECONNECT_DEFAULT;
+}
+
+int netplay_set_reconnect(const unsigned seconds) {
+    if (!netplay_initialised || seconds > NETPLAY_RECONNECT_MAX) return -1;
+    create_directories(NETPLAY_SETTINGS_DIR, 0);
+    write_text_to_file_atomic(NETPLAY_RECONNECT_FILE, INT, (int) seconds);
+    netplay.reconnect_s = seconds;
+    return 0;
+}
+
+uint16_t netplay_get_host_port(void) {
+    return netplay_initialised ? netplay.host_port : NETPLAY_DEFAULT_PORT;
+}
+
+int netplay_set_host_port(const uint16_t port) {
+    if (!netplay_initialised || !port || netplay_in_session()) return -1;
+    create_directories(NETPLAY_SETTINGS_DIR, 0);
+    write_text_to_file_atomic(NETPLAY_PORT_FILE, INT, (int) port);
+    netplay.host_port = port;
+    return 0;
+}
+
+void netplay_get_last_address(char *address, const size_t size) {
+    if (!address || !size) return;
+    address[0] = '\0';
+    FILE *file = fopen(NETPLAY_ADDRESS_FILE, "r");
+    if (!file) return;
+    if (fgets(address, (int) size, file)) address[strcspn(address, "\r\n")] = '\0';
+    fclose(file);
+}
+
+void netplay_save_last_address(const char *address) {
+    if (!address || !address[0]) return;
+    create_directories(NETPLAY_SETTINGS_DIR, 0);
+    write_text_to_file_atomic(NETPLAY_ADDRESS_FILE, CHAR, address);
+}
+
+int netplay_local_address(char *address, const size_t size) {
+    if (!address || !size) return -1;
+    address[0] = '\0';
+    struct ifaddrs *interfaces = NULL;
+    if (getifaddrs(&interfaces) != 0) return -1;
+    for (const struct ifaddrs *entry = interfaces; entry; entry = entry->ifa_next) {
+        if (!entry->ifa_addr || entry->ifa_addr->sa_family != AF_INET) continue;
+        if (!(entry->ifa_flags & IFF_UP) || !(entry->ifa_flags & IFF_RUNNING) || (entry->ifa_flags & IFF_LOOPBACK))
+            continue;
+        if (inet_ntop(AF_INET, &((const struct sockaddr_in *) entry->ifa_addr)->sin_addr, address, (socklen_t) size))
+            break;
+        address[0] = '\0';
+    }
+    freeifaddrs(interfaces);
+    return address[0] ? 0 : -1;
 }
 
 int netplay_is_active(void) {

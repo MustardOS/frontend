@@ -78,6 +78,10 @@ int video_bridge_get_swap_interval(void);
 int video_bridge_vsync_active(void);
 
 void video_bridge_flush_frame(void);
+void video_bridge_scanout_leave(void);
+int video_bridge_scanout_present(void);
+int video_bridge_lend_framebuffer(struct retro_framebuffer *fb);
+uint64_t video_bridge_scanout_frames(void);
 
 int video_bridge_take_static_frame(void);
 

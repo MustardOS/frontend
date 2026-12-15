@@ -14,7 +14,7 @@ MODULES = muxactivity muxadjust muxadjustscreen muxapp muxappcon muxprofile muxd
           muxpower muxraopt muxrgb muxrgbzone muxrtc muxsaver muxsearch muxshader muxshot muxsort \
           muxsoundfont muxspace muxsplash muxstorage muxtag muxtask muxtheme \
           muxthemedown muxthemefilter muxtester muxtext muxtimezone \
-          muxtweakadv muxtweakgen muxwebserv muxwebcode muxshare muxremap muxthird
+          muxtweakadv muxtweakgen muxwebserv muxwebcode muxremap muxthird
 
 MODULE_DIR = .
 
@@ -24,18 +24,25 @@ SRCS := $(foreach mod,$(MODULES), \
 )
 
 OBJS = $(SRCS:.c=.o)
+SHARE_OBJS = muxshare.o
 LIB_DIR = ${shell pwd}/../bin/lib
 LIB_FILE = libmuxmod.so
+SHARE_LIB_FILE = libmuxshare.so
 
 all: $(LIB_DIR)/$(LIB_FILE)
 
-$(LIB_DIR)/$(LIB_FILE): $(OBJS)
+$(LIB_DIR)/$(SHARE_LIB_FILE): $(SHARE_OBJS)
 	@printf "Linking objects into %s\n" "$@"
 	@mkdir -p $(LIB_DIR)
-	@$(CC) $(OBJS) $(LDFLAGS) -o $@
+	@$(CC) $(SHARE_OBJS) $(LDFLAGS) -o $@
+
+$(LIB_DIR)/$(LIB_FILE): $(OBJS) $(LIB_DIR)/$(SHARE_LIB_FILE) exports.map
+	@printf "Linking objects into %s\n" "$@"
+	@mkdir -p $(LIB_DIR)
+	@$(CC) $(OBJS) $(LDFLAGS) -lmuxshare -Wl,--version-script=exports.map -o $@
 
 DEPDIR := $(DEP_ROOT)/module
-DEPS   := $(foreach O,$(OBJS),$(call DEP_NAME,module,$(basename $(O))))
+DEPS   := $(foreach O,$(OBJS) $(SHARE_OBJS),$(call DEP_NAME,module,$(basename $(O))))
 $(shell mkdir -p $(DEPDIR))
 
 -include $(DEPS)

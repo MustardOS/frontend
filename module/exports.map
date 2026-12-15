@@ -1,0 +1,7 @@
+{
+    global:
+        mux*_main;
+        passcode;
+    local:
+        *;
+};

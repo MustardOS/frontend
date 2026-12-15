@@ -4,7 +4,7 @@
 
 static const char *const capability_name[cap_count] = {
     "network", "bluetooth", "hdmi",      "portmaster",      "theme",         "application", "external", "retroarch",
-    "device",  "catalogue", "wallpaper", "background_play", "stage_overlay", "extra_cores", "hook",
+    "device",  "catalogue", "wallpaper", "background_play", "stage_overlay", "extra_cores", "hook", "chime",
 };
 
 static int capability_state[cap_count];

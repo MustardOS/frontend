@@ -24,6 +24,14 @@ static pid_t pending_exec_pid = -1;
 static exec_callback pending_exec_cb = NULL;
 
 static int write_frequency(const char *path, const long long frequency) {
+    FILE *current = fopen(path, "r");
+    if (current) {
+        long long value = 0;
+        const int same = fscanf(current, "%lld", &value) == 1 && value == frequency;
+        fclose(current);
+        if (same) return 0;
+    }
+
     FILE *fp = fopen(path, "w");
     if (!fp) return -1;
 
@@ -281,7 +289,7 @@ int set_scaling_governor(const char *governor, const int show_done) {
     return 0;
 }
 
-int cpu_performance_apply(const int profile) {
+static int apply_cpu_profile(const int profile, const int sync_gpu) {
     char governor[CPU_GOVERNOR_MAX];
     const int result = profile < 0 ? cpu_profile_reapply(governor, sizeof(governor))
                                    : cpu_profile_apply(profile, 1, governor, sizeof(governor));
@@ -293,12 +301,16 @@ int cpu_performance_apply(const int profile) {
         return -1;
     }
 
-    if (governor[0]) sync_gpu_frequency(governor);
+    if (sync_gpu && governor[0]) sync_gpu_frequency(governor);
     return 0;
 }
 
+int cpu_performance_apply(const int profile) {
+    return apply_cpu_profile(profile, 1);
+}
+
 void turbo_time(const int toggle, const int show_done) {
-    if (cpu_performance_apply(toggle ? cpu_profile_extreme : -1) == 0 && show_done)
+    if (apply_cpu_profile(toggle ? cpu_profile_extreme : -1, 0) == 0 && show_done)
         LOG_SUCCESS(mux_module, "CPU performance %s", toggle ? "raised" : "restored");
 }
 

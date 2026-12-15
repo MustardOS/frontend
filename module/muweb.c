@@ -4262,7 +4262,7 @@ static void handle_files_api(
 }
 
 static void handle_catalogue_api(
-    struct connection *connection, const char *method, const char *path, const char *body, const size_t body_length
+    struct connection *connection, const char *method, char *path, const char *body, const size_t body_length
 ) {
     if (!catalogue_root[0]) {
         send_error(connection, 404, "No catalogue is configured");
@@ -4529,7 +4529,7 @@ static void handle_pickles_override(
 }
 
 static void handle_pickles_api(
-    struct connection *connection, const char *method, const char *path, const char *body, const size_t body_length
+    struct connection *connection, const char *method, char *path, const char *body, const size_t body_length
 ) {
     if (!pickles_root[0]) {
         send_error(connection, 404, "No save tree is configured");
@@ -6454,7 +6454,7 @@ static void handle_game_api(
     send_text(connection, 200, "application/json", "{\"ok\":true}");
 }
 
-static void handle_media(struct connection *connection, const char *path, const char *range_header) {
+static void handle_media(struct connection *connection, char *path, const char *range_header) {
     char *rest = strchr(path, '/');
     if (!rest) {
         send_error(connection, 404, "Not found");

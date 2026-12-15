@@ -138,7 +138,7 @@ char *get_execute_result_argv(const char *const argv[], const int line) {
             selected = result;
             result = NULL;
         } else {
-            const char *start = result;
+            char *start = result;
 
             for (int current = 0; current < line && start; current++) {
                 start = strchr(start, '\n');

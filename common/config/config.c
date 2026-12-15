@@ -159,6 +159,8 @@ static const cfg_field cfg_fields[] = {
     {CONF_CONFIG_PATH "settings/advanced", "stage_overlay", CFG_OFF(settings.advanced.stage_overlay), 0, {.i = 1}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/advanced", "hw_render_effects", CFG_OFF(settings.advanced.hw_render_effects), 0,
      {.i = 0}, 1, 0, 1},
+    {CONF_CONFIG_PATH "settings/advanced", "hardware_scaler", CFG_OFF(settings.advanced.hardware_scaler), 0,
+     {.i = 1}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/advanced", "incbright", CFG_OFF(settings.advanced.inc_bright), 0, {.i = 16}, 1, 1, 32},
     {CONF_CONFIG_PATH "settings/advanced", "incvolume", CFG_OFF(settings.advanced.inc_volume), 0, {.i = 8}, 1, 1, 32},
     {CONF_CONFIG_PATH "settings/advanced", "maxgpu", CFG_OFF(settings.advanced.max_gpu), 0, {.i = 0}, 1, 0, 1},
@@ -528,6 +530,7 @@ void load_config(struct mux_config *config) {
     if (!capable(cap_stage_overlay)) config->settings.advanced.stage_overlay = 0;
     if (!capable(cap_extra_cores)) config->settings.advanced.extra_cores = 1;
     if (!capable(cap_hook)) config->settings.advanced.user_init = 0;
+    if (!capable(cap_chime)) config->settings.general.chime = 0;
     if (!capable(cap_background_play)) config->settings.general.track_notice = 0;
 
     // theme/ - storage_theme and theme_cat_path are built from the "active" theme name

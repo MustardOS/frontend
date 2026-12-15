@@ -284,6 +284,29 @@ int hw_render_bridge_active(void) {
     return active;
 }
 
+int hw_render_bridge_preferred(unsigned *context_type) {
+    if (!context_type || !SDL_GL_GetCurrentContext()) return 0;
+
+    const GLubyte *(*get_string)(GLenum) = NULL;
+    MUOS_FUNCTION_ASSIGN(get_string, SDL_GL_GetProcAddress("glGetString"));
+    if (!get_string) return 0;
+
+    const char *version = (const char *) get_string(GL_VERSION);
+    if (!version) return 0;
+
+    if (strncmp(version, "OpenGL ES", 9) != 0) {
+        *context_type = RETRO_HW_CONTEXT_OPENGL;
+        return 1;
+    }
+
+    const char *digits = version;
+    while (*digits && (*digits < '0' || *digits > '9'))
+        digits++;
+
+    *context_type = atoi(digits) >= 3 ? RETRO_HW_CONTEXT_OPENGLES3 : RETRO_HW_CONTEXT_OPENGLES2;
+    return 1;
+}
+
 int hw_render_bridge_buffer_count(void) {
     return active && fbo[0] ? target_count : 0;
 }

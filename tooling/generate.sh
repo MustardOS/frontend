@@ -19,6 +19,103 @@ GEN_INSTALL() {
 	printf 'Wrote %s\n' "$GEN_OUT"
 }
 
+GEN_LOOKUP() {
+	GEN_DIR="$FRONTEND_DIR/common/content/lookup"
+	GEN_OUT="$FRONTEND_DIR/common/generated/lookup_data.h"
+	GEN_TMP="$GEN_OUT.tmp"
+	GEN_KEYS="$GEN_OUT.keys"
+	mkdir -p "$(dirname "$GEN_OUT")"
+
+	set --
+	for GEN_KEY in 0 1 2 3 4 5 6 7 8 9 a b c d e f g h i j k l m n o p q r s t u v w x y z; do
+		[ -f "$GEN_DIR/$GEN_KEY.h" ] || {
+			printf 'Error: lookup table not found: %s\n' "$GEN_DIR/$GEN_KEY.h" 1>&2
+			exit 1
+		}
+		set -- "$@" "$GEN_DIR/$GEN_KEY.h"
+	done
+
+	rm -f "$GEN_KEYS"
+	LC_ALL=C awk -v keys="$GEN_KEYS" '
+        FNR == 1 { table++; first[table] = total; count[table] = 0; intable = 0; buf = "" }
+        /^const lookup_internal_name lookup_[0-9a-z]_table\[\] = \{/ { intable = 1; next }
+        intable && /^\};/ { intable = 0; next }
+        !intable { next }
+        /^[ \t]*$/ && buf == "" { next }
+        {
+            buf = buf $0
+            if (gsub(/"/, "\"", buf) % 2 || buf !~ /\},?[ \t]*$/) next
+            if (!entry(buf)) {
+                printf "Error: unreadable lookup entry in %s line %d\n", FILENAME, FNR > "/dev/stderr"
+                bad = 1
+                exit 1
+            }
+            buf = ""
+            name_off[total] = intern(part[1])
+            value_off[total] = intern(part[2])
+            printf "%d\t%s\t%d\n", table, part[1], count[table] >> keys
+            count[table]++
+            total++
+        }
+        function entry(text,    i, c, inq, n, seen) {
+            part[1] = ""; part[2] = ""; n = 1; inq = 0; seen[1] = 0; seen[2] = 0
+            for (i = 1; i <= length(text); i++) {
+                c = substr(text, i, 1)
+                if (inq) {
+                    if (c == "\"") inq = 0
+                    else part[n] = part[n] c
+                } else if (c == "\"") {
+                    inq = 1
+                    seen[n] = 1
+                } else if (c == "," && n == 1 && seen[1]) {
+                    n = 2
+                } else if (c != "{" && c != "}" && c != "," && c != " " && c != "\t") {
+                    return 0
+                }
+            }
+            return n == 2 && seen[2] && !inq
+        }
+        function intern(str) {
+            if (str in offset) return offset[str]
+            offset[str] = bytes
+            literal[nstr++] = str
+            bytes += length(str) + 1
+            return offset[str]
+        }
+        END {
+            if (bad) exit 1
+            print "#pragma once"
+            print ""
+            print "#include <stdint.h>"
+            print ""
+            print "#pragma GCC diagnostic ignored \"-Woverlength-strings\""
+            print ""
+            print "static const char lookup_strings[] ="
+            for (i = 0; i < nstr; i++) printf "    \"%s\\0\"%s\n", literal[i], (i + 1 < nstr ? "" : ";")
+            print ""
+            print "static const uint32_t lookup_entries[][2] = {"
+            for (i = 0; i < total; i++) printf "    {%d, %d},\n", name_off[i], value_off[i]
+            print "};"
+            print ""
+            print "static const uint32_t lookup_ranges[][2] = {"
+            for (t = 1; t <= table; t++) printf "    {%d, %d},\n", first[t], count[t]
+            print "};"
+        }
+    ' "$@" >"$GEN_TMP" || {
+		rm -f "$GEN_TMP" "$GEN_KEYS"
+		exit 1
+	}
+
+	{
+		printf '\nstatic const uint16_t lookup_sorted[] = {\n'
+		LC_ALL=C sort -t '	' -k1,1n -k2,2 -k3,3n "$GEN_KEYS" | awk -F '	' '{ printf "    %d,\n", $3 }'
+		printf '};\n'
+	} >>"$GEN_TMP"
+	rm -f "$GEN_KEYS"
+
+	GEN_INSTALL "$GEN_TMP" "$GEN_OUT"
+}
+
 GEN_LANGUAGE() {
 	GEN_SRC="$FRONTEND_DIR/common/display/language.c"
 	GEN_WEB="$FRONTEND_DIR/common/display/language_web.txt"
@@ -243,4 +340,5 @@ GEN_PROFILE() {
 
 GEN_LANGUAGE
 GEN_THIRDPARTY
+GEN_LOOKUP
 GEN_PROFILE

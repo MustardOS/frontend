@@ -1,0 +1,19 @@
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+#include <SDL2/SDL.h>
+
+int scanout_take_frame(
+    const void *data, int width, int height, size_t pitch, uint32_t drm_format, unsigned bytes_per_pixel,
+    const SDL_Rect *source, const SDL_Rect *output
+);
+
+int scanout_present(void);
+int scanout_lend(int width, int height, uint32_t drm_format, void **data, size_t *pitch);
+
+int scanout_active(void);
+
+int scanout_leave(const void **pixels, int *width, int *height, size_t *pitch);
+
+void scanout_shutdown(void);

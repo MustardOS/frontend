@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include "netplay.h"
 
-#define NETPLAY_WIRE_PROTOCOL    4U
+#define NETPLAY_WIRE_PROTOCOL    5U
 #define NETPLAY_WIRE_HEADER_SIZE 32U
 
 typedef struct {
