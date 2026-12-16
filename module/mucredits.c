@@ -1,4 +1,5 @@
 #include <math.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -225,12 +226,22 @@ static char *g_quote_raw = NULL;
 typedef struct {
     char key[32];
     SDL_Texture *tex;
+    SDL_Surface *surf;
+    int pending;
     int w, h;
 } bg_image_t;
 
 #define MAX_BG 16
 static bg_image_t g_bgs[MAX_BG];
 static int g_bg_count = 0;
+
+static pthread_t g_bg_thread;
+static pthread_mutex_t g_bg_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t g_bg_ready = PTHREAD_COND_INITIALIZER;
+static int g_bg_thread_on = 0;
+static int g_bg_stop = 0;
+static int g_bg_queued = 0;
+static int g_bg_target_h = 0;
 
 static bg_image_t *g_bg_current = NULL;
 static bg_image_t *g_bg_previous = NULL;
@@ -396,11 +407,93 @@ static char *pick_random_quote(void) {
     return pick_random_quote_excluding(NULL);
 }
 
+static SDL_Surface *bg_decode(const char *key, const int target_h) {
+    static const char *exts[] = {"png", "jpg", "jpeg", NULL};
+    for (int i = 0; exts[i]; ++i) {
+        char path[512];
+        snprintf(path, sizeof(path), "%s/%s.%s", MEDIA_DIR, key, exts[i]);
+        SDL_Surface *surf = IMG_Load(path);
+        if (!surf) continue;
+        if (target_h <= 0 || surf->h <= target_h) return surf;
+
+        SDL_Surface *rgba = SDL_ConvertSurfaceFormat(surf, SDL_PIXELFORMAT_RGBA32, 0);
+        const int target_w = (int) lroundf((float) surf->w * (float) target_h / (float) surf->h);
+        SDL_Surface *scaled =
+            rgba ? SDL_CreateRGBSurfaceWithFormat(0, target_w, target_h, 32, SDL_PIXELFORMAT_RGBA32) : NULL;
+        if (scaled && SDL_SoftStretchLinear(rgba, NULL, scaled, NULL) == 0) {
+            SDL_FreeSurface(rgba);
+            SDL_FreeSurface(surf);
+            return scaled;
+        }
+        if (scaled) SDL_FreeSurface(scaled);
+        if (rgba) SDL_FreeSurface(rgba);
+        return surf;
+    }
+    return NULL;
+}
+
+static void bg_upload(bg_image_t *slot) {
+    pthread_mutex_lock(&g_bg_lock);
+    SDL_Surface *surf = slot->pending ? NULL : slot->surf;
+    slot->surf = NULL;
+    pthread_mutex_unlock(&g_bg_lock);
+    if (!surf) return;
+
+    slot->w = surf->w;
+    slot->h = surf->h;
+    slot->tex = SDL_CreateTextureFromSurface(g_renderer, surf);
+    if (slot->tex) {
+        SDL_SetTextureScaleMode(slot->tex, SDL_ScaleModeLinear);
+        SDL_SetTextureBlendMode(slot->tex, SDL_BLENDMODE_BLEND);
+    }
+    SDL_FreeSurface(surf);
+}
+
+static void bg_upload_next(void) {
+    for (int i = 0; i < g_bg_queued; ++i) {
+        if (g_bgs[i].tex) continue;
+        pthread_mutex_lock(&g_bg_lock);
+        const int ready = !g_bgs[i].pending && g_bgs[i].surf;
+        pthread_mutex_unlock(&g_bg_lock);
+        if (ready) {
+            bg_upload(&g_bgs[i]);
+            return;
+        }
+    }
+}
+
+static void *bg_worker(void *arg) {
+    (void) arg;
+    for (int i = 0; i < g_bg_queued; ++i) {
+        pthread_mutex_lock(&g_bg_lock);
+        const int stop = g_bg_stop;
+        pthread_mutex_unlock(&g_bg_lock);
+
+        SDL_Surface *surf = stop ? NULL : bg_decode(g_bgs[i].key, g_bg_target_h);
+
+        pthread_mutex_lock(&g_bg_lock);
+        g_bgs[i].surf = surf;
+        g_bgs[i].pending = 0;
+        pthread_cond_broadcast(&g_bg_ready);
+        pthread_mutex_unlock(&g_bg_lock);
+    }
+    return NULL;
+}
+
 static bg_image_t *bg_lookup_or_load(const char *key) {
     if (!key || !*key) return NULL;
 
     for (int i = 0; i < g_bg_count; ++i) {
-        if (strcmp(g_bgs[i].key, key) == 0) return g_bgs[i].tex ? &g_bgs[i] : NULL;
+        if (strcmp(g_bgs[i].key, key) != 0) continue;
+        bg_image_t *slot = &g_bgs[i];
+        if (!slot->tex) {
+            pthread_mutex_lock(&g_bg_lock);
+            while (slot->pending)
+                pthread_cond_wait(&g_bg_ready, &g_bg_lock);
+            pthread_mutex_unlock(&g_bg_lock);
+            bg_upload(slot);
+        }
+        return slot->tex ? slot : NULL;
     }
 
     if (g_bg_count >= MAX_BG) return NULL;
@@ -408,31 +501,39 @@ static bg_image_t *bg_lookup_or_load(const char *key) {
     bg_image_t *slot = &g_bgs[g_bg_count++];
     snprintf(slot->key, sizeof(slot->key), "%s", key);
     slot->tex = NULL;
-
-    static const char *exts[] = {"png", "jpg", "jpeg", NULL};
-    for (int i = 0; exts[i]; ++i) {
-        char path[512];
-        snprintf(path, sizeof(path), "%s/%s.%s", MEDIA_DIR, key, exts[i]);
-        SDL_Surface *surf = IMG_Load(path);
-        if (surf) {
-            slot->w = surf->w;
-            slot->h = surf->h;
-            slot->tex = SDL_CreateTextureFromSurface(g_renderer, surf);
-            if (slot->tex) {
-                SDL_SetTextureScaleMode(slot->tex, SDL_ScaleModeLinear);
-                SDL_SetTextureBlendMode(slot->tex, SDL_BLENDMODE_BLEND);
-            }
-            SDL_FreeSurface(surf);
-            break;
-        }
-    }
+    slot->pending = 0;
+    slot->surf = bg_decode(key, g_bg_target_h);
+    bg_upload(slot);
     return slot->tex ? slot : NULL;
 }
 
 static void prewarm_backgrounds(void) {
+    g_bg_target_h = (int) ceilf((float) g_screen_h * (1.0f + KB_ZOOM));
+
     for (int i = 0; i < g_block_count; ++i) {
         const char *k = g_blocks[i].bg_key;
-        if (k && *k) bg_lookup_or_load(k);
+        if (!k || !*k || g_bg_count >= MAX_BG) continue;
+
+        int known = 0;
+        for (int j = 0; j < g_bg_count; ++j) {
+            if (strcmp(g_bgs[j].key, k) == 0) known = 1;
+        }
+        if (known) continue;
+
+        bg_image_t *slot = &g_bgs[g_bg_count++];
+        snprintf(slot->key, sizeof(slot->key), "%s", k);
+        slot->tex = NULL;
+        slot->surf = NULL;
+        slot->pending = 1;
+    }
+
+    g_bg_queued = g_bg_count;
+    g_bg_thread_on = pthread_create(&g_bg_thread, NULL, bg_worker, NULL) == 0;
+    if (!g_bg_thread_on) {
+        for (int i = 0; i < g_bg_queued; ++i) {
+            g_bgs[i].pending = 0;
+            g_bgs[i].surf = bg_decode(g_bgs[i].key, g_bg_target_h);
+        }
     }
 }
 
@@ -1331,6 +1432,8 @@ static void main_loop(void) {
 
         if (!g_running) break;
 
+        bg_upload_next();
+
         const Uint64 now = SDL_GetPerformanceCounter();
         float dt = (float) ((double) (now - prev) / freq);
         prev = now;
@@ -1393,8 +1496,17 @@ static void cleanup(void) {
 
     g_block_count = 0;
 
+    if (g_bg_thread_on) {
+        pthread_mutex_lock(&g_bg_lock);
+        g_bg_stop = 1;
+        pthread_mutex_unlock(&g_bg_lock);
+        pthread_join(g_bg_thread, NULL);
+        g_bg_thread_on = 0;
+    }
+
     for (int i = 0; i < g_bg_count; ++i) {
         if (g_bgs[i].tex) SDL_DestroyTexture(g_bgs[i].tex);
+        if (g_bgs[i].surf) SDL_FreeSurface(g_bgs[i].surf);
     }
 
     g_bg_count = 0;
