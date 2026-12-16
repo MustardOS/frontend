@@ -9,7 +9,13 @@ int scanout_take_frame(
     const SDL_Rect *source, const SDL_Rect *output
 );
 
+int scanout_take_planes(
+    const uint8_t *const planes[3], const int pitches[3], int width, int height, uint32_t drm_format,
+    const SDL_Rect *source, const SDL_Rect *output
+);
+
 int scanout_present(void);
+int scanout_frame_ready(void);
 int scanout_lend(int width, int height, uint32_t drm_format, void **data, size_t *pitch);
 
 int scanout_active(void);

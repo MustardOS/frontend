@@ -1,11 +1,13 @@
 #include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <common/config/config.h>
 #include <common/config/config_value.h>
 #include <common/config/capability.h>
@@ -528,10 +530,13 @@ void load_config(struct mux_config *config) {
     }
     if (!capable(cap_wallpaper)) config->visual.video_wallpaper = 0;
     if (!capable(cap_stage_overlay)) config->settings.advanced.stage_overlay = 0;
+    if (!capable(cap_colour_filter) && !capable(cap_shader)) config->settings.advanced.hw_render_effects = 0;
     if (!capable(cap_extra_cores)) config->settings.advanced.extra_cores = 1;
     if (!capable(cap_hook)) config->settings.advanced.user_init = 0;
     if (!capable(cap_chime)) config->settings.general.chime = 0;
     if (!capable(cap_background_play)) config->settings.general.track_notice = 0;
+    if (!capable(cap_power_effect)) config->visual.power_off = 0;
+    if (!capable(cap_loading)) config->visual.pickles_startup_messages = 0;
 
     // theme/ - storage_theme and theme_cat_path are built from the "active" theme name
     const int theme_len = snprintf(
@@ -623,17 +628,13 @@ void cfg_dir_scan(cfg_dir_t *d, const char *dir_path) {
 
         if (ent->d_type != DT_UNKNOWN && ent->d_type != DT_REG) continue;
 
-        char path[512];
-        const int n = snprintf(path, sizeof(path), "%s/%s", dir_path, ent->d_name);
-        if (n <= 0 || (size_t) n >= sizeof(path)) continue;
-
         if (ent->d_type == DT_UNKNOWN) {
             struct stat st;
-            if (stat(path, &st) != 0 || !S_ISREG(st.st_mode)) continue;
+            if (fstatat(dirfd(dir), ent->d_name, &st, 0) != 0 || !S_ISREG(st.st_mode)) continue;
         }
 
-        FILE *f = fopen(path, "r");
-        if (!f) continue;
+        const int fd = openat(dirfd(dir), ent->d_name, O_RDONLY | O_CLOEXEC);
+        if (fd < 0) continue;
 
         cfg_kv_t *kv = &d->entries[d->count];
 
@@ -641,15 +642,18 @@ void cfg_dir_scan(cfg_dir_t *d, const char *dir_path) {
         memcpy(kv->name, ent->d_name, nlen);
         kv->name[nlen] = '\0';
 
-        kv->value[0] = '\0';
-        if (fgets(kv->value, sizeof(kv->value), f)) {
-            size_t vlen = strlen(kv->value);
-            while (vlen > 0 && (kv->value[vlen - 1] == '\n' || kv->value[vlen - 1] == '\r')) {
-                kv->value[--vlen] = '\0';
-            }
-        }
+        const ssize_t got = read(fd, kv->value, sizeof(kv->value) - 1);
+        close(fd);
 
-        fclose(f);
+        size_t vlen = got > 0 ? (size_t) got : 0;
+        const char *nl = memchr(kv->value, '\n', vlen);
+        if (nl) vlen = (size_t) (nl - kv->value);
+        kv->value[vlen] = '\0';
+
+        vlen = strlen(kv->value);
+        while (vlen > 0 && kv->value[vlen - 1] == '\r')
+            kv->value[--vlen] = '\0';
+
         d->count++;
     }
 

@@ -5,6 +5,7 @@
 #include <common/display/super_eagle.h>
 #include <common/ui/crt.h>
 
+#include <drm/drm_fourcc.h>
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_image.h>
 #include <libavutil/imgutils.h>
@@ -20,7 +21,9 @@
 #include <common/base/strutil.h>
 #include <common/content/catalogue.h>
 #include <common/content/core/common.h>
+#include <common/display/scanout.h>
 #include <common/platform/display.h>
+#include <common/config/capability.h>
 #include "../settings/assets.h"
 #include "../settings/settings.h"
 #include "subtitle.h"
@@ -76,6 +79,8 @@ static uint32_t crt_degauss_start;
 static int crt_on_pending;
 static int crt_on_done;
 static SDL_Texture *crt_snapshot_texture;
+static AVFrame *scanout_held;
+static int scanout_owns_frame;
 static int crt_snapshot_width;
 static int crt_snapshot_height;
 
@@ -180,7 +185,7 @@ void video_render_set_content(const char *content_path, const int live) {
     crt_on_pending = !crt_on_done && !crt_enabled && power_effect_startup() && !config.visual.reduce_motion
                      && file_exist(MUOS_SPL_LOAD);
     catalogue_overlay_path[0] = '\0';
-    if (live || !content_path || !content_path[0]) return;
+    if (live || !content_path || !content_path[0] || !capable(cap_overlay)) return;
 
     char catalogue[MAX_BUFFER_SIZE];
     get_catalogue_name_for_content(content_path, catalogue, sizeof(catalogue));
@@ -968,7 +973,10 @@ static void update_ambient(const uint8_t *const *data, const int *line, const in
     ambient_ready = 1;
 }
 
+static void scanout_hand_back(void);
+
 static void render_frame(SDL_Renderer *target) {
+    scanout_hand_back();
     SDL_SetRenderDrawBlendMode(target, SDL_BLENDMODE_NONE);
     const uint32_t now = SDL_GetTicks();
     if (crt_degauss_start) {
@@ -1203,6 +1211,7 @@ static int configure_frame(const AVFrame *frame) {
 int video_render_open(void) {
     renderer = display_get_renderer();
     if (!renderer) return 0;
+    display_set_present_guard(scanout_hand_back);
     if (audio_active) create_audio_background_texture();
     display_set_video_background(render_frame);
     display_set_video_background_opaque(!audio_active);
@@ -1256,15 +1265,77 @@ static int upload_frame(SDL_Texture *target, const AVFrame *frame) {
     return SDL_UpdateYUVTexture(target, NULL, data[0], line[0], data[1], line[1], data[2], line[2]) == 0;
 }
 
+static int scanout_wanted(void) {
+    if (!device.screen.hardware_scaler || !config.settings.advanced.hardware_scaler) return 0;
+    if (!display_ui_is_hidden() || display_video_needs_logical_target() || clean_capture) return 0;
+    if (audio_active || static_active || filter_scale > 1 || source_format == AV_PIX_FMT_YUVJ420P) return 0;
+    if (config.video.rotation || config.video.mirrored || config.video.border_colour != wasabi_border_black) return 0;
+    if (config.video.vignette_strength > 0 && config.video.vignette_shape > 0) return 0;
+    if (config.video.overlay_mode && config.video.overlay_opacity > 0) return 0;
+    if (next_texture_ready || seek_effect_start || seek_hold_active) return 0;
+    if (crt_warm_start || crt_off_start || crt_on_start || crt_degauss_start || crt_on_pending) return 0;
+    return !video_effects_active() && subtitle_track_selected() < 0;
+}
+
+static int scanout_upload(const AVFrame *frame) {
+    if (!scanout_wanted()) return 0;
+
+    const uint8_t *const *data = (const uint8_t *const *) frame->data;
+    const int *line = frame->linesize;
+    if (scale) {
+        if (sws_scale(scale, data, line, 0, frame->height, planes, strides) <= 0) return 0;
+        data = (const uint8_t *const *) planes;
+        line = strides;
+    } else if (source_format != AV_PIX_FMT_YUV420P) {
+        return 0;
+    }
+
+    SDL_Rect output;
+    display_map_logical_rect(&destination, &output);
+    const int x = (source.x + 1) & ~1;
+    const int y = (source.y + 1) & ~1;
+    const SDL_Rect crop = {x, y, (source.w - (x - source.x)) & ~1, (source.h - (y - source.y)) & ~1};
+    if (!scanout_take_planes(data, line, source_width, source_height, DRM_FORMAT_YUV420, &crop, &output)) return 0;
+
+    if (!scanout_held) scanout_held = av_frame_alloc();
+    if (scanout_held) {
+        av_frame_unref(scanout_held);
+        if (av_frame_ref(scanout_held, frame) < 0) av_frame_unref(scanout_held);
+    }
+    scanout_owns_frame = 1;
+    return 1;
+}
+
+static void scanout_hand_back(void) {
+    if (scanout_active()) {
+        const void *pixels;
+        int width, height;
+        size_t pitch;
+        scanout_leave(&pixels, &width, &height, &pitch);
+    }
+    if (!scanout_owns_frame) return;
+    scanout_owns_frame = 0;
+    if (texture && scanout_held && scanout_held->data[0]) upload_frame(texture, scanout_held);
+}
+
+int video_render_scanout_present(void) {
+    if (!scanout_frame_ready()) return scanout_active() && scanout_wanted();
+    if (!scanout_wanted()) return 0;
+    return scanout_present();
+}
+
 int video_render_upload(const AVFrame *frame) {
     if (!frame) return 0;
     const int wanted_scale = requested_filter_scale(frame->width, frame->height);
     if (!texture || source_width != frame->width || source_height != frame->height
         || source_format != (enum AVPixelFormat) frame->format || filter_scale != wanted_scale) {
+        scanout_hand_back();
         if (!configure_frame(frame)) return 0;
     }
     next_texture_ready = 0;
     next_texture_alpha = 0;
+    if (scanout_upload(frame)) return 1;
+    scanout_hand_back();
     return upload_frame(texture, frame);
 }
 
@@ -1395,6 +1466,11 @@ int video_render_static_tick(void) {
 }
 
 void video_render_close(void) {
+    scanout_hand_back();
+    scanout_shutdown();
+    display_set_present_guard(NULL);
+    av_frame_free(&scanout_held);
+    scanout_owns_frame = 0;
     display_clear_video_background();
     if (audio_background_texture) SDL_DestroyTexture(audio_background_texture);
     audio_background_texture = NULL;

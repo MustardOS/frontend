@@ -17,6 +17,15 @@ enum capability {
     cap_extra_cores,
     cap_hook,
     cap_chime,
+    cap_colour_filter,
+    cap_shader,
+    cap_overlay,
+    cap_extra_processing,
+    cap_onscreen,
+    cap_notification,
+    cap_level_bar,
+    cap_loading,
+    cap_power_effect,
     cap_count
 };
 

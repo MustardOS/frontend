@@ -9,6 +9,7 @@ int video_effects_render(
 );
 
 void video_effects_changed(void);
+int video_effects_active(void);
 void video_effects_close(void);
 int video_effects_parameter_count(void);
 const char *video_effects_parameter_label(int index);

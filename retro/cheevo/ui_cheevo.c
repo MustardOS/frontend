@@ -1,3 +1,4 @@
+#include <common/config/capability.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -154,6 +155,10 @@ static void row_value_text(const int index, char *buffer, const size_t length) {
 
 static int row_is_action(const int index) {
     return index != row_notifications;
+}
+
+static int row_can_cycle(const int index) {
+    return index == row_notifications && capable(cap_notification);
 }
 
 static void row_cycle(const int index, const int direction) {
@@ -924,6 +929,7 @@ static submenu_def definition = {
     .value_text = row_value_text,
     .cycle = row_cycle,
     .row_is_action = row_is_action,
+    .row_can_cycle = row_can_cycle,
     .action = row_action,
     .closed = settings_closed,
     .save_title = NULL,

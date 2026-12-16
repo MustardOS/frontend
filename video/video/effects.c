@@ -10,6 +10,7 @@
 
 #include <module/muxshare.h>
 #include <common/base/function_pointer.h>
+#include <common/config/capability.h>
 #include "../settings/assets.h"
 #include "../core/paths.h"
 
@@ -240,6 +241,7 @@ static void destroy_program(void) {
 static int read_colour_matrix(float matrix[9]) {
     for (int index = 0; index < 9; index++)
         matrix[index] = index % 4 == 0 ? 1.0f : 0.0f;
+    if (!capable(cap_colour_filter)) return 0;
     wasabi_assets_refresh(wasabi_asset_filter);
     const int selected = wasabi_asset_selected(wasabi_asset_filter);
     const char *path = wasabi_asset_path(wasabi_asset_filter, selected);
@@ -679,6 +681,11 @@ static int draw_colour(SDL_Texture *source, const int width, const int height, c
     if (colour_attribute_uv >= 0) glDisableVertexAttribArray((GLuint) colour_attribute_uv);
     SDL_GL_UnbindTexture(source);
     return 1;
+}
+
+int video_effects_active(void) {
+    float matrix[9];
+    return colour_effects_active(matrix) || (config.video.shader[0] && strcasecmp(config.video.shader, "none") != 0);
 }
 
 int video_effects_render(

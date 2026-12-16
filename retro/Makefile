@@ -20,7 +20,7 @@ SRC := $(wildcard coredef/*.c) $(wildcard coreinfo/*.c) \
        video/ui_display.c video/ui_colfilter.c video/ui_shader.c video/ui_shaderadjust.c video/ui_viewport.c \
        video/ui_viewportadjust.c video/ui_viewportcrop.c video/ui_overlay.c video/ui_vignette.c \
        video/ui_overlayimage.c video/ui_overlayadjust.c video/ui_overlaycrop.c \
-       video/image_writer.c video/ui_videosettings.c video/ui_imagecorrections.c video/hw_render.c video/egl_proc.c video/scanout.c \
+       video/image_writer.c video/ui_videosettings.c video/ui_imagecorrections.c video/hw_render.c video/egl_proc.c \
        video/filters/filters.c \
        audio/audio.c audio/ui_soundsettings.c \
        input/input_bridge.c input/rumble.c input/hotkeys.c input/ui_hotkeys.c \

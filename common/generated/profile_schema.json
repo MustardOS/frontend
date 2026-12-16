@@ -471,7 +471,7 @@
       "max": 1,
       "label": "Pickles Hardware Scaler",
       "module": "muxtweakadv",
-      "help": "Lets the display hardware scale the picture of software cores instead of the graphics chip, so they keep up with the screen.\n\nPickles goes back to the graphics chip while its menu or a picture effect such as a shader, overlay, filter, border or rotation is in use, and the screen blanks for a moment each time it switches. Turn it off if that bothers you. Takes effect on the next content launch.",
+      "help": "Lets the display hardware scale the picture of software cores and videos instead of the graphics chip, so they keep up with the screen.\n\nPickles and Wasabi go back to the graphics chip while a menu or a picture effect such as a shader, overlay, filter, border, subtitles or rotation is in use, and the screen blanks for a moment each time they switch. Turn it off if that bothers you. Takes effect on the next content launch.",
       "options": [
         {
           "value": "0",

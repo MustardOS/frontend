@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <common/config/capability.h>
 #include <common/config/config.h>
 #include <common/platform/input.h>
 #include <common/storage/fileio.h>
@@ -82,6 +83,45 @@ _Static_assert(A_SIZE(reader_hotkey_defaults) == reader_hotkey_count, "Chutney h
 
 static char scope_files[reader_scope_count][PATH_MAX];
 
+int reader_hotkey_allowed(const int hotkey) {
+    switch (hotkey) {
+        case reader_hotkey_filter:
+        case reader_hotkey_brightness_down:
+        case reader_hotkey_brightness_up:
+        case reader_hotkey_contrast_down:
+        case reader_hotkey_contrast_up:
+            return capable(cap_colour_filter);
+        case reader_hotkey_sharpness:
+            return capable(cap_extra_processing);
+        case reader_hotkey_status:
+            return capable(cap_onscreen);
+        default:
+            return 1;
+    }
+}
+
+static void restrict_settings(reader_settings *settings) {
+    if (!capable(cap_colour_filter)) {
+        snprintf(settings->filter, sizeof(settings->filter), "none");
+        settings->brightness = 0;
+        settings->contrast = 100;
+        settings->saturation = 100;
+        settings->hue_shift = 0;
+        settings->gamma = 100;
+    }
+
+    if (!capable(cap_extra_processing)) {
+        settings->transition = reader_transition_instant;
+        settings->sharpness = reader_sharpness_normal;
+    }
+
+    if (!capable(cap_onscreen)) {
+        settings->page_status = reader_status_off;
+        settings->page_number = 0;
+        settings->readtime = 0;
+    }
+}
+
 void reader_settings_defaults(reader_settings *settings) {
     *settings = (reader_settings) {
         .text_size = 22,
@@ -109,6 +149,7 @@ void reader_settings_defaults(reader_settings *settings) {
     snprintf(settings->filter, sizeof(settings->filter), "none");
     for (int i = 0; i < reader_hotkey_count; i++)
         settings->hotkey[i] = reader_hotkey_defaults[i];
+    restrict_settings(settings);
 }
 
 static void copy_text(char *target, const size_t size, const char *value) {
@@ -164,6 +205,7 @@ static int load_file(reader_settings *settings, const char *path, const int scop
     }
 
     fclose(file);
+    restrict_settings(settings);
     return 1;
 }
 

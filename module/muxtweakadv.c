@@ -362,6 +362,7 @@ static void init_navigation_group(void) {
         HIDE_OPTION_ITEM(tweakadv, retro_cache);
     }
     if (!capable(cap_stage_overlay)) HIDE_OPTION_ITEM(tweakadv, stage_overlay);
+    if (!capable(cap_colour_filter) && !capable(cap_shader)) HIDE_OPTION_ITEM(tweakadv, hw_render_effects);
     if (!device.screen.hardware_scaler) HIDE_OPTION_ITEM(tweakadv, hardware_scaler);
     if (!capable(cap_extra_cores)) HIDE_OPTION_ITEM(tweakadv, extra_cores);
     if (!capable(cap_hook)) HIDE_OPTION_ITEM(tweakadv, user_init);

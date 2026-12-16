@@ -1,5 +1,6 @@
 #include "ui_loading.h"
 
+#include <common/config/capability.h>
 #include <common/display/theme.h>
 #include <common/platform/display.h>
 #include <common/ui/common.h>
@@ -33,7 +34,7 @@ void video_loading_prepare_content(void) {
 }
 
 static void video_loading_show_detail_alpha(const char *message, const char *detail, const lv_opa_t background_alpha) {
-    if (!message || !message[0] || !ui_screen || !lv_obj_is_valid(ui_screen)) return;
+    if (!message || !message[0] || !ui_screen || !lv_obj_is_valid(ui_screen) || !capable(cap_loading)) return;
     if (loading_label && lv_obj_is_valid(loading_label)) {
         lv_label_set_text(loading_label, message);
         lv_obj_set_style_bg_opa(loading_dim, background_alpha, MU_OBJ_MAIN_DEFAULT);

@@ -1,3 +1,4 @@
+#include <common/config/capability.h>
 #include <stdio.h>
 #include <common/platform/input.h>
 #include <common/ui/common.h>
@@ -441,13 +442,16 @@ static void pick_tick(void) {
     }
 }
 
+static int button_row_hidden(const int index) {
+    return !capable(cap_onscreen) && (index == hotkey_binding_toggle_fps || index == hotkey_binding_toggle_header);
+}
+
 static int button_row_is_action(const int index) {
-    (void) index;
-    return 1;
+    return !button_row_hidden(index);
 }
 
 static int button_row_can_cycle(const int index) {
-    return index >= 0 && index < hotkey_binding_count;
+    return !button_row_hidden(index) && index >= 0 && index < hotkey_binding_count;
 }
 
 static void button_cycle(const int index, const int direction) {
@@ -509,6 +513,10 @@ static int row_is_action(const int index) {
 
 static int row_can_cycle(const int index) {
     if (index == row_button_assignments) return 0;
+    if (!capable(cap_onscreen)
+        && (index == row_ff_glyph_enabled || index == row_slowmo_glyph_enabled || index == row_pause_glyph_enabled
+            || index == row_toggle_fps_enabled || index == row_header_toggle_enabled))
+        return 0;
     if ((index == row_ff_speed || index == row_ff_audio_enabled || index == row_ff_glyph_enabled)
         && session_settings.hotkey_ff_enabled == hotkey_activation_disabled)
         return 0;

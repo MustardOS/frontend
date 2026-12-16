@@ -10,6 +10,7 @@
 
 #include <module/muxshare.h>
 #include <common/config/config.h>
+#include <common/config/capability.h>
 #include "../core/paths.h"
 #include "assets.h"
 #include "settings.h"
@@ -295,6 +296,45 @@ static void load_scope(const char *path) {
     fclose(file);
 }
 
+static void restrict_settings(void) {
+    if (!capable(cap_colour_filter)) {
+        snprintf(config.video.colour_filter, sizeof(config.video.colour_filter), "none");
+        config.video.brightness = 0;
+        config.video.contrast = 100;
+        config.video.saturation = 100;
+        config.video.hue_shift = 0;
+        config.video.gamma = 100;
+    }
+
+    if (!capable(cap_shader)) {
+        snprintf(config.video.shader, sizeof(config.video.shader), "none");
+        config.video.shader_params[0] = '\0';
+    }
+
+    if (!capable(cap_overlay)) {
+        config.video.overlay_mode = 0;
+        snprintf(config.video.overlay_image, sizeof(config.video.overlay_image), "none");
+    }
+
+    if (!capable(cap_extra_processing)) {
+        if (!wasabi_texture_allowed(config.video.texture_filter))
+            config.video.texture_filter = config.video.texture_filter == 4 || config.video.texture_filter == 5 ? 1 : 0;
+        if (!wasabi_border_allowed(config.video.border_colour)) config.video.border_colour = wasabi_border_black;
+        config.video.vignette_shape = 0;
+        config.video.visualiser = 0;
+        config.video.crt_television = 0;
+        config.video.seek_effect = 0;
+        config.video.audio_filter = 0;
+        config.video.crossfade = 0;
+        config.video.equaliser[0] = '\0';
+    }
+
+    if (!capable(cap_onscreen)) {
+        config.video.show_playtime = 0;
+        config.video.header_visibility = 0;
+    }
+}
+
 static void validate_settings(void) {
 #define VALIDATE(member, low, high)                                                                                    \
     do {                                                                                                               \
@@ -416,6 +456,7 @@ static void validate_settings(void) {
         wasabi_hotkey_set_defaults();
     }
 
+    restrict_settings();
     char *asset_values[] = {config.video.colour_filter, config.video.shader, config.video.overlay_image};
     for (int kind = 0; kind < wasabi_asset_kind_count; kind++) {
         char *value = asset_values[kind];
@@ -530,6 +571,7 @@ void wasabi_session_load_defaults(void) {
     config.video = defaults;
     config.wasabi.live_quality = 0;
     config.wasabi.live_buffer = 16;
+    restrict_settings();
 }
 
 void wasabi_session_reset(void) {

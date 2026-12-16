@@ -1,3 +1,4 @@
+#include <common/config/capability.h>
 #include <stdlib.h>
 #include <common/platform/audio.h>
 #include <common/platform/battery.h>
@@ -597,7 +598,7 @@ void pause_menu_set_speed_indicator(const char *text, const char *glyph) {
     if (!ui_lbl_speed_mode) return;
     lv_obj_t *panel = lv_obj_get_parent(ui_lbl_speed_mode);
 
-    if (!text || !text[0]) {
+    if (!text || !text[0] || !capable(cap_onscreen)) {
         lv_obj_add_flag(panel, LV_OBJ_FLAG_HIDDEN);
         return;
     }
@@ -632,7 +633,7 @@ static void set_toast_glyph(const char *glyph) {
 }
 
 void pause_menu_show_glyph_toast_timed(const char *msg, const char *glyph, const uint32_t duration_ms) {
-    if (!ui_pnl_message || !ui_lbl_message) return;
+    if (!ui_pnl_message || !ui_lbl_message || !capable(cap_notification)) return;
 
     const int ui_was_hidden = !active && display_ui_is_hidden();
     if (ui_was_hidden) display_clear_ui_layer();

@@ -9,6 +9,7 @@
 #include <unistd.h>
 #include <common/platform/board.h>
 #include <common/platform/device.h>
+#include <common/config/capability.h>
 #include <common/storage/fileio.h>
 #include <common/runtime/init.h>
 #include <common/display/language.h>
@@ -180,6 +181,59 @@ static const int *active_source_target = default_source_target;
 
 static void apply_optimised_settings(struct session_settings_t *settings);
 
+static int texture_filter_allowed(const int mode) {
+    return capable(cap_extra_processing) || mode == texture_filter_nearest || mode == texture_filter_smooth;
+}
+
+static int border_allowed(const int mode) {
+    return capable(cap_extra_processing) || mode != border_colour_atmosphere;
+}
+
+static void restrict_settings(struct session_settings_t *settings) {
+    if (!capable(cap_colour_filter)) {
+        settings->colour_filter = 0;
+        settings->colour_brightness = 0;
+        settings->colour_contrast = 100;
+        settings->colour_saturation = 100;
+        settings->colour_hueshift = 0;
+        settings->colour_gamma = 100;
+    }
+
+    if (!capable(cap_shader)) {
+        settings->colour_shader = 0;
+        settings->shader_params_for[0] = '\0';
+        settings->shader_param_count = 0;
+    }
+
+    if (!capable(cap_overlay)) settings->overlay_source = overlay_source_off;
+
+    if (!capable(cap_extra_processing)) {
+        if (!texture_filter_allowed(settings->texture_filter))
+            settings->texture_filter = settings->texture_filter == texture_filter_sharp_bilinear
+                                               || settings->texture_filter == texture_filter_scale2_x_smooth
+                                           ? texture_filter_smooth
+                                           : texture_filter_nearest;
+        if (!border_allowed(settings->border_colour)) settings->border_colour = border_colour_black;
+        settings->vignette_shape = vignette_shape_off;
+        settings->anti_flicker = 0;
+        settings->run_ahead = 0;
+        settings->gpu_hard_sync = 0;
+        settings->timeline_interval = 0;
+        settings->audio_filter = audio_filter_none;
+    }
+
+    if (!capable(cap_onscreen)) {
+        settings->show_fps = show_fps_off;
+        settings->show_playtime = 0;
+        settings->header_visibility = header_visibility_none;
+        settings->hotkey_ff_glyph_enabled = 0;
+        settings->hotkey_slowmo_glyph_enabled = 0;
+        settings->hotkey_pause_glyph_enabled = 0;
+        settings->hotkey_toggle_fps_enabled = 0;
+        settings->hotkey_header_toggle_enabled = 0;
+    }
+}
+
 static struct session_settings_t default_settings(void) {
     struct session_settings_t out = defaults;
     out.speed_limiter = device.board.speed_limiter;
@@ -195,6 +249,7 @@ static struct session_settings_t default_settings(void) {
     }
 
     apply_optimised_settings(&out);
+    restrict_settings(&out);
     return out;
 }
 
@@ -1737,6 +1792,7 @@ static void apply_ini_to(const char *path, struct session_settings_t *settings) 
     apply_scalar_settings_to(ini, settings, &fallback, 0, path);
     apply_input_settings_to(ini, settings, &fallback, path);
     apply_named_settings_to(ini, settings);
+    restrict_settings(settings);
 
     mini_free(ini);
 }
@@ -2022,6 +2078,7 @@ static int read_settings_snapshot(const char *path, struct session_settings_t *s
     if (valid) {
         const struct session_settings_t fallback = default_settings();
         apply_scalar_settings_to(ini, settings, &fallback, 1, path);
+        restrict_settings(settings);
     }
     mini_free(ini);
     return valid;
@@ -2103,8 +2160,10 @@ void session_settings_cycle_integer_scale(const int direction) {
 }
 
 void session_settings_cycle_filter(const int direction) {
-    session_settings.texture_filter =
-        (session_settings.texture_filter + direction + texture_filter_count) % texture_filter_count;
+    do {
+        session_settings.texture_filter =
+            (session_settings.texture_filter + direction + texture_filter_count) % texture_filter_count;
+    } while (!texture_filter_allowed(session_settings.texture_filter));
     video_bridge_apply_filter();
 }
 
@@ -2157,8 +2216,10 @@ void session_settings_cycle_content_precache(const int direction) {
 }
 
 void session_settings_cycle_border(const int direction) {
-    session_settings.border_colour =
-        (session_settings.border_colour + direction + border_colour_count) % border_colour_count;
+    do {
+        session_settings.border_colour =
+            (session_settings.border_colour + direction + border_colour_count) % border_colour_count;
+    } while (!border_allowed(session_settings.border_colour));
 }
 
 void session_settings_cycle_sample_rate(const int direction) {
@@ -3944,6 +4005,7 @@ void session_settings_apply_save_choice(const int choice) {
 
 void session_settings_discard_to(const struct session_settings_t *snapshot) {
     session_settings = *snapshot;
+    restrict_settings(&session_settings);
     active_user_profile_path[0] = '\0';
     video_bridge_apply_scaling();
     video_bridge_apply_filter();

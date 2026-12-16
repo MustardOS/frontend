@@ -126,6 +126,8 @@ struct mux_device {
         int16_t render_offset_y;
         int16_t wait;
         int16_t hardware_scaler;
+        int16_t scaler_fill;
+        int16_t scaler_ratio_max;
         int16_t width;
         int16_t height;
         float refresh;

@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <common/config/capability.h>
 #include "../../module/muxshare.h"
 #include "../core/muxretro.h"
 #include "../settings/settings.h"
@@ -32,8 +33,9 @@ static const char *item_help[storage_item_count] = {
 
 static int item_is_shown(const int item) {
     switch (item) {
-        case item_auto_save:
         case item_timeline:
+            return state_saves_allowed() && capable(cap_extra_processing);
+        case item_auto_save:
         case item_history:
         case item_trash:
             return state_saves_allowed();

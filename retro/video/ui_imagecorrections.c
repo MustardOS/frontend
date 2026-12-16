@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <common/config/capability.h>
 #include "../../module/muxshare.h"
 #include "../core/muxretro.h"
 #include "../settings/settings.h"
@@ -25,6 +26,7 @@ static void build_rows(void) {
     row_total = 0;
 
     for (int i = 0; i < row_max; i++) {
+        if (i == row_anti_flicker && !capable(cap_extra_processing)) continue;
         row_labels[row_total] = all_labels[i];
         row_glyphs[row_total] = all_glyphs[i];
         row_help[row_total] = all_help[i];

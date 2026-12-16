@@ -1,5 +1,6 @@
 #include <stdlib.h>
 #include <string.h>
+#include <common/config/capability.h>
 #include <common/display/language.h>
 #include <common/display/theme.h>
 #include <common/ui/common.h>
@@ -62,7 +63,7 @@ void loading_startup_progress(const char *message, const int show_message) {
 }
 
 void loading_message_show(const char *message) {
-    if (!message || !*message) return;
+    if (!message || !*message || !capable(cap_loading)) return;
 
     if (loading_label && lv_obj_is_valid(loading_label)) {
         lv_label_set_text(loading_label, message);

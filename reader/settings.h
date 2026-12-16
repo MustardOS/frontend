@@ -118,6 +118,8 @@ typedef enum {
 
 void reader_settings_defaults(reader_settings *settings);
 
+int reader_hotkey_allowed(int hotkey);
+
 void reader_settings_load(reader_settings *settings);
 
 void reader_settings_save(const reader_settings *settings);

@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <common/config/capability.h>
 #include "../../module/muxshare.h"
 #include "../core/muxretro.h"
 #include "../settings/settings.h"
@@ -92,6 +93,10 @@ static submenu_def def = {
 
 static void configure_rows(void) {
     visible_count = 0;
+    if (!capable(cap_overlay)) {
+        def.row_count = 0;
+        return;
+    }
 
     for (int logical = 0; logical < logical_count; logical++) {
         if (!row_is_visible(logical)) continue;

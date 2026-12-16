@@ -1,5 +1,6 @@
 #include <stdlib.h>
 #include <SDL2/SDL.h>
+#include <common/config/capability.h>
 #include <common/content/catalogue.h>
 #include <common/content/core/common.h>
 #include <common/platform/display.h>
@@ -27,6 +28,7 @@ void overlay_bridge_init(const char *core_path_arg, const char *content_path) {
     (void) core_path_arg;
 
     catalogue_overlay_path[0] = '\0';
+    if (!capable(cap_overlay)) return;
 
     char *sys_dir = get_content_path((char *) content_path);
     const char *content_label = get_file_name(content_path);

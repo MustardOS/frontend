@@ -28,6 +28,7 @@
 #include <common/storage/inotify.h>
 #include <common/display/language.h>
 #include <common/config/config.h>
+#include <common/config/capability.h>
 #include <common/display/theme.h>
 #include <common/platform/device.h>
 #include <common/platform/battery.h>
@@ -1614,6 +1615,11 @@ void ui_common_progress_fade_out(lv_obj_t *obj) {
     lv_anim_start(&a);
 }
 
+static int content_player(void) {
+    return strcmp(mux_module, "muxretro") == 0 || strcmp(mux_module, "muxmedia") == 0
+           || strcmp(mux_module, "muxreader") == 0;
+}
+
 static void progress_show(lv_obj_t *show, lv_obj_t *hide) {
     lv_obj_add_flag(hide, LV_OBJ_FLAG_HIDDEN);
     lv_anim_del(show, progress_fade_exec_cb);
@@ -1624,12 +1630,14 @@ static void progress_show(lv_obj_t *show, lv_obj_t *hide) {
 
 static void show_brightness_progress(void) {
     if (!ui_common_check(0) || !progress_onscreen) return;
+    if (!capable(cap_level_bar) && content_player()) return;
 
     progress_show(ui_pnl_progress_brightness, ui_pnl_progress_volume);
 }
 
 static void show_volume_progress(void) {
     if (!ui_common_check(0) || !progress_onscreen) return;
+    if (!capable(cap_level_bar) && content_player()) return;
 
     progress_show(ui_pnl_progress_volume, ui_pnl_progress_brightness);
 }
@@ -2170,6 +2178,8 @@ void toast_present(const char *msg, const uint32_t delay, const uint32_t border)
 }
 
 void toast_message(const char *msg, const uint32_t delay) {
+    if (!capable(cap_notification) && content_player()) return;
+
     if (delay == tst_wait_f) {
         notify_reset();
         toast_present(msg, delay, theme.message.border);

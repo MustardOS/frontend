@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <common/config/capability.h>
 #include "../../module/muxshare.h"
 #include "../core/muxretro.h"
 #include "../settings/settings.h"
@@ -96,6 +97,10 @@ static void closed(void) {
 
 static submenu self;
 
+static int row_can_cycle(const int index) {
+    return index != row_audio_filter || capable(cap_extra_processing);
+}
+
 static const submenu_def def = {
     .labels = row_labels,
     .glyphs = row_glyphs,
@@ -103,6 +108,7 @@ static const submenu_def def = {
     .row_count = row_count,
     .value_text = row_value_text,
     .cycle = cycle_row,
+    .row_can_cycle = row_can_cycle,
     .closed = closed,
     .save_title = lang.muxretro.save.sound_title,
     .save_desc = lang.muxretro.save.sound_desc,

@@ -481,10 +481,12 @@ static void SDLCALL audio_callback(void *userdata, Uint8 *stream, const int len)
 }
 
 static int16_t drc_interpolate_q48(const int16_t previous, const int16_t current, const uint64_t phase) {
-    const int64_t fraction = (int64_t) (phase >> 16);
-    const int64_t value =
-        (int64_t) previous * INT64_C(4294967296) + ((int64_t) current - (int64_t) previous) * fraction;
-    const int64_t sample = value >= 0 ? value / INT64_C(4294967296) : -(-value / INT64_C(4294967296));
+    const uint32_t fraction = (uint32_t) (phase >> 16);
+    const int32_t diff = (int32_t) current - (int32_t) previous;
+    const uint64_t product = (uint64_t) (uint32_t) diff * fraction;
+    const uint32_t high = (uint32_t) (product >> 32) - (diff < 0 ? fraction : 0);
+    int32_t sample = (int32_t) previous + (int32_t) high;
+    if (sample < 0 && (uint32_t) product) sample++;
     return (int16_t) sample;
 }
 
@@ -498,18 +500,17 @@ static void drc_write_frames(const int16_t *src, const size_t frames) {
     const uint64_t step_q48 = (uint64_t) (effective_ratio * (double) DRC_PHASE_ONE + 0.5);
     drc_input_frames += frames;
 
+    const int speed_filter = audio_speed_multiplier > 1.0001;
+
     for (size_t i = 0; i < frames; i++) {
         int16_t cur_l = src[i * 2 + 0];
         int16_t cur_r = src[i * 2 + 1];
 
-        if (audio_speed_multiplier > 1.0001) {
+        if (speed_filter) {
             speed_filter_l += speed_filter_alpha * ((float) cur_l - speed_filter_l);
             speed_filter_r += speed_filter_alpha * ((float) cur_r - speed_filter_r);
             cur_l = (int16_t) speed_filter_l;
             cur_r = (int16_t) speed_filter_r;
-        } else {
-            speed_filter_l = (float) cur_l;
-            speed_filter_r = (float) cur_r;
         }
 
         if (!drc_primed) {
@@ -534,6 +535,11 @@ static void drc_write_frames(const int16_t *src, const size_t frames) {
         drc_phase_q48 -= DRC_PHASE_ONE;
         drc_prev_l = cur_l;
         drc_prev_r = cur_r;
+    }
+
+    if (!speed_filter && frames > 0) {
+        speed_filter_l = (float) src[frames * 2 - 2];
+        speed_filter_r = (float) src[frames * 2 - 1];
     }
 
     if (out_count > 0) {

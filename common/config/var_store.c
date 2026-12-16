@@ -462,8 +462,8 @@ int vs_del(const var_store_t *vs, const var_ns_t ns, const char *key) {
     return rc;
 }
 
-static int read_first_line(const char *path, char *out) {
-    const int fd = open(path, O_RDONLY | O_CLOEXEC);
+static int read_first_line_at(const int dir_fd, const char *path, char *out) {
+    const int fd = openat(dir_fd, path, O_RDONLY | O_CLOEXEC);
     if (fd < 0) return -1;
 
     char buf[VS_VAL_MAX];
@@ -548,14 +548,18 @@ static void walk_dir(vs_walk_t *w, const size_t path_len, const size_t key_len, 
         memcpy(w->key + child_key_len, name, nlen + 1);
         child_key_len += nlen;
 
-        struct stat st;
-        if (lstat(w->path, &st) != 0) continue;
+        unsigned char type = ent->d_type;
+        if (type == DT_UNKNOWN) {
+            struct stat st;
+            if (fstatat(dirfd(d), name, &st, AT_SYMLINK_NOFOLLOW) != 0) continue;
+            type = S_ISDIR(st.st_mode) ? DT_DIR : S_ISREG(st.st_mode) ? DT_REG : DT_UNKNOWN;
+        }
 
-        if (S_ISDIR(st.st_mode)) {
+        if (type == DT_DIR) {
             if (!is_other_base(w, w->path)) walk_dir(w, child_path_len, child_key_len, depth + 1);
-        } else if (S_ISREG(st.st_mode)) {
+        } else if (type == DT_REG) {
             char value[VS_VAL_MAX];
-            if (!vs_valid_key(w->key) || read_first_line(w->path, value) != 0) {
+            if (!vs_valid_key(w->key) || read_first_line_at(dirfd(d), name, value) != 0) {
                 w->skipped++;
                 continue;
             }
@@ -607,7 +611,7 @@ static void prefetch_dir(char *path, const size_t path_len, const int depth) {
         if (ent->d_type == DT_DIR) {
             prefetch_dir(path, path_len + 1 + nlen, depth + 1);
         } else if (ent->d_type == DT_REG) {
-            const int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+            const int fd = openat(dirfd(d), name, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
             if (fd >= 0) {
                 posix_fadvise(fd, 0, 0, POSIX_FADV_WILLNEED);
                 close(fd);

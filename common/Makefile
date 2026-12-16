@@ -36,7 +36,8 @@ DISPLAY_SRCS = \
     display/anim.c display/colour.c display/datetime.c display/image.c \
     display/language.c display/overlay.c display/screenshot.c display/svg.c \
     display/scale2x.c display/super_eagle.c display/text.c display/theme.c display/theme_base.c \
-    display/theme_json.c display/theme_create.c display/theme_lab.c display/colour_scheme.c
+    display/theme_json.c display/theme_create.c display/theme_lab.c display/colour_scheme.c \
+    display/scanout.c display/store_copy.c
 
 UI_SRCS = \
     ui/cache.c ui/common.c ui/dialogue.c ui/empty_state.c ui/font.c ui/font_info.c \

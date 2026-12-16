@@ -5,6 +5,7 @@
 #include <string.h>
 #include <strings.h>
 #include <common/base/options.h>
+#include <common/config/capability.h>
 #include <common/display/theme.h>
 #include <common/platform/device.h>
 #include <common/runtime/init.h>
@@ -690,6 +691,10 @@ static void open_settings(const int focus_item) {
                                          set_page_number, set_readtime, set_auto_turn,  set_awake};
     for (size_t i = 0; i < A_SIZE(reading_rows); i++) {
         if (reading_rows[i] == set_theme && reader_plain()) continue;
+        if (reading_rows[i] == set_transition && !capable(cap_extra_processing)) continue;
+        if ((reading_rows[i] == set_status || reading_rows[i] == set_page_number || reading_rows[i] == set_readtime)
+            && !capable(cap_onscreen))
+            continue;
         setting_value(reading_rows[i], value, sizeof(value));
         add_row(reading_rows[i], glyphs[reading_rows[i]], labels[reading_rows[i]], value);
     }
@@ -698,28 +703,38 @@ static void open_settings(const int focus_item) {
     const setting_item display_rows[] = {set_filter, set_brightness, set_contrast, set_saturation,
                                          set_hue,    set_gamma,      set_sharpness};
     for (size_t i = 0; i < A_SIZE(display_rows); i++) {
+        if (display_rows[i] == set_sharpness ? !capable(cap_extra_processing) : !capable(cap_colour_filter)) continue;
         setting_value(display_rows[i], value, sizeof(value));
         add_row(display_rows[i], glyphs[display_rows[i]], labels[display_rows[i]], value);
     }
     const int hotkey_first = row_total;
 
     for (int i = 0; i < reader_hotkey_count; i++) {
+        if (!reader_hotkey_allowed(i)) continue;
         hotkey_value(i, value, sizeof(value));
         add_row(SET_HOTKEY(i), "hotkeys", hotkey_label(i), value);
     }
 
-    frames[0] = (list_frame) {lang.muxreader.section_layout, 0, first_count};
-    frames[1] = (list_frame) {lang.muxreader.section_reading, first_count, display_first - first_count};
-    frames[2] = (list_frame) {lang.muxreader.section_display, display_first, hotkey_first - display_first};
-    frames[3] = (list_frame) {lang.muxreader.section_hotkeys, hotkey_first, row_total - hotkey_first};
+    int frame_count = 0;
+    frames[frame_count++] = (list_frame) {lang.muxreader.section_layout, 0, first_count};
+    frames[frame_count++] = (list_frame) {lang.muxreader.section_reading, first_count, display_first - first_count};
+    if (hotkey_first > display_first)
+        frames[frame_count++] =
+            (list_frame) {lang.muxreader.section_display, display_first, hotkey_first - display_first};
+    frames[frame_count++] = (list_frame) {lang.muxreader.section_hotkeys, hotkey_first, row_total - hotkey_first};
 
     chrome_show(lang.muxreader.settings);
 
-    if (list_frame_init(&theme, ui_pnl_content, frames, 4, row_panel, row_label, row_glyph, row_value, row_total)) {
+    if (list_frame_init(
+            &theme, ui_pnl_content, frames, frame_count, row_panel, row_label, row_glyph, row_value, row_total
+        )) {
         const int row = focus_item >= 0 ? index_of(focus_item) : -1;
         if (row >= 0) {
+            int frame = 0;
+            while (frame + 1 < frame_count && row >= frames[frame + 1].first)
+                frame++;
             list_frame_apply();
-            list_frame_go(row < first_count ? 0 : row < display_first ? 1 : row < hotkey_first ? 2 : 3);
+            list_frame_go(frame);
             const int steps = list_frame_steps_to_row(row);
             if (steps > 0) gen_step_movement(steps, 1, 2, 0, 0);
         } else {

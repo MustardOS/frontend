@@ -6,6 +6,7 @@
 #include <strings.h>
 
 #include <module/muxshare.h>
+#include <common/config/capability.h>
 #include "assets.h"
 #include "session.h"
 #include "../core/player.h"
@@ -29,6 +30,21 @@ int wasabi_settings_audio_active(void) {
 
 static int cycle(const int value, const int direction, const int count) {
     return (value + direction + count) % count;
+}
+
+int wasabi_texture_allowed(const int mode) {
+    return capable(cap_extra_processing) || mode == 0 || mode == 1;
+}
+
+int wasabi_border_allowed(const int mode) {
+    return capable(cap_extra_processing) || mode != wasabi_border_atmosphere;
+}
+
+static int cycle_allowed(int value, const int direction, const int count, int (*allowed)(int)) {
+    do {
+        value = cycle(value, direction, count);
+    } while (!allowed(value));
+    return value;
 }
 
 static int step(int value, const int direction, const int amount, const int low, const int high) {
@@ -814,10 +830,16 @@ int wasabi_setting_cycle(const wasabi_setting setting, const int direction) {
             SETTING(scale_multiplier, "scale_multiplier", cycle(config.video.scale_multiplier, direction, 9));
             break;
         case wasabi_setting_texture:
-            SETTING(texture_filter, "texture_filter", cycle(config.video.texture_filter, direction, 7));
+            SETTING(
+                texture_filter, "texture_filter",
+                cycle_allowed(config.video.texture_filter, direction, 7, wasabi_texture_allowed)
+            );
             break;
         case wasabi_setting_border:
-            SETTING(border_colour, "border_colour", cycle(config.video.border_colour, direction, wasabi_border_count));
+            SETTING(
+                border_colour, "border_colour",
+                cycle_allowed(config.video.border_colour, direction, wasabi_border_count, wasabi_border_allowed)
+            );
             break;
         case wasabi_setting_subtitle_size:
             SETTING(subtitle_size, "subtitle_size", cycle(config.video.subtitle_size, direction, 3));

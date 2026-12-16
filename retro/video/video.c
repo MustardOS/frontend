@@ -17,7 +17,7 @@
 #include "../core/muxretro.h"
 #include "../core/perf.h"
 #include "overlay_bridge.h"
-#include "scanout.h"
+#include <common/display/scanout.h>
 #include "../link/link.h"
 #include "../settings/settings.h"
 

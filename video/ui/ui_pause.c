@@ -650,6 +650,29 @@ static void apply_overlay_row_visibility(void) {
     list_frame_set_suppressed(
         wasabi_setting_tracker_loop, !wasabi_settings_audio_active() || !video_player_tracker_loop_available()
     );
+
+    if (!capable(cap_colour_filter)) {
+        list_frame_set_suppressed(wasabi_setting_colour_filter, 1);
+        for (int row = wasabi_setting_brightness; row <= wasabi_setting_gamma; row++)
+            list_frame_set_suppressed(row, 1);
+    }
+    if (!capable(cap_shader)) list_frame_set_suppressed(wasabi_setting_shader, 1);
+    if (!capable(cap_overlay))
+        for (int row = wasabi_setting_overlay_source; row <= wasabi_setting_overlay_reset; row++)
+            list_frame_set_suppressed(row, 1);
+    if (!capable(cap_onscreen)) {
+        list_frame_set_suppressed(wasabi_setting_playtime, 1);
+        list_frame_set_suppressed(wasabi_setting_header, 1);
+        list_frame_set_suppressed(wasabi_setting_hotkey_header, 1);
+    }
+    if (!capable(cap_extra_processing)) {
+        static const wasabi_setting extra_rows[] = {
+            wasabi_setting_vignette,    wasabi_setting_visualiser,   wasabi_setting_crt_television,
+            wasabi_setting_seek_effect, wasabi_setting_audio_filter, wasabi_setting_crossfade,
+        };
+        for (size_t index = 0; index < sizeof(extra_rows) / sizeof(extra_rows[0]); index++)
+            list_frame_set_suppressed(extra_rows[index], 1);
+    }
 }
 
 static void show_equaliser_nav(void) {
@@ -796,8 +819,11 @@ static void build_pause_at(const int focus_row) {
     add_row("switch", lang.content_switch.title);
     settings_row = ui_count_static;
     add_row("settings", lang.muxretro.settings);
-    equaliser_row = ui_count_static;
-    add_row("audiofilter", lang.muxmedia.equaliser);
+    equaliser_row = -1;
+    if (capable(cap_extra_processing)) {
+        equaliser_row = ui_count_static;
+        add_row("audiofilter", lang.muxmedia.equaliser);
+    }
     information_row = ui_count_static;
     add_row("info", lang.muxretro.information);
     restart_row = ui_count_static;
@@ -2873,7 +2899,7 @@ void video_playback_ui_tick(void) {
 
 void video_playback_ui_set_paused(const int paused) {
     playback_paused = paused;
-    if (menu_active) return;
+    if (menu_active || !capable(cap_onscreen)) return;
     if (paused) {
         show_paused_status();
         show_timeline();
@@ -2909,7 +2935,7 @@ void video_playback_ui_modes_changed(void) {
     if (!mode_panel) return;
     const int show_shuffle = !live_content && !wasabi_settings_audio_active() && config.video.shuffle;
     const int show_repeat = !live_content && !wasabi_settings_audio_active() && config.video.repeat_mode;
-    if (menu_active || (!show_shuffle && !show_repeat)) {
+    if (menu_active || !capable(cap_onscreen) || (!show_shuffle && !show_repeat)) {
         lv_obj_add_flag(mode_panel, LV_OBJ_FLAG_HIDDEN);
         mode_deadline = 0;
         align_status_panel();
@@ -2940,7 +2966,7 @@ void video_playback_ui_modes_changed(void) {
 }
 
 void video_playback_ui_show_position(const double position, const double duration) {
-    if (menu_active) return;
+    if (menu_active || !capable(cap_onscreen)) return;
     video_playback_ui_update_position(position, duration);
     show_timeline();
     apply_visibility();
@@ -2948,7 +2974,7 @@ void video_playback_ui_show_position(const double position, const double duratio
 }
 
 void video_playback_ui_show_speed(const char *value, const char *glyph) {
-    if (menu_active || !status_panel) return;
+    if (menu_active || !status_panel || !capable(cap_onscreen)) return;
     if (!value || !value[0] || !glyph || !glyph[0]) {
         status_deadline = 0;
         if (playback_paused)
@@ -2969,7 +2995,9 @@ void video_playback_ui_show_speed(const char *value, const char *glyph) {
 }
 
 void video_playback_ui_show_channel(const size_t index) {
-    if (menu_active || !playback_playlist_channels || !playback_playlist || index >= playback_playlist_count) return;
+    if (menu_active || !capable(cap_onscreen) || !playback_playlist_channels || !playback_playlist
+        || index >= playback_playlist_count)
+        return;
 
     char value[PATH_MAX + 32];
     snprintf(

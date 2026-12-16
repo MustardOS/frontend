@@ -9,6 +9,7 @@
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_ttf.h>
 #include <common/base/options.h>
+#include <common/config/capability.h>
 #include <common/config/config.h>
 #include <common/display/datetime.h>
 #include <common/platform/audio.h>
@@ -539,11 +540,12 @@ static void load_filter_key(const char *key) {
     char wanted[sizeof(config.video.colour_filter)];
     snprintf(wanted, sizeof(wanted), "%s", key);
     snprintf(config.video.colour_filter, sizeof(config.video.colour_filter), "%s", wanted);
-    wasabi_assets_refresh(wasabi_asset_filter);
 
     filter_colour = (view_colour) {0};
     for (int i = 0; i < 9; i++)
         filter_colour.matrix[i] = i % 4 == 0 ? 1.0f : 0.0f;
+    if (!capable(cap_colour_filter)) return;
+    wasabi_assets_refresh(wasabi_asset_filter);
 
     const int selected = wasabi_asset_selected(wasabi_asset_filter);
     const char *path = wasabi_asset_path(wasabi_asset_filter, selected);
@@ -753,6 +755,7 @@ static void handle_shoulder(const int delta) {
 
 static void run_hotkey(const reader_hotkey hotkey) {
     static int auto_turn_last = 3;
+    if (!reader_hotkey_allowed(hotkey)) return;
 
     switch (hotkey) {
         case reader_hotkey_quit:
@@ -1326,7 +1329,7 @@ int main(const int argc, char **argv) {
 
     doc = doc_open_full(document_path, reader_spacing_steps[settings.line_spacing], settings.font, accel);
     if (doc) doc_set_cache(doc, CACHE_SLOTS);
-    if (doc && reflowable()) {
+    if (doc && reflowable() && capable(cap_loading)) {
         toast_message(lang.muxreader.loading, tst_wait_f);
         present(1);
     }

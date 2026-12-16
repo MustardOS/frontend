@@ -127,6 +127,10 @@ typedef struct {
     int count;
 } wasabi_setting_section;
 
+int wasabi_texture_allowed(int mode);
+
+int wasabi_border_allowed(int mode);
+
 const char *wasabi_setting_label(wasabi_setting setting);
 const char *wasabi_setting_glyph(wasabi_setting setting);
 void wasabi_setting_value(wasabi_setting setting, char *value, size_t size);

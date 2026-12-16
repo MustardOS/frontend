@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <common/platform/display.h>
+#include <common/config/capability.h>
 #include "../../module/muxshare.h"
 #include "../core/muxretro.h"
 #include "../core/paths.h"
@@ -249,7 +250,9 @@ static void cycle_row(const int index, const int direction) {
 
 static int row_can_cycle(const int index) {
     if (index == row_run_ahead)
-        return coreinfo_feature_enabled(coreinfo_feature_run_ahead) && !hw_render_bridge_active();
+        return capable(cap_extra_processing) && coreinfo_feature_enabled(coreinfo_feature_run_ahead)
+               && !hw_render_bridge_active();
+    if (index == row_gpu_hard_sync) return capable(cap_extra_processing);
     return 1;
 }
 

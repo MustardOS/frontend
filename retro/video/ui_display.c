@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <common/config/capability.h>
 #include "../../module/muxshare.h"
 #include "../core/muxretro.h"
 #include "../settings/settings.h"
@@ -85,8 +86,23 @@ static void cycle_row(const int index, const int direction) {
     }
 }
 
+static int row_allowed(const int index) {
+    switch (index) {
+        case row_vignette:
+            return capable(cap_extra_processing);
+        case row_shader:
+            return capable(cap_shader);
+        default:
+            return capable(cap_colour_filter);
+    }
+}
+
 static int row_is_action(const int index) {
-    return index == row_filter || index == row_shader || index == row_vignette;
+    return row_allowed(index) && (index == row_filter || index == row_shader || index == row_vignette);
+}
+
+static int row_can_cycle(const int index) {
+    return row_allowed(index) && index != row_filter && index != row_shader && index != row_vignette;
 }
 
 static void row_action(const int index) {
@@ -167,6 +183,7 @@ static submenu_def def = {
     .row_count = row_count,
     .value_text = row_value_text,
     .cycle = cycle_row,
+    .row_can_cycle = row_can_cycle,
     .row_is_action = row_is_action,
     .action = row_action,
     .extra_label = extra_label,
@@ -182,7 +199,8 @@ static submenu_def def = {
 
 static void configure_rows(void) {
     const int effects_enabled = !hw_render_bridge_active() || config.settings.advanced.hw_render_effects;
-    def.row_count = effects_enabled ? row_count : 0;
+    const int any_allowed = capable(cap_colour_filter) || capable(cap_shader) || capable(cap_extra_processing);
+    def.row_count = effects_enabled && any_allowed ? row_count : 0;
 }
 
 void display_menu_init(void) {

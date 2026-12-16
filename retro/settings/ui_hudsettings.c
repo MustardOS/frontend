@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <common/config/capability.h>
 #include "../../module/muxshare.h"
 #include "../core/muxretro.h"
 #include "settings.h"
@@ -58,6 +59,10 @@ static void cycle_row(const int index, const int direction) {
     }
 }
 
+static int row_can_cycle(const int index) {
+    return index == row_idle_in_game || capable(cap_onscreen);
+}
+
 static void closed(void) {
     settings_menu_reopen_hud();
 }
@@ -71,6 +76,7 @@ static const submenu_def def = {
     .row_count = row_count,
     .value_text = row_value_text,
     .cycle = cycle_row,
+    .row_can_cycle = row_can_cycle,
     .closed = closed,
     .save_title = lang.muxretro.save.hud_title,
     .save_desc = lang.muxretro.save.hud_desc,
