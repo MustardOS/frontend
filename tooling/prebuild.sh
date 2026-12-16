@@ -47,9 +47,12 @@ PRE_BUILD_LANGUAGE() {
 }
 
 PRE_BUILD_FORMAT() {
+	PB_CHANGED=$(CHANGED_FILES "$FRONTEND_DIR" '*.c' '*.h')
+	[ -n "$PB_CHANGED" ] || return 0
+
 	FIND_CLANG_FORMAT
 
-	CHANGED_FILES "$FRONTEND_DIR" '*.c' '*.h' | while IFS= read -r PB_FILE; do
+	printf '%s\n' "$PB_CHANGED" | while IFS= read -r PB_FILE; do
 		[ -f "$FRONTEND_DIR/$PB_FILE" ] || continue
 		(cd "$FRONTEND_DIR" && "$FORMAT_BIN" --dry-run -Werror "$PB_FILE" >/dev/null 2>&1) && continue
 
