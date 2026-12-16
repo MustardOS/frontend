@@ -689,13 +689,12 @@ static void pace_core_output(const uint64_t frame_start, const unsigned frames, 
     const int faster = speed_multiplier > 1.0001;
     const int slower = speed_multiplier < 0.9999;
     const int core_managed_network = netplay_is_active() && netplay_core_managed();
-    const int externally_paced_network = (netplay_is_active() || link_is_engaged()) && !core_managed_network;
+    const int externally_paced_network = netplay_is_active() && !core_managed_network;
 
     const int auto_cadence =
         !faster && !slower
         && (core_managed_network || (session_settings.fps_limit == fps_limit_auto && !externally_paced_network));
-    const int free_running = !faster && !slower && session_settings.fps_limit == fps_limit_none && !netplay_is_active()
-                             && !link_is_engaged();
+    const int free_running = !faster && !slower && session_settings.fps_limit == fps_limit_none && !netplay_is_active();
 
     const int auto_deadline_paced =
         core_managed_network
@@ -704,12 +703,10 @@ static void pace_core_output(const uint64_t frame_start, const unsigned frames, 
     const uint64_t audio_wait_start = perf_begin();
     audio_bridge_drc_tick();
     perf_record(perf_stage_audio_queue, audio_bridge_queued_ms());
-    if (!link_is_engaged()) {
-        if (auto_cadence || free_running || faster)
-            audio_bridge_recover_cadence();
-        else
-            audio_bridge_wait_for_headroom(slack_ms > 0.0 ? (uint32_t) slack_ms : 0);
-    }
+    if (auto_cadence || free_running || faster)
+        audio_bridge_recover_cadence();
+    else
+        audio_bridge_wait_for_headroom(slack_ms > 0.0 ? (uint32_t) slack_ms : 0);
     perf_end(perf_stage_audio_wait, audio_wait_start);
 
     if (faster) {
