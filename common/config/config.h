@@ -167,6 +167,7 @@ struct mux_config {
     struct {
         char build[MAX_BUFFER_SIZE];
         char version[MAX_BUFFER_SIZE];
+        char cookbook[MAX_BUFFER_SIZE];
     } system;
 
     struct {

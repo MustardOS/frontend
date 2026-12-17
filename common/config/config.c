@@ -37,6 +37,7 @@ static const cfg_field cfg_fields[] = {
     // system/
     {CONF_CONFIG_PATH "system", "build", CFG_OFF(system.build), 1, {.s = "Unknown"}},
     {CONF_CONFIG_PATH "system", "version", CFG_OFF(system.version), 1, {.s = "Edge"}},
+    {CONF_CONFIG_PATH "system", "cookbook", CFG_OFF(system.cookbook), 1, {.s = "MustardOS"}},
     {CONF_CONFIG_PATH "system", "debug_mode", CFG_OFF(settings.advanced.debug_log), 0, {.i = 0}, 1, 0, 2},
 
     // backup/
@@ -502,6 +503,22 @@ static int16_t cfg_field_i16(const cfg_dir_t *d, const cfg_field *field) {
     return config_i16_value(cfg_dir_get(d, field->key), field->fallback.i, 1, field->minimum, field->maximum);
 }
 
+static void config_defaults(struct mux_config *config, const char *dir, const char *prefix) {
+    const size_t length = strlen(prefix);
+
+    for (size_t i = 0; i < A_SIZE(cfg_fields); i++) {
+        const cfg_field *f = &cfg_fields[i];
+        if (strcmp(f->dir, dir) != 0 || strncmp(f->key, prefix, length) != 0) continue;
+
+        char *field_ptr = (char *) config + f->offset;
+        if (f->kind == cfg_i16) {
+            *(int16_t *) field_ptr = f->fallback.i;
+        } else {
+            snprintf(field_ptr, MAX_BUFFER_SIZE, "%s", f->fallback.s);
+        }
+    }
+}
+
 void load_config(struct mux_config *config) {
     cfg_dir_t d;
     const char *cur_dir = NULL;
@@ -527,6 +544,8 @@ void load_config(struct mux_config *config) {
     if (!capable(cap_theme)) {
         snprintf(config->theme.active, sizeof(config->theme.active), "%s", "MustardOS");
         config->settings.advanced.random_theme = 0;
+        config_defaults(config, CONF_CONFIG_PATH "settings/general", "theme_resolution");
+        config_defaults(config, CONF_CONFIG_PATH "settings/general", "theme_scaling");
     }
     if (!capable(cap_wallpaper)) config->visual.video_wallpaper = 0;
     if (!capable(cap_stage_overlay)) config->settings.advanced.stage_overlay = 0;
@@ -537,6 +556,20 @@ void load_config(struct mux_config *config) {
     if (!capable(cap_background_play)) config->settings.general.track_notice = 0;
     if (!capable(cap_power_effect)) config->visual.power_off = 0;
     if (!capable(cap_loading)) config->visual.pickles_startup_messages = 0;
+    if (!capable(cap_layout)) {
+        static const char *const layout_keys[][2] = {
+            {CONF_CONFIG_PATH "settings/theme", "menu_"},
+            {CONF_CONFIG_PATH "settings/theme", "header_height"},
+            {CONF_CONFIG_PATH "settings/theme", "footer_height"},
+            {CONF_CONFIG_PATH "settings/theme", "content_item_count"},
+            {CONF_CONFIG_PATH "settings/theme", "label_width"},
+            {CONF_CONFIG_PATH "visual", "gridmodecontent"},
+            {CONF_CONFIG_PATH "visual", "boxarthide"},
+        };
+        for (size_t i = 0; i < A_SIZE(layout_keys); i++)
+            config_defaults(config, layout_keys[i][0], layout_keys[i][1]);
+    }
+    if (!capable(cap_colour)) config_defaults(config, CONF_CONFIG_PATH "settings/theme", "colour_");
 
     // theme/ - storage_theme and theme_cat_path are built from the "active" theme name
     const int theme_len = snprintf(

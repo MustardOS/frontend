@@ -1,4 +1,5 @@
 #include "muxshare.h"
+#include <common/config/capability.h>
 #include <common/ui/orientation.h>
 #include <common/display/colour_scheme.h>
 
@@ -84,6 +85,9 @@ static void load_schemes(void) {
 }
 
 static int option_visible(const int field, const int style) {
+    if (field == ROW_COLOUR) return capable(cap_colour);
+    if (!capable(cap_layout)) return 0;
+
     const int strip = field == content_field_strip_columns || field == content_field_strip_size;
     if (!folder_mode) return !strip || adjust_screen != content_layout_history;
 

@@ -1,5 +1,6 @@
 #include <math.h>
 #include "muxshare.h"
+#include <common/config/capability.h>
 #include "ui/ui_muxcolour.h"
 #include <common/display/colour_scheme.h>
 #include <common/ui/list_frame.h>
@@ -972,8 +973,9 @@ static void leave(void) {
         snprintf(roles[r].setting, MAX_BUFFER_SIZE, "%s", roles[r].saved);
 
     list_frame_remember_section();
-    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "customcolour");
-    load_mux("adjust");
+    const int direct = !capable(cap_layout) && capable(cap_colour);
+    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, direct ? "themeopt" : "customcolour");
+    load_mux(direct ? "custom" : "adjust");
     mux_input_stop();
 }
 

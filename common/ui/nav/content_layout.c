@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <json/json.h>
 #include <common/runtime/init.h>
+#include <common/config/capability.h>
 #include <common/storage/fileio.h>
 #include <common/ui/nav/grid_nav.h>
 #include <common/display/theme_json.h>
@@ -89,6 +90,8 @@ int content_layout_store(const char *path, const char *document, const int empty
 void content_layout_load(struct mux_config *config) {
     for (int i = 0; i < content_layout_count; i++)
         content_layout_reset(&config->settings.layout[i]);
+
+    if (!capable(cap_layout)) return;
 
     char *data = theme_json_read_file(CONTENT_LAYOUT_GLOBAL);
     if (!data) return;

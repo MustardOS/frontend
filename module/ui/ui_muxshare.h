@@ -114,6 +114,15 @@
     DETAIL(display, "display")                                                                                         \
     DETAIL(renderer, "renderer")
 
+#define DETAIL_COOKBOOK_ELEMENTS                                                                                       \
+    DETAIL(cookbook, "cookbook")                                                                                       \
+    DETAIL(core_count, "corecount")                                                                                    \
+    DETAIL(connectivity, "connectivity")                                                                               \
+    DETAIL(content_features, "contentfeatures")                                                                        \
+    DETAIL(visual_features, "visualfeatures")                                                                          \
+    DETAIL(interface_features, "interfacefeatures")                                                                    \
+    DETAIL(service_features, "servicefeatures")
+
 #define DETAIL_RUNTIME_ELEMENTS                                                                                        \
     DETAIL(uptime, "uptime")                                                                                           \
     DETAIL(boot_time, "boottime")                                                                                      \
@@ -167,6 +176,7 @@
 
 #define DETAIL_ELEMENTS                                                                                                \
     DETAIL_SYSTEM_ELEMENTS                                                                                             \
+    DETAIL_COOKBOOK_ELEMENTS                                                                                           \
     DETAIL_RUNTIME_ELEMENTS                                                                                            \
     DETAIL_PROCESSOR_ELEMENTS                                                                                          \
     DETAIL_BATTERY_ELEMENTS                                                                                            \

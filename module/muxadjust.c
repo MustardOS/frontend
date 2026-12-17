@@ -1,4 +1,5 @@
 #include "muxshare.h"
+#include <common/config/capability.h>
 #include <common/ui/orientation.h>
 #include "ui/ui_muxadjust.h"
 
@@ -79,6 +80,16 @@ static void init_navigation_group(void) {
     INIT_OPTION_ITEM(-1, adjust, folders, lang.muxadjust.folders, "folders", folder_value, 1);
     show_folder_count();
     INIT_OPTION_ITEM(-1, adjust, reset, lang.muxadjust.reset, "reset", NULL, 0);
+
+    if (!capable(cap_colour)) HIDE_OPTION_ITEM(adjust, colours);
+    if (!capable(cap_layout)) {
+        HIDE_OPTION_ITEM(adjust, menu);
+        HIDE_OPTION_ITEM(adjust, explore);
+        HIDE_OPTION_ITEM(adjust, collection);
+        HIDE_OPTION_ITEM(adjust, history);
+        HIDE_OPTION_ITEM(adjust, folders);
+        HIDE_OPTION_ITEM(adjust, reset);
+    }
 
     reset_ui_groups();
     add_ui_groups(ui_objects, ui_objects_value, ui_objects_glyph, ui_objects_panel, 0);

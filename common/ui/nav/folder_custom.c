@@ -8,6 +8,7 @@
 #include <json/json.h>
 #include <common/base/strutil.h>
 #include <common/runtime/init.h>
+#include <common/config/capability.h>
 #include <common/storage/fileio.h>
 #include <common/storage/union.h>
 #include <common/display/colour_scheme.h>
@@ -82,7 +83,7 @@ int folder_custom_load(const char *dir) {
     if (data) {
         const struct json root = json_parse(data);
         const struct json layout = json_object_get(root, "layout");
-        if (json_type(layout) == JSON_OBJECT) {
+        if (capable(cap_layout) && json_type(layout) == JSON_OBJECT) {
             content_layout_config *own = content_layout_folder_config();
             *own = config.settings.layout[content_layout_explore];
             content_layout_read(layout, own);
@@ -90,7 +91,7 @@ int folder_custom_load(const char *dir) {
         }
 
         const struct json colour = json_object_get(root, "colour");
-        if (json_type(colour) == JSON_STRING) json_string_copy(colour, scheme, sizeof(scheme));
+        if (capable(cap_colour) && json_type(colour) == JSON_STRING) json_string_copy(colour, scheme, sizeof(scheme));
 
         free(data);
     }

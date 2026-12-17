@@ -1,6 +1,7 @@
 #include <ctype.h>
 #include <common/ui/rich_text.h>
 #include "muxshare.h"
+#include <common/config/capability.h>
 #include <common/storage/rom_archive.h>
 #include <common/ui/empty_state.h>
 #include <common/ui/orientation.h>
@@ -1407,7 +1408,7 @@ static void show_actions_dialog(void) {
     entries[count++] = (more_entry) {more_sort, 1};
     if (!at_root) entries[count++] = (more_entry) {more_top_level, 1};
 
-    entries[count++] = (more_entry) {more_customise, 1};
+    if (capable(cap_layout) || capable(cap_colour)) entries[count++] = (more_entry) {more_customise, 1};
     entries[count++] = (more_entry) {more_help, 1};
 
     more_open(&more_menu, &theme, ui_screen, entries, count);

@@ -833,6 +833,7 @@ struct mux_lang {
         struct {
             char content[MAX_BUFFER_SIZE];
             char theme[MAX_BUFFER_SIZE];
+            char colours[MAX_BUFFER_SIZE];
             char packages[MAX_BUFFER_SIZE];
             char layout[MAX_BUFFER_SIZE];
             char glyphs[MAX_BUFFER_SIZE];
@@ -1070,8 +1071,12 @@ struct mux_lang {
         char report_fail[MAX_BUFFER_SIZE];
 
         char renderer_software[MAX_BUFFER_SIZE];
+        char cap_available[MAX_BUFFER_SIZE];
+        char cap_off[MAX_BUFFER_SIZE];
+        char cap_partial[MAX_BUFFER_SIZE];
         struct {
             char system[MAX_BUFFER_SIZE];
+            char cookbook[MAX_BUFFER_SIZE];
 
             char runtime[MAX_BUFFER_SIZE];
             char processor[MAX_BUFFER_SIZE];
@@ -1089,6 +1094,13 @@ struct mux_lang {
             char arch[MAX_BUFFER_SIZE];
             char display[MAX_BUFFER_SIZE];
             char renderer[MAX_BUFFER_SIZE];
+            char cookbook[MAX_BUFFER_SIZE];
+            char core_count[MAX_BUFFER_SIZE];
+            char connectivity[MAX_BUFFER_SIZE];
+            char content_features[MAX_BUFFER_SIZE];
+            char visual_features[MAX_BUFFER_SIZE];
+            char interface_features[MAX_BUFFER_SIZE];
+            char service_features[MAX_BUFFER_SIZE];
 
             char uptime[MAX_BUFFER_SIZE];
             char boot_time[MAX_BUFFER_SIZE];
@@ -1140,6 +1152,13 @@ struct mux_lang {
             char arch[MAX_BUFFER_SIZE];
             char display[MAX_BUFFER_SIZE];
             char renderer[MAX_BUFFER_SIZE];
+            char cookbook[MAX_BUFFER_SIZE];
+            char core_count[MAX_BUFFER_SIZE];
+            char connectivity[MAX_BUFFER_SIZE];
+            char content_features[MAX_BUFFER_SIZE];
+            char visual_features[MAX_BUFFER_SIZE];
+            char interface_features[MAX_BUFFER_SIZE];
+            char service_features[MAX_BUFFER_SIZE];
 
             char uptime[MAX_BUFFER_SIZE];
             char boot_time[MAX_BUFFER_SIZE];

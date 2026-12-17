@@ -942,6 +942,10 @@ static char theme_alt_original[MAX_BUFFER_SIZE];
 
 static int alt_theme_count = 0;
 
+static int colour_direct(void) {
+    return !capable(cap_layout) && capable(cap_colour);
+}
+
 static void show_help(void) {
     if (list_frame_focused()) {
         list_frame_help();
@@ -949,7 +953,7 @@ static void show_help(void) {
         return;
     }
 
-    const struct help_msg help_messages[] = {
+    struct help_msg help_messages[] = {
 #define CUSTOM(NAME, UDATA) {UDATA, lang.muxcustom.help.NAME},
         CUSTOM_ELEMENTS
 #undef CUSTOM
@@ -960,6 +964,11 @@ static void show_help(void) {
                 FONT_ELEMENTS
 #undef FONT
     };
+
+    if (colour_direct()) {
+        for (size_t i = 0; i < A_SIZE(help_messages); i++)
+            if (strcmp(help_messages[i].key, "themeopt") == 0) help_messages[i].message = lang.muxcustom.help.colours;
+    }
 
     gen_help(current_item_index, help_messages, A_SIZE(help_messages), ui_group, items);
 }
@@ -1294,7 +1303,10 @@ static void init_navigation_group(void) {
     INIT_OPTION_ITEM(-1, custom, catalogue, lang.muxcustom.catalogue, "catalogue", NULL, 0);
     INIT_OPTION_ITEM(-1, custom, config, lang.muxcustom.config, "config", NULL, 0);
     INIT_OPTION_ITEM(-1, custom, theme, lang.muxcustom.theme, "theme", NULL, 0);
-    INIT_OPTION_ITEM(-1, custom, theme_adjust, lang.muxcustom.theme_adjust, "themeopt", NULL, 0);
+    INIT_OPTION_ITEM(
+        -1, custom, theme_adjust, colour_direct() ? lang.muxcustom.customcolours : lang.muxcustom.theme_adjust,
+        colour_direct() ? "theme" : "themeopt", NULL, 0
+    );
     INIT_OPTION_ITEM(-1, custom, logo, lang.muxcustom.logo, "logo", NULL, 0);
     INIT_OPTION_ITEM(-1, custom, theme_alternate, lang.muxcustom.themealternate, "alternate", NULL, 0);
     INIT_OPTION_ITEM(-1, custom, theme_resolution, lang.muxcustom.themeresolution, "resolution", NULL, 0);
@@ -1413,6 +1425,18 @@ static void init_navigation_group(void) {
         HIDE_OPTION_ITEM(custom, theme);
         HIDE_OPTION_ITEM(custom, theme_alternate);
         HIDE_OPTION_ITEM(custom, random_theme);
+        HIDE_OPTION_ITEM(custom, logo);
+        HIDE_OPTION_ITEM(custom, theme_resolution);
+        HIDE_OPTION_ITEM(custom, theme_scaling);
+    }
+    if (!capable(cap_layout) && !capable(cap_colour)) HIDE_OPTION_ITEM(custom, theme_adjust);
+    if (!capable(cap_layout)) {
+        HIDE_OPTION_ITEM(custom, header_height);
+        HIDE_OPTION_ITEM(custom, footer_height);
+        HIDE_OPTION_ITEM(custom, content_item_count);
+        HIDE_OPTION_ITEM(custom, label_width);
+        HIDE_OPTION_ITEM(visual, grid_mode_content);
+        HIDE_OPTION_ITEM(visual, box_art_hide);
     }
     if (!capable(cap_retroarch)) HIDE_OPTION_ITEM(custom, config);
     if (!capable(cap_catalogue)) HIDE_OPTION_ITEM(custom, catalogue);
@@ -2184,7 +2208,8 @@ static const char *custom_menu_section_label(const menu_section section) {
         case menu_section_packages:
             return lang.muxcustom.section.packages;
         case menu_section_theme:
-            return lang.muxcustom.section.theme;
+            return !capable(cap_theme) && colour_direct() ? lang.muxcustom.section.colours
+                                                          : lang.muxcustom.section.theme;
         case menu_section_layout:
             return lang.muxcustom.section.layout;
         case menu_section_glyphs:
@@ -2361,7 +2386,7 @@ static void handle_a(void) {
             break;
 
         case menu_adjust:
-            navigate_to_submenu(entry, "adjust");
+            navigate_to_submenu(entry, colour_direct() ? "colour" : "adjust");
             break;
 
         case menu_sort:

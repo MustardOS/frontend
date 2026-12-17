@@ -16,7 +16,9 @@ enum { ui_count_dynamic = E_SIZE(DETAIL_ELEMENTS) };
 enum {
     detail_off_system = 0,
     detail_len_system = E_SIZE(DETAIL_SYSTEM_ELEMENTS),
-    detail_off_runtime = detail_off_system + detail_len_system,
+    detail_off_cookbook = detail_off_system + detail_len_system,
+    detail_len_cookbook = E_SIZE(DETAIL_COOKBOOK_ELEMENTS),
+    detail_off_runtime = detail_off_cookbook + detail_len_cookbook,
     detail_len_runtime = E_SIZE(DETAIL_RUNTIME_ELEMENTS),
     detail_off_processor = detail_off_runtime + detail_len_runtime,
     detail_len_processor = E_SIZE(DETAIL_PROCESSOR_ELEMENTS),
@@ -1330,6 +1332,60 @@ static const char *get_task_count(void) {
     return buffer;
 }
 
+static const char *get_core_count(void) {
+    static char buffer[UI_BUFFER];
+    if (buffer[0]) return buffer;
+
+    unsigned count = 0;
+    DIR *dir = opendir(OPT_SHARE_PATH "core");
+    if (dir) {
+        const struct dirent *entry;
+        while ((entry = readdir(dir))) {
+            const size_t len = strlen(entry->d_name);
+            if (len > 3 && strcmp(entry->d_name + len - 3, ".so") == 0) count++;
+        }
+        closedir(dir);
+    }
+
+    snprintf(buffer, sizeof(buffer), "%u", count);
+    return buffer;
+}
+
+static const char *capability_summary(char *buffer, const size_t size, const enum capability *caps, const int count) {
+    int off = 0;
+    for (int i = 0; i < count; i++) {
+        if (!capable(caps[i])) off++;
+    }
+
+    if (off == 0) return lang.muxdetail.cap_available;
+    if (off == count) return lang.muxdetail.cap_off;
+
+    snprintf(buffer, size, lang.muxdetail.cap_partial, off, count);
+    return buffer;
+}
+
+#define CAPABILITY_GROUP(NAME, ...)                                                                                    \
+    static const char *get_##NAME(void) {                                                                              \
+        static char buffer[UI_BUFFER];                                                                                 \
+        static const enum capability caps[] = {__VA_ARGS__};                                                           \
+        return capability_summary(buffer, sizeof(buffer), caps, (int) A_SIZE(caps));                                   \
+    }
+
+CAPABILITY_GROUP(connectivity, cap_network, cap_bluetooth, cap_hdmi)
+CAPABILITY_GROUP(
+    content_features, cap_application, cap_external, cap_portmaster, cap_retroarch, cap_extra_cores, cap_catalogue
+)
+CAPABILITY_GROUP(
+    visual_features, cap_theme, cap_layout, cap_colour, cap_wallpaper, cap_colour_filter, cap_shader, cap_overlay,
+    cap_extra_processing, cap_stage_overlay
+)
+CAPABILITY_GROUP(
+    interface_features, cap_onscreen, cap_notification, cap_level_bar, cap_loading, cap_power_effect, cap_chime
+)
+CAPABILITY_GROUP(service_features, cap_device, cap_hook, cap_background_play, cap_pipewire, cap_udev)
+
+#undef CAPABILITY_GROUP
+
 static void set_detail_value(lv_obj_t *label, const char *value) {
     if (!label || !value) return;
 
@@ -1349,6 +1405,14 @@ static void update_detail_info(void) {
     set_detail_value(ui_val_arch_detail, get_cpu_arch());
     set_detail_value(ui_val_display_detail, get_display_mode());
     set_detail_value(ui_val_renderer_detail, get_renderer());
+
+    set_detail_value(ui_val_cookbook_detail, config.system.cookbook);
+    set_detail_value(ui_val_core_count_detail, get_core_count());
+    set_detail_value(ui_val_connectivity_detail, get_connectivity());
+    set_detail_value(ui_val_content_features_detail, get_content_features());
+    set_detail_value(ui_val_visual_features_detail, get_visual_features());
+    set_detail_value(ui_val_interface_features_detail, get_interface_features());
+    set_detail_value(ui_val_service_features_detail, get_service_features());
 
     set_detail_value(ui_val_uptime_detail, get_system_uptime());
     set_detail_value(ui_val_boot_time_detail, get_boot_time());
@@ -1420,6 +1484,13 @@ static void export_diagnostics(void) {
     fprintf(f, "%s: %s\n", lang.muxdetail.label.arch, get_cpu_arch());
     fprintf(f, "%s: %s\n", lang.muxdetail.label.display, get_display_mode());
     fprintf(f, "%s: %s\n", lang.muxdetail.label.renderer, get_renderer());
+    fprintf(f, "%s: %s\n", lang.muxdetail.label.cookbook, config.system.cookbook);
+    fprintf(f, "%s: %s\n", lang.muxdetail.label.core_count, get_core_count());
+    fprintf(f, "%s: %s\n", lang.muxdetail.label.connectivity, get_connectivity());
+    fprintf(f, "%s: %s\n", lang.muxdetail.label.content_features, get_content_features());
+    fprintf(f, "%s: %s\n", lang.muxdetail.label.visual_features, get_visual_features());
+    fprintf(f, "%s: %s\n", lang.muxdetail.label.interface_features, get_interface_features());
+    fprintf(f, "%s: %s\n", lang.muxdetail.label.service_features, get_service_features());
     fprintf(f, "%s: %s\n", lang.muxdetail.label.uptime, get_system_uptime());
     fprintf(f, "%s: %s\n", lang.muxdetail.label.boot_time, get_boot_time());
     fprintf(f, "%s: %s\n", lang.muxdetail.label.load_avg, get_load_average());
@@ -1537,10 +1608,11 @@ static void init_navigation_group(void) {
         HIDE_VALUE_ITEM(detail, channel);
     }
 
-    list_frame frames[7];
+    list_frame frames[8];
     int frame_count = 0;
 
     frames[frame_count++] = (list_frame) {lang.muxdetail.section.system, detail_off_system, detail_len_system};
+    frames[frame_count++] = (list_frame) {lang.muxdetail.section.cookbook, detail_off_cookbook, detail_len_cookbook};
     frames[frame_count++] = (list_frame) {lang.muxdetail.section.runtime, detail_off_runtime, detail_len_runtime};
     frames[frame_count++] = (list_frame) {lang.muxdetail.section.processor, detail_off_processor, detail_len_processor};
     if (has_battery) {

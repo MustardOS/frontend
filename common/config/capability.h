@@ -26,6 +26,10 @@ enum capability {
     cap_level_bar,
     cap_loading,
     cap_power_effect,
+    cap_pipewire,
+    cap_udev,
+    cap_layout,
+    cap_colour,
     cap_count
 };
 
