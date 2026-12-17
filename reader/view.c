@@ -148,7 +148,7 @@ static void fill_rows(const uint32_t colour, const int width, const int from, co
 static void upload(SDL_Texture *target, const uint32_t *source, const int width, const int height) {
     void *pixels = NULL;
     int pitch = 0;
-    if (!target || SDL_LockTexture(target, NULL, &pixels, &pitch) != 0) return;
+    if (!target || !SDL_LockTexture(target, NULL, &pixels, &pitch)) return;
 
     uint8_t *base = pixels;
     const size_t row_bytes = (size_t) width * sizeof(uint32_t);

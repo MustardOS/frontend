@@ -1,7 +1,7 @@
 #pragma once
 
 #include <stdint.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <lvgl/lvgl.h>
 
 void check_theme_change(void);

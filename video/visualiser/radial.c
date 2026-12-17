@@ -14,7 +14,7 @@ void wasabi_radial_render(SDL_Renderer *renderer, const wasabi_visualiser_frame 
     const int maximum = frame->width < frame->height ? frame->width : frame->height;
     const float base = maximum * (0.18f + frame->level * 0.06f);
     const float range = maximum * 0.18f;
-    SDL_Point points[RADIAL_POINTS + 1];
+    SDL_FPoint points[RADIAL_POINTS + 1];
     phase += 0.006f + frame->level * 0.012f;
     if (phase >= VIS_TAU) phase -= VIS_TAU;
     const float phase_cos = cosf(phase);
@@ -29,7 +29,7 @@ void wasabi_radial_render(SDL_Renderer *renderer, const wasabi_visualiser_frame 
         points[index].y = frame->height / 2 + (int) (y * radius);
     }
     SDL_SetRenderDrawColor(renderer, frame->primary.r, frame->primary.g, frame->primary.b, frame->primary.a);
-    SDL_RenderDrawLines(renderer, points, RADIAL_POINTS + 1);
+    SDL_RenderLines(renderer, points, RADIAL_POINTS + 1);
 }
 
 void wasabi_radial_reset(void) {

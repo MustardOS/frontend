@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/runtime/perf.h>
 #include <common/config/config.h>
 #include <common/storage/fileio.h>
@@ -185,9 +185,9 @@ int fe_perf_export_support(const char *path) {
     FILE *f = fopen(temp, "w");
     if (!f) return -1;
 
-    SDL_RendererInfo renderer = {0};
     SDL_Renderer *active_renderer = display_get_renderer();
-    if (active_renderer) SDL_GetRendererInfo(active_renderer, &renderer);
+    const char *renderer_name = active_renderer ? SDL_GetRendererName(active_renderer) : NULL;
+    const int renderer_max_texture = active_renderer ? mu_renderer_max_texture_size(active_renderer) : 0;
 
     long rss_kb = -1;
     FILE *status = fopen("/proc/self/status", "r");
@@ -206,8 +206,8 @@ int fe_perf_export_support(const char *path) {
     fprintf(f, "device=%s\n", device.board.name);
     fprintf(f, "display=%dx%d\n", device.mux.width, device.mux.height);
     fprintf(f, "panel_refresh_hz=%.3f\n", display_panel_refresh_hz());
-    fprintf(f, "renderer=%s\n", renderer.name ? renderer.name : "unknown");
-    fprintf(f, "renderer_max_texture=%dx%d\n", renderer.max_texture_width, renderer.max_texture_height);
+    fprintf(f, "renderer=%s\n", renderer_name ? renderer_name : "unknown");
+    fprintf(f, "renderer_max_texture=%dx%d\n", renderer_max_texture, renderer_max_texture);
     fprintf(f, "rss_kb=%ld\n", rss_kb);
     fprintf(f, "theme=%s\n", config.theme.active);
     fprintf(f, "motion_mode=%d\n", config.visual.reduce_motion);

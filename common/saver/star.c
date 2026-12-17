@@ -1,6 +1,6 @@
 #include <stdlib.h>
 #include <stdint.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/config/config.h>
 #include <common/runtime/log.h>
 #include <common/saver/saver.h>
@@ -326,10 +326,10 @@ void star_render(SDL_Renderer *renderer) {
 
         SDL_SetRenderDrawColor(renderer, d->r, d->g, d->b, d->alpha);
         if (d->size <= 1) {
-            SDL_RenderDrawPoint(renderer, x, y);
+            SDL_RenderPoint(renderer, x, y);
         } else {
             SDL_Rect rect = {x, y, d->size, d->size};
-            SDL_RenderFillRect(renderer, &rect);
+            SDL_RenderFillRect(renderer, MU_FRECT(&rect));
         }
         draw_calls++;
     }
@@ -372,7 +372,7 @@ void star_render(SDL_Renderer *renderer) {
                 const int y2 = s->trail_y[prev_idx];
 
                 SDL_SetRenderDrawColor(renderer, s->r, s->g, s->b, (uint8_t) seg_alpha);
-                SDL_RenderDrawLine(renderer, x1, y1, x2, y2);
+                SDL_RenderLine(renderer, x1, y1, x2, y2);
                 draw_calls++;
 
                 cur_idx = prev_idx;
@@ -383,7 +383,7 @@ void star_render(SDL_Renderer *renderer) {
 
         SDL_SetRenderDrawColor(renderer, s->r, s->g, s->b, (uint8_t) alpha);
         SDL_Rect rect = {sx - size / 2, sy - size / 2, size, size};
-        SDL_RenderFillRect(renderer, &rect);
+        SDL_RenderFillRect(renderer, MU_FRECT(&rect));
         draw_calls++;
     }
 

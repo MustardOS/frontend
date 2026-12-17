@@ -1,6 +1,6 @@
 #pragma once
 
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 

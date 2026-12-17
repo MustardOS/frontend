@@ -17,8 +17,8 @@
 #include "../visualiser/visualiser.h"
 #include "../visualiser/voices.h"
 
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_mixer.h>
+#include <common/compat/sdl.h>
+#include <common/platform/mixer.h>
 #include <curl/curl.h>
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
@@ -120,8 +120,8 @@ typedef struct {
     AVRational audio_time_base;
     SDL_Thread *decode_thread;
     SDL_Thread *demux_thread;
-    SDL_mutex *lock;
-    SDL_cond *condition;
+    SDL_Mutex *lock;
+    SDL_Condition *condition;
     SwrContext *resample;
     AVFilterGraph *filter_graph;
     AVFilterContext *filter_source;
@@ -149,10 +149,10 @@ typedef struct {
     double audio_callback_duration;
     double audio_callback_rate;
     uint32_t audio_callback_ticks;
-    SDL_atomic_t stop;
-    SDL_atomic_t paused;
-    SDL_atomic_t eof;
-    SDL_atomic_t buffering;
+    SDL_AtomicInt stop;
+    SDL_AtomicInt paused;
+    SDL_AtomicInt eof;
+    SDL_AtomicInt buffering;
     int seek_pending;
     double seek_target;
     int seek_preview;
@@ -165,7 +165,7 @@ typedef struct {
     double clock_origin;
     double clock_speed;
     uint32_t clock_ticks;
-    SDL_atomic_t interrupt_ticks;
+    SDL_AtomicInt interrupt_ticks;
     int history_enabled;
     int deinterlace;
     int live;
@@ -201,7 +201,7 @@ typedef struct {
     int ui_ready;
     int ui_input_consumed;
     int menu_resume_playback;
-    SDL_atomic_t filter_revision;
+    SDL_AtomicInt filter_revision;
     int filter_applied_revision;
     uint32_t image_preview_deadline;
     int live_preview_pending;
@@ -240,8 +240,8 @@ typedef struct {
     uint32_t speed_ramp_started;
     int speed_ramping;
     SDL_SpinLock speed_lock;
-    SDL_atomic_t speed_q16;
-    SDL_atomic_t clock_ms;
+    SDL_AtomicInt speed_q16;
+    SDL_AtomicInt clock_ms;
     int skip_level;
     int skip_key_only;
     uint32_t skip_low_since;
@@ -249,7 +249,7 @@ typedef struct {
     uint32_t skip_prime_until;
     double transition_resume_origin;
     wasabi_audio_info audio_information;
-    Mix_Music *sequenced_audio;
+    mux_music *sequenced_audio;
     int background_requested;
     int explicit_stop;
 } video_player;
@@ -337,43 +337,43 @@ static double playback_speed_locked(const uint32_t now) {
     if (player.live || player.sequenced_audio) return 1.0;
     if (!player.speed_ramping) {
         const double speed = player.speed_current > 0.0 ? player.speed_current : 1.0;
-        SDL_AtomicSet(&player.speed_q16, (int) llround(speed * 65536.0));
+        SDL_SetAtomicInt(&player.speed_q16, (int) llround(speed * 65536.0));
         return speed;
     }
     const double elapsed = (double) (now - player.speed_ramp_started);
     if (elapsed >= SPEED_RAMP_MS) {
         player.speed_current = player.speed_target;
         player.speed_ramping = 0;
-        SDL_AtomicSet(&player.speed_q16, (int) llround(player.speed_current * 65536.0));
+        SDL_SetAtomicInt(&player.speed_q16, (int) llround(player.speed_current * 65536.0));
         return player.speed_current;
     }
     const double progress = elapsed / SPEED_RAMP_MS;
     const double eased = progress * progress * (3.0 - 2.0 * progress);
     player.speed_current = player.speed_start + (player.speed_target - player.speed_start) * eased;
-    SDL_AtomicSet(&player.speed_q16, (int) llround(player.speed_current * 65536.0));
+    SDL_SetAtomicInt(&player.speed_q16, (int) llround(player.speed_current * 65536.0));
     return player.speed_current;
 }
 
 static double playback_speed(void) {
-    SDL_AtomicLock(&player.speed_lock);
+    SDL_LockSpinlock(&player.speed_lock);
     const double speed = playback_speed_locked(SDL_GetTicks());
-    SDL_AtomicUnlock(&player.speed_lock);
+    SDL_UnlockSpinlock(&player.speed_lock);
     return speed;
 }
 
 static double audio_callback_speed(void) {
-    const int value = SDL_AtomicGet(&player.speed_q16);
+    const int value = SDL_GetAtomicInt(&player.speed_q16);
     return value > 0 ? (double) value / 65536.0 : 1.0;
 }
 
 static void set_speed_target(const double target) {
-    SDL_AtomicLock(&player.speed_lock);
+    SDL_LockSpinlock(&player.speed_lock);
     player.speed_start = playback_speed_locked(SDL_GetTicks());
     player.speed_target = target;
     player.speed_ramp_started = SDL_GetTicks();
     player.speed_ramping = fabs(player.speed_start - target) > 0.0001;
     if (!player.speed_ramping) player.speed_current = target;
-    SDL_AtomicUnlock(&player.speed_lock);
+    SDL_UnlockSpinlock(&player.speed_lock);
 }
 
 static double fast_forward_speed(void) {
@@ -510,12 +510,12 @@ static void show_live_loading(const char *title) {
 }
 
 static void begin_live_buffering(void) {
-    if (!player.live || SDL_AtomicGet(&player.buffering)) return;
+    if (!player.live || SDL_GetAtomicInt(&player.buffering)) return;
     player.buffering_started_at = SDL_GetTicks();
     player.live_failed = 0;
-    SDL_AtomicSet(&player.buffering, 1);
+    SDL_SetAtomicInt(&player.buffering, 1);
     set_present_timer_idle(0);
-    if (player.condition) SDL_CondBroadcast(player.condition);
+    if (player.condition) SDL_BroadcastCondition(player.condition);
 }
 
 static void show_live_failure(void) {
@@ -528,9 +528,9 @@ static void show_live_failure(void) {
         queued_packets = player.packet_bytes;
         SDL_UnlockMutex(player.lock);
     }
-    SDL_LockAudio();
+    mux_mix_lock();
     const int queued_audio = audio_available();
-    SDL_UnlockAudio();
+    mux_mix_unlock();
     LOG_ERROR(
         "muxmedia", "Live buffer failed with %d video frames, %d audio frames and %zu packet bytes", queued_video,
         queued_audio, queued_packets
@@ -538,7 +538,7 @@ static void show_live_failure(void) {
     fprintf(
         stderr, "Wasabi live buffer failed: video=%d audio=%d/%d packets=%zu/%zu demux_eof=%d eof=%d\n", queued_video,
         queued_audio, player.audio_capacity, queued_packets, player.packet_limit, player.demux_eof,
-        SDL_AtomicGet(&player.eof)
+        SDL_GetAtomicInt(&player.eof)
     );
     player.live_failed = 1;
     player.buffering_visible = 0;
@@ -572,9 +572,9 @@ static int audio_space(void) {
 }
 
 static int audio_empty(void) {
-    SDL_LockAudio();
+    mux_mix_lock();
     const int empty = audio_available() == 0;
-    SDL_UnlockAudio();
+    mux_mix_unlock();
     return empty;
 }
 
@@ -589,7 +589,7 @@ static void audio_speed_reset(void) {
 
 static void audio_reset(void) {
     if (!player.audio_ring) return;
-    SDL_LockAudio();
+    mux_mix_lock();
     player.audio_read = 0;
     player.audio_write = 0;
     player.audio_frames_played = 0;
@@ -601,7 +601,7 @@ static void audio_reset(void) {
     player.live_audio_underruns = 0;
     memset(player.audio_filter_state, 0, sizeof(player.audio_filter_state));
     memset(player.audio_filter_input, 0, sizeof(player.audio_filter_input));
-    SDL_UnlockAudio();
+    mux_mix_unlock();
     audio_speed_reset();
 }
 
@@ -626,15 +626,15 @@ static void audio_write_frames_locked(const float *source, int frames) {
 
 static void audio_write(const float *source, int frames) {
     int offset = 0;
-    while (offset < frames && !SDL_AtomicGet(&player.stop)) {
+    while (offset < frames && !SDL_GetAtomicInt(&player.stop)) {
         SDL_LockMutex(player.lock);
         const int seeking = player.seek_pending;
         SDL_UnlockMutex(player.lock);
         if (seeking) break;
 
-        SDL_LockAudio();
+        mux_mix_lock();
         int count = audio_space();
-        if (count == 0 && player.live && (SDL_AtomicGet(&player.buffering) || SDL_AtomicGet(&player.paused))) {
+        if (count == 0 && player.live && (SDL_GetAtomicInt(&player.buffering) || SDL_GetAtomicInt(&player.paused))) {
             int discard = audio_available() / 4;
             if (discard < 1) discard = 1;
             player.audio_read = (player.audio_read + discard) % player.audio_capacity;
@@ -644,7 +644,7 @@ static void audio_write(const float *source, int frames) {
         }
         if (count > frames - offset) count = frames - offset;
         if (count > 0) audio_write_frames_locked(source + (size_t) offset * player.audio_channels, count);
-        SDL_UnlockAudio();
+        mux_mix_unlock();
         offset += count;
         if (count == 0) SDL_Delay(2);
     }
@@ -670,7 +670,7 @@ static void audio_speed_write(const float *source, const int frames) {
     float filter_alpha = speed > 1.0 ? (float) (2.0 / (speed + 1.0)) : 1.0f;
     int output_frames = 0;
 
-    for (int frame = 0; frame < frames && !SDL_AtomicGet(&player.stop); frame++) {
+    for (int frame = 0; frame < frames && !SDL_GetAtomicInt(&player.stop); frame++) {
         const float *input = source + (size_t) frame * player.audio_channels;
         if (!player.audio_speed_primed) {
             memcpy(
@@ -739,13 +739,13 @@ static void audio_callback(void *unused __attribute__((unused)), Uint8 *stream, 
 
     const int requested = length / bytes_per_frame;
     float *output = (float *) stream;
-    if (SDL_AtomicGet(&player.paused) || SDL_AtomicGet(&player.buffering)) {
+    if (SDL_GetAtomicInt(&player.paused) || SDL_GetAtomicInt(&player.buffering)) {
         SDL_memset(stream, 0, (size_t) length);
         return;
     }
 
     int available = audio_available();
-    if (player.live && !SDL_AtomicGet(&player.eof) && available < requested) {
+    if (player.live && !SDL_GetAtomicInt(&player.eof) && available < requested) {
         if (++player.live_audio_underruns >= LIVE_AUDIO_UNDERRUN_GRACE) begin_live_buffering();
         SDL_memset(stream, 0, (size_t) length);
         return;
@@ -785,10 +785,10 @@ static void audio_callback(void *unused __attribute__((unused)), Uint8 *stream, 
                            : player.duration > 0.0 ? 0.0
                                                    : -1.0;
         audio_transition_mix(
-            output, available, requested, SDL_AtomicGet(&player.eof), remaining, config.video.crossfade
+            output, available, requested, SDL_GetAtomicInt(&player.eof), remaining, config.video.crossfade
         );
-        if (SDL_AtomicGet(&player.eof) && audio_available() == 0) audio_transition_mark_handoff();
-        if (SDL_AtomicGet(&player.eof)) output_frames = requested;
+        if (SDL_GetAtomicInt(&player.eof) && audio_available() == 0) audio_transition_mark_handoff();
+        if (SDL_GetAtomicInt(&player.eof)) output_frames = requested;
     }
 
     if (player.audio_clock_valid) player.audio_frames_played += (double) available * speed;
@@ -831,7 +831,7 @@ static void audio_callback(void *unused __attribute__((unused)), Uint8 *stream, 
 
 static int sequenced_volume(void) {
     const int volume = config.video.volume < 100 ? config.video.volume : 100;
-    return volume * MIX_MAX_VOLUME / 100;
+    return volume * MUX_MIX_MAX_VOLUME / 100;
 }
 
 static void audio_postmix(void *unused __attribute__((unused)), Uint8 *stream, const int length) {
@@ -858,16 +858,16 @@ static void queue_clear_locked(void) {
 
 static int queue_push(AVFrame *frame) {
     SDL_LockMutex(player.lock);
-    while (!SDL_AtomicGet(&player.stop) && !player.seek_pending && player.video_count >= player.video_queue_limit) {
-        if (player.live && (SDL_AtomicGet(&player.buffering) || SDL_AtomicGet(&player.paused))) {
+    while (!SDL_GetAtomicInt(&player.stop) && !player.seek_pending && player.video_count >= player.video_queue_limit) {
+        if (player.live && (SDL_GetAtomicInt(&player.buffering) || SDL_GetAtomicInt(&player.paused))) {
             av_frame_unref(player.video_queue[player.video_head]);
             player.video_head = (player.video_head + 1) % player.video_queue_limit;
             player.video_count--;
             break;
         }
-        SDL_CondWait(player.condition, player.lock);
+        SDL_WaitCondition(player.condition, player.lock);
     }
-    if (SDL_AtomicGet(&player.stop) || player.seek_pending) {
+    if (SDL_GetAtomicInt(&player.stop) || player.seek_pending) {
         SDL_UnlockMutex(player.lock);
         av_frame_unref(frame);
         return 0;
@@ -885,7 +885,7 @@ static int queue_pop_locked(AVFrame *destination) {
     av_frame_move_ref(destination, player.video_queue[player.video_head]);
     player.video_head = (player.video_head + 1) % player.video_queue_limit;
     player.video_count--;
-    SDL_CondSignal(player.condition);
+    SDL_SignalCondition(player.condition);
     return 1;
 }
 
@@ -938,10 +938,10 @@ static int packet_queue_push(AVPacket *source) {
     av_packet_move_ref(node->packet, source);
 
     SDL_LockMutex(player.lock);
-    while (!SDL_AtomicGet(&player.stop) && player.packet_head
+    while (!SDL_GetAtomicInt(&player.stop) && player.packet_head
            && player.packet_bytes + node->bytes > player.packet_limit)
-        SDL_CondWait(player.condition, player.lock);
-    if (SDL_AtomicGet(&player.stop)) {
+        SDL_WaitCondition(player.condition, player.lock);
+    if (SDL_GetAtomicInt(&player.stop)) {
         SDL_UnlockMutex(player.lock);
         av_packet_unref(node->packet);
         SDL_LockMutex(player.lock);
@@ -957,15 +957,15 @@ static int packet_queue_push(AVPacket *source) {
         player.packet_head = node;
     player.packet_tail = node;
     player.packet_bytes += node->bytes;
-    SDL_CondBroadcast(player.condition);
+    SDL_BroadcastCondition(player.condition);
     SDL_UnlockMutex(player.lock);
     return 1;
 }
 
 static int packet_queue_pop(AVPacket *destination) {
     SDL_LockMutex(player.lock);
-    while (!SDL_AtomicGet(&player.stop) && !player.packet_head && !player.demux_eof)
-        SDL_CondWait(player.condition, player.lock);
+    while (!SDL_GetAtomicInt(&player.stop) && !player.packet_head && !player.demux_eof)
+        SDL_WaitCondition(player.condition, player.lock);
     if (!player.packet_head) {
         SDL_UnlockMutex(player.lock);
         return 0;
@@ -982,7 +982,7 @@ static int packet_queue_pop(AVPacket *destination) {
         player.packet_free = node;
         player.packet_free_count++;
     }
-    SDL_CondBroadcast(player.condition);
+    SDL_BroadcastCondition(player.condition);
     SDL_UnlockMutex(player.lock);
     if (!cache) {
         av_packet_free(&node->packet);
@@ -992,8 +992,8 @@ static int packet_queue_pop(AVPacket *destination) {
 }
 
 static int interrupt_io(void *unused __attribute__((unused))) {
-    if (SDL_AtomicGet(&player.stop)) return 1;
-    const uint32_t started = (uint32_t) SDL_AtomicGet(&player.interrupt_ticks);
+    if (SDL_GetAtomicInt(&player.stop)) return 1;
+    const uint32_t started = (uint32_t) SDL_GetAtomicInt(&player.interrupt_ticks);
     if (!started) return 0;
     return SDL_GetTicks() - started > (player.live ? 15000U : 30000U);
 }
@@ -1479,7 +1479,7 @@ static AVCodecContext *open_decoder(const int stream_index, const int hardware) 
         return NULL;
     }
     if (stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO) {
-        int threads = SDL_GetCPUCount();
+        int threads = SDL_GetNumLogicalCPUCores();
         if (threads < 1) threads = 1;
         if (threads > 4) threads = 4;
         const int64_t area = (int64_t) stream->codecpar->width * stream->codecpar->height;
@@ -1520,14 +1520,14 @@ static int setup_resampler(const AVFrame *frame) {
 
 static void decode_audio(const AVPacket *packet) {
     if (!player.audio_decoder || avcodec_send_packet(player.audio_decoder, packet) < 0) return;
-    while (!SDL_AtomicGet(&player.stop) && avcodec_receive_frame(player.audio_decoder, player.decode_frame) >= 0) {
+    while (!SDL_GetAtomicInt(&player.stop) && avcodec_receive_frame(player.audio_decoder, player.decode_frame) >= 0) {
         if (setup_resampler(player.decode_frame)) {
             static const int rate_control[] = {0, 25, 50, 100, 200};
             const int deviation = rate_control[config.video.rate_control];
             if (player.live && deviation > 0 && player.audio_capacity > 0) {
-                SDL_LockAudio();
+                mux_mix_lock();
                 const int fill = audio_available();
-                SDL_UnlockAudio();
+                mux_mix_unlock();
                 int target = player.audio_rate * live_audio_target_seconds();
                 if (target >= player.audio_capacity) target = player.audio_capacity - 1;
                 int correction = target - fill;
@@ -1542,7 +1542,7 @@ static void decode_audio(const AVPacket *packet) {
                 player.decode_frame->nb_samples
             );
             if (frames > 0) {
-                SDL_LockAudio();
+                mux_mix_lock();
                 const double timestamp = normalise_position(frame_seconds(player.decode_frame, player.audio_time_base));
                 if (timestamp >= 0.0) {
                     if (!player.audio_clock_valid) {
@@ -1566,7 +1566,7 @@ static void decode_audio(const AVPacket *packet) {
                         }
                     }
                 }
-                SDL_UnlockAudio();
+                mux_mix_unlock();
                 if (!player.live)
                     audio_speed_write(player.audio_convert, frames);
                 else
@@ -1646,14 +1646,14 @@ static void reset_decode_skip(void) {
 
 static int decode_pressure(void) {
     if (player.audio_decoder && player.audio_capacity > 0) {
-        SDL_LockAudio();
+        mux_mix_lock();
         const int percent = (int) ((int64_t) audio_available() * 100 / player.audio_capacity);
-        SDL_UnlockAudio();
+        mux_mix_unlock();
         return percent;
     }
     const double seconds = player.presented_timestamp;
     if (seconds < 0.0) return 100;
-    const int late = SDL_AtomicGet(&player.clock_ms) - (int) (seconds * 1000.0);
+    const int late = SDL_GetAtomicInt(&player.clock_ms) - (int) (seconds * 1000.0);
     return late > DECODE_LATE_MS * 2 ? 0 : late > DECODE_LATE_MS ? DECODE_DROP_PERCENT - 1 : 100;
 }
 
@@ -1674,7 +1674,7 @@ static void choose_decode_skip(const AVPacket *packet) {
     const int percent = decode_pressure();
     const int key = (packet->flags & AV_PKT_FLAG_KEY) != 0;
 
-    if (SDL_AtomicGet(&player.paused) || !SDL_TICKS_PASSED(now, player.skip_prime_until)) {
+    if (SDL_GetAtomicInt(&player.paused) || !MU_TICKS_PASSED(now, player.skip_prime_until)) {
         if (percent >= DECODE_FILTER_PERCENT) player.skip_prime_until = now;
         if (!player.skip_key_only) set_decode_skip(0);
         return;
@@ -1682,7 +1682,7 @@ static void choose_decode_skip(const AVPacket *packet) {
 
     if (percent < DECODE_BIDIR_PERCENT && player.skip_level >= 3) {
         if (!player.skip_low_since) player.skip_low_since = now ? now : 1;
-        if (!player.skip_key_only && SDL_TICKS_PASSED(now, player.skip_low_since + DECODE_KEY_ENTER_MS)) {
+        if (!player.skip_key_only && MU_TICKS_PASSED(now, player.skip_low_since + DECODE_KEY_ENTER_MS)) {
             player.skip_key_only = 1;
             player.skip_key_until = now + DECODE_KEY_HOLD_MS;
             LOG_INFO("muxmedia", "Video decoder showing key frames only");
@@ -1692,7 +1692,7 @@ static void choose_decode_skip(const AVPacket *packet) {
     }
 
     if (player.skip_key_only) {
-        if (percent < DECODE_FILTER_PERCENT || !key || !SDL_TICKS_PASSED(now, player.skip_key_until)) {
+        if (percent < DECODE_FILTER_PERCENT || !key || !MU_TICKS_PASSED(now, player.skip_key_until)) {
             set_decode_skip(4);
             return;
         }
@@ -1711,8 +1711,8 @@ static void choose_decode_skip(const AVPacket *packet) {
 static void decode_video(const AVPacket *packet) {
     choose_decode_skip(packet);
     if (!player.video_decoder || avcodec_send_packet(player.video_decoder, packet) < 0) return;
-    while (!SDL_AtomicGet(&player.stop) && avcodec_receive_frame(player.video_decoder, player.decode_frame) >= 0) {
-        const int revision = SDL_AtomicGet(&player.filter_revision);
+    while (!SDL_GetAtomicInt(&player.stop) && avcodec_receive_frame(player.video_decoder, player.decode_frame) >= 0) {
+        const int revision = SDL_GetAtomicInt(&player.filter_revision);
         if (revision != player.filter_applied_revision) {
             avfilter_graph_free(&player.filter_graph);
             player.filter_source = NULL;
@@ -1741,19 +1741,19 @@ void video_player_effect_settings_changed(void) {
 }
 
 int video_player_paused(void) {
-    return SDL_AtomicGet(&player.paused);
+    return SDL_GetAtomicInt(&player.paused);
 }
 
 void video_player_toggle_menu_playback(void) {
     if (player.live) return;
-    if (SDL_AtomicGet(&player.paused)) {
+    if (SDL_GetAtomicInt(&player.paused)) {
         resume_playback();
         player.menu_resume_playback = 1;
         return;
     }
     player.clock_origin = playback_clock();
-    SDL_AtomicSet(&player.paused, 1);
-    if (player.sequenced_audio) Mix_PauseMusic();
+    SDL_SetAtomicInt(&player.paused, 1);
+    if (player.sequenced_audio) mux_music_pause();
     set_present_timer_idle(1);
     player.menu_resume_playback = 0;
     video_playback_ui_set_paused(1);
@@ -1761,11 +1761,11 @@ void video_player_toggle_menu_playback(void) {
 
 void video_player_audio_settings_changed(void) {
     wasabi_eq_changed();
-    if (player.sequenced_audio) Mix_VolumeMusic(sequenced_volume());
-    SDL_LockAudio();
+    if (player.sequenced_audio) mux_music_volume(sequenced_volume());
+    mux_mix_lock();
     memset(player.audio_filter_state, 0, sizeof(player.audio_filter_state));
     memset(player.audio_filter_input, 0, sizeof(player.audio_filter_input));
-    SDL_UnlockAudio();
+    mux_mix_unlock();
     if (!config.video.fast_forward_mode) set_fast_forward(0);
     if (!config.video.slow_motion_mode) set_slow_motion(0);
     if (player.fast_forward_active) set_speed_target(fast_forward_speed());
@@ -1775,7 +1775,7 @@ void video_player_audio_settings_changed(void) {
 void video_player_audio_ui_changed(void) {
     if (!player.audio_only) return;
     if (!wasabi_audio_ui_init(&player.audio_information)) return;
-    wasabi_audio_ui_update(player.position, player.duration, SDL_AtomicGet(&player.paused));
+    wasabi_audio_ui_update(player.position, player.duration, SDL_GetAtomicInt(&player.paused));
     display_composite_frame();
 }
 
@@ -1814,9 +1814,9 @@ void video_player_diagnostics(char *buffer, const size_t size) {
         queued_video = player.video_count;
         SDL_UnlockMutex(player.lock);
     }
-    SDL_LockAudio();
+    mux_mix_lock();
     queued_audio = audio_available();
-    SDL_UnlockAudio();
+    mux_mix_unlock();
     snprintf(
         buffer, size, "%s: %s\n%s: %d\xC3\x97%d\n%s: %d\n%s: %s\n%s: %d Hz / %d channel%s\n%s: %d",
         lang.muxretro.information_screen.section_video, video_codec, lang.muxmedia.resolution,
@@ -1896,9 +1896,9 @@ void video_player_get_information(video_player_info *information) {
         information->frames_dropped = player.frames_dropped;
         SDL_UnlockMutex(player.lock);
     }
-    SDL_LockAudio();
+    mux_mix_lock();
     information->queued_audio = audio_available();
-    SDL_UnlockAudio();
+    mux_mix_unlock();
 }
 
 static void perform_seek(const double target) {
@@ -1920,8 +1920,8 @@ static void perform_seek(const double target) {
 
     SDL_LockMutex(player.lock);
     queue_clear_locked();
-    SDL_AtomicSet(&player.eof, 0);
-    SDL_CondSignal(player.condition);
+    SDL_SetAtomicInt(&player.eof, 0);
+    SDL_SignalCondition(player.condition);
     SDL_UnlockMutex(player.lock);
     audio_reset();
     player.presented_timestamp = -1.0;
@@ -1937,18 +1937,18 @@ static void flush_decoders(void) {
     if (player.filter_source && player.filter_sink) {
         const int flush_result = av_buffersrc_add_frame_flags(player.filter_source, NULL, 0);
         if (flush_result >= 0)
-            while (!SDL_AtomicGet(&player.stop)
+            while (!SDL_GetAtomicInt(&player.stop)
                    && av_buffersink_get_frame(player.filter_sink, player.filter_frame) >= 0)
                 if (!queue_push(player.filter_frame)) break;
     }
-    SDL_AtomicSet(&player.eof, 1);
+    SDL_SetAtomicInt(&player.eof, 1);
 }
 
 static int demux_thread(void *unused __attribute__((unused))) {
-    while (!SDL_AtomicGet(&player.stop)) {
-        SDL_AtomicSet(&player.interrupt_ticks, (int) SDL_GetTicks());
+    while (!SDL_GetAtomicInt(&player.stop)) {
+        SDL_SetAtomicInt(&player.interrupt_ticks, (int) SDL_GetTicks());
         const int result = av_read_frame(player.format, player.demux_packet);
-        SDL_AtomicSet(&player.interrupt_ticks, 0);
+        SDL_SetAtomicInt(&player.interrupt_ticks, 0);
         if (result < 0) break;
         if (player.demux_packet->stream_index != player.video_stream
             && player.demux_packet->stream_index != player.audio_stream) {
@@ -1959,32 +1959,32 @@ static int demux_thread(void *unused __attribute__((unused))) {
     }
     SDL_LockMutex(player.lock);
     player.demux_eof = 1;
-    SDL_CondBroadcast(player.condition);
+    SDL_BroadcastCondition(player.condition);
     SDL_UnlockMutex(player.lock);
     return 0;
 }
 
 static int decode_thread(void *unused __attribute__((unused))) {
-    while (!SDL_AtomicGet(&player.stop)) {
+    while (!SDL_GetAtomicInt(&player.stop)) {
         int previewing = 0;
         if (player.live) {
             if (!packet_queue_pop(player.packet)) break;
         } else {
             SDL_LockMutex(player.lock);
-            while (((SDL_AtomicGet(&player.paused) && !player.seek_preview) || SDL_AtomicGet(&player.eof))
-                   && !SDL_AtomicGet(&player.stop) && !player.seek_pending)
-                SDL_CondWait(player.condition, player.lock);
+            while (((SDL_GetAtomicInt(&player.paused) && !player.seek_preview) || SDL_GetAtomicInt(&player.eof))
+                   && !SDL_GetAtomicInt(&player.stop) && !player.seek_pending)
+                SDL_WaitCondition(player.condition, player.lock);
             const int seek = player.seek_pending;
             const double target = player.seek_target;
             player.seek_pending = 0;
-            previewing = SDL_AtomicGet(&player.paused) && player.seek_preview;
+            previewing = SDL_GetAtomicInt(&player.paused) && player.seek_preview;
             SDL_UnlockMutex(player.lock);
-            if (SDL_AtomicGet(&player.stop)) break;
+            if (SDL_GetAtomicInt(&player.stop)) break;
             if (seek) perform_seek(target);
 
-            SDL_AtomicSet(&player.interrupt_ticks, (int) SDL_GetTicks());
+            SDL_SetAtomicInt(&player.interrupt_ticks, (int) SDL_GetTicks());
             const int result = av_read_frame(player.format, player.packet);
-            SDL_AtomicSet(&player.interrupt_ticks, 0);
+            SDL_SetAtomicInt(&player.interrupt_ticks, 0);
             if (result < 0) {
                 flush_decoders();
                 continue;
@@ -1998,17 +1998,17 @@ static int decode_thread(void *unused __attribute__((unused))) {
             subtitle_packet(player.packet);
         av_packet_unref(player.packet);
     }
-    if (player.live && !SDL_AtomicGet(&player.stop)) flush_decoders();
+    if (player.live && !SDL_GetAtomicInt(&player.stop)) flush_decoders();
     return 0;
 }
 
 static double playback_clock(void) {
-    if (SDL_AtomicGet(&player.paused) || SDL_AtomicGet(&player.buffering)) return player.clock_origin;
+    if (SDL_GetAtomicInt(&player.paused) || SDL_GetAtomicInt(&player.buffering)) return player.clock_origin;
     if (player.sequenced_audio) {
-        const double position = Mix_GetMusicPosition(player.sequenced_audio);
+        const double position = mux_music_position(player.sequenced_audio);
         return position >= 0.0 ? position : player.clock_origin;
     }
-    SDL_LockAudio();
+    mux_mix_lock();
     const int audio_valid = player.audio_clock_valid && player.audio_rate > 0;
     double audio_position =
         audio_valid ? player.audio_origin + (double) player.audio_frames_played / player.audio_rate : 0.0;
@@ -2017,7 +2017,7 @@ static double playback_clock(void) {
         if (elapsed > player.audio_callback_duration) elapsed = player.audio_callback_duration;
         audio_position = player.audio_callback_position + elapsed * player.audio_callback_rate;
     }
-    SDL_UnlockAudio();
+    mux_mix_unlock();
     if (audio_valid && player.audio_rate > 0) return audio_position;
     const uint32_t now = SDL_GetTicks();
     const double speed = playback_speed();
@@ -2156,8 +2156,8 @@ static void complete_playback(void) {
 
     player.position = player.duration > 0.0 ? player.duration : player.position;
     player.clock_origin = player.position;
-    SDL_AtomicSet(&player.paused, 1);
-    if (player.sequenced_audio) Mix_PauseMusic();
+    SDL_SetAtomicInt(&player.paused, 1);
+    if (player.sequenced_audio) mux_music_pause();
     set_present_timer_idle(1);
     video_playback_ui_set_paused(1);
 }
@@ -2169,16 +2169,16 @@ static void finish_transition_handoff(void) {
     const double latest = audio_transition_consumed();
     int discard = (int) llround((latest - player.transition_resume_origin) * player.audio_rate);
     if (discard < 0) discard = 0;
-    SDL_LockAudio();
+    mux_mix_lock();
     const int available = audio_available();
-    SDL_UnlockAudio();
+    mux_mix_unlock();
     if (available < 256) return;
     if (discard >= available) {
         player.transition_resume_origin = latest;
         request_seek_to_mode(latest, 0);
         return;
     }
-    SDL_LockAudio();
+    mux_mix_lock();
     player.audio_read = (player.audio_read + discard) % player.audio_capacity;
     player.audio_origin = latest;
     player.audio_frames_played = 0.0;
@@ -2187,7 +2187,7 @@ static void finish_transition_handoff(void) {
     player.audio_callback_duration = 0.0;
     player.audio_callback_rate = 1.0;
     player.audio_callback_ticks = 0;
-    SDL_UnlockAudio();
+    mux_mix_unlock();
     player.position = latest;
     player.clock_origin = latest;
     player.clock_ticks = SDL_GetTicks();
@@ -2197,7 +2197,7 @@ static void finish_transition_handoff(void) {
 }
 
 static void playback_ui_tick(const uint32_t now) {
-    if (!player.ui_ready || (player.ui_tick_deadline && !SDL_TICKS_PASSED(now, player.ui_tick_deadline))) return;
+    if (!player.ui_ready || (player.ui_tick_deadline && !MU_TICKS_PASSED(now, player.ui_tick_deadline))) return;
     player.ui_tick_deadline = now + PLAYBACK_UI_INTERVAL_MS;
     video_playback_ui_update_position(player.position, player.duration);
     video_playback_ui_tick();
@@ -2247,7 +2247,7 @@ static void update_audio_transport(void) {
 }
 
 static void present_tick(lv_timer_t *timer __attribute__((unused))) {
-    if (SDL_AtomicGet(&player.stop)) return;
+    if (SDL_GetAtomicInt(&player.stop)) return;
     if (video_player_terminate) {
         player.explicit_stop = 1;
         player.quit_deadline = 0;
@@ -2270,7 +2270,7 @@ static void present_tick(lv_timer_t *timer __attribute__((unused))) {
         mux_input_swallow(mux_input_select);
     }
     if (player.quit_deadline) {
-        if (SDL_TICKS_PASSED(now, player.quit_deadline)) {
+        if (MU_TICKS_PASSED(now, player.quit_deadline)) {
             player.quit_deadline = 0;
             stop_playback();
             return;
@@ -2280,19 +2280,19 @@ static void present_tick(lv_timer_t *timer __attribute__((unused))) {
     }
     remote_tick();
     finish_transition_handoff();
-    if (player.channel_switch_pending && SDL_TICKS_PASSED(now, player.channel_switch_deadline)) {
+    if (player.channel_switch_pending && MU_TICKS_PASSED(now, player.channel_switch_deadline)) {
         const size_t index = player.channel_pending_index;
         player.channel_switch_pending = 0;
         switch_playlist(index);
         return;
     }
-    if (player.image_preview_deadline && SDL_TICKS_PASSED(now, player.image_preview_deadline)) {
+    if (player.image_preview_deadline && MU_TICKS_PASSED(now, player.image_preview_deadline)) {
         player.image_preview_deadline = 0;
         request_seek_to_mode(player.position, 0);
     }
-    if (player.live_failed && !SDL_AtomicGet(&player.buffering) && video_render_static_tick())
+    if (player.live_failed && !SDL_GetAtomicInt(&player.buffering) && video_render_static_tick())
         display_composite_frame();
-    if (player.live && SDL_AtomicGet(&player.buffering)) {
+    if (player.live && SDL_GetAtomicInt(&player.buffering)) {
         if (!player.buffering_started_at) player.buffering_started_at = now;
         video_render_set_static(1);
 
@@ -2301,11 +2301,11 @@ static void present_tick(lv_timer_t *timer __attribute__((unused))) {
         queued_video = player.video_count;
         SDL_UnlockMutex(player.lock);
 
-        SDL_LockAudio();
+        mux_mix_lock();
         const int queued_audio = audio_available();
-        SDL_UnlockAudio();
+        mux_mix_unlock();
 
-        const int at_end = SDL_AtomicGet(&player.eof);
+        const int at_end = SDL_GetAtomicInt(&player.eof);
         const int video_ready =
             !player.video_decoder || queued_video >= LIVE_VIDEO_TARGET || (at_end && queued_video > 0);
         const int audio_target = player.audio_rate > 0 ? player.audio_rate * live_audio_target_seconds() : 0;
@@ -2317,7 +2317,7 @@ static void present_tick(lv_timer_t *timer __attribute__((unused))) {
         }
         if (!video_ready || !audio_ready) {
             if (!player.live_failed
-                && (SDL_TICKS_PASSED(now, player.buffering_started_at + LIVE_BUFFER_FAILURE_MS)
+                && (MU_TICKS_PASSED(now, player.buffering_started_at + LIVE_BUFFER_FAILURE_MS)
                     || (at_end && queued_video == 0 && queued_audio == 0)))
                 show_live_failure();
             if (video_render_static_tick()) display_composite_frame();
@@ -2332,7 +2332,7 @@ static void present_tick(lv_timer_t *timer __attribute__((unused))) {
             if (timestamp >= 0.0) player.position = timestamp;
         }
         SDL_UnlockMutex(player.lock);
-        SDL_LockAudio();
+        mux_mix_lock();
         if (player.audio_clock_valid && player.audio_rate > 0) {
             const double audio_position = player.audio_origin + player.audio_frames_played / (double) player.audio_rate;
             const double difference = player.position - audio_position;
@@ -2346,10 +2346,10 @@ static void present_tick(lv_timer_t *timer __attribute__((unused))) {
                 }
             }
         }
-        SDL_UnlockAudio();
+        mux_mix_unlock();
         player.clock_origin = player.position;
         player.clock_ticks = now;
-        SDL_AtomicSet(&player.buffering, 0);
+        SDL_SetAtomicInt(&player.buffering, 0);
         player.buffering_started_at = 0;
         player.live_failed = 0;
         video_render_set_static(0);
@@ -2357,13 +2357,13 @@ static void present_tick(lv_timer_t *timer __attribute__((unused))) {
         player.buffering_visible = 0;
     }
 
-    if (player.sequenced_audio && !SDL_AtomicGet(&player.paused) && !Mix_PlayingMusic()) {
+    if (player.sequenced_audio && !SDL_GetAtomicInt(&player.paused) && !mux_music_playing()) {
         player.position = player.duration > 0.0 ? player.duration : player.position;
         complete_playback();
         return;
     }
     const double clock = playback_clock();
-    SDL_AtomicSet(&player.clock_ms, (int) (clock * 1000.0));
+    SDL_SetAtomicInt(&player.clock_ms, (int) (clock * 1000.0));
     int moved = 0;
 
     SDL_LockMutex(player.lock);
@@ -2380,7 +2380,7 @@ static void present_tick(lv_timer_t *timer __attribute__((unused))) {
             player.live_preview_pending = 0;
         }
     }
-    const int paused = SDL_AtomicGet(&player.paused);
+    const int paused = SDL_GetAtomicInt(&player.paused);
     const int previewing = paused && player.seek_preview;
     while (!moved && player.video_count > 0) {
         AVFrame *head = player.video_queue[player.video_head];
@@ -2401,7 +2401,7 @@ static void present_tick(lv_timer_t *timer __attribute__((unused))) {
                 av_frame_unref(head);
                 player.video_head = (player.video_head + 1) % player.video_queue_limit;
                 player.video_count--;
-                SDL_CondSignal(player.condition);
+                SDL_SignalCondition(player.condition);
                 continue;
             }
         }
@@ -2409,7 +2409,7 @@ static void present_tick(lv_timer_t *timer __attribute__((unused))) {
         if (moved && !previewing) player.position = timestamp;
         break;
     }
-    if (previewing && SDL_AtomicGet(&player.eof)) player.seek_preview = 0;
+    if (previewing && SDL_GetAtomicInt(&player.eof)) player.seek_preview = 0;
     const int preview_finished = previewing && !player.seek_preview;
     const int queue_empty = player.video_count == 0;
     SDL_UnlockMutex(player.lock);
@@ -2428,7 +2428,7 @@ static void present_tick(lv_timer_t *timer __attribute__((unused))) {
         }
         player.blend_timestamp = -1.0;
     }
-    if (player.seek_awaiting_frame && (moved || SDL_TICKS_PASSED(now, player.seek_issued_ticks + SEEK_HOLD_WAIT_MS))) {
+    if (player.seek_awaiting_frame && (moved || MU_TICKS_PASSED(now, player.seek_issued_ticks + SEEK_HOLD_WAIT_MS))) {
         player.seek_awaiting_frame = 0;
         if (player.seek_deferred) {
             player.seek_deferred = 0;
@@ -2451,31 +2451,31 @@ static void present_tick(lv_timer_t *timer __attribute__((unused))) {
         if (!video_render_scanout_present()) display_composite_frame();
         player.present_dirty = 0;
     }
-    if (player.live && player.video_decoder && queue_empty && !SDL_AtomicGet(&player.eof)) {
+    if (player.live && player.video_decoder && queue_empty && !SDL_GetAtomicInt(&player.eof)) {
         player.clock_origin = player.position;
         player.clock_ticks = SDL_GetTicks();
         begin_live_buffering();
     }
-    if (!SDL_AtomicGet(&player.paused) && clock > player.position) player.position = clock;
+    if (!SDL_GetAtomicInt(&player.paused) && clock > player.position) player.position = clock;
     if (player.duration > 0.0 && player.position > player.duration) player.position = player.duration;
 
     playback_ui_tick(now);
     if (player.audio_only) {
         update_audio_transport();
         const int progress_changed =
-            wasabi_audio_ui_update(player.position, player.duration, SDL_AtomicGet(&player.paused));
+            wasabi_audio_ui_update(player.position, player.duration, SDL_GetAtomicInt(&player.paused));
         if (video_render_audio_tick() || progress_changed) display_composite_frame();
     }
 
     if (player.history_enabled && !player.live && player.position >= 1.0
-        && SDL_TICKS_PASSED(now, player.history_save_deadline)) {
-        if (!SDL_AtomicGet(&player.paused) && fabs(player.position - player.last_history_position) >= 1.0)
+        && MU_TICKS_PASSED(now, player.history_save_deadline)) {
+        if (!SDL_GetAtomicInt(&player.paused) && fabs(player.position - player.last_history_position) >= 1.0)
             save_history(0, 0);
         else
             player.history_save_deadline = now + 30000;
     }
 
-    if (SDL_AtomicGet(&player.eof) && queue_empty && audio_empty()) {
+    if (SDL_GetAtomicInt(&player.eof) && queue_empty && audio_empty()) {
         if (player.live)
             begin_live_buffering();
         else
@@ -2494,20 +2494,20 @@ static void request_seek_to_mode(double target, const int show_position) {
     player.clock_origin = target;
     player.clock_ticks = SDL_GetTicks();
     player.completed = 0;
-    SDL_AtomicSet(&player.eof, 0);
+    SDL_SetAtomicInt(&player.eof, 0);
     if (player.sequenced_audio) {
-        Mix_SetMusicPosition(target);
+        mux_music_seek(target);
         if (show_position) video_playback_ui_show_position(player.position, player.duration);
         return;
     }
     audio_reset();
     const int has_video = player.video_decoder && !player.audio_only;
-    const int preview = has_video && SDL_AtomicGet(&player.paused);
+    const int preview = has_video && SDL_GetAtomicInt(&player.paused);
     SDL_LockMutex(player.lock);
     player.seek_target = target;
     player.seek_pending = 1;
     player.seek_preview = preview;
-    SDL_CondSignal(player.condition);
+    SDL_SignalCondition(player.condition);
     SDL_UnlockMutex(player.lock);
     player.seek_awaiting_frame = has_video;
     player.seek_issued_ticks = SDL_GetTicks();
@@ -2541,24 +2541,24 @@ static void request_seek(const double amount) {
 
 static void toggle_pause(void) {
     if (video_playback_ui_menu_active()) return;
-    if (SDL_AtomicGet(&player.paused)) {
+    if (SDL_GetAtomicInt(&player.paused)) {
         resume_playback();
         return;
     } else {
         player.clock_origin = playback_clock();
-        SDL_AtomicSet(&player.paused, 1);
-        if (player.sequenced_audio) Mix_PauseMusic();
+        SDL_SetAtomicInt(&player.paused, 1);
+        if (player.sequenced_audio) mux_music_pause();
         set_present_timer_idle(1);
     }
-    video_playback_ui_set_paused(SDL_AtomicGet(&player.paused));
+    video_playback_ui_set_paused(SDL_GetAtomicInt(&player.paused));
 }
 
 static void resume_playback(void) {
     if (player.completed && !player.live) {
         player.completed = 0;
         if (player.sequenced_audio) {
-            Mix_PlayMusic(player.sequenced_audio, 0);
-            Mix_SetMusicPosition(0.0);
+            mux_music_play(player.sequenced_audio, 0);
+            mux_music_seek(0.0);
             player.position = 0.0;
             player.clock_origin = 0.0;
         } else {
@@ -2574,7 +2574,7 @@ static void resume_playback(void) {
         return;
     }
     if (player.live_failed) {
-        SDL_AtomicSet(&player.paused, 0);
+        SDL_SetAtomicInt(&player.paused, 0);
         set_present_timer_idle(0);
         video_playback_ui_set_paused(0);
         return;
@@ -2586,10 +2586,10 @@ static void resume_playback(void) {
             player.video_head = (player.video_head + 1) % player.video_queue_limit;
             player.video_count--;
         }
-        SDL_CondSignal(player.condition);
+        SDL_SignalCondition(player.condition);
         SDL_UnlockMutex(player.lock);
 
-        SDL_LockAudio();
+        mux_mix_lock();
         const int keep = player.audio_rate > 0 ? player.audio_rate * live_audio_target_seconds() : 0;
         const int available = audio_available();
         if (keep > 0 && available > keep) {
@@ -2597,20 +2597,20 @@ static void resume_playback(void) {
             player.audio_read = (player.audio_read + discard) % player.audio_capacity;
             if (player.audio_clock_valid) player.audio_origin += (double) discard / player.audio_rate;
         }
-        SDL_UnlockAudio();
+        mux_mix_unlock();
         begin_live_buffering();
     }
     player.clock_origin = player.position;
     player.clock_ticks = SDL_GetTicks();
     if (!player.live) {
-        SDL_LockAudio();
+        mux_mix_lock();
         if (player.audio_clock_valid && player.audio_rate > 0)
             player.audio_origin = player.position - (double) player.audio_frames_played / player.audio_rate;
-        SDL_UnlockAudio();
+        mux_mix_unlock();
     }
-    if (player.audio_ring) Mix_HookMusic(audio_callback, &audio_hook_owner);
-    if (player.sequenced_audio) Mix_ResumeMusic();
-    SDL_AtomicSet(&player.paused, 0);
+    if (player.audio_ring) mux_mix_hook(audio_callback, &audio_hook_owner);
+    if (player.sequenced_audio) mux_music_resume();
+    SDL_SetAtomicInt(&player.paused, 0);
     set_present_timer_idle(0);
     if (player.present_timer) {
         lv_timer_resume(player.present_timer);
@@ -2619,7 +2619,7 @@ static void resume_playback(void) {
     if (player.lock) {
         SDL_LockMutex(player.lock);
         player.seek_preview = 0;
-        SDL_CondSignal(player.condition);
+        SDL_SignalCondition(player.condition);
         SDL_UnlockMutex(player.lock);
     }
     video_playback_ui_set_paused(0);
@@ -2752,7 +2752,7 @@ static void quit_playback(void) {
         player.buffering_visible = 0;
     }
     player.clock_origin = playback_clock();
-    SDL_AtomicSet(&player.paused, 1);
+    SDL_SetAtomicInt(&player.paused, 1);
     player.quit_deadline = SDL_GetTicks() + (uint32_t) duration;
     if (!player.quit_deadline) player.quit_deadline = 1;
     set_present_timer_idle(0);
@@ -2760,10 +2760,10 @@ static void quit_playback(void) {
 }
 
 static void stop_playback(void) {
-    SDL_AtomicSet(&player.stop, 1);
+    SDL_SetAtomicInt(&player.stop, 1);
     if (player.lock) {
         SDL_LockMutex(player.lock);
-        SDL_CondSignal(player.condition);
+        SDL_SignalCondition(player.condition);
         SDL_UnlockMutex(player.lock);
     }
     mux_input_stop();
@@ -2853,17 +2853,17 @@ static void apply_ui_action(const video_ui_action action) {
                 player.menu_resume_playback = 0;
                 break;
             }
-            player.menu_resume_playback = !SDL_AtomicGet(&player.paused);
+            player.menu_resume_playback = !SDL_GetAtomicInt(&player.paused);
             if (player.menu_resume_playback) {
                 player.clock_origin = playback_clock();
-                SDL_AtomicSet(&player.paused, 1);
-                if (player.sequenced_audio) Mix_PauseMusic();
+                SDL_SetAtomicInt(&player.paused, 1);
+                if (player.sequenced_audio) mux_music_pause();
             }
             set_present_timer_idle(1);
             break;
         case video_ui_action_closed:
             if (player.live) break;
-            if (!SDL_AtomicGet(&player.paused))
+            if (!SDL_GetAtomicInt(&player.paused))
                 video_playback_ui_set_paused(0);
             else if (player.menu_resume_playback)
                 resume_playback();
@@ -3131,7 +3131,7 @@ static void remote_step(const int direction) {
 }
 
 static void apply_remote_command(const wasabi_remote_command *command) {
-    const int paused = SDL_AtomicGet(&player.paused);
+    const int paused = SDL_GetAtomicInt(&player.paused);
     switch (command->type) {
         case wasabi_remote_toggle:
             toggle_pause();
@@ -3213,7 +3213,7 @@ static void apply_remote_command(const wasabi_remote_command *command) {
 static void remote_tick(void) {
     static uint32_t next_poll;
     const uint32_t now = SDL_GetTicks();
-    if (next_poll && !SDL_TICKS_PASSED(now, next_poll)) return;
+    if (next_poll && !MU_TICKS_PASSED(now, next_poll)) return;
     next_poll = now + REMOTE_CONTROL_POLL_MS;
 
     wasabi_remote_command command;
@@ -3241,7 +3241,7 @@ static void remote_tick(void) {
         .album = album,
         .live = player.live,
         .audio = player.audio_only,
-        .paused = SDL_AtomicGet(&player.paused),
+        .paused = SDL_GetAtomicInt(&player.paused),
         .can_seek = video_player_seek_available(),
         .index = (int) player.playlist_index,
         .count = player.playlist ? (int) player.playlist_count : 0,
@@ -3383,10 +3383,10 @@ static void handle_configured_hotkey(const mux_input_type input, const mux_input
 static void player_cleanup(void) {
     const int preserve_transition = player.playlist_switch_requested && audio_transition_handoff();
     video_loading_hide();
-    SDL_AtomicSet(&player.stop, 1);
+    SDL_SetAtomicInt(&player.stop, 1);
     if (player.lock) {
         SDL_LockMutex(player.lock);
-        if (player.condition) SDL_CondBroadcast(player.condition);
+        if (player.condition) SDL_BroadcastCondition(player.condition);
         SDL_UnlockMutex(player.lock);
     }
     if (player.demux_thread) SDL_WaitThread(player.demux_thread, NULL);
@@ -3396,12 +3396,12 @@ static void player_cleanup(void) {
     if (player.present_timer) lv_timer_del(player.present_timer);
     player.present_timer = NULL;
     subtitle_close();
-    if (!preserve_transition && Mix_GetMusicHookData() == &audio_hook_owner) Mix_HookMusic(NULL, NULL);
+    if (!preserve_transition && mux_mix_hook_owner() == &audio_hook_owner) mux_mix_hook(NULL, NULL);
     if (!preserve_transition) audio_transition_cancel();
     if (player.sequenced_audio) {
-        Mix_SetPostMix(NULL, NULL);
-        Mix_HaltMusic();
-        Mix_FreeMusic(player.sequenced_audio);
+        mux_mix_postmix(NULL, NULL);
+        mux_music_halt();
+        mux_music_free(player.sequenced_audio);
         player.sequenced_audio = NULL;
     }
     if (player.audio_only) wasabi_audio_ui_shutdown();
@@ -3437,7 +3437,7 @@ static void player_cleanup(void) {
     free(player.audio_speed_convert);
     free(player.live_variants);
     wasabi_audio_cleanup(&player.audio_information);
-    if (player.condition) SDL_DestroyCond(player.condition);
+    if (player.condition) SDL_DestroyCondition(player.condition);
     if (player.lock) SDL_DestroyMutex(player.lock);
     player.condition = NULL;
     player.lock = NULL;
@@ -3454,22 +3454,24 @@ static int player_open_failed(const char *stage, const int error) {
     return 0;
 }
 
-static Mix_Music *load_sequenced(const char *uri) {
-    SDL_RWops *source = SDL_RWFromFile(uri, "rb");
+static mux_music *load_sequenced(const char *uri) {
+    SDL_IOStream *source = SDL_IOFromFile(uri, "rb");
     if (!source) return NULL;
     Uint8 header[12];
-    if (SDL_RWread(source, header, 1, sizeof(header)) != sizeof(header) || memcmp(header, "RIFF", 4) != 0
+    if (SDL_ReadIO(source, header, sizeof(header)) != sizeof(header) || memcmp(header, "RIFF", 4) != 0
         || memcmp(header + 8, "RMID", 4) != 0) {
-        SDL_RWclose(source);
-        return Mix_LoadMUS(uri);
+        SDL_CloseIO(source);
+        return mux_music_load(uri);
     }
     Uint8 chunk[4];
-    while (SDL_RWread(source, chunk, 1, sizeof(chunk)) == sizeof(chunk)) {
-        const Sint64 size = SDL_ReadLE32(source);
-        if (memcmp(chunk, "data", 4) == 0) return Mix_LoadMUSType_RW(source, MUS_MID, 1);
-        if (SDL_RWseek(source, size + (size & 1), RW_SEEK_CUR) < 0) break;
+    while (SDL_ReadIO(source, chunk, sizeof(chunk)) == sizeof(chunk)) {
+        Uint32 size32 = 0;
+        if (!SDL_ReadU32LE(source, &size32)) break;
+        const Sint64 size = size32;
+        if (memcmp(chunk, "data", 4) == 0) return mux_music_load_io(source);
+        if (SDL_SeekIO(source, size + (size & 1), SDL_IO_SEEK_CUR) < 0) break;
     }
-    SDL_RWclose(source);
+    SDL_CloseIO(source);
     return NULL;
 }
 
@@ -3477,7 +3479,7 @@ static int player_open_sequenced(const char *uri, const char *title, const video
     memset(&player, 0, sizeof(player));
     player.speed_current = player.speed_start = player.speed_target = 1.0;
     player.clock_speed = 1.0;
-    SDL_AtomicSet(&player.speed_q16, 65536);
+    SDL_SetAtomicInt(&player.speed_q16, 65536);
     player.video_stream = -1;
     player.audio_stream = -1;
     player.video_queue_limit = LOCAL_VIDEO_QUEUE_SIZE;
@@ -3497,20 +3499,20 @@ static int player_open_sequenced(const char *uri, const char *title, const video
     );
 
     player.lock = SDL_CreateMutex();
-    player.condition = SDL_CreateCond();
+    player.condition = SDL_CreateCondition();
     if (!player.lock || !player.condition) return player_open_failed("playback synchronisation", AVERROR(ENOMEM));
 
-    Uint16 audio_format = 0;
-    if (!Mix_QuerySpec(&player.audio_rate, &audio_format, &player.audio_channels)) {
+    SDL_AudioFormat audio_format = 0;
+    if (!mux_mix_query(&player.audio_rate, &audio_format, &player.audio_channels)) {
         if (!init_audio_backend()) return player_open_failed("audio output", 0);
-        Mix_QuerySpec(&player.audio_rate, &audio_format, &player.audio_channels);
+        mux_mix_query(&player.audio_rate, &audio_format, &player.audio_channels);
     }
     char soundfont[PATH_MAX];
     if (soundfont_resolve(config.settings.general.soundfont, soundfont, sizeof(soundfont)))
-        Mix_SetSoundFonts(soundfont);
+        mux_music_soundfonts(soundfont);
     player.sequenced_audio = load_sequenced(uri);
     if (!player.sequenced_audio) return player_open_failed("MIDI decoder", 0);
-    player.duration = Mix_MusicDuration(player.sequenced_audio);
+    player.duration = mux_music_duration(player.sequenced_audio);
     if (player.duration < 0.0) player.duration = 0.0;
     wasabi_audio_metadata(NULL, player.uri, player.title, &player.audio_information);
     snprintf(player.audio_information.format, sizeof(player.audio_information.format), "MIDI");
@@ -3537,11 +3539,11 @@ static int player_open_sequenced(const char *uri, const char *title, const video
     player.ui_ready = 1;
     if (!wasabi_audio_ui_init(&player.audio_information)) return player_open_failed("audio interface", 0);
 
-    Mix_VolumeMusic(sequenced_volume());
-    Mix_SetPostMix(audio_postmix, NULL);
-    if (Mix_PlayMusic(player.sequenced_audio, 0) < 0) return player_open_failed("MIDI playback", 0);
+    mux_music_volume(sequenced_volume());
+    mux_mix_postmix(audio_postmix, NULL);
+    if (!mux_music_play(player.sequenced_audio, 0)) return player_open_failed("MIDI playback", 0);
     if (initial_position > 0.0 && (player.duration <= 0.0 || initial_position < player.duration)) {
-        Mix_SetMusicPosition(initial_position);
+        mux_music_seek(initial_position);
         player.position = initial_position;
     }
     player.clock_origin = player.position;
@@ -3610,8 +3612,8 @@ static void subsong_playlist_attach(void) {
 static int output_sample_rate(void) {
     int rate = 0;
     int channels = 0;
-    Uint16 format = 0;
-    return Mix_QuerySpec(&rate, &format, &channels) ? rate : 0;
+    SDL_AudioFormat format = 0;
+    return mux_mix_query(&rate, &format, &channels) ? rate : 0;
 }
 
 static int best_video_stream(const AVFormatContext *format) {
@@ -3646,7 +3648,7 @@ static int player_open(const char *uri, const char *title, const video_player_op
     memset(&player, 0, sizeof(player));
     player.speed_current = player.speed_start = player.speed_target = 1.0;
     player.clock_speed = 1.0;
-    SDL_AtomicSet(&player.speed_q16, 65536);
+    SDL_SetAtomicInt(&player.speed_q16, 65536);
     player.transition_resume_origin = transition_position;
     video_codec_unsupported = 0;
     player.video_stream = -1;
@@ -3657,7 +3659,7 @@ static int player_open(const char *uri, const char *title, const video_player_op
     player.opened_live_quality = config.wasabi.live_quality;
     player.opened_live_buffer = config.wasabi.live_buffer;
     player.packet_limit = (size_t) config.wasabi.live_buffer * 1024U * 1024U;
-    SDL_AtomicSet(&player.buffering, player.live);
+    SDL_SetAtomicInt(&player.buffering, player.live);
     player.buffering_started_at = player.live ? SDL_GetTicks() : 0;
     player.buffering_visible = player.live;
     player.playlist = options->playlist;
@@ -3693,11 +3695,11 @@ static int player_open(const char *uri, const char *title, const video_player_op
         av_dict_set(&open_options, "user_agent", "MustardOS-Wasabi/1.0", 0);
     }
     char *resolved_uri = player.live ? resolve_live_manifest(uri) : NULL;
-    SDL_AtomicSet(&player.interrupt_ticks, (int) SDL_GetTicks());
+    SDL_SetAtomicInt(&player.interrupt_ticks, (int) SDL_GetTicks());
     const int open_result =
         player.live ? avformat_open_input(&player.format, resolved_uri ? resolved_uri : uri, NULL, &open_options)
                     : audio_source_open(&player.format, uri, output_sample_rate(), &open_options);
-    SDL_AtomicSet(&player.interrupt_ticks, 0);
+    SDL_SetAtomicInt(&player.interrupt_ticks, 0);
     free(resolved_uri);
     av_dict_free(&open_options);
     if (open_result < 0) return player_open_failed("input", open_result);
@@ -3745,7 +3747,7 @@ static int player_open(const char *uri, const char *title, const video_player_op
     subsong_playlist_attach();
 
     player.lock = SDL_CreateMutex();
-    player.condition = SDL_CreateCond();
+    player.condition = SDL_CreateCondition();
     if (!player.lock || !player.condition) return player_open_failed("playback synchronisation", AVERROR(ENOMEM));
 
     if (player.video_stream >= 0) {
@@ -3789,12 +3791,12 @@ static int player_open(const char *uri, const char *title, const video_player_op
     }
 
     if (player.audio_decoder) {
-        Uint16 audio_format = 0;
-        if (!Mix_QuerySpec(&player.audio_rate, &audio_format, &player.audio_channels)) {
+        SDL_AudioFormat audio_format = 0;
+        if (!mux_mix_query(&player.audio_rate, &audio_format, &player.audio_channels)) {
             if (!init_audio_backend()) return player_open_failed("audio output", 0);
-            Mix_QuerySpec(&player.audio_rate, &audio_format, &player.audio_channels);
+            mux_mix_query(&player.audio_rate, &audio_format, &player.audio_channels);
         }
-        if (player.audio_rate > 0 && player.audio_channels > 0 && audio_format == AUDIO_F32LSB) {
+        if (player.audio_rate > 0 && player.audio_channels > 0 && audio_format == SDL_AUDIO_F32LE) {
             static const int period_frames[] = {256, 512, 1024, 2048};
             static const int latency_periods[] = {3, 5, 8};
             player.audio_capacity =
@@ -3823,8 +3825,8 @@ static int player_open(const char *uri, const char *title, const video_player_op
             }
             if (!player.audio_ring || !player.audio_convert || (!player.live && !player.audio_speed_convert))
                 return player_open_failed("audio buffers", AVERROR(ENOMEM));
-            Mix_HaltMusic();
-            Mix_HookMusic(audio_callback, &audio_hook_owner);
+            mux_music_halt();
+            mux_mix_hook(audio_callback, &audio_hook_owner);
         }
     }
 
@@ -3883,7 +3885,7 @@ static int player_open_live_failure(const char *uri, const char *title, const vi
     memset(&player, 0, sizeof(player));
     player.speed_current = player.speed_start = player.speed_target = 1.0;
     player.clock_speed = 1.0;
-    SDL_AtomicSet(&player.speed_q16, 65536);
+    SDL_SetAtomicInt(&player.speed_q16, 65536);
     player.video_stream = -1;
     player.audio_stream = -1;
     player.live = 1;
@@ -3904,7 +3906,7 @@ static int player_open_live_failure(const char *uri, const char *title, const vi
     );
 
     player.lock = SDL_CreateMutex();
-    player.condition = SDL_CreateCond();
+    player.condition = SDL_CreateCondition();
     if (!player.lock || !player.condition) return 0;
 
     video_render_set_content(player.uri, 1);

@@ -1,7 +1,8 @@
 #include "audio_transition.h"
 #include "audio_source.h"
 
-#include <SDL2/SDL.h>
+#include <common/platform/mixer.h>
+#include <common/compat/sdl.h>
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libswresample/swresample.h>
@@ -20,9 +21,9 @@ typedef struct {
     int read;
     float *samples;
     SDL_Thread *thread;
-    SDL_atomic_t stop;
-    SDL_atomic_t ready;
-    SDL_atomic_t handoff;
+    SDL_AtomicInt stop;
+    SDL_AtomicInt ready;
+    SDL_AtomicInt handoff;
 } transition_state;
 
 static transition_state transition;
@@ -51,14 +52,14 @@ static int decode_transition(void *unused __attribute__((unused))) {
     frame = av_frame_alloc();
     if (!packet || !frame) goto done;
 
-    while (!SDL_AtomicGet(&transition.stop) && transition.frames < transition.capacity
+    while (!SDL_GetAtomicInt(&transition.stop) && transition.frames < transition.capacity
            && av_read_frame(format, packet) >= 0) {
         if (packet->stream_index != stream || avcodec_send_packet(decoder, packet) < 0) {
             av_packet_unref(packet);
             continue;
         }
         av_packet_unref(packet);
-        while (!SDL_AtomicGet(&transition.stop) && transition.frames < transition.capacity
+        while (!SDL_GetAtomicInt(&transition.stop) && transition.frames < transition.capacity
                && avcodec_receive_frame(decoder, frame) >= 0) {
             if (!resample) {
                 AVChannelLayout output_layout;
@@ -82,7 +83,7 @@ static int decode_transition(void *unused __attribute__((unused))) {
         }
     }
 
-    if (!SDL_AtomicGet(&transition.stop) && decoder && transition.frames < transition.capacity
+    if (!SDL_GetAtomicInt(&transition.stop) && decoder && transition.frames < transition.capacity
         && avcodec_send_packet(decoder, NULL) >= 0) {
         while (transition.frames < transition.capacity && avcodec_receive_frame(decoder, frame) >= 0) {
             const int available = transition.capacity - transition.frames;
@@ -101,18 +102,18 @@ done:
     swr_free(&resample);
     avcodec_free_context(&decoder);
     avformat_close_input(&format);
-    if (!SDL_AtomicGet(&transition.stop) && transition.frames > 0) SDL_AtomicSet(&transition.ready, 1);
+    if (!SDL_GetAtomicInt(&transition.stop) && transition.frames > 0) SDL_SetAtomicInt(&transition.ready, 1);
     return 0;
 }
 
 void audio_transition_cancel(void) {
-    SDL_AtomicSet(&transition.stop, 1);
+    SDL_SetAtomicInt(&transition.stop, 1);
     if (transition.thread) SDL_WaitThread(transition.thread, NULL);
     transition.thread = NULL;
-    SDL_LockAudio();
+    mux_mix_lock();
     free(transition.samples);
     memset(&transition, 0, sizeof(transition));
-    SDL_UnlockAudio();
+    mux_mix_unlock();
 }
 
 int audio_transition_start(
@@ -142,7 +143,7 @@ int audio_transition_start(
 }
 
 int audio_transition_ready(void) {
-    return SDL_AtomicGet(&transition.ready) && transition.samples && transition.read < transition.frames;
+    return SDL_GetAtomicInt(&transition.ready) && transition.samples && transition.read < transition.frames;
 }
 
 int audio_transition_uri_matches(const char *uri) {
@@ -158,11 +159,11 @@ double audio_transition_consumed(void) {
 }
 
 int audio_transition_handoff(void) {
-    return SDL_AtomicGet(&transition.handoff);
+    return SDL_GetAtomicInt(&transition.handoff);
 }
 
 void audio_transition_mark_handoff(void) {
-    if (audio_transition_ready()) SDL_AtomicSet(&transition.handoff, 1);
+    if (audio_transition_ready()) SDL_SetAtomicInt(&transition.handoff, 1);
 }
 
 void audio_transition_release(void) {
@@ -206,7 +207,7 @@ void audio_transition_mix(
             mixed += count;
         }
     }
-    if (eof && mixed > 0) SDL_AtomicSet(&transition.handoff, 1);
+    if (eof && mixed > 0) SDL_SetAtomicInt(&transition.handoff, 1);
 }
 
 int audio_transition_fill_handoff(void *stream, const int length, const int volume) {

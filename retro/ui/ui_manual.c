@@ -3,8 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_ttf.h>
+#include <common/compat/sdl.h>
+#include <common/compat/sdl_ttf.h>
 #include <common/platform/display.h>
 #include <common/storage/fileio.h>
 #include <common/platform/input.h>
@@ -115,14 +115,14 @@ static uint64_t current_nav_mask(void) {
 static int ensure_font(const int size) {
     if (manual_font && manual_font_size == size) return 1;
 
-    if (!TTF_WasInit() && TTF_Init() != 0) {
-        LOG_ERROR(mux_module, "Manual: TTF_Init failed: %s", TTF_GetError());
+    if (!TTF_WasInit() && !TTF_Init()) {
+        LOG_ERROR(mux_module, "Manual: TTF_Init failed: %s", SDL_GetError());
         return 0;
     }
 
     TTF_Font *f = TTF_OpenFont(MANUAL_FONT_FILE, size);
     if (!f) {
-        LOG_ERROR(mux_module, "Manual: failed to open '%s' at size %d: %s", MANUAL_FONT_FILE, size, TTF_GetError());
+        LOG_ERROR(mux_module, "Manual: failed to open '%s' at size %d: %s", MANUAL_FONT_FILE, size, SDL_GetError());
         return 0;
     }
 
@@ -231,7 +231,7 @@ static SDL_Surface *render_styled_line(const size_t offset, const size_t length,
             if (style.strike) flags |= TTF_STYLE_STRIKETHROUGH;
             TTF_SetFontStyle(manual_font, flags);
             int run_width = 0;
-            TTF_SizeUTF8(manual_font, text, &run_width, NULL);
+            TTF_GetStringSize(manual_font, text, 0, &run_width, NULL);
             width += run_width;
             free(text);
         }
@@ -240,10 +240,10 @@ static SDL_Surface *render_styled_line(const size_t offset, const size_t length,
     TTF_SetFontStyle(manual_font, TTF_STYLE_NORMAL);
     if (width < 1) return NULL;
 
-    const int height = TTF_FontLineSkip(manual_font);
-    SDL_Surface *line = SDL_CreateRGBSurfaceWithFormat(0, width, height, 32, SDL_PIXELFORMAT_RGBA32);
+    const int height = TTF_GetFontLineSkip(manual_font);
+    SDL_Surface *line = SDL_CreateSurface(width, height, SDL_PIXELFORMAT_RGBA32);
     if (!line) return NULL;
-    SDL_FillRect(line, NULL, SDL_MapRGBA(line->format, 0, 0, 0, 0));
+    SDL_FillSurfaceRect(line, NULL, SDL_MapSurfaceRGBA(line, 0, 0, 0, 0));
     SDL_SetSurfaceBlendMode(line, SDL_BLENDMODE_BLEND);
 
     int x = 0;
@@ -270,7 +270,7 @@ static SDL_Surface *render_styled_line(const size_t offset, const size_t length,
                 SDL_Rect target = {x, 0, run->w, run->h};
                 SDL_BlitSurface(run, NULL, line, &target);
                 x += run->w;
-                SDL_FreeSurface(run);
+                SDL_DestroySurface(run);
             }
             free(text);
         }
@@ -349,11 +349,10 @@ static int add_wrapped_line(const size_t start, const size_t length, const int w
         }
         TTF_SetFontStyle(manual_font, measure_style);
         int extent = 0;
-        int count = 0;
-        if (TTF_MeasureUTF8(manual_font, window, wrap_w, &extent, &count) != 0) count = (int) win;
+        size_t fit = 0;
+        if (!TTF_MeasureString(manual_font, window, 0, wrap_w, &extent, &fit)) fit = win;
         TTF_SetFontStyle(manual_font, TTF_STYLE_NORMAL);
 
-        size_t fit = utf8_bytes_for_chars(window, win, count);
         if (fit >= end - pos) return add_line(pos, end - pos);
 
         // Always take at least one character so a narrow panel cannot stall
@@ -415,7 +414,7 @@ static size_t current_text_offset(void) {
 }
 
 static int visible_rows(void) {
-    const int line_h = manual_font ? TTF_FontLineSkip(manual_font) : 0;
+    const int line_h = manual_font ? TTF_GetFontLineSkip(manual_font) : 0;
     int rows = line_h > 0 ? lv_obj_get_height(ui_pnl_content) / line_h : 1;
     if (rows < 1) rows = 1;
     if (rows > MANUAL_MAX_VISIBLE_ROWS) rows = MANUAL_MAX_VISIBLE_ROWS;
@@ -475,7 +474,7 @@ static void render_view(void) {
     if (!ui_canvas_manual || !manual_font || line_count == 0) return;
 
     const int content_w = content_wrap_width();
-    const int line_h = TTF_FontLineSkip(manual_font);
+    const int line_h = TTF_GetFontLineSkip(manual_font);
     if (line_h <= 0 || content_w <= 0) return;
 
     const int rows = visible_rows();
@@ -517,7 +516,7 @@ static void render_view(void) {
 
     if (!canvas_buf) {
         for (int row = 0; row < actual_rows; row++)
-            SDL_FreeSurface(line_surf[row]);
+            SDL_DestroySurface(line_surf[row]);
         return;
     }
 
@@ -534,7 +533,7 @@ static void render_view(void) {
 
         if (copy_w > 0) blit_surface_swap_rb(ls, canvas_buf, content_w * 4, 0, row * line_h, src_x0, copy_w, copy_h);
 
-        SDL_FreeSurface(ls);
+        SDL_DestroySurface(ls);
     }
 
     lv_canvas_set_buffer(ui_canvas_manual, canvas_buf, content_w, canvas_h, LV_IMG_CF_TRUE_COLOR_ALPHA);
@@ -798,7 +797,7 @@ static void move_col(const int delta) {
     if (wrap_enabled) return;
 
     int char_w = 0;
-    if (manual_font) TTF_SizeUTF8(manual_font, "M", &char_w, NULL);
+    if (manual_font) TTF_GetStringSize(manual_font, "M", 0, &char_w, NULL);
     if (char_w <= 0) char_w = manual_font_size / 2;
     if (char_w < 1) char_w = 1;
 

@@ -9,7 +9,7 @@ static SDL_Vertex shape_vertex(const float x, const float y, const SDL_Color col
     SDL_Vertex vertex;
     vertex.position.x = x;
     vertex.position.y = y;
-    vertex.color = colour;
+    vertex.color = mu_vertex_colour(colour);
     vertex.tex_coord.x = 0.0f;
     vertex.tex_coord.y = 0.0f;
     return vertex;

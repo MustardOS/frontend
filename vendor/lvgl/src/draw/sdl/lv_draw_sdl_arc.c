@@ -138,7 +138,7 @@ void lv_draw_sdl_draw_arc(
     lv_color_to_sdl_color(&dsc->color, &color);
     SDL_SetTextureColorMod(texture, color.r, color.g, color.b);
     SDL_SetTextureAlphaMod(texture, dsc->opa);
-    SDL_RenderCopy(ctx->renderer, texture, &srcrect, &dstrect);
+    SDL_RenderTexture(ctx->renderer, texture, MU_FRECT(&srcrect), MU_FRECT(&dstrect));
 
     if (!texture_cached) {
         LV_LOG_WARN("Texture is not cached, this will impact performance.");
@@ -157,7 +157,7 @@ dump_masks(SDL_Texture *texture, const lv_area_t *coords, const int16_t *ids, in
     SDL_Rect rect = {0, 0, w, h};
     uint8_t *pixels;
     int pitch;
-    if (SDL_LockTexture(texture, &rect, (void **) &pixels, &pitch) != 0) return;
+    if (!SDL_LockTexture(texture, &rect, (void **) &pixels, &pitch)) return;
 
     lv_opa_t *line_buf = lv_mem_buf_get(rect.w);
     for (lv_coord_t y = 0; y < rect.h; y++) {

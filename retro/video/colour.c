@@ -1774,14 +1774,14 @@ static int draw_gl_pass(
     const enum shader_filter_mode sample_filter
 ) {
     int src_w = 0, src_h = 0;
-    if (SDL_QueryTexture(src, NULL, NULL, &src_w, &src_h) != 0 || src_w <= 0 || src_h <= 0) return 0;
+    if (!mu_texture_query(src, NULL, NULL, &src_w, &src_h) || src_w <= 0 || src_h <= 0) return 0;
 
     float texw = 1.0f, texh = 1.0f;
     gl->ActiveTexture(GL_TEXTURE0);
-    if (SDL_GL_BindTexture(src, &texw, &texh) != 0) return 0;
+    if (!mu_gl_bind_texture(src, gl->BindTexture, &texw, &texh)) return 0;
 
-    SDL_ScaleMode original_scale = SDL_ScaleModeNearest;
-    const int restore_filter = SDL_GetTextureScaleMode(src, &original_scale) == 0;
+    SDL_ScaleMode original_scale = SDL_SCALEMODE_NEAREST;
+    const int restore_filter = SDL_GetTextureScaleMode(src, &original_scale);
     const enum shader_filter_mode forced_filter = area_scale ? shader_filter_linear : sample_filter;
     if (forced_filter != shader_filter_inherit) {
         const GLint gl_filter = forced_filter == shader_filter_linear ? GL_LINEAR : GL_NEAREST;
@@ -1829,7 +1829,7 @@ static int draw_gl_pass(
     gl->DrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
     if (forced_filter != shader_filter_inherit && restore_filter) {
-        const GLint gl_filter = original_scale == SDL_ScaleModeLinear ? GL_LINEAR : GL_NEAREST;
+        const GLint gl_filter = original_scale == SDL_SCALEMODE_LINEAR ? GL_LINEAR : GL_NEAREST;
         gl->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, gl_filter);
         gl->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, gl_filter);
     }
@@ -1837,7 +1837,7 @@ static int draw_gl_pass(
     if (pass_a_pos >= 0) gl->DisableVertexAttribArray(pass_a_pos);
     if (pass_a_uv >= 0) gl->DisableVertexAttribArray(pass_a_uv);
 
-    SDL_GL_UnbindTexture(src);
+    mu_gl_unbind_texture(src, gl->BindTexture);
     return 1;
 }
 
@@ -1849,7 +1849,7 @@ area_scale_needed(SDL_Texture *tex, const SDL_Rect *src_rect, const SDL_Rect *de
     if (src_rect) {
         src_w = src_rect->w;
         src_h = src_rect->h;
-    } else if (SDL_QueryTexture(tex, NULL, NULL, &src_w, &src_h) != 0) {
+    } else if (!mu_texture_query(tex, NULL, NULL, &src_w, &src_h)) {
         return 0;
     }
 
@@ -1867,7 +1867,7 @@ static void colour_render_pass_internal(
     shader_contract_preparation_copy = 0;
     const int area_scale = area_scale_needed(tex, src_rect, dest_rect, request_area_scale);
     if (!colour_pass_needed() && !area_scale) {
-        SDL_RenderCopy(renderer, tex, src_rect, dest_rect);
+        SDL_RenderTexture(renderer, tex, MU_FRECT(src_rect), MU_FRECT(dest_rect));
         shader_contract_render_operations = 1;
         shader_contract_pixels =
             dest_rect && dest_rect->w > 0 && dest_rect->h > 0 ? (uint64_t) dest_rect->w * (uint64_t) dest_rect->h : 0;
@@ -1878,7 +1878,7 @@ static void colour_render_pass_internal(
     ensure_program();
 
     if (!prog_ready) {
-        SDL_RenderCopy(renderer, tex, src_rect, dest_rect);
+        SDL_RenderTexture(renderer, tex, MU_FRECT(src_rect), MU_FRECT(dest_rect));
         shader_contract_render_operations = 1;
         shader_contract_pixels =
             dest_rect && dest_rect->w > 0 && dest_rect->h > 0 ? (uint64_t) dest_rect->w * (uint64_t) dest_rect->h : 0;
@@ -1886,7 +1886,7 @@ static void colour_render_pass_internal(
         return;
     }
 
-    SDL_RenderFlush(renderer);
+    SDL_FlushRenderer(renderer);
 
     ensure_shader_program();
     const int use_shader = shader_prog != 0;
@@ -1901,7 +1901,7 @@ static void colour_render_pass_internal(
             if (src_rect) {
                 source_w = src_rect->w;
                 source_h = src_rect->h;
-            } else if (SDL_QueryTexture(tex, NULL, NULL, &source_w, &source_h) != 0) {
+            } else if (!mu_texture_query(tex, NULL, NULL, &source_w, &source_h)) {
                 source_w = dest_rect->w;
                 source_h = dest_rect->h;
             }
@@ -1910,14 +1910,14 @@ static void colour_render_pass_internal(
         if (!ensure_target(
                 renderer, &adjusted_tex, &adjusted_w, &adjusted_h, source_w, source_h, SDL_PIXELFORMAT_ARGB8888
             )
-            || SDL_SetRenderTarget(renderer, adjusted_tex) != 0) {
-            SDL_RenderCopy(renderer, tex, src_rect, dest_rect);
+            || !SDL_SetRenderTarget(renderer, adjusted_tex)) {
+            SDL_RenderTexture(renderer, tex, MU_FRECT(src_rect), MU_FRECT(dest_rect));
             shader_contract_render_operations++;
             shader_contract_pixels += (uint64_t) dest_rect->w * (uint64_t) dest_rect->h;
             perf_end(perf_stage_colour_pass, pass_start);
             return;
         }
-        SDL_RenderCopy(renderer, tex, src_rect, NULL);
+        SDL_RenderTexture(renderer, tex, MU_FRECT(src_rect), NULL);
         shader_contract_render_operations++;
         shader_contract_preparation_copy = 1;
         shader_contract_pixels += (uint64_t) source_w * (uint64_t) source_h;
@@ -1928,7 +1928,7 @@ static void colour_render_pass_internal(
     if (!ensure_target(
             renderer, &output_tex, &output_w, &output_h, dest_rect->w, dest_rect->h, SDL_PIXELFORMAT_ABGR8888
         )) {
-        SDL_RenderCopy(renderer, tex, src_rect, dest_rect);
+        SDL_RenderTexture(renderer, tex, MU_FRECT(src_rect), MU_FRECT(dest_rect));
         shader_contract_render_operations++;
         shader_contract_pixels += (uint64_t) dest_rect->w * (uint64_t) dest_rect->h;
         perf_end(perf_stage_colour_pass, pass_start);
@@ -1951,7 +1951,7 @@ static void colour_render_pass_internal(
 
     if (use_shader && shader_direct_source && !area_scale && !src_rect
         && mux_retro_get_pixel_format() == RETRO_PIXEL_FORMAT_XRGB8888 && !colour_adjustment_needed()) {
-        if (SDL_SetRenderTarget(renderer, output_tex) == 0) {
+        if (SDL_SetRenderTarget(renderer, output_tex)) {
             shader_frame_count++;
             drew = draw_gl_pass(
                 gl_src, 1, -1.0f, 1.0f, -1.0f, 1.0f, 0, 0, dest_rect->w, dest_rect->h, dest_rect->w, dest_rect->h, 0,
@@ -1963,14 +1963,14 @@ static void colour_render_pass_internal(
     } else if (use_shader) {
         int source_w = 0;
         int source_h = 0;
-        SDL_ScaleMode source_scale = SDL_ScaleModeNearest;
+        SDL_ScaleMode source_scale = SDL_SCALEMODE_NEAREST;
 
-        if (SDL_QueryTexture(gl_src, NULL, NULL, &source_w, &source_h) == 0 && source_w > 0 && source_h > 0
+        if (mu_texture_query(gl_src, NULL, NULL, &source_w, &source_h) && source_w > 0 && source_h > 0
             && ensure_target(renderer, &work_tex, &work_w, &work_h, source_w, source_h, SDL_PIXELFORMAT_ABGR8888)) {
-            if (SDL_GetTextureScaleMode(gl_src, &source_scale) != 0) source_scale = SDL_ScaleModeNearest;
+            if (!SDL_GetTextureScaleMode(gl_src, &source_scale)) source_scale = SDL_SCALEMODE_NEAREST;
             SDL_SetTextureScaleMode(work_tex, source_scale);
 
-            if (SDL_SetRenderTarget(renderer, work_tex) == 0) {
+            if (SDL_SetRenderTarget(renderer, work_tex)) {
                 // Prepare colour and channel order without changing the shader's source-pixel grid.
                 const int colour_ok = draw_gl_pass(
                     gl_src, 0, -1.0f, 1.0f, -1.0f, 1.0f, 0, 0, source_w, source_h, source_w, source_h, 0,
@@ -1980,7 +1980,7 @@ static void colour_render_pass_internal(
                 shader_contract_preparation_copy = 1;
                 shader_contract_pixels += (uint64_t) source_w * (uint64_t) source_h;
 
-                if (colour_ok && SDL_SetRenderTarget(renderer, output_tex) == 0) {
+                if (colour_ok && SDL_SetRenderTarget(renderer, output_tex)) {
                     shader_frame_count++;
                     drew = draw_gl_pass(
                         work_tex, 1, -1.0f, 1.0f, -1.0f, 1.0f, 0, 0, dest_rect->w, dest_rect->h, dest_rect->w,
@@ -1998,7 +1998,7 @@ static void colour_render_pass_internal(
         int out_w = 0;
         int out_h = 0;
 
-        if (SDL_GetRendererOutputSize(renderer, &out_w, &out_h) == 0 && out_h > 0) {
+        if (SDL_GetCurrentRenderOutputSize(renderer, &out_w, &out_h) && out_h > 0) {
             drew_direct = draw_gl_pass(
                 gl_src, 0, -1.0f, 1.0f, 1.0f, -1.0f, dest_rect->x, out_h - dest_rect->y - dest_rect->h, dest_rect->w,
                 dest_rect->h, dest_rect->w, dest_rect->h, area_scale, shader_filter_inherit
@@ -2008,7 +2008,7 @@ static void colour_render_pass_internal(
         }
     }
 
-    if (!drew && !drew_direct && SDL_SetRenderTarget(renderer, output_tex) == 0) {
+    if (!drew && !drew_direct && SDL_SetRenderTarget(renderer, output_tex)) {
         drew = draw_gl_pass(
             gl_src, 0, -1.0f, 1.0f, -1.0f, 1.0f, 0, 0, dest_rect->w, dest_rect->h, dest_rect->w, dest_rect->h,
             area_scale, shader_filter_inherit
@@ -2030,9 +2030,9 @@ static void colour_render_pass_internal(
     }
 
     if (drew)
-        SDL_RenderCopy(renderer, output_tex, NULL, dest_rect);
+        SDL_RenderTexture(renderer, output_tex, NULL, MU_FRECT(dest_rect));
     else
-        SDL_RenderCopy(renderer, tex, src_rect, dest_rect);
+        SDL_RenderTexture(renderer, tex, MU_FRECT(src_rect), MU_FRECT(dest_rect));
     shader_contract_render_operations++;
     shader_contract_pixels += (uint64_t) dest_rect->w * (uint64_t) dest_rect->h;
     perf_end(perf_stage_colour_pass, pass_start);

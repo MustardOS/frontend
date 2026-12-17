@@ -1,6 +1,6 @@
 #pragma once
 
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <lvgl/lvgl.h>
 
 #define OSK_STATE_HIDDEN        0

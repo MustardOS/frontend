@@ -47,9 +47,6 @@ static void restore_kiosk_options(void) {
     lv_dropdown_set_selected(ui_dro_retro_arch_kiosk, kiosk.content.retroarch);
     lv_dropdown_set_selected(ui_dro_search_kiosk, kiosk.content.search);
     lv_dropdown_set_selected(ui_dro_tag_kiosk, kiosk.content.tag);
-    lv_dropdown_set_selected(ui_dro_col_filter_kiosk, kiosk.content.colfilter);
-    lv_dropdown_set_selected(ui_dro_shader_kiosk, kiosk.content.shader);
-    lv_dropdown_set_selected(ui_dro_overlay_kiosk, kiosk.content.overlay);
     lv_dropdown_set_selected(ui_dro_rem_config_kiosk, kiosk.content.remconfig);
     lv_dropdown_set_selected(ui_dro_catalogue_kiosk, kiosk.custom.catalogue);
     lv_dropdown_set_selected(ui_dro_ra_config_kiosk, kiosk.custom.raconfig);
@@ -104,9 +101,6 @@ static void save_kiosk_options(void) {
     CHECK_AND_SAVE_KSK(kiosk, governor, "content/governor", INT);
     CHECK_AND_SAVE_KSK(kiosk, control, "content/control", INT);
     CHECK_AND_SAVE_KSK(kiosk, tag, "content/tag", INT);
-    CHECK_AND_SAVE_KSK(kiosk, col_filter, "content/colfilter", INT);
-    CHECK_AND_SAVE_KSK(kiosk, shader, "content/shader", INT);
-    CHECK_AND_SAVE_KSK(kiosk, overlay, "content/overlay", INT);
     CHECK_AND_SAVE_KSK(kiosk, rem_config, "content/remconfig", INT);
     CHECK_AND_SAVE_KSK(kiosk, option, "content/option", INT);
     CHECK_AND_SAVE_KSK(kiosk, retro_arch, "content/retroarch", INT);
@@ -180,9 +174,6 @@ static void init_navigation_group(void) {
     INIT_OPTION_ITEM(-1, kiosk, retro_arch, lang.muxkiosk.retroarch, "retroarch", allowed_restricted, 2);
     INIT_OPTION_ITEM(-1, kiosk, search, lang.muxkiosk.search, "search", allowed_restricted, 2);
     INIT_OPTION_ITEM(-1, kiosk, tag, lang.muxkiosk.tag, "tag", allowed_restricted, 2);
-    INIT_OPTION_ITEM(-1, kiosk, col_filter, lang.muxkiosk.colfilter, "colfilter", allowed_restricted, 2);
-    INIT_OPTION_ITEM(-1, kiosk, shader, lang.muxkiosk.shader, "shader", allowed_restricted, 2);
-    INIT_OPTION_ITEM(-1, kiosk, overlay, lang.muxkiosk.overlay, "overlay", allowed_restricted, 2);
     INIT_OPTION_ITEM(-1, kiosk, rem_config, lang.muxkiosk.remconfig, "remconfig", allowed_restricted, 2);
     INIT_OPTION_ITEM(-1, kiosk, catalogue, lang.muxkiosk.catalogue, "catalogue", allowed_restricted, 2);
     INIT_OPTION_ITEM(-1, kiosk, ra_config, lang.muxkiosk.raconfig, "raconfig", allowed_restricted, 2);

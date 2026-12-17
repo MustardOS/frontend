@@ -8,7 +8,7 @@
 #include <string.h>
 #include <strings.h>
 
-#include <SDL2/SDL_ttf.h>
+#include <common/compat/sdl_ttf.h>
 #include <libavutil/mem.h>
 
 #include <module/muxshare.h>
@@ -68,7 +68,7 @@ typedef struct {
 static subtitle_track tracks[SUBTITLE_TRACK_MAX];
 static int track_count;
 static int selected = -1;
-static SDL_atomic_t selected_stream;
+static SDL_AtomicInt selected_stream;
 static const AVFormatContext *media;
 static AVCodecContext *decoder;
 static double start_offset;
@@ -77,7 +77,7 @@ static int fallback_height;
 static char content_uri[PATH_MAX];
 static char choice_path[PATH_MAX];
 
-static SDL_mutex *lock;
+static SDL_Mutex *lock;
 static subtitle_cue *cues;
 static int cue_count;
 static int cue_capacity;
@@ -760,7 +760,7 @@ static int choice_load(void) {
 }
 
 static void decoder_release(void) {
-    SDL_AtomicSet(&selected_stream, -1);
+    SDL_SetAtomicInt(&selected_stream, -1);
     if (lock) SDL_LockMutex(lock);
     avcodec_free_context(&decoder);
     cues_clear_locked();
@@ -786,7 +786,7 @@ static int activate(const int index) {
     decoder = context;
     SDL_UnlockMutex(lock);
     selected = index;
-    SDL_AtomicSet(&selected_stream, track->stream);
+    SDL_SetAtomicInt(&selected_stream, track->stream);
     return 1;
 }
 
@@ -846,20 +846,20 @@ int subtitle_select(const int index) {
 }
 
 int subtitle_stream(void) {
-    return SDL_AtomicGet(&selected_stream);
+    return SDL_GetAtomicInt(&selected_stream);
 }
 
 void subtitle_packet(const AVPacket *packet) {
     if (!lock || !packet) return;
     SDL_LockMutex(lock);
-    const int stream = SDL_AtomicGet(&selected_stream);
+    const int stream = SDL_GetAtomicInt(&selected_stream);
     if (decoder && media && stream >= 0 && packet->stream_index == stream)
         decode_into_cues(decoder, packet, media->streams[stream]->time_base, start_offset, SUBTITLE_STREAM_CUES);
     SDL_UnlockMutex(lock);
 }
 
 void subtitle_flush(void) {
-    if (!lock || SDL_AtomicGet(&selected_stream) < 0) return;
+    if (!lock || SDL_GetAtomicInt(&selected_stream) < 0) return;
     SDL_LockMutex(lock);
     if (decoder) avcodec_flush_buffers(decoder);
     cues_clear_locked();
@@ -937,7 +937,7 @@ static subtitle_script detect_script(const char *text, const char *language) {
 static TTF_Font *font_for(const subtitle_script script, const int size) {
     if (fonts[script] && font_sizes[script] == size) return fonts[script];
     if (!ttf_started) {
-        if (!TTF_WasInit() && TTF_Init() != 0) return NULL;
+        if (!TTF_WasInit() && !TTF_Init()) return NULL;
         ttf_started = 1;
     }
     if (fonts[script]) TTF_CloseFont(fonts[script]);
@@ -971,7 +971,7 @@ static int wrap_lines(TTF_Font *font, const char *text, const int limit, char li
             char candidate[SUBTITLE_TEXT_MAX];
             snprintf(candidate, sizeof(candidate), "%s%s%s", line, line[0] ? " " : "", word);
             int width = 0;
-            TTF_SizeUTF8(font, candidate, &width, NULL);
+            TTF_GetStringSize(font, candidate, 0, &width, NULL);
             if (width <= limit) {
                 snprintf(line, sizeof(line), "%s", candidate);
             } else if (line[0]) {
@@ -988,7 +988,7 @@ static int wrap_lines(TTF_Font *font, const char *text, const int limit, char li
                         next++;
                     char piece[SUBTITLE_TEXT_MAX];
                     snprintf(piece, sizeof(piece), "%.*s", (int) next, word);
-                    TTF_SizeUTF8(font, piece, &width, NULL);
+                    TTF_GetStringSize(font, piece, 0, &width, NULL);
                     if (width > limit && taken) break;
                     taken = next;
                 }
@@ -1033,47 +1033,46 @@ static SDL_Surface *render_text(const char *text, const char *language, const in
 
     SDL_Surface *rendered[SUBTITLE_LINE_MAX] = {0};
     int widest = 0;
-    int line_height = TTF_FontLineSkip(font) + outline * 2;
+    int line_height = TTF_GetFontLineSkip(font) + outline * 2;
     for (int index = 0; index < count; index++) {
         TTF_SetFontOutline(font, 0);
-        SDL_Surface *fill = TTF_RenderUTF8_Blended(font, lines[index][0] ? lines[index] : " ", white);
+        SDL_Surface *fill = TTF_RenderText_Blended(font, lines[index][0] ? lines[index] : " ", 0, white);
         if (!fill) continue;
-        SDL_Surface *line = SDL_CreateRGBSurfaceWithFormat(
-            0, fill->w + outline * 2 + padding * 2, fill->h + outline * 2, 32, SDL_PIXELFORMAT_ARGB8888
-        );
+        SDL_Surface *line =
+            SDL_CreateSurface(fill->w + outline * 2 + padding * 2, fill->h + outline * 2, SDL_PIXELFORMAT_ARGB8888);
         if (!line) {
-            SDL_FreeSurface(fill);
+            SDL_DestroySurface(fill);
             continue;
         }
-        SDL_FillRect(line, NULL, SDL_MapRGBA(line->format, 0, 0, 0, boxed ? 160 : 0));
+        SDL_FillSurfaceRect(line, NULL, SDL_MapSurfaceRGBA(line, 0, 0, 0, boxed ? 160 : 0));
         if (outline) {
             TTF_SetFontOutline(font, outline);
-            SDL_Surface *edge = TTF_RenderUTF8_Blended(font, lines[index][0] ? lines[index] : " ", black);
+            SDL_Surface *edge = TTF_RenderText_Blended(font, lines[index][0] ? lines[index] : " ", 0, black);
             TTF_SetFontOutline(font, 0);
             if (edge) {
                 SDL_SetSurfaceBlendMode(edge, SDL_BLENDMODE_BLEND);
                 SDL_Rect at = {padding, 0, edge->w, edge->h};
                 SDL_BlitSurface(edge, NULL, line, &at);
-                SDL_FreeSurface(edge);
+                SDL_DestroySurface(edge);
             }
         }
         SDL_SetSurfaceBlendMode(fill, SDL_BLENDMODE_BLEND);
         SDL_Rect at = {padding + outline, outline, fill->w, fill->h};
         SDL_BlitSurface(fill, NULL, line, &at);
-        SDL_FreeSurface(fill);
+        SDL_DestroySurface(fill);
         rendered[index] = line;
         if (line->w > widest) widest = line->w;
         if (line->h > line_height) line_height = line->h;
     }
     if (!widest) {
         for (int index = 0; index < count; index++)
-            if (rendered[index]) SDL_FreeSurface(rendered[index]);
+            if (rendered[index]) SDL_DestroySurface(rendered[index]);
         return NULL;
     }
 
-    SDL_Surface *output = SDL_CreateRGBSurfaceWithFormat(0, widest, line_height * count, 32, SDL_PIXELFORMAT_ARGB8888);
+    SDL_Surface *output = SDL_CreateSurface(widest, line_height * count, SDL_PIXELFORMAT_ARGB8888);
     if (output) {
-        SDL_FillRect(output, NULL, SDL_MapRGBA(output->format, 0, 0, 0, 0));
+        SDL_FillSurfaceRect(output, NULL, SDL_MapSurfaceRGBA(output, 0, 0, 0, 0));
         SDL_SetSurfaceBlendMode(output, SDL_BLENDMODE_NONE);
         for (int index = 0; index < count; index++) {
             if (!rendered[index]) continue;
@@ -1085,7 +1084,7 @@ static SDL_Surface *render_text(const char *text, const char *language, const in
         }
     }
     for (int index = 0; index < count; index++)
-        if (rendered[index]) SDL_FreeSurface(rendered[index]);
+        if (rendered[index]) SDL_DestroySurface(rendered[index]);
     return output;
 }
 
@@ -1139,7 +1138,7 @@ static void rebuild_texture(SDL_Renderer *renderer, const int video_width, const
         texture_height = surface->h;
         texture_top = top;
     }
-    SDL_FreeSurface(surface);
+    SDL_DestroySurface(surface);
 }
 
 void subtitle_render(SDL_Renderer *renderer, const SDL_Rect *video, const double angle) {
@@ -1164,7 +1163,7 @@ void subtitle_render(SDL_Renderer *renderer, const SDL_Rect *video, const double
         if (config.video.subtitle_position == 1 && !quarter) {
             int screen_width = 0;
             int screen_height = 0;
-            SDL_GetRendererOutputSize(renderer, &screen_width, &screen_height);
+            SDL_GetCurrentRenderOutputSize(renderer, &screen_width, &screen_height);
             if (screen_height > 0) {
                 bottom = screen_height;
                 upper = 0;
@@ -1179,9 +1178,11 @@ void subtitle_render(SDL_Renderer *renderer, const SDL_Rect *video, const double
 
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
     if (!quarter) {
-        SDL_RenderCopy(renderer, texture, NULL, &target);
+        SDL_RenderTexture(renderer, texture, NULL, MU_FRECT(&target));
         return;
     }
     const SDL_Point centre = {area.x + area.w / 2 - target.x, area.y + area.h / 2 - target.y};
-    SDL_RenderCopyEx(renderer, texture, NULL, &target, quarter * 90.0, &centre, SDL_FLIP_NONE);
+    SDL_RenderTextureRotated(
+        renderer, texture, NULL, MU_FRECT(&target), quarter * 90.0, MU_FPOINT(&centre), SDL_FLIP_NONE
+    );
 }

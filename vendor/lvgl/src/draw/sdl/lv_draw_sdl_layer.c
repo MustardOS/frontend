@@ -6,6 +6,7 @@
 /*********************
  *      INCLUDES
  *********************/
+#include <math.h>
 #include "../../lv_conf_internal.h"
 
 #if LV_USE_GPU_SDL
@@ -190,7 +191,7 @@ static void layer_3d_blend(
 ) {
     int tex_w = 0;
     int tex_h = 0;
-    if (SDL_QueryTexture(transform_ctx->target, NULL, NULL, &tex_w, &tex_h) != 0 || tex_w <= 0 || tex_h <= 0) return;
+    if (!mu_texture_query(transform_ctx->target, NULL, NULL, &tex_w, &tex_h) || tex_w <= 0 || tex_h <= 0) return;
 
     const lv_area_t *coords = &draw_dsc->coords_3d;
     const float obj_x1 = (float) coords->x1;
@@ -243,9 +244,9 @@ static void layer_3d_blend(
         view.oy += view.oy + ref_y - projected.y;
     }
 
-    SDL_ScaleMode scale_mode = SDL_ScaleModeNearest;
+    SDL_ScaleMode scale_mode = SDL_SCALEMODE_NEAREST;
     SDL_GetTextureScaleMode(transform_ctx->target, &scale_mode);
-    SDL_SetTextureScaleMode(transform_ctx->target, SDL_ScaleModeLinear);
+    SDL_SetTextureScaleMode(transform_ctx->target, SDL_SCALEMODE_LINEAR);
     SDL_SetTextureAlphaMod(transform_ctx->target, 0xFF);
 
     const float layer_w = (float) transform_ctx->target_rect.w;
@@ -270,7 +271,7 @@ static void layer_3d_blend(
         const SDL_Rect flat_src = {0, 0, transform_ctx->target_rect.w, (int) flat};
         const SDL_Rect flat_dst = {dest->x, dest->y, transform_ctx->target_rect.w, (int) flat};
         SDL_SetTextureAlphaMod(transform_ctx->target, draw_dsc->opa);
-        SDL_RenderCopy(renderer, transform_ctx->target, &flat_src, &flat_dst);
+        SDL_RenderTexture(renderer, transform_ctx->target, MU_FRECT(&flat_src), MU_FRECT(&flat_dst));
         SDL_SetTextureAlphaMod(transform_ctx->target, 0xFF);
     }
 
@@ -280,7 +281,7 @@ static void layer_3d_blend(
     );
 
     /* Rendering is batched, so draw now while the texture still samples smoothly */
-    SDL_RenderFlush(renderer);
+    SDL_FlushRenderer(renderer);
     SDL_SetTextureScaleMode(transform_ctx->target, scale_mode);
 }
 
@@ -358,20 +359,20 @@ void lv_draw_sdl_layer_blend(
         if (_lv_area_intersect(&clip_3d, layer_ctx->original.clip_area, &layer_ctx->area_full)) {
             lv_area_to_sdl_rect(&layer_ctx->area_full, &trans_rect);
             lv_area_to_sdl_rect(&clip_3d, &clip_rect);
-            SDL_RenderSetClipRect(renderer, &clip_rect);
+            SDL_SetRenderClipRect(renderer, &clip_rect);
             layer_3d_blend(renderer, transform_ctx, draw_dsc, &trans_rect);
-            SDL_RenderSetClipRect(renderer, NULL);
+            SDL_SetRenderClipRect(renderer, NULL);
         }
         return;
     }
 
-    SDL_RenderSetClipRect(renderer, &clip_rect);
+    SDL_SetRenderClipRect(renderer, &clip_rect);
     SDL_SetTextureAlphaMod(transform_ctx->target, draw_dsc->opa);
-    SDL_RenderCopyEx(
-        renderer, transform_ctx->target, &transform_ctx->target_rect, &trans_rect, draw_dsc->angle / 10.0, &center,
+    SDL_RenderTextureRotated(
+        renderer, transform_ctx->target, MU_FRECT(&transform_ctx->target_rect), MU_FRECT(&trans_rect), draw_dsc->angle / 10.0, MU_FPOINT(&center),
         SDL_FLIP_NONE
     );
-    SDL_RenderSetClipRect(renderer, NULL);
+    SDL_SetRenderClipRect(renderer, NULL);
 }
 
 void lv_draw_sdl_layer_destroy(lv_draw_ctx_t *draw_ctx, lv_draw_layer_ctx_t *layer_ctx) {

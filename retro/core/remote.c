@@ -1,6 +1,6 @@
 #include "remote.h"
 
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -143,7 +143,7 @@ void pickles_remote_task(const int menu_open) {
     if (remote.reader < 0) return;
 
     const uint32_t now = SDL_GetTicks();
-    if (remote_next_poll && !SDL_TICKS_PASSED(now, remote_next_poll)) return;
+    if (remote_next_poll && !MU_TICKS_PASSED(now, remote_next_poll)) return;
     remote_next_poll = now + REMOTE_CONTROL_POLL_MS;
     if (!menu_open && !hotkeys_is_content_paused()) remote_played_ms += now - remote_last_tick;
     remote_last_tick = now;

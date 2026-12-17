@@ -7,7 +7,7 @@
 #include <unistd.h>
 #include <sys/eventfd.h>
 #include <linux/input.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/runtime/init.h>
 #include <common/runtime/perf.h>
 #include <common/ui/common.h>
@@ -129,7 +129,7 @@ const char *mux_input_label(const mux_input_type mux_type) {
     }
 }
 
-// Latest raw stick positions, cached from SDL_CONTROLLERAXISMOTION events.
+// Latest raw stick positions, cached from SDL_EVENT_GAMEPAD_AXIS_MOTION events.
 // Range matches AXIS_MAX (int16_t [-32768, 32767])
 static int16_t raw_ls_x = 0;
 static int16_t raw_ls_y = 0;
@@ -143,10 +143,10 @@ static uint32_t raw_axis_log_mask = 0;
 #define MAX_INPUT_DEVICES (1 + MUX_INPUT_MAX_EXTRA_PLAYERS)
 
 typedef struct {
-    SDL_GameController *controller;
+    SDL_Gamepad *controller;
     SDL_Joystick *joystick;
     SDL_JoystickID instance;
-    SDL_JoystickGUID guid;
+    SDL_GUID guid;
 } tracked_device;
 
 static tracked_device devices[MAX_INPUT_DEVICES];
@@ -172,14 +172,14 @@ void mux_input_watch_fd(const int fd) {
     if (fd >= 0 && watch_extra_count < INPUT_WATCH_EXTRA_MAX) watch_extra[watch_extra_count++] = fd;
 }
 
-static SDL_JoystickID primary_instance = -1;
+static SDL_JoystickID primary_instance = MU_JOYSTICK_NONE;
 static int mappings_loaded = 0;
 
 // Per-device state for every connected controller OTHER than the handheld one,
 // see assign_extra_player_slot() for the ordering rules
 typedef struct {
     SDL_JoystickID instance;
-    SDL_JoystickGUID guid;
+    SDL_GUID guid;
     int guid_valid;
     volatile uint64_t pressed;
     int16_t stick_x[2];
@@ -191,7 +191,7 @@ static int extra_players_init_done = 0;
 
 static void init_extra_players(void) {
     for (int i = 0; i < MUX_INPUT_MAX_EXTRA_PLAYERS; i++) {
-        extra_players[i].instance = -1;
+        extra_players[i].instance = MU_JOYSTICK_NONE;
         extra_players[i].guid_valid = 0;
         extra_players[i].pressed = 0;
         extra_players[i].stick_x[0] = extra_players[i].stick_x[1] = 0;
@@ -206,8 +206,8 @@ static int find_extra_player_by_instance(const SDL_JoystickID id) {
     return -1;
 }
 
-static int guid_equal(const SDL_JoystickGUID a, const SDL_JoystickGUID b) {
-    return memcmp(&a, &b, sizeof(SDL_JoystickGUID)) == 0;
+static int guid_equal(const SDL_GUID a, const SDL_GUID b) {
+    return memcmp(&a, &b, sizeof(SDL_GUID)) == 0;
 }
 
 static uint32_t source_generation = 0;
@@ -216,12 +216,13 @@ static void bump_source_generation(void) {
     source_generation++;
 }
 
-static void assign_extra_player_slot(const SDL_JoystickID id, const SDL_JoystickGUID guid) {
+static void assign_extra_player_slot(const SDL_JoystickID id, const SDL_GUID guid) {
     if (!extra_players_init_done) init_extra_players();
     if (find_extra_player_by_instance(id) >= 0) return;
 
     for (int i = 0; i < MUX_INPUT_MAX_EXTRA_PLAYERS; i++) {
-        if (extra_players[i].instance < 0 && extra_players[i].guid_valid && guid_equal(extra_players[i].guid, guid)) {
+        if (extra_players[i].instance == MU_JOYSTICK_NONE && extra_players[i].guid_valid
+            && guid_equal(extra_players[i].guid, guid)) {
             extra_players[i].instance = id;
             LOG_INFO("input", "Extra player %d reconnected (instance %d)", i + 1, id);
             bump_source_generation();
@@ -230,7 +231,7 @@ static void assign_extra_player_slot(const SDL_JoystickID id, const SDL_Joystick
     }
 
     for (int i = 0; i < MUX_INPUT_MAX_EXTRA_PLAYERS; i++) {
-        if (extra_players[i].instance < 0) {
+        if (extra_players[i].instance == MU_JOYSTICK_NONE) {
             extra_players[i].instance = id;
             extra_players[i].guid = guid;
             extra_players[i].guid_valid = 1;
@@ -249,7 +250,7 @@ static void release_extra_player_slot(const SDL_JoystickID id) {
 
     bump_source_generation();
 
-    extra_players[idx].instance = -1;
+    extra_players[idx].instance = MU_JOYSTICK_NONE;
     extra_players[idx].pressed = 0;
     extra_players[idx].stick_x[0] = extra_players[idx].stick_x[1] = 0;
     extra_players[idx].stick_y[0] = extra_players[idx].stick_y[1] = 0;
@@ -274,7 +275,7 @@ static void update_extra_player_axis(const SDL_JoystickID id, const int stick, c
 int mux_input_extra_player_connected(const int index) {
     if (index < 0 || index >= MUX_INPUT_MAX_EXTRA_PLAYERS) return 0;
     if (!extra_players_init_done) init_extra_players();
-    return extra_players[index].instance >= 0;
+    return extra_players[index].instance != MU_JOYSTICK_NONE;
 }
 
 uint64_t mux_input_extra_player_pressed_mask(const int index) {
@@ -421,7 +422,7 @@ static int is_muinput_source(const char *name) {
 // the handheld controls. joy_button_map only carries board-specific keys, which belong to no other
 // device, and firing them from a stray joystick can trigger unrelated system actions.
 static int is_board_device(const SDL_JoystickID id) {
-    static SDL_JoystickGUID board_guid;
+    static SDL_GUID board_guid;
     static int board_guid_state = 0;
 
     if (board_guid_state == 0) {
@@ -432,7 +433,7 @@ static int is_board_device(const SDL_JoystickID id) {
         if (len > 0 && len < sizeof(guid_str)) {
             memcpy(guid_str, device.board.sdl_map, len);
             guid_str[len] = '\0';
-            board_guid = SDL_JoystickGetGUIDFromString(guid_str);
+            board_guid = SDL_StringToGUID(guid_str);
             board_guid_state = 1;
         } else {
             // No board mapping to compare against, so every device keeps the old behaviour
@@ -453,7 +454,7 @@ static int input_is_suppressed(void) {
 // This looks unused but it isn't... not sure how or why?
 static key_event_callback event_handler = NULL;
 
-static mux_input_type controller_button_map[SDL_CONTROLLER_BUTTON_MAX];
+static mux_input_type controller_button_map[SDL_GAMEPAD_BUTTON_COUNT];
 
 static mux_input_type joy_button_map[32];
 
@@ -462,8 +463,8 @@ typedef struct {
     mux_input_type pos;
 } axis_map_entry;
 
-static axis_map_entry axis_map[SDL_CONTROLLER_AXIS_MAX];
-static mux_input_type input_map[SDL_NUM_SCANCODES];
+static axis_map_entry axis_map[SDL_GAMEPAD_AXIS_COUNT];
+static mux_input_type input_map[SDL_SCANCODE_COUNT];
 
 static void map_vol_buttons(mux_input_type *map, const int down_idx, const int up_idx) {
     map[down_idx] = mux_input_vol_down;
@@ -490,17 +491,17 @@ static void apply_face_button_layout(void) {
     // Some weirdo devices have SDL gamecontrollerdb updates that don't reliably affect
     // their actual runtime GUID, so fall back to swapping the logical button map directly
     if (board_layout_map_swap() && config.settings.remap.layout == 1) {
-        controller_button_map[SDL_CONTROLLER_BUTTON_A] = mux_input_b;
-        controller_button_map[SDL_CONTROLLER_BUTTON_B] = mux_input_a;
-        controller_button_map[SDL_CONTROLLER_BUTTON_X] = mux_input_y;
-        controller_button_map[SDL_CONTROLLER_BUTTON_Y] = mux_input_x;
+        controller_button_map[SDL_GAMEPAD_BUTTON_SOUTH] = mux_input_b;
+        controller_button_map[SDL_GAMEPAD_BUTTON_EAST] = mux_input_a;
+        controller_button_map[SDL_GAMEPAD_BUTTON_WEST] = mux_input_y;
+        controller_button_map[SDL_GAMEPAD_BUTTON_NORTH] = mux_input_x;
         return;
     }
 
-    controller_button_map[SDL_CONTROLLER_BUTTON_A] = mux_input_a;
-    controller_button_map[SDL_CONTROLLER_BUTTON_B] = mux_input_b;
-    controller_button_map[SDL_CONTROLLER_BUTTON_X] = mux_input_x;
-    controller_button_map[SDL_CONTROLLER_BUTTON_Y] = mux_input_y;
+    controller_button_map[SDL_GAMEPAD_BUTTON_SOUTH] = mux_input_a;
+    controller_button_map[SDL_GAMEPAD_BUTTON_EAST] = mux_input_b;
+    controller_button_map[SDL_GAMEPAD_BUTTON_WEST] = mux_input_x;
+    controller_button_map[SDL_GAMEPAD_BUTTON_NORTH] = mux_input_y;
 }
 
 static mux_input_type apply_direction_axis_swap(mux_input_type type) {
@@ -523,16 +524,16 @@ static mux_input_type apply_direction_axis_swap(mux_input_type type) {
 static void init_input_maps(void) {
     if (input_init_done) return;
 
-    for (int i = 0; i < SDL_CONTROLLER_BUTTON_MAX; i++)
+    for (int i = 0; i < SDL_GAMEPAD_BUTTON_COUNT; i++)
         controller_button_map[i] = mux_input_count;
 
     for (int i = 0; i < 32; i++)
         joy_button_map[i] = mux_input_count;
 
-    for (int i = 0; i < SDL_NUM_SCANCODES; i++)
+    for (int i = 0; i < SDL_SCANCODE_COUNT; i++)
         input_map[i] = mux_input_count;
 
-    for (int i = 0; i < SDL_CONTROLLER_AXIS_MAX; i++) {
+    for (int i = 0; i < SDL_GAMEPAD_AXIS_COUNT; i++) {
         axis_map[i].neg = mux_input_count;
         axis_map[i].pos = mux_input_count;
     }
@@ -541,30 +542,30 @@ static void init_input_maps(void) {
 
     // TODO: Work out what C and Z would eventually map to,
     // TODO: as well as the TrimUI Switch fella!
-    controller_button_map[SDL_CONTROLLER_BUTTON_LEFTSHOULDER] = mux_input_l1;
-    controller_button_map[SDL_CONTROLLER_BUTTON_RIGHTSHOULDER] = mux_input_r1;
-    controller_button_map[SDL_CONTROLLER_BUTTON_LEFTSTICK] = mux_input_l3;
-    controller_button_map[SDL_CONTROLLER_BUTTON_RIGHTSTICK] = mux_input_r3;
-    controller_button_map[SDL_CONTROLLER_BUTTON_BACK] = mux_input_select;
-    controller_button_map[SDL_CONTROLLER_BUTTON_START] = mux_input_start;
-    controller_button_map[SDL_CONTROLLER_BUTTON_GUIDE] = mux_input_menu;
-    controller_button_map[SDL_CONTROLLER_BUTTON_DPAD_UP] = mux_input_dpad_up;
-    controller_button_map[SDL_CONTROLLER_BUTTON_DPAD_DOWN] = mux_input_dpad_down;
-    controller_button_map[SDL_CONTROLLER_BUTTON_DPAD_LEFT] = mux_input_dpad_left;
-    controller_button_map[SDL_CONTROLLER_BUTTON_DPAD_RIGHT] = mux_input_dpad_right;
+    controller_button_map[SDL_GAMEPAD_BUTTON_LEFT_SHOULDER] = mux_input_l1;
+    controller_button_map[SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER] = mux_input_r1;
+    controller_button_map[SDL_GAMEPAD_BUTTON_LEFT_STICK] = mux_input_l3;
+    controller_button_map[SDL_GAMEPAD_BUTTON_RIGHT_STICK] = mux_input_r3;
+    controller_button_map[SDL_GAMEPAD_BUTTON_BACK] = mux_input_select;
+    controller_button_map[SDL_GAMEPAD_BUTTON_START] = mux_input_start;
+    controller_button_map[SDL_GAMEPAD_BUTTON_GUIDE] = mux_input_menu;
+    controller_button_map[SDL_GAMEPAD_BUTTON_DPAD_UP] = mux_input_dpad_up;
+    controller_button_map[SDL_GAMEPAD_BUTTON_DPAD_DOWN] = mux_input_dpad_down;
+    controller_button_map[SDL_GAMEPAD_BUTTON_DPAD_LEFT] = mux_input_dpad_left;
+    controller_button_map[SDL_GAMEPAD_BUTTON_DPAD_RIGHT] = mux_input_dpad_right;
 
-    axis_map[SDL_CONTROLLER_AXIS_LEFTX].neg = mux_input_ls_left;
-    axis_map[SDL_CONTROLLER_AXIS_LEFTX].pos = mux_input_ls_right;
-    axis_map[SDL_CONTROLLER_AXIS_LEFTY].neg = mux_input_ls_up;
-    axis_map[SDL_CONTROLLER_AXIS_LEFTY].pos = mux_input_ls_down;
-    axis_map[SDL_CONTROLLER_AXIS_RIGHTX].neg = mux_input_rs_left;
-    axis_map[SDL_CONTROLLER_AXIS_RIGHTX].pos = mux_input_rs_right;
-    axis_map[SDL_CONTROLLER_AXIS_RIGHTY].neg = mux_input_rs_up;
-    axis_map[SDL_CONTROLLER_AXIS_RIGHTY].pos = mux_input_rs_down;
-    axis_map[SDL_CONTROLLER_AXIS_TRIGGERLEFT].neg = mux_input_count;
-    axis_map[SDL_CONTROLLER_AXIS_TRIGGERLEFT].pos = mux_input_l2;
-    axis_map[SDL_CONTROLLER_AXIS_TRIGGERRIGHT].neg = mux_input_count;
-    axis_map[SDL_CONTROLLER_AXIS_TRIGGERRIGHT].pos = mux_input_r2;
+    axis_map[SDL_GAMEPAD_AXIS_LEFTX].neg = mux_input_ls_left;
+    axis_map[SDL_GAMEPAD_AXIS_LEFTX].pos = mux_input_ls_right;
+    axis_map[SDL_GAMEPAD_AXIS_LEFTY].neg = mux_input_ls_up;
+    axis_map[SDL_GAMEPAD_AXIS_LEFTY].pos = mux_input_ls_down;
+    axis_map[SDL_GAMEPAD_AXIS_RIGHTX].neg = mux_input_rs_left;
+    axis_map[SDL_GAMEPAD_AXIS_RIGHTX].pos = mux_input_rs_right;
+    axis_map[SDL_GAMEPAD_AXIS_RIGHTY].neg = mux_input_rs_up;
+    axis_map[SDL_GAMEPAD_AXIS_RIGHTY].pos = mux_input_rs_down;
+    axis_map[SDL_GAMEPAD_AXIS_LEFT_TRIGGER].neg = mux_input_count;
+    axis_map[SDL_GAMEPAD_AXIS_LEFT_TRIGGER].pos = mux_input_l2;
+    axis_map[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER].neg = mux_input_count;
+    axis_map[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER].pos = mux_input_r2;
 
     input_map[SDL_SCANCODE_UP] = mux_input_dpad_up;
     input_map[SDL_SCANCODE_DOWN] = mux_input_dpad_down;
@@ -666,8 +667,8 @@ static void apply_dir_pair(const mux_input_type neg, const mux_input_type pos, c
     }
 }
 
-static void process_sdl_button(const SDL_GameControllerButton btn, const int down) {
-    if (input_is_suppressed() || btn >= SDL_CONTROLLER_BUTTON_MAX) return;
+static void process_sdl_button(const SDL_GamepadButton btn, const int down) {
+    if (input_is_suppressed() || btn >= SDL_GAMEPAD_BUTTON_COUNT) return;
 
     mux_input_type t = controller_button_map[btn];
 
@@ -730,18 +731,18 @@ static void reset_raw_analogue(void) {
     raw_axis_log_mask = 0;
 }
 
-static void cache_controller_axis(const SDL_GameControllerAxis axis, const int16_t value) {
+static void cache_controller_axis(const SDL_GamepadAxis axis, const int16_t value) {
     switch (axis) {
-        case SDL_CONTROLLER_AXIS_LEFTX:
+        case SDL_GAMEPAD_AXIS_LEFTX:
             raw_ls_x = value;
             break;
-        case SDL_CONTROLLER_AXIS_LEFTY:
+        case SDL_GAMEPAD_AXIS_LEFTY:
             raw_ls_y = value;
             break;
-        case SDL_CONTROLLER_AXIS_RIGHTX:
+        case SDL_GAMEPAD_AXIS_RIGHTX:
             raw_rs_x = value;
             break;
-        case SDL_CONTROLLER_AXIS_RIGHTY:
+        case SDL_GAMEPAD_AXIS_RIGHTY:
             raw_rs_y = value;
             break;
         default:
@@ -847,8 +848,8 @@ static void apply_axis_motion(const axis_map_entry m, const int16_t value) {
     apply_dir_pair(neg, pos, direction);
 }
 
-static void process_sdl_axis(const SDL_GameControllerAxis axis, const int16_t value) {
-    if (axis >= SDL_CONTROLLER_AXIS_MAX || input_is_suppressed()) return;
+static void process_sdl_axis(const SDL_GamepadAxis axis, const int16_t value) {
+    if (axis >= SDL_GAMEPAD_AXIS_COUNT || input_is_suppressed()) return;
 
     log_axis_once("Controller", (uint8_t) axis, value, &controller_axis_log_mask);
 
@@ -880,8 +881,8 @@ static void process_sdl_key(const SDL_KeyboardEvent *key, const int down) {
     if (input_is_suppressed()) return;
     if (down && !key_mapping_enabled) return;
 
-    const SDL_Scancode sc = key->keysym.scancode;
-    if (sc >= SDL_NUM_SCANCODES) return;
+    const SDL_Scancode sc = MU_KEY_SCANCODE(key);
+    if (sc >= SDL_SCANCODE_COUNT) return;
 
     mux_input_type t = input_map[sc];
     if (t == mux_input_count) {
@@ -901,9 +902,9 @@ static void close_device_by_instance(const SDL_JoystickID id) {
     if (idx < 0) return;
 
     if (devices[idx].controller) {
-        SDL_GameControllerClose(devices[idx].controller);
+        SDL_CloseGamepad(devices[idx].controller);
     } else if (devices[idx].joystick) {
-        SDL_JoystickClose(devices[idx].joystick);
+        SDL_CloseJoystick(devices[idx].joystick);
     }
 
     release_extra_player_slot(id);
@@ -917,9 +918,9 @@ static void close_device_by_instance(const SDL_JoystickID id) {
 static void close_all_devices(void) {
     for (int i = 0; i < device_count; i++) {
         if (devices[i].controller) {
-            SDL_GameControllerClose(devices[i].controller);
+            SDL_CloseGamepad(devices[i].controller);
         } else if (devices[i].joystick) {
-            SDL_JoystickClose(devices[i].joystick);
+            SDL_CloseJoystick(devices[i].joystick);
         }
     }
 
@@ -955,7 +956,7 @@ static void select_primary_input_device(void) {
         }
     }
 
-    if (selected < 0 && primary_instance >= 0 && is_tracked_instance(primary_instance)) return;
+    if (selected < 0 && primary_instance != MU_JOYSTICK_NONE && is_tracked_instance(primary_instance)) return;
     if (selected < 0 && device_count > 0) selected = 0;
     if (selected < 0 || devices[selected].instance == primary_instance) return;
 
@@ -964,19 +965,19 @@ static void select_primary_input_device(void) {
     primary_instance = devices[selected].instance;
     clear_input_state();
 
-    if (previous >= 0) {
+    if (previous != MU_JOYSTICK_NONE) {
         const int previous_index = find_device_by_instance(previous);
         if (previous_index >= 0)
             assign_extra_player_slot(devices[previous_index].instance, devices[previous_index].guid);
     }
 
-    LOG_INFO("input", "Primary input device set (instance %d)", primary_instance);
+    LOG_INFO("input", "Primary input device set (instance %d)", (int) primary_instance);
     bump_source_generation();
 }
 
 static void flush_input_events(void) {
-    SDL_FlushEvents(SDL_JOYAXISMOTION, SDL_JOYDEVICEREMOVED);
-    SDL_FlushEvents(SDL_CONTROLLERAXISMOTION, SDL_CONTROLLERDEVICEREMAPPED);
+    SDL_FlushEvents(SDL_EVENT_JOYSTICK_AXIS_MOTION, SDL_EVENT_JOYSTICK_REMOVED);
+    SDL_FlushEvents(SDL_EVENT_GAMEPAD_AXIS_MOTION, SDL_EVENT_GAMEPAD_REMAPPED);
 }
 
 static void load_active_controller_mappings(void) {
@@ -987,7 +988,7 @@ static void load_active_controller_mappings(void) {
     const char *info_map = use_modern_sdl ? CONTROL_MODERN : CONTROL_RETRO;
 
     if (device.board.sdl_map[0] != '\0') {
-        const int board_result = SDL_GameControllerAddMapping(device.board.sdl_map);
+        const int board_result = SDL_AddGamepadMapping(device.board.sdl_map);
         if (board_result < 0) {
             LOG_WARN("input", "Failed to add board SDL_MAP: %s", SDL_GetError());
         } else {
@@ -995,7 +996,7 @@ static void load_active_controller_mappings(void) {
         }
     }
 
-    const int mappings = SDL_GameControllerAddMappingsFromFile(info_map);
+    const int mappings = SDL_AddGamepadMappingsFromFile(info_map);
     if (mappings < 0) {
         LOG_WARN("input", "Failed to load %s gamecontrollerdb from %s: %s", layout_name, info_map, SDL_GetError());
     } else {
@@ -1013,15 +1014,18 @@ static void open_all_input_devices(void) {
         mappings_loaded = 1;
     }
 
-    SDL_GameControllerEventState(SDL_ENABLE);
-    SDL_JoystickEventState(SDL_ENABLE);
+    SDL_SetGamepadEventsEnabled(true);
+    SDL_SetJoystickEventsEnabled(true);
     SDL_PumpEvents();
-    SDL_JoystickUpdate();
+    SDL_UpdateJoysticks();
 
     const char *video_driver = SDL_GetCurrentVideoDriver();
-    const int num_joy = SDL_NumJoysticks();
+    int num_joy = 0;
+    SDL_JoystickID *joy_ids = SDL_GetJoysticks(&num_joy);
 
-    if (num_joy <= 0) {
+    if (!joy_ids || num_joy <= 0) {
+        SDL_free(joy_ids);
+
         const uint32_t j_now = (uint32_t) mux_tick();
 
         // Avoid log spam during retry loops...
@@ -1041,34 +1045,34 @@ static void open_all_input_devices(void) {
     LOG_INFO("input", "Detected %d joystick(s)", num_joy);
 
     for (int i = 0; i < num_joy && device_count < MAX_INPUT_DEVICES; i++) {
-        if (!SDL_IsGameController(i)) continue;
-        if (is_muinput_source(SDL_JoystickNameForIndex(i))) continue;
+        if (!SDL_IsGamepad(joy_ids[i])) continue;
+        if (is_muinput_source(SDL_GetJoystickNameForID(joy_ids[i]))) continue;
 
-        SDL_GameController *gc = SDL_GameControllerOpen(i);
+        SDL_Gamepad *gc = SDL_OpenGamepad(joy_ids[i]);
         if (!gc) {
             LOG_WARN("input", "Failed to open controller %d: %s", i, SDL_GetError());
             continue;
         }
 
-        SDL_Joystick *joy = SDL_GameControllerGetJoystick(gc);
-        const SDL_JoystickID inst = SDL_JoystickInstanceID(joy);
+        SDL_Joystick *joy = SDL_GetGamepadJoystick(gc);
+        const SDL_JoystickID inst = SDL_GetJoystickID(joy);
 
         if (is_tracked_instance(inst)) {
-            SDL_GameControllerClose(gc);
+            SDL_CloseGamepad(gc);
             continue;
         }
 
-        const SDL_JoystickGUID guid = SDL_JoystickGetGUID(joy);
+        const SDL_GUID guid = SDL_GetJoystickGUID(joy);
         char guid_str[64];
-        SDL_JoystickGetGUIDString(guid, guid_str, sizeof(guid_str));
+        SDL_GUIDToString(guid, guid_str, sizeof(guid_str));
 
-        const char *name = SDL_GameControllerName(gc);
+        const char *name = SDL_GetGamepadName(gc);
         LOG_INFO("input", "Controller opened: %s", name ? name : "unknown");
         LOG_INFO("input", "Controller GUID: %s", guid_str);
-        LOG_INFO("input", "Controller raw axes: %d", SDL_JoystickNumAxes(joy));
-        LOG_INFO("input", "Controller raw buttons: %d", SDL_JoystickNumButtons(joy));
+        LOG_INFO("input", "Controller raw axes: %d", SDL_GetNumJoystickAxes(joy));
+        LOG_INFO("input", "Controller raw buttons: %d", SDL_GetNumJoystickButtons(joy));
 
-        char *mapping = SDL_GameControllerMapping(gc);
+        char *mapping = SDL_GetGamepadMapping(gc);
         if (mapping) {
             LOG_DEBUG("input", "Active mapping: %s", mapping);
             SDL_free(mapping);
@@ -1083,52 +1087,54 @@ static void open_all_input_devices(void) {
         if (pass == 1 && device_count > 0) break;
 
         for (int i = 0; i < num_joy && device_count < MAX_INPUT_DEVICES; i++) {
-            if (SDL_IsGameController(i)) continue;
+            if (SDL_IsGamepad(joy_ids[i])) continue;
 
-            const char *probe = SDL_JoystickNameForIndex(i);
+            const char *probe = SDL_GetJoystickNameForID(joy_ids[i]);
             if (pass == 0 && is_muinput_source(probe)) {
                 LOG_INFO("input", "Ignoring muinput transport device: %s", probe);
                 continue;
             }
 
-            SDL_Joystick *joy = SDL_JoystickOpen(i);
+            SDL_Joystick *joy = SDL_OpenJoystick(joy_ids[i]);
             if (!joy) {
                 LOG_WARN("input", "Failed to open joystick %d: %s", i, SDL_GetError());
                 continue;
             }
 
-            const SDL_JoystickID inst = SDL_JoystickInstanceID(joy);
+            const SDL_JoystickID inst = SDL_GetJoystickID(joy);
 
             if (is_tracked_instance(inst)) {
-                SDL_JoystickClose(joy);
+                SDL_CloseJoystick(joy);
                 continue;
             }
 
-            const SDL_JoystickGUID guid = SDL_JoystickGetGUID(joy);
+            const SDL_GUID guid = SDL_GetJoystickGUID(joy);
             char guid_str[64];
-            SDL_JoystickGetGUIDString(guid, guid_str, sizeof(guid_str));
+            SDL_GUIDToString(guid, guid_str, sizeof(guid_str));
 
-            const char *name = SDL_JoystickName(joy);
+            const char *name = SDL_GetJoystickName(joy);
             LOG_WARN("input", "Using raw joystick fallback: %s", name ? name : "unknown");
             LOG_DEBUG("input", "Raw joystick GUID: %s", guid_str);
-            LOG_INFO("input", "Raw joystick axes: %d", SDL_JoystickNumAxes(joy));
-            LOG_INFO("input", "Raw joystick buttons: %d", SDL_JoystickNumButtons(joy));
+            LOG_INFO("input", "Raw joystick axes: %d", SDL_GetNumJoystickAxes(joy));
+            LOG_INFO("input", "Raw joystick buttons: %d", SDL_GetNumJoystickButtons(joy));
 
-            if (SDL_JoystickNumAxes(joy) < 2) LOG_WARN("input", "Raw joystick fallback has no usable stick axes");
+            if (SDL_GetNumJoystickAxes(joy) < 2) LOG_WARN("input", "Raw joystick fallback has no usable stick axes");
 
             devices[device_count++] =
                 (tracked_device) {.controller = NULL, .joystick = joy, .instance = inst, .guid = guid};
         }
     }
 
+    SDL_free(joy_ids);
+
     if (device_count == 0) LOG_WARN("input", "No usable input device found");
 
     select_primary_input_device();
 
-    if (primary_instance >= 0 && is_tracked_as_controller(primary_instance)) {
+    if (primary_instance != MU_JOYSTICK_NONE && is_tracked_as_controller(primary_instance)) {
         for (int i = device_count - 1; i >= 0; i--) {
             if (devices[i].controller) continue;
-            const char *name = SDL_JoystickName(devices[i].joystick);
+            const char *name = SDL_GetJoystickName(devices[i].joystick);
             if (is_muinput_source(name)) close_device_by_instance(devices[i].instance);
         }
     }
@@ -1153,17 +1159,17 @@ static int reinitialise_input_after_resume(void) {
         release_extra_player_slot(devices[i].instance);
 
     close_all_devices();
-    primary_instance = -1;
+    primary_instance = MU_JOYSTICK_NONE;
     mappings_loaded = 0;
     clear_input_state();
     flush_input_events();
 
-    SDL_GameControllerEventState(SDL_DISABLE);
-    SDL_JoystickEventState(SDL_DISABLE);
-    SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER);
+    SDL_SetGamepadEventsEnabled(false);
+    SDL_SetJoystickEventsEnabled(false);
+    SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
     SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
 
-    if (SDL_InitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER) < 0) {
+    if (!SDL_InitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD)) {
         LOG_ERROR("input", "Failed to reinitialise SDL input after resume: %s", SDL_GetError());
         return -1;
     }
@@ -1181,7 +1187,7 @@ void mux_input_scan_devices(void) {
 void mux_input_reload_mappings(void) {
     close_all_devices();
 
-    primary_instance = -1;
+    primary_instance = MU_JOYSTICK_NONE;
     mappings_loaded = 0;
     bump_source_generation();
 
@@ -1194,7 +1200,7 @@ void mux_input_reload_mappings(void) {
     suppress_until_tick = (uint32_t) (mux_tick() + INPUT_COOLDOWN);
 
     SDL_Event ev = {0};
-    ev.type = SDL_USEREVENT;
+    ev.type = SDL_EVENT_USER;
     SDL_PushEvent(&ev);
     input_wake();
 }
@@ -1574,7 +1580,7 @@ mux_nav_type get_sticknav_mask(const int sticknav_setting) {
 
 void ep_wait_wake(void) {
     SDL_Event ev = {0};
-    ev.type = SDL_USEREVENT;
+    ev.type = SDL_EVENT_USER;
     SDL_PushEvent(&ev);
     input_wake();
 }
@@ -1624,91 +1630,91 @@ void mux_input_set_wait(const uint32_t ms) {
 static void dispatch_input_event(const SDL_Event *ev, uint32_t *next_retry_tick, int *retry_count) {
     static const uint32_t retry_interval_fast_ms = 750U;
 
-    if (ev->type != SDL_USEREVENT) {
+    if (ev->type != SDL_EVENT_USER) {
         input_activity_tick = (uint32_t) mux_tick();
         mux_refresh_wake();
     }
 
     switch (ev->type) {
-        case SDL_CONTROLLERBUTTONDOWN:
-            if (is_tracked_as_controller(ev->cbutton.which)) {
-                process_sdl_button(ev->cbutton.button, 1);
-                if (ev->cbutton.button < SDL_CONTROLLER_BUTTON_MAX) {
-                    update_extra_player_button(ev->cbutton.which, controller_button_map[ev->cbutton.button], 1);
-                    update_primary_pressed(ev->cbutton.which, controller_button_map[ev->cbutton.button], 1);
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+            if (is_tracked_as_controller(ev->gbutton.which)) {
+                process_sdl_button(ev->gbutton.button, 1);
+                if (ev->gbutton.button < SDL_GAMEPAD_BUTTON_COUNT) {
+                    update_extra_player_button(ev->gbutton.which, controller_button_map[ev->gbutton.button], 1);
+                    update_primary_pressed(ev->gbutton.which, controller_button_map[ev->gbutton.button], 1);
                 }
             }
             break;
-        case SDL_CONTROLLERBUTTONUP:
-            if (is_tracked_as_controller(ev->cbutton.which)) {
-                process_sdl_button(ev->cbutton.button, 0);
-                if (ev->cbutton.button < SDL_CONTROLLER_BUTTON_MAX) {
-                    update_extra_player_button(ev->cbutton.which, controller_button_map[ev->cbutton.button], 0);
-                    update_primary_pressed(ev->cbutton.which, controller_button_map[ev->cbutton.button], 0);
+        case SDL_EVENT_GAMEPAD_BUTTON_UP:
+            if (is_tracked_as_controller(ev->gbutton.which)) {
+                process_sdl_button(ev->gbutton.button, 0);
+                if (ev->gbutton.button < SDL_GAMEPAD_BUTTON_COUNT) {
+                    update_extra_player_button(ev->gbutton.which, controller_button_map[ev->gbutton.button], 0);
+                    update_primary_pressed(ev->gbutton.which, controller_button_map[ev->gbutton.button], 0);
                 }
             }
             break;
-        case SDL_CONTROLLERAXISMOTION:
-            if (is_tracked_as_controller(ev->caxis.which)) {
-                process_sdl_axis(ev->caxis.axis, ev->caxis.value);
+        case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+            if (is_tracked_as_controller(ev->gaxis.which)) {
+                process_sdl_axis(ev->gaxis.axis, ev->gaxis.value);
 
-                switch (ev->caxis.axis) {
-                    case SDL_CONTROLLER_AXIS_LEFTX:
-                        update_extra_player_axis(ev->caxis.which, 0, 0, ev->caxis.value);
-                        update_primary_axis(ev->caxis.which, 0, 0, ev->caxis.value);
+                switch (ev->gaxis.axis) {
+                    case SDL_GAMEPAD_AXIS_LEFTX:
+                        update_extra_player_axis(ev->gaxis.which, 0, 0, ev->gaxis.value);
+                        update_primary_axis(ev->gaxis.which, 0, 0, ev->gaxis.value);
                         update_extra_player_dir(
-                            ev->caxis.which, mux_input_ls_left, mux_input_ls_right, ev->caxis.value
+                            ev->gaxis.which, mux_input_ls_left, mux_input_ls_right, ev->gaxis.value
                         );
-                        update_primary_dir(ev->caxis.which, mux_input_ls_left, mux_input_ls_right, ev->caxis.value);
+                        update_primary_dir(ev->gaxis.which, mux_input_ls_left, mux_input_ls_right, ev->gaxis.value);
                         break;
-                    case SDL_CONTROLLER_AXIS_LEFTY:
-                        update_extra_player_axis(ev->caxis.which, 0, 1, ev->caxis.value);
-                        update_primary_axis(ev->caxis.which, 0, 1, ev->caxis.value);
-                        update_extra_player_dir(ev->caxis.which, mux_input_ls_up, mux_input_ls_down, ev->caxis.value);
-                        update_primary_dir(ev->caxis.which, mux_input_ls_up, mux_input_ls_down, ev->caxis.value);
+                    case SDL_GAMEPAD_AXIS_LEFTY:
+                        update_extra_player_axis(ev->gaxis.which, 0, 1, ev->gaxis.value);
+                        update_primary_axis(ev->gaxis.which, 0, 1, ev->gaxis.value);
+                        update_extra_player_dir(ev->gaxis.which, mux_input_ls_up, mux_input_ls_down, ev->gaxis.value);
+                        update_primary_dir(ev->gaxis.which, mux_input_ls_up, mux_input_ls_down, ev->gaxis.value);
                         break;
-                    case SDL_CONTROLLER_AXIS_RIGHTX:
-                        update_extra_player_axis(ev->caxis.which, 1, 0, ev->caxis.value);
-                        update_primary_axis(ev->caxis.which, 1, 0, ev->caxis.value);
+                    case SDL_GAMEPAD_AXIS_RIGHTX:
+                        update_extra_player_axis(ev->gaxis.which, 1, 0, ev->gaxis.value);
+                        update_primary_axis(ev->gaxis.which, 1, 0, ev->gaxis.value);
                         update_extra_player_dir(
-                            ev->caxis.which, mux_input_rs_left, mux_input_rs_right, ev->caxis.value
+                            ev->gaxis.which, mux_input_rs_left, mux_input_rs_right, ev->gaxis.value
                         );
-                        update_primary_dir(ev->caxis.which, mux_input_rs_left, mux_input_rs_right, ev->caxis.value);
+                        update_primary_dir(ev->gaxis.which, mux_input_rs_left, mux_input_rs_right, ev->gaxis.value);
                         break;
-                    case SDL_CONTROLLER_AXIS_RIGHTY:
-                        update_extra_player_axis(ev->caxis.which, 1, 1, ev->caxis.value);
-                        update_primary_axis(ev->caxis.which, 1, 1, ev->caxis.value);
-                        update_extra_player_dir(ev->caxis.which, mux_input_rs_up, mux_input_rs_down, ev->caxis.value);
-                        update_primary_dir(ev->caxis.which, mux_input_rs_up, mux_input_rs_down, ev->caxis.value);
+                    case SDL_GAMEPAD_AXIS_RIGHTY:
+                        update_extra_player_axis(ev->gaxis.which, 1, 1, ev->gaxis.value);
+                        update_primary_axis(ev->gaxis.which, 1, 1, ev->gaxis.value);
+                        update_extra_player_dir(ev->gaxis.which, mux_input_rs_up, mux_input_rs_down, ev->gaxis.value);
+                        update_primary_dir(ev->gaxis.which, mux_input_rs_up, mux_input_rs_down, ev->gaxis.value);
                         break;
-                    case SDL_CONTROLLER_AXIS_TRIGGERLEFT:
-                        update_extra_player_trigger(ev->caxis.which, mux_input_l2, ev->caxis.value);
-                        update_primary_trigger(ev->caxis.which, mux_input_l2, ev->caxis.value);
+                    case SDL_GAMEPAD_AXIS_LEFT_TRIGGER:
+                        update_extra_player_trigger(ev->gaxis.which, mux_input_l2, ev->gaxis.value);
+                        update_primary_trigger(ev->gaxis.which, mux_input_l2, ev->gaxis.value);
                         break;
-                    case SDL_CONTROLLER_AXIS_TRIGGERRIGHT:
-                        update_extra_player_trigger(ev->caxis.which, mux_input_r2, ev->caxis.value);
-                        update_primary_trigger(ev->caxis.which, mux_input_r2, ev->caxis.value);
+                    case SDL_GAMEPAD_AXIS_RIGHT_TRIGGER:
+                        update_extra_player_trigger(ev->gaxis.which, mux_input_r2, ev->gaxis.value);
+                        update_primary_trigger(ev->gaxis.which, mux_input_r2, ev->gaxis.value);
                         break;
                     default:
                         break;
                 }
             }
             break;
-        case SDL_JOYBUTTONDOWN:
+        case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
             if (ev->jbutton.which == primary_instance && is_board_device(ev->jbutton.which)) {
                 process_sdl_joy_button(ev->jbutton.which, ev->jbutton.button, 1);
                 if (ev->jbutton.button < 32)
                     update_primary_pressed(ev->jbutton.which, joy_button_map[ev->jbutton.button], 1);
             }
             break;
-        case SDL_JOYBUTTONUP:
+        case SDL_EVENT_JOYSTICK_BUTTON_UP:
             if (ev->jbutton.which == primary_instance && is_board_device(ev->jbutton.which)) {
                 process_sdl_joy_button(ev->jbutton.which, ev->jbutton.button, 0);
                 if (ev->jbutton.button < 32)
                     update_primary_pressed(ev->jbutton.which, joy_button_map[ev->jbutton.button], 0);
             }
             break;
-        case SDL_JOYAXISMOTION:
+        case SDL_EVENT_JOYSTICK_AXIS_MOTION:
             if (is_tracked_instance(ev->jaxis.which) && !is_tracked_as_controller(ev->jaxis.which)) {
                 process_sdl_joy_axis(ev->jaxis.which, ev->jaxis.axis, ev->jaxis.value);
 
@@ -1736,8 +1742,8 @@ static void dispatch_input_event(const SDL_Event *ev, uint32_t *next_retry_tick,
                 }
             }
             break;
-        case SDL_CONTROLLERDEVICEADDED:
-        case SDL_JOYDEVICEADDED:
+        case SDL_EVENT_GAMEPAD_ADDED:
+        case SDL_EVENT_JOYSTICK_ADDED:
             if (device_count < MAX_INPUT_DEVICES) {
                 LOG_INFO("input", "Input device connected");
                 open_all_input_devices();
@@ -1745,10 +1751,10 @@ static void dispatch_input_event(const SDL_Event *ev, uint32_t *next_retry_tick,
                 if (next_retry_tick) *next_retry_tick = tick + retry_interval_fast_ms;
             }
             break;
-        case SDL_CONTROLLERDEVICEREMOVED:
-            if (is_tracked_as_controller(ev->cdevice.which)) {
+        case SDL_EVENT_GAMEPAD_REMOVED:
+            if (is_tracked_as_controller(ev->gdevice.which)) {
                 LOG_INFO("input", "Controller removed");
-                close_device_by_instance(ev->cdevice.which);
+                close_device_by_instance(ev->gdevice.which);
                 if (device_count == 0) {
                     pressed = 0;
                     held = 0;
@@ -1758,7 +1764,7 @@ static void dispatch_input_event(const SDL_Event *ev, uint32_t *next_retry_tick,
                 open_all_input_devices();
             }
             break;
-        case SDL_JOYDEVICEREMOVED:
+        case SDL_EVENT_JOYSTICK_REMOVED:
             if (is_tracked_instance(ev->jdevice.which) && !is_tracked_as_controller(ev->jdevice.which)) {
                 LOG_INFO("input", "Joystick removed");
                 close_device_by_instance(ev->jdevice.which);
@@ -1771,10 +1777,10 @@ static void dispatch_input_event(const SDL_Event *ev, uint32_t *next_retry_tick,
                 open_all_input_devices();
             }
             break;
-        case SDL_KEYDOWN:
+        case SDL_EVENT_KEY_DOWN:
             process_sdl_key(&ev->key, 1);
             break;
-        case SDL_KEYUP:
+        case SDL_EVENT_KEY_UP:
             process_sdl_key(&ev->key, 0);
             break;
         default:
@@ -1787,7 +1793,7 @@ void mux_input_open(void) {
 
     pressed = 0;
     held = 0;
-    primary_instance = -1;
+    primary_instance = MU_JOYSTICK_NONE;
 
     reset_raw_analogue();
 
@@ -1813,7 +1819,7 @@ void mux_input_poll_raw(const mux_raw_event_handler raw_handler) {
 void mux_input_poll_raw_unmapped(const mux_raw_event_handler raw_handler) {
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
-        if (ev.type != SDL_KEYDOWN && ev.type != SDL_KEYUP && ev.type != SDL_TEXTINPUT)
+        if (ev.type != SDL_EVENT_KEY_DOWN && ev.type != SDL_EVENT_KEY_UP && ev.type != SDL_EVENT_TEXT_INPUT)
             dispatch_input_event(&ev, NULL, NULL);
         if (raw_handler) raw_handler(&ev);
     }
@@ -1829,7 +1835,7 @@ static void close_watch_fds(void) {
 static void rebuild_watch_fds(void) {
     close_watch_fds();
     for (int i = 0; i < device_count && watch_count < MAX_INPUT_DEVICES; i++) {
-        const char *path = devices[i].joystick ? SDL_JoystickPath(devices[i].joystick) : NULL;
+        const char *path = devices[i].joystick ? SDL_GetJoystickPath(devices[i].joystick) : NULL;
         if (!path || !*path) continue;
 
         const int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
@@ -1893,7 +1899,7 @@ void mux_input_task(const mux_input_options *opts) {
     suppress_until_tick = 0;
     input_repeat_deadline = 0;
     combo_repeat_deadline = 0;
-    primary_instance = -1;
+    primary_instance = MU_JOYSTICK_NONE;
 
     reset_raw_analogue();
 
@@ -1937,7 +1943,7 @@ void mux_input_task(const mux_input_options *opts) {
             const int left = spent >= refresh->period ? 0 : (int) (refresh->period - spent);
             if (timeout > left) timeout = left;
         }
-        if (!input_wait_event(&ev, timeout)) ev.type = SDL_USEREVENT;
+        if (!input_wait_event(&ev, timeout)) ev.type = SDL_EVENT_USER;
 
         const uint64_t loop_start = fe_perf_begin();
         const uint64_t input_start = fe_perf_begin();
@@ -1977,7 +1983,7 @@ void mux_input_task(const mux_input_options *opts) {
             if (device_count > 0) retry_count = 0;
         } else if (device_count > 0 && tick >= next_retry_tick) {
             next_retry_tick = tick + retry_interval_slow_ms;
-            if (SDL_NumJoysticks() > device_count) {
+            if (mu_joystick_count() > device_count) {
                 LOG_INFO("input", "New input device detected via poll, rescanning");
                 open_all_input_devices();
             }
@@ -2058,12 +2064,12 @@ int mux_input_source_get(const int index, mux_input_source_info *out) {
     if (index == 0) {
         out->is_builtin = 1;
         snprintf(out->stable_key, sizeof(out->stable_key), "builtin");
-        out->connected = primary_instance >= 0 && is_tracked_instance(primary_instance);
+        out->connected = primary_instance != MU_JOYSTICK_NONE && is_tracked_instance(primary_instance);
 
         if (out->connected) {
             const int idx = find_device_by_instance(primary_instance);
-            const char *name = devices[idx].controller ? SDL_GameControllerName(devices[idx].controller)
-                                                       : SDL_JoystickName(devices[idx].joystick);
+            const char *name = devices[idx].controller ? SDL_GetGamepadName(devices[idx].controller)
+                                                       : SDL_GetJoystickName(devices[idx].joystick);
             if (name) snprintf(out->name, sizeof(out->name), "%s", name);
         }
 
@@ -2074,19 +2080,19 @@ int mux_input_source_get(const int index, mux_input_source_info *out) {
     const int slot = index - 1;
 
     out->is_builtin = 0;
-    out->connected = extra_players[slot].instance >= 0;
+    out->connected = extra_players[slot].instance != MU_JOYSTICK_NONE;
 
     if (extra_players[slot].guid_valid) {
         char guid_str[64];
-        SDL_JoystickGetGUIDString(extra_players[slot].guid, guid_str, sizeof(guid_str));
+        SDL_GUIDToString(extra_players[slot].guid, guid_str, sizeof(guid_str));
         snprintf(out->stable_key, sizeof(out->stable_key), "guid:%s", guid_str);
     }
 
     if (out->connected) {
         const int idx = find_device_by_instance(extra_players[slot].instance);
         if (idx >= 0) {
-            const char *name = devices[idx].controller ? SDL_GameControllerName(devices[idx].controller)
-                                                       : SDL_JoystickName(devices[idx].joystick);
+            const char *name = devices[idx].controller ? SDL_GetGamepadName(devices[idx].controller)
+                                                       : SDL_GetJoystickName(devices[idx].joystick);
             if (name) snprintf(out->name, sizeof(out->name), "%s", name);
         }
     }
@@ -2128,7 +2134,7 @@ uint32_t mux_input_source_generation(void) {
 }
 
 int mux_input_source_stick_count(const int index) {
-    SDL_JoystickID instance = -1;
+    SDL_JoystickID instance = MU_JOYSTICK_NONE;
 
     if (index == 0) {
         instance = primary_instance;
@@ -2137,28 +2143,24 @@ int mux_input_source_stick_count(const int index) {
         instance = extra_players[index - 1].instance;
     }
 
-    if (instance < 0) return 0;
+    if (instance == MU_JOYSTICK_NONE) return 0;
 
     const int idx = find_device_by_instance(instance);
     if (idx < 0) return 0;
 
     if (devices[idx].controller) {
-        const int has_left =
-            SDL_GameControllerGetBindForAxis(devices[idx].controller, SDL_CONTROLLER_AXIS_LEFTX).bindType
-            != SDL_CONTROLLER_BINDTYPE_NONE;
-        const int has_right =
-            SDL_GameControllerGetBindForAxis(devices[idx].controller, SDL_CONTROLLER_AXIS_RIGHTX).bindType
-            != SDL_CONTROLLER_BINDTYPE_NONE;
+        const int has_left = SDL_GamepadHasAxis(devices[idx].controller, SDL_GAMEPAD_AXIS_LEFTX);
+        const int has_right = SDL_GamepadHasAxis(devices[idx].controller, SDL_GAMEPAD_AXIS_RIGHTX);
 
         return has_right ? 2 : has_left ? 1 : 0;
     }
 
-    const int axes = devices[idx].joystick ? SDL_JoystickNumAxes(devices[idx].joystick) : 0;
+    const int axes = devices[idx].joystick ? SDL_GetNumJoystickAxes(devices[idx].joystick) : 0;
     return axes >= 4 ? 2 : axes >= 2 ? 1 : 0;
 }
 
 int mux_input_source_rumble(const int index, const uint16_t low_frequency, const uint16_t high_frequency) {
-    SDL_JoystickID instance = -1;
+    SDL_JoystickID instance = MU_JOYSTICK_NONE;
 
     if (index == 0) {
         instance = primary_instance;
@@ -2167,19 +2169,19 @@ int mux_input_source_rumble(const int index, const uint16_t low_frequency, const
         instance = extra_players[index - 1].instance;
     }
 
-    if (instance < 0) return 0;
+    if (instance == MU_JOYSTICK_NONE) return 0;
 
     const int idx = find_device_by_instance(instance);
     if (idx < 0 || !devices[idx].joystick) return 0;
 
     const uint32_t duration = low_frequency || high_frequency ? 1000u : 0u;
-    return SDL_JoystickRumble(devices[idx].joystick, low_frequency, high_frequency, duration) == 0;
+    return SDL_RumbleJoystick(devices[idx].joystick, low_frequency, high_frequency, duration);
 }
 
 void mux_input_stop(void) {
     stop_flag = 1;
     SDL_Event ev = {0};
-    ev.type = SDL_QUIT;
+    ev.type = SDL_EVENT_QUIT;
     SDL_PushEvent(&ev);
     input_wake();
 }

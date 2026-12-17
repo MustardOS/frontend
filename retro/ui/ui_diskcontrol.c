@@ -289,7 +289,7 @@ void diskcontrol_menu_tick(void) {
 
     const uint32_t now = SDL_GetTicks();
     if (pending_disc_index >= 0) {
-        if (SDL_TICKS_PASSED(now, pending_insert_at)) complete_disc_swap();
+        if (MU_TICKS_PASSED(now, pending_insert_at)) complete_disc_swap();
         return;
     }
 

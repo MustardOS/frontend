@@ -1,11 +1,12 @@
+#include <stdio.h>
 #include <ctype.h>
 #include <dirent.h>
 #include <math.h>
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_image.h>
+#include <common/compat/sdl.h>
+#include <common/compat/sdl_image.h>
 #include <common/display/image.h>
 #include <common/runtime/log.h>
 #include <common/runtime/perf.h>
@@ -140,19 +141,19 @@ static void load_slide(slide_t *s, SDL_Renderer *renderer, const char *path, con
     SDL_Surface *surf = IMG_Load(path);
     fe_perf_end(fe_perf_stage_saver_decode, decode_start);
     if (!surf) {
-        LOG_WARN("saver", "Slideshow: failed to load '%s': %s", path, IMG_GetError());
+        LOG_WARN("saver", "Slideshow: failed to load '%s': %s", path, SDL_GetError());
         return;
     }
     if (!saver_image_dimensions_allowed(surf->w, surf->h)) {
         LOG_WARN("saver", "Slideshow: rejected image dimensions %dx%d", surf->w, surf->h);
-        SDL_FreeSurface(surf);
+        SDL_DestroySurface(surf);
         return;
     }
 
     s->tex = SDL_CreateTextureFromSurface(renderer, surf);
     s->img_w = surf->w;
     s->img_h = surf->h;
-    SDL_FreeSurface(surf);
+    SDL_DestroySurface(surf);
 
     if (!s->tex) {
         LOG_WARN("saver", "Slideshow: texture creation failed for '%s'", path);
@@ -327,13 +328,13 @@ void slideshow_render(SDL_Renderer *renderer) {
 
     const SDL_Rect cr = kb_rect(&mod.current, now, mod.slide_display_ms);
     SDL_SetTextureAlphaMod(mod.current.tex, 255);
-    SDL_RenderCopy(renderer, mod.current.tex, NULL, &cr);
+    SDL_RenderTexture(renderer, mod.current.tex, NULL, MU_FRECT(&cr));
 
     if (mod.fading && mod.next.tex) {
         const float ft = mod.fade_t < 0.0f ? 0.0f : mod.fade_t > 1.0f ? 1.0f : mod.fade_t;
         const SDL_Rect nr = kb_rect(&mod.next, now, mod.slide_display_ms);
         SDL_SetTextureAlphaMod(mod.next.tex, (uint8_t) (ft * 255.0f));
-        SDL_RenderCopy(renderer, mod.next.tex, NULL, &nr);
+        SDL_RenderTexture(renderer, mod.next.tex, NULL, MU_FRECT(&nr));
     }
     saver_perf_note_draw_calls((unsigned) (1 + (mod.fading && mod.next.tex)));
 }

@@ -1,6 +1,6 @@
 #include <stdlib.h>
 #include <stdint.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/config/config.h>
 #include <common/runtime/log.h>
 #include <common/saver/saver.h>
@@ -289,7 +289,7 @@ void constellation_render(SDL_Renderer *renderer) {
                 if (alpha < 24) alpha = 24;
 
                 SDL_SetRenderDrawColor(renderer, a->r, a->g, a->b, (uint8_t) alpha);
-                SDL_RenderDrawLine(renderer, ax, ay, bx, by);
+                SDL_RenderLine(renderer, ax, ay, bx, by);
                 links++;
                 draw_calls++;
                 j = neighbour_count == 9 ? bucket_next[j] : j + 1;
@@ -307,11 +307,11 @@ void constellation_render(SDL_Renderer *renderer) {
 
         SDL_Rect glow = {x - size, y - size, size * 2 + 1, size * 2 + 1};
         SDL_SetRenderDrawColor(renderer, p->r, p->g, p->b, 36);
-        SDL_RenderFillRect(renderer, &glow);
+        SDL_RenderFillRect(renderer, MU_FRECT(&glow));
 
         SDL_Rect core = {x - 1, y - 1, 3, 3};
         SDL_SetRenderDrawColor(renderer, 255, 255, 255, 220);
-        SDL_RenderFillRect(renderer, &core);
+        SDL_RenderFillRect(renderer, MU_FRECT(&core));
     }
 
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);

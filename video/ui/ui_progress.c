@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <module/muxshare.h>
 
 typedef enum {

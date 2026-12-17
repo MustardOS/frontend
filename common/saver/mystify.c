@@ -1,6 +1,6 @@
 #include <stdlib.h>
 #include <stdint.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/config/config.h>
 #include <common/runtime/log.h>
 #include <common/saver/saver.h>
@@ -262,7 +262,7 @@ static void render_polygon_outline(
 
     for (int i = 0; i < MYST_VERT_COUNT; i++) {
         int next = (i + 1) % MYST_VERT_COUNT;
-        SDL_RenderDrawLine(renderer, xs[i], ys[i], xs[next], ys[next]);
+        SDL_RenderLine(renderer, xs[i], ys[i], xs[next], ys[next]);
     }
 }
 

@@ -5,7 +5,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/storage/fileio.h>
 #include <common/config/ini.h>
 #include <common/runtime/init.h>

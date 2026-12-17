@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/platform/display.h>
 #include <common/runtime/log.h>
 #include <common/runtime/init.h>
@@ -218,12 +218,6 @@ void perf_init(void) {
     enabled = 0;
     reset();
 
-    if (perf_external_stage_active())
-        LOG_INFO(
-            mux_module, "External stage library is mapped; overlay execution is %s",
-            getenv("DISABLE_HW_OVERLAY") ? "delegated to Pickles" : "enabled"
-        );
-
     const char *env = getenv("MUXRETRO_PERF_CAPTURE");
     if (env && *env == '1') {
         perf_set_capture_active(1);
@@ -274,28 +268,6 @@ double perf_stage_mean_ms(const enum perf_stage stage) {
 
 double perf_stage_p95_ms(const enum perf_stage stage) {
     return (unsigned) stage < perf_stage_count ? quantiles(&series[stage]).p95 : 0.0;
-}
-
-int perf_external_stage_active(void) {
-    static int cached = -1;
-    if (cached >= 0) return cached;
-
-    const char *preload = getenv("LD_PRELOAD");
-    if (preload && strstr(preload, "libmustage")) return cached = 1;
-
-    FILE *maps = fopen("/proc/self/maps", "r");
-    if (!maps) return cached = 0;
-
-    char line[512];
-    int active = 0;
-    while (fgets(line, sizeof(line), maps)) {
-        if (!strstr(line, "libmustage")) continue;
-        active = 1;
-        break;
-    }
-    fclose(maps);
-    cached = active;
-    return cached;
 }
 
 uint64_t perf_begin(void) {
@@ -735,10 +707,9 @@ int perf_export_trace(const char *path) {
     );
     fprintf(f, "sdl_video_driver,%s\n", SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "unknown");
     fprintf(f, "sdl_audio_driver,%s\n", SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "unknown");
-    SDL_RendererInfo renderer_info = {0};
     SDL_Renderer *renderer = display_get_renderer();
-    if (renderer && SDL_GetRendererInfo(renderer, &renderer_info) == 0)
-        fprintf(f, "sdl_renderer,%s\n", renderer_info.name ? renderer_info.name : "unknown");
+    const char *renderer_name = renderer ? SDL_GetRendererName(renderer) : NULL;
+    if (renderer) fprintf(f, "sdl_renderer,%s\n", renderer_name ? renderer_name : "unknown");
     int window_w = 0, window_h = 0;
     SDL_Window *window = display_get_window();
     if (window) SDL_GetWindowSize(window, &window_w, &window_h);
@@ -750,11 +721,6 @@ int perf_export_trace(const char *path) {
         const char *value = getenv(environment_names[i]);
         fprintf(f, "env_%s,%s\n", environment_names[i], value && *value ? value : "unset");
     }
-    const char *preload = getenv("LD_PRELOAD");
-    fprintf(f, "external_stage_preload,%d\n", preload && strstr(preload, "libmustage") != NULL);
-    fprintf(f, "external_stage_mapped,%d\n", perf_external_stage_active());
-    const char *stage_disabled = getenv("DISABLE_HW_OVERLAY");
-    fprintf(f, "external_stage_disabled,%d\n", stage_disabled && *stage_disabled == '1');
     fprintf(f, "core_run_hz,%.4f\n", observed_core_run_hz);
     fprintf(f, "emulation_fps,%.4f\n", observed_emulation_fps);
     fprintf(f, "missed_refreshes,%u\n", missed_refreshes);

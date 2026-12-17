@@ -14,7 +14,6 @@ PROFILE_GROUPS = [
     ("settings/hotkey", "hotkey", "Hotkeys"),
     ("settings/colour", "colour", "Display Colour"),
     ("settings/hdmi", "hdmi", "HDMI"),
-    ("settings/overlay", "overlay", "Overlays"),
     ("settings/theme", "themeoverride", "Theme Overrides"),
     ("visual", "visual", "Customisation"),
     ("web", "web", "Web Services"),
@@ -86,9 +85,6 @@ EXPLICIT_OPTIONS = {
     "settings/hdmi/space": ("muxhdmi", "hdmi_space", None, []),
     "settings/hdmi/resolution": ("muxhdmi", "hdmi_resolution", None, []),
 }
-for _part in ("gen", "bat", "vol", "bri"):
-    EXPLICIT_OPTIONS[f"settings/overlay/{_part}_anchor"] = ("muxoverlay", "anchor_options", None, [])
-    EXPLICIT_OPTIONS[f"settings/overlay/{_part}_scale"] = ("muxoverlay", "scale_options", None, [])
 
 CPU_PROFILES = [(name, f"lang.muxgov.profile.{name}") for name in (
     "automatic", "powersave", "efficient", "balanced", "responsive", "turbo", "extreme")]
@@ -216,9 +212,6 @@ HELP_KEYS = {
     "visual/highcontrast": "muxprofile.help.high_contrast",
     "visual/reducemotion": "muxprofile.help.reduce_motion",
 }
-for _part in ("gen", "bat", "vol", "bri"):
-    for _field in ("alpha", "anchor", "scale"):
-        HELP_KEYS[f"settings/overlay/{_part}_{_field}"] = f"muxoverlay.help.{_part}_{_field}"
 
 PERCENT = [(str(v), f"{v}%") for v in range(101)]
 
@@ -248,8 +241,6 @@ FIXED_OPTIONS.update({
     "settings/theme/content_item_count": [("0", "lang.muxthemeopt.size_default")] + [(str(v), str(v)) for v in range(3, 65)],
     "settings/theme/label_width": [("0", "lang.muxthemeopt.size_default")] + [(str(v), f"{v}%") for v in range(10, 101)],
 })
-for _part in ("gen", "bat", "vol", "bri"):
-    FIXED_OPTIONS[f"settings/overlay/{_part}_alpha"] = percent_of(255)
 
 FIXED_OPTIONS["settings/font/scale"] = [(str(v), f"{v}%") for v in (75, 85, 100, 115, 130, 145, 160, 175, 200)]
 
@@ -284,7 +275,6 @@ FIXED_OPTIONS["settings/font/italic"] = [("0", "lang.muxfont.size_default"), ("1
 
 OPEN_OPTIONS = {"settings/general/brightness", "settings/general/volume", "settings/general/soundfont", "visual/overlaytransparency", "visual/overlayimage", "settings/font/width"}
 OPEN_OPTIONS.update(f"settings/font/{size}_size" for size in ("list", "header", "footer", "panel"))
-OPEN_OPTIONS.update(f"settings/overlay/{part}_alpha" for part in ("gen", "bat", "vol", "bri"))
 
 SAVER_PREFIX = "settings/saver/"
 
@@ -300,8 +290,6 @@ FIXED_RANGES = {
     "settings/general/soundvol": (0, 100),
     "visual/overlaytransparency": (0, 255),
 }
-for _part in ("gen", "bat", "vol", "bri"):
-    FIXED_RANGES[f"settings/overlay/{_part}_alpha"] = (0, 255)
 
 LABEL_KEYS = {
     TIMEZONE_KEY: "lang.muxrtc.timezone",

@@ -1,6 +1,6 @@
 #include <string.h>
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_image.h>
+#include <common/compat/sdl.h>
+#include <common/compat/sdl_image.h>
 #include <lvgl/lvgl.h>
 #include <common/display/image.h>
 
@@ -13,8 +13,6 @@ static void decoder_close(lv_img_decoder_t *, lv_img_decoder_dsc_t *);
 static const uint8_t png_sig[8] = {0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a};
 
 void img_init(void) {
-    IMG_Init(IMG_INIT_PNG | IMG_INIT_JPG | IMG_INIT_WEBP);
-
     lv_img_decoder_t *dec = lv_img_decoder_create();
     lv_img_decoder_set_info_cb(dec, decoder_info);
     lv_img_decoder_set_open_cb(dec, decoder_open);
@@ -238,8 +236,8 @@ static lv_res_t dims_for_data(const uint8_t *d, const uint32_t n, lv_coord_t *w,
 }
 
 static uint8_t *surface_to_lv_pixels(SDL_Surface *src) {
-    SDL_Surface *bgra = SDL_ConvertSurfaceFormat(src, SDL_PIXELFORMAT_BGRA32, 0);
-    SDL_FreeSurface(src);
+    SDL_Surface *bgra = SDL_ConvertSurface(src, SDL_PIXELFORMAT_BGRA32);
+    SDL_DestroySurface(src);
     if (!bgra) return NULL;
 
     const uint32_t row = (uint32_t) bgra->w * 4;
@@ -255,7 +253,7 @@ static uint8_t *surface_to_lv_pixels(SDL_Surface *src) {
         }
     }
 
-    SDL_FreeSurface(bgra);
+    SDL_DestroySurface(bgra);
     return pixels;
 }
 
@@ -315,10 +313,10 @@ static lv_res_t decoder_open(lv_img_decoder_t *decoder, lv_img_decoder_dsc_t *ds
             return LV_RES_INV;
         }
 
-        SDL_RWops *rw = SDL_RWFromMem(buf, (int) size);
+        SDL_IOStream *rw = SDL_IOFromMem(buf, (int) size);
         if (rw) {
-            surf = IMG_Load_RW(rw, 0);
-            SDL_RWclose(rw);
+            surf = IMG_Load_IO(rw, 0);
+            SDL_CloseIO(rw);
         }
         SDL_free(buf);
 
@@ -326,8 +324,8 @@ static lv_res_t decoder_open(lv_img_decoder_t *decoder, lv_img_decoder_dsc_t *ds
         const lv_img_dsc_t *img_dsc = dsc->src;
         if (!supports_magic(img_dsc->data, img_dsc->data_size)) return LV_RES_INV;
 
-        SDL_RWops *rw = SDL_RWFromConstMem(img_dsc->data, (int) img_dsc->data_size);
-        if (rw) surf = IMG_Load_RW(rw, 1);
+        SDL_IOStream *rw = SDL_IOFromConstMem(img_dsc->data, (int) img_dsc->data_size);
+        if (rw) surf = IMG_Load_IO(rw, 1);
 
     } else {
         return LV_RES_INV;

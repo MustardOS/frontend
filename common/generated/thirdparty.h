@@ -8,7 +8,6 @@ struct third_party_lib {
 };
 
 static const struct third_party_lib third_party_libs[] = {
-    {"Android Debug Bridge", "4.2.2+git20130218-muos1"},
     {"FFmpeg", "9.1"},
     {"JSON.c", "1.1.8"},
     {"LibArchive", "3.8.11"},

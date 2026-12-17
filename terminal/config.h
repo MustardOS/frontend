@@ -2,7 +2,7 @@
 
 #include <limits.h>
 #include <stddef.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/base/options.h>
 
 #define MUXTERM_VERSION "1.4.2"

@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -9,7 +10,7 @@
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/platform/board.h>
 #include <common/config/config.h>
 #include <common/platform/device.h>
@@ -817,7 +818,7 @@ static int bios_allows_start(const char *core_path) {
 static void media_notice_tick(const uint32_t now) {
     static uint32_t deadline;
     if (!config.settings.general.track_notice) return;
-    if (deadline && !SDL_TICKS_PASSED(now, deadline)) return;
+    if (deadline && !MU_TICKS_PASSED(now, deadline)) return;
     deadline = now + 1000;
 
     char track[512];
@@ -843,7 +844,6 @@ int main(const int argc, char *argv[]) {
         return EXIT_FAILURE;
     }
 
-    setenv("DISABLE_HW_OVERLAY", "1", 1);
     if (!instance_lock_acquire()) return EXIT_FAILURE;
 
     struct sigaction broken_pipe = {.sa_handler = ignore_broken_pipe};
@@ -1037,7 +1037,7 @@ int main(const int argc, char *argv[]) {
     if (cheevo_is_starting()) {
         loading_startup_progress(lang.muxretro.cheevo.connecting, show_startup_messages);
         const uint32_t cheevo_deadline = SDL_GetTicks() + CHEEVO_STARTUP_WAIT_MS;
-        while (cheevo_is_starting() && !SDL_TICKS_PASSED(SDL_GetTicks(), cheevo_deadline)) {
+        while (cheevo_is_starting() && !MU_TICKS_PASSED(SDL_GetTicks(), cheevo_deadline)) {
             cheevo_tick();
             lv_task_handler();
             lv_refr_now(NULL);
@@ -1262,7 +1262,7 @@ int main(const int argc, char *argv[]) {
 
         if (show_peer_wait) {
             if (!peer_wait_visible || peer_wait_kind_now != peer_wait_kind
-                || SDL_TICKS_PASSED(loop_now, peer_wait_redraw_at)) {
+                || MU_TICKS_PASSED(loop_now, peer_wait_redraw_at)) {
                 loading_message_show(
                     show_netplay_wait ? lang.muxretro.netplay.pause_menu_open : lang.muxretro.link.pause_menu_open
                 );
@@ -1301,7 +1301,7 @@ int main(const int argc, char *argv[]) {
         if (timeline_ms > 0) {
             if (!timeline_allowed || (session_settings.timeline_reset && timeline_interrupted)) {
                 timeline_deadline = loop_now + (uint32_t) timeline_ms;
-            } else if (SDL_TICKS_PASSED(loop_now, timeline_deadline)) {
+            } else if (MU_TICKS_PASSED(loop_now, timeline_deadline)) {
                 if (!timeline_interrupted) {
                     gamestate_timeline_save();
                 } else {
@@ -1312,7 +1312,7 @@ int main(const int argc, char *argv[]) {
         }
 
         int timeline_progress = 0;
-        if (timeline_allowed && timeline_deadline && !SDL_TICKS_PASSED(loop_now, timeline_deadline)) {
+        if (timeline_allowed && timeline_deadline && !MU_TICKS_PASSED(loop_now, timeline_deadline)) {
             const uint32_t remaining = timeline_deadline - loop_now;
             const uint32_t elapsed = remaining < (uint32_t) timeline_ms ? (uint32_t) timeline_ms - remaining : 0;
             timeline_progress = (int) ((uint64_t) elapsed * 1000U / (uint32_t) timeline_ms);
@@ -1514,7 +1514,7 @@ int main(const int argc, char *argv[]) {
         video_bridge_flush_frame();
         if (power_on_pending && core_ran && video_bridge_power_on() >= 0) power_on_pending = 0;
         perf_end(perf_stage_video, video_start);
-        if (ui_visible && SDL_TICKS_PASSED(loop_now, ui_task_deadline)) {
+        if (ui_visible && MU_TICKS_PASSED(loop_now, ui_task_deadline)) {
             const uint64_t ui_task_start = perf_begin();
             focus_scroll_tick();
             lv_task_handler();

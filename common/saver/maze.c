@@ -2,7 +2,7 @@
 #include <stdint.h>
 #include <string.h>
 #include <limits.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/display/theme.h>
 #include <common/config/config.h>
 #include <common/runtime/log.h>
@@ -1059,14 +1059,14 @@ static void maze_render_circle(SDL_Renderer *renderer, int cx, int cy, int radiu
     err = 0;
 
     while (x >= y) {
-        SDL_RenderDrawPoint(renderer, cx + x, cy + y);
-        SDL_RenderDrawPoint(renderer, cx + y, cy + x);
-        SDL_RenderDrawPoint(renderer, cx - y, cy + x);
-        SDL_RenderDrawPoint(renderer, cx - x, cy + y);
-        SDL_RenderDrawPoint(renderer, cx - x, cy - y);
-        SDL_RenderDrawPoint(renderer, cx - y, cy - x);
-        SDL_RenderDrawPoint(renderer, cx + y, cy - x);
-        SDL_RenderDrawPoint(renderer, cx + x, cy - y);
+        SDL_RenderPoint(renderer, cx + x, cy + y);
+        SDL_RenderPoint(renderer, cx + y, cy + x);
+        SDL_RenderPoint(renderer, cx - y, cy + x);
+        SDL_RenderPoint(renderer, cx - x, cy + y);
+        SDL_RenderPoint(renderer, cx - x, cy - y);
+        SDL_RenderPoint(renderer, cx - y, cy - x);
+        SDL_RenderPoint(renderer, cx + y, cy - x);
+        SDL_RenderPoint(renderer, cx + x, cy - y);
 
         if (err <= 0) {
             y++;
@@ -1097,7 +1097,7 @@ static void maze_render_trail(SDL_Renderer *renderer, const maze_actor_t *actor,
         if (alpha < 20) alpha = 20;
 
         SDL_SetRenderDrawColor(renderer, r, g, b, (uint8_t) alpha);
-        SDL_RenderDrawLine(
+        SDL_RenderLine(
             renderer, actor->trail_x[cur_idx], actor->trail_y[cur_idx], actor->trail_x[prev_idx],
             actor->trail_y[prev_idx]
         );
@@ -1174,7 +1174,7 @@ static void maze_render_actor_offset(
     rect.h = size;
 
     SDL_SetRenderDrawColor(renderer, r, g, b, 235);
-    SDL_RenderFillRect(renderer, &rect);
+    SDL_RenderFillRect(renderer, MU_FRECT(&rect));
 }
 
 static void maze_render_actor(SDL_Renderer *renderer, const maze_actor_t *actor, uint8_t r, uint8_t g, uint8_t b) {
@@ -1279,27 +1279,27 @@ static unsigned maze_render_topology(SDL_Renderer *renderer) {
                 SDL_Rect fill = {px + 2, py + 2, mod.cell_size - 3, mod.cell_size - 3};
 
                 SDL_SetRenderDrawColor(renderer, mod.base.colour_r, mod.base.colour_g, mod.base.colour_b, 12);
-                SDL_RenderFillRect(renderer, &fill);
+                SDL_RenderFillRect(renderer, MU_FRECT(&fill));
                 calls++;
             }
 
             SDL_SetRenderDrawColor(renderer, wall_r, wall_g, wall_b, 118);
 
             if (walls & (1u << MAZE_DIR_RIGHT)) {
-                SDL_RenderDrawLine(renderer, px + mod.cell_size, py, px + mod.cell_size, py + mod.cell_size);
+                SDL_RenderLine(renderer, px + mod.cell_size, py, px + mod.cell_size, py + mod.cell_size);
                 calls++;
             }
             if (walls & (1u << MAZE_DIR_DOWN)) {
-                SDL_RenderDrawLine(renderer, px, py + mod.cell_size, px + mod.cell_size, py + mod.cell_size);
+                SDL_RenderLine(renderer, px, py + mod.cell_size, px + mod.cell_size, py + mod.cell_size);
                 calls++;
             }
 
             if (x == 0 && (walls & (1u << MAZE_DIR_LEFT))) {
-                SDL_RenderDrawLine(renderer, px, py, px, py + mod.cell_size);
+                SDL_RenderLine(renderer, px, py, px, py + mod.cell_size);
                 calls++;
             }
             if (y == 0 && (walls & (1u << MAZE_DIR_UP))) {
-                SDL_RenderDrawLine(renderer, px, py, px + mod.cell_size, py);
+                SDL_RenderLine(renderer, px, py, px + mod.cell_size, py);
                 calls++;
             }
         }
@@ -1320,12 +1320,12 @@ static unsigned maze_render_trace_cells(SDL_Renderer *renderer) {
             };
             if (flags & MAZE_RUNNER_TRACE) {
                 SDL_SetRenderDrawColor(renderer, MAZE_RUNNER_R, MAZE_RUNNER_G, MAZE_RUNNER_B, 86);
-                SDL_RenderFillRect(renderer, &fill);
+                SDL_RenderFillRect(renderer, MU_FRECT(&fill));
                 calls++;
             }
             if (flags & MAZE_HUNTER_TRACE) {
                 SDL_SetRenderDrawColor(renderer, MAZE_HUNTER_R, MAZE_HUNTER_G, MAZE_HUNTER_B, 86);
-                SDL_RenderFillRect(renderer, &fill);
+                SDL_RenderFillRect(renderer, MU_FRECT(&fill));
                 calls++;
             }
         }
@@ -1352,7 +1352,7 @@ void maze_render(SDL_Renderer *renderer) {
             mod.topology_dirty = 0;
         }
         const SDL_Rect dst = {0, 0, mod.cols * mod.cell_size, mod.rows * mod.cell_size};
-        SDL_RenderCopy(renderer, mod.topology_texture, NULL, &dst);
+        SDL_RenderTexture(renderer, mod.topology_texture, NULL, MU_FRECT(&dst));
         draw_calls++;
     } else {
         draw_calls += maze_render_topology(renderer);
@@ -1387,7 +1387,7 @@ void maze_render(SDL_Renderer *renderer) {
         panic_rect.h = pulse_size;
 
         SDL_SetRenderDrawColor(renderer, MAZE_RUNNER_R, MAZE_RUNNER_G, MAZE_RUNNER_B, 58);
-        SDL_RenderDrawRect(renderer, &panic_rect);
+        SDL_RenderRect(renderer, MU_FRECT(&panic_rect));
 
         maze_render_actor_offset(renderer, &mod.runner, MAZE_RUNNER_R, MAZE_RUNNER_G, MAZE_RUNNER_B, panic_x, panic_y);
     } else {

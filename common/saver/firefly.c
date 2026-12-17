@@ -1,6 +1,6 @@
 #include <stdlib.h>
 #include <stdint.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/config/config.h>
 #include <common/runtime/log.h>
 #include <common/saver/saver.h>
@@ -330,11 +330,11 @@ void firefly_render(SDL_Renderer *renderer) {
 
         SDL_Rect halo_rect = {x - halo, y - halo, halo * 2, halo * 2};
         SDL_SetRenderDrawColor(renderer, f->r, f->g, f->b, (uint8_t) (glow_alpha / 2));
-        SDL_RenderFillRect(renderer, &halo_rect);
+        SDL_RenderFillRect(renderer, MU_FRECT(&halo_rect));
 
         SDL_Rect glow = {x - radius, y - radius, radius * 2, radius * 2};
         SDL_SetRenderDrawColor(renderer, f->r, f->g, f->b, (uint8_t) glow_alpha);
-        SDL_RenderFillRect(renderer, &glow);
+        SDL_RenderFillRect(renderer, MU_FRECT(&glow));
 
         int core_alpha = 140 + (env * 115) / 1024;
         if (core_alpha > 255) core_alpha = 255;
@@ -343,7 +343,7 @@ void firefly_render(SDL_Renderer *renderer) {
         SDL_Rect core = {x - core_size / 2 - 1, y - core_size / 2 - 1, core_size + 2, core_size + 2};
 
         SDL_SetRenderDrawColor(renderer, 255, 255, 255, (uint8_t) core_alpha);
-        SDL_RenderFillRect(renderer, &core);
+        SDL_RenderFillRect(renderer, MU_FRECT(&core));
     }
 
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);

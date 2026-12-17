@@ -82,7 +82,6 @@ enum {
     diagnostic_audio,
     diagnostic_corrections,
     diagnostic_run_ahead,
-    diagnostic_stage,
     diagnostic_count
 };
 
@@ -92,21 +91,21 @@ static const char *diagnostic_labels[diagnostic_count] = {
     lang.muxretro.settings_screen.diagnostic_integer_mapping, lang.muxretro.settings_screen.diagnostic_filter,
     lang.muxretro.settings_screen.diagnostic_shader,          lang.muxretro.settings_screen.diagnostic_shader_work,
     lang.muxretro.settings_screen.diagnostic_audio_queue,     lang.muxretro.settings_screen.diagnostic_corrections,
-    lang.muxretro.settings_screen.diagnostic_run_ahead,       lang.muxretro.settings_screen.diagnostic_stage,
+    lang.muxretro.settings_screen.diagnostic_run_ahead,
 };
 
 static const char *diagnostic_help[diagnostic_count] = {
-    lang.muxretro.help.diagnostic.refresh,   lang.muxretro.help.diagnostic.cadence,
-    lang.muxretro.help.diagnostic.source,    lang.muxretro.help.diagnostic.output,
-    lang.muxretro.help.diagnostic.integer,   lang.muxretro.help.diagnostic.filter,
-    lang.muxretro.help.diagnostic.shader,    lang.muxretro.help.diagnostic.shader_work,
-    lang.muxretro.help.diagnostic.audio,     lang.muxretro.help.diagnostic.corrections,
-    lang.muxretro.help.diagnostic.run_ahead, lang.muxretro.help.diagnostic.stage
+    lang.muxretro.help.diagnostic.refresh,  lang.muxretro.help.diagnostic.cadence,
+    lang.muxretro.help.diagnostic.source,   lang.muxretro.help.diagnostic.output,
+    lang.muxretro.help.diagnostic.integer,  lang.muxretro.help.diagnostic.filter,
+    lang.muxretro.help.diagnostic.shader,   lang.muxretro.help.diagnostic.shader_work,
+    lang.muxretro.help.diagnostic.audio,    lang.muxretro.help.diagnostic.corrections,
+    lang.muxretro.help.diagnostic.run_ahead
 };
 
 static const char *diagnostic_glyphs[diagnostic_count] = {
     "fpslimit", "framedelay", "scaling",      "scaling",    "integerscale", "texturefilter",
-    "shader",   "shader",     "audiolatency", "shimmerfix", "runahead",     "info",
+    "shader",   "shader",     "audiolatency", "shimmerfix", "runahead",
 };
 
 static void diagnostic_value_text(const int index, char *buf, const size_t buf_len) {
@@ -194,13 +193,6 @@ static void diagnostic_value_text(const int index, char *buf, const size_t buf_l
                     perf_stage_p95_ms(perf_stage_runahead_capture),
                     perf_stage_p95_ms(perf_stage_runahead_restore) + perf_stage_p95_ms(perf_stage_runahead_replay)
                 );
-            break;
-        case diagnostic_stage:
-            snprintf(
-                buf, buf_len, "%s",
-                perf_external_stage_active() ? lang.muxretro.settings_screen.diagnostic_bypassed
-                                             : lang.muxretro.settings_screen.diagnostic_inactive
-            );
             break;
         default:
             buf[0] = '\0';
@@ -309,7 +301,7 @@ int video_diagnostics_menu_is_active(void) {
 void video_diagnostics_menu_tick(void) {
     static uint32_t refresh_at;
     const uint32_t now = SDL_GetTicks();
-    if (SDL_TICKS_PASSED(now, refresh_at)) {
+    if (MU_TICKS_PASSED(now, refresh_at)) {
         submenu_refresh_values(&diagnostics_self);
         refresh_at = now + 250;
     }

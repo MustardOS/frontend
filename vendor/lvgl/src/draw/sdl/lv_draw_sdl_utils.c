@@ -60,7 +60,7 @@ void _lv_draw_sdl_utils_deinit() {
     }
     utils_init_count--;
     if (utils_init_count == 0) {
-        SDL_FreePalette(lv_sdl_palette_grayscale8);
+        SDL_DestroyPalette(lv_sdl_palette_grayscale8);
         lv_sdl_palette_grayscale8 = NULL;
     }
 }
@@ -108,7 +108,7 @@ void lv_area_zoom_to_sdl_rect(const lv_area_t *in, SDL_Rect *out, uint16_t zoom,
 SDL_Palette *lv_sdl_alloc_palette_for_bpp(const uint8_t *mapping, uint8_t bpp) {
     SDL_assert(bpp >= 1 && bpp <= 8);
     int color_cnt = 1 << bpp;
-    SDL_Palette *result = SDL_AllocPalette(color_cnt);
+    SDL_Palette *result = SDL_CreatePalette(color_cnt);
     SDL_Color palette[256];
     for (int i = 0; i < color_cnt; i++) {
         palette[i].r = palette[i].g = palette[i].b = 0xFF;
@@ -119,10 +119,10 @@ SDL_Palette *lv_sdl_alloc_palette_for_bpp(const uint8_t *mapping, uint8_t bpp) {
 }
 
 SDL_Surface *lv_sdl_create_opa_surface(lv_opa_t *opa, lv_coord_t width, lv_coord_t height, lv_coord_t stride) {
-    SDL_Surface *indexed = SDL_CreateRGBSurfaceFrom(opa, width, height, 8, stride, 0, 0, 0, 0);
+    SDL_Surface *indexed = SDL_CreateSurfaceFrom(width, height, SDL_PIXELFORMAT_INDEX8, opa, stride);
     SDL_SetSurfacePalette(indexed, lv_sdl_palette_grayscale8);
-    SDL_Surface *converted = SDL_ConvertSurfaceFormat(indexed, LV_DRAW_SDL_TEXTURE_FORMAT, 0);
-    SDL_FreeSurface(indexed);
+    SDL_Surface *converted = SDL_ConvertSurface(indexed, LV_DRAW_SDL_TEXTURE_FORMAT);
+    SDL_DestroySurface(indexed);
     return converted;
 }
 
@@ -131,7 +131,7 @@ SDL_Texture *lv_sdl_create_opa_texture(
 ) {
     SDL_Surface *indexed = lv_sdl_create_opa_surface(pixels, width, height, stride);
     SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, indexed);
-    SDL_FreeSurface(indexed);
+    SDL_DestroySurface(indexed);
     return texture;
 }
 

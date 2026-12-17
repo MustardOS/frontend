@@ -1,5 +1,5 @@
 #include <stdlib.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/config/capability.h>
 #include <common/content/catalogue.h>
 #include <common/content/core/common.h>
@@ -92,7 +92,7 @@ void overlay_bridge_apply(void) {
     }
 
     if (current_overlay_tex) {
-        SDL_QueryTexture(current_overlay_tex, NULL, NULL, &current_overlay_w, &current_overlay_h);
+        mu_texture_query(current_overlay_tex, NULL, NULL, &current_overlay_w, &current_overlay_h);
         SDL_SetTextureBlendMode(current_overlay_tex, SDL_BLENDMODE_BLEND);
         SDL_SetTextureAlphaMod(current_overlay_tex, current_overlay_opacity);
     }
@@ -171,7 +171,7 @@ void overlay_bridge_render(SDL_Renderer *renderer, const int canvas_w, const int
     SDL_Rect output_dst = logical_dst;
     if (physical_output) display_map_logical_rect(&logical_dst, &output_dst);
 
-    SDL_RenderCopy(renderer, current_overlay_tex, &src, &output_dst);
+    SDL_RenderTexture(renderer, current_overlay_tex, MU_FRECT(&src), MU_FRECT(&output_dst));
 }
 
 void overlay_bridge_shutdown(void) {

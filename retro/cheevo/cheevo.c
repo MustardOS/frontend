@@ -11,7 +11,7 @@
 #include <unistd.h>
 #include <pthread.h>
 #include <curl/curl.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/config/config.h>
 #include <common/platform/device.h>
 #include <common/storage/fileio.h>

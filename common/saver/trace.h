@@ -1,6 +1,6 @@
 #pragma once
 
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 
 int trace_init(const SDL_Renderer *renderer, int screen_w, int screen_h);
 

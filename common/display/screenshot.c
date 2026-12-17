@@ -11,7 +11,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 
@@ -751,8 +751,8 @@ int screenshot_save_renderer(SDL_Renderer *renderer, const char *path, const scr
     SDL_Texture *target = SDL_GetRenderTarget(renderer);
 
     if (target) {
-        if (SDL_QueryTexture(target, NULL, NULL, &width, &height) != 0) return -1;
-    } else if (SDL_GetRendererOutputSize(renderer, &width, &height) != 0) {
+        if (!mu_texture_query(target, NULL, NULL, &width, &height)) return -1;
+    } else if (!SDL_GetCurrentRenderOutputSize(renderer, &width, &height)) {
         return -1;
     }
 
@@ -762,8 +762,8 @@ int screenshot_save_renderer(SDL_Renderer *renderer, const char *path, const scr
     uint8_t *rgb = malloc(pixel_count * 3);
     if (!rgb) return -1;
 
-    SDL_RenderFlush(renderer);
-    if (SDL_RenderReadPixels(renderer, NULL, SDL_PIXELFORMAT_RGB24, rgb, width * 3) != 0) {
+    SDL_FlushRenderer(renderer);
+    if (!mu_render_read_pixels(renderer, NULL, SDL_PIXELFORMAT_RGB24, rgb, width * 3)) {
         free(rgb);
         return -1;
     }

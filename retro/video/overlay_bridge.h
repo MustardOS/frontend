@@ -1,6 +1,6 @@
 #pragma once
 
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 
 void overlay_bridge_init(const char *core_path_arg, const char *content_path);
 

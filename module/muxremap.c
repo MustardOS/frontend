@@ -1,6 +1,6 @@
 #include "muxshare.h"
 #include <common/ui/orientation.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 
 #define EMPTY_SLOT "---"
 
@@ -99,21 +99,27 @@ static void detect_device_at(const int idx) {
         }
     }
 
-    SDL_GameControllerEventState(SDL_ENABLE);
-    SDL_JoystickEventState(SDL_ENABLE);
+    SDL_SetGamepadEventsEnabled(true);
+    SDL_SetJoystickEventsEnabled(true);
     SDL_PumpEvents();
-    SDL_JoystickUpdate();
+    SDL_UpdateJoysticks();
 
-    if (idx >= SDL_NumJoysticks()) return;
+    int num = 0;
+    SDL_JoystickID *ids = SDL_GetJoysticks(&num);
+    if (!ids || idx >= num) {
+        SDL_free(ids);
+        return;
+    }
 
     if (ctrl_guid[0] == '\0') {
-        const SDL_JoystickGUID guid = SDL_JoystickGetDeviceGUID(idx);
-        SDL_JoystickGetGUIDString(guid, ctrl_guid, sizeof(ctrl_guid));
+        const SDL_GUID guid = SDL_GetJoystickGUIDForID(ids[idx]);
+        SDL_GUIDToString(guid, ctrl_guid, sizeof(ctrl_guid));
     }
 
     // Use the actual SDL input name (e.g. "muOS-Keys"), not the board internal name...
-    const char *name = SDL_JoystickNameForIndex(idx);
+    const char *name = SDL_GetJoystickNameForID(ids[idx]);
     if (name) snprintf(ctrl_name, sizeof(ctrl_name), "%s", name);
+    SDL_free(ids);
 }
 
 static void parse_gcdb_value(const char *line, const char *gc_key, char *out) {
@@ -394,9 +400,9 @@ static void apply_layout(const int layout) {
 
 static void cycle_to_next_device(void) {
     SDL_PumpEvents();
-    SDL_JoystickUpdate();
+    SDL_UpdateJoysticks();
 
-    const int num = SDL_NumJoysticks();
+    const int num = mu_joystick_count();
     if (num <= 1) return;
 
     remap_dev_idx = (remap_dev_idx + 1) % num;
@@ -481,14 +487,14 @@ static void raw_event_capture(const SDL_Event *ev) {
     char phys_str[32] = "";
 
     switch (ev->type) {
-        case SDL_JOYBUTTONDOWN:
+        case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
             snprintf(phys_str, sizeof(phys_str), "b%d", ev->jbutton.button);
             break;
-        case SDL_JOYHATMOTION:
+        case SDL_EVENT_JOYSTICK_HAT_MOTION:
             if (ev->jhat.value == SDL_HAT_CENTERED) return;
             snprintf(phys_str, sizeof(phys_str), "h%d.%d", ev->jhat.hat, ev->jhat.value);
             break;
-        case SDL_JOYAXISMOTION: {
+        case SDL_EVENT_JOYSTICK_AXIS_MOTION: {
             const int16_t val = ev->jaxis.value;
             if (val < -AXIS_CAPTURE_THRESHOLD || val > AXIS_CAPTURE_THRESHOLD) {
                 const int axis = ev->jaxis.axis;
@@ -782,7 +788,7 @@ static void handle_page_down(void) {
 static void init_navigation_group(void) {
     reset_ui_groups();
 
-    const int num_joy = SDL_NumJoysticks();
+    const int num_joy = mu_joystick_count();
     has_device_item = num_joy > 1;
 
     {

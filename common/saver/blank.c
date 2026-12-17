@@ -1,6 +1,6 @@
 #include <stdio.h>
 #include <string.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/base/options.h>
 #include <common/config/config.h>
 #include <common/runtime/exec.h>

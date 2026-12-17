@@ -43,7 +43,7 @@ void wasabi_starfield_render(SDL_Renderer *renderer, const wasabi_visualiser_fra
         const SDL_Rect point = {x, y, size, size};
         const SDL_Color colour = index & 1 ? frame->secondary : frame->primary;
         SDL_SetRenderDrawColor(renderer, colour.r, colour.g, colour.b, colour.a);
-        SDL_RenderFillRect(renderer, &point);
+        SDL_RenderFillRect(renderer, MU_FRECT(&point));
     }
 }
 

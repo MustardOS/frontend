@@ -51,7 +51,7 @@ int pixfont_width(const char *text, const int scale) {
 
 void pixfont_draw(SDL_Renderer *renderer, const char *text, const int x, const int y, const int scale) {
     if (!renderer || !text) return;
-    SDL_Rect rects[35];
+    SDL_FRect rects[35];
     int cursor_x = x;
     for (const char *cursor = text; *cursor; cursor++, cursor_x += 6 * scale) {
         const unsigned char *rows = glyph_rows(*cursor);
@@ -60,7 +60,7 @@ void pixfont_draw(SDL_Renderer *renderer, const char *text, const int x, const i
         for (int row = 0; row < 7; row++) {
             for (int column = 0; column < 5; column++) {
                 if (!(rows[row] & (0x10 >> column))) continue;
-                rects[count++] = (SDL_Rect) {cursor_x + column * scale, y + row * scale, scale, scale};
+                rects[count++] = (SDL_FRect) {cursor_x + column * scale, y + row * scale, scale, scale};
             }
         }
         if (count) SDL_RenderFillRects(renderer, rects, count);

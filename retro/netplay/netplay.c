@@ -25,7 +25,7 @@
 #include <openssl/sha.h>
 #include <openssl/ssl.h>
 #include <openssl/x509.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/storage/fileio.h>
 #include <common/runtime/init.h>
 #include <common/display/language.h>
@@ -692,7 +692,7 @@ static int tls_handshake(SSL *ssl, const int fd, const int server) {
         if (result == 1) return 0;
         const int error = SSL_get_error(ssl, result);
         if (error != SSL_ERROR_WANT_READ && error != SSL_ERROR_WANT_WRITE) return -1;
-        if (SDL_TICKS_PASSED(SDL_GetTicks(), deadline) || atomic_load(&netplay.stop)) return -1;
+        if (MU_TICKS_PASSED(SDL_GetTicks(), deadline) || atomic_load(&netplay.stop)) return -1;
         wait_socket(fd, error == SSL_ERROR_WANT_READ ? POLLIN : POLLOUT, 50);
     }
 }
@@ -715,7 +715,7 @@ static int ssl_transfer(SSL *ssl, const int fd, uint8_t *data, const size_t size
             if (!errno) errno = error == SSL_ERROR_ZERO_RETURN ? ECONNRESET : EPROTO;
             return -1;
         }
-        if (SDL_TICKS_PASSED(SDL_GetTicks(), deadline)) {
+        if (MU_TICKS_PASSED(SDL_GetTicks(), deadline)) {
             errno = ETIMEDOUT;
             return -1;
         }
@@ -1403,7 +1403,7 @@ static int peer_send_pending(netplay_peer *peer) {
         peer->sent_menu_pause_generation = menu_pause_generation;
 
     const uint32_t now = SDL_GetTicks();
-    if ((status == netplay_status_playing || netplay.session_started) && SDL_TICKS_PASSED(now, peer->next_ping_at)) {
+    if ((status == netplay_status_playing || netplay.session_started) && MU_TICKS_PASSED(now, peer->next_ping_at)) {
         if (RAND_bytes((uint8_t *) &peer->ping_nonce, sizeof(peer->ping_nonce)) != 1) return -1;
         peer->ping_sent_at = now;
         peer->next_ping_at = now + 1000;
@@ -1714,7 +1714,7 @@ static void *discovery_thread(void *unused) {
     }
 
     while (!atomic_load(&netplay.discovery_stop)
-           && !SDL_TICKS_PASSED(SDL_GetTicks(), atomic_load(&netplay.discovery_lease))) {
+           && !MU_TICKS_PASSED(SDL_GetTicks(), atomic_load(&netplay.discovery_lease))) {
         const uint32_t now = SDL_GetTicks();
         pthread_mutex_lock(&netplay.mutex);
         for (unsigned index = 0; index < netplay.discovered_count;) {
@@ -1795,7 +1795,7 @@ static void *accept_thread(void *unused) {
 
     while (!atomic_load(&netplay.stop) && !atomic_load(&netplay.accept_closed)) {
         const uint32_t now = SDL_GetTicks();
-        if (discovery_fd >= 0 && SDL_TICKS_PASSED(now, next_announcement)) {
+        if (discovery_fd >= 0 && MU_TICKS_PASSED(now, next_announcement)) {
             send_discovery(discovery_fd);
             next_announcement = now + 1000;
         }
@@ -1901,7 +1901,7 @@ static void *redial_thread(void *unused) {
         const int lost = netplay.lost_mask & 1U;
         const uint32_t deadline = netplay.reconnect_deadline;
         pthread_mutex_unlock(&netplay.mutex);
-        if (!lost || SDL_TICKS_PASSED(SDL_GetTicks(), deadline)) break;
+        if (!lost || MU_TICKS_PASSED(SDL_GetTicks(), deadline)) break;
 
         const uint32_t started = SDL_GetTicks();
         const int socket_fd = connect_address(netplay.join_address, netplay.port, NETPLAY_REDIAL_TIMEOUT_MS);
@@ -2625,7 +2625,7 @@ int netplay_discover_watch(void) {
     atomic_store(&netplay.discovery_lease, now + 1500U);
     if (atomic_load(&netplay.discovery_alive)) return 0;
     const uint32_t retry_at = atomic_load(&netplay.discovery_retry_at);
-    if (retry_at && !SDL_TICKS_PASSED(now, retry_at)) return -1;
+    if (retry_at && !MU_TICKS_PASSED(now, retry_at)) return -1;
     discovery_end();
     pthread_mutex_lock(&netplay.mutex);
     netplay.discovered_count = 0;
@@ -2806,7 +2806,7 @@ static void reconnect_tick(const netplay_status status) {
     }
     if (!lost) return;
 
-    if (SDL_TICKS_PASSED(SDL_GetTicks(), deadline)) {
+    if (MU_TICKS_PASSED(SDL_GetTicks(), deadline)) {
         set_failure(lang.muxretro.netplay.reconnect_failed);
         return;
     }

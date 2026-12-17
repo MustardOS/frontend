@@ -1,6 +1,6 @@
 #include <stdlib.h>
 #include <stdint.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/config/config.h>
 #include <common/runtime/log.h>
 #include <common/saver/saver.h>
@@ -22,7 +22,7 @@ typedef struct {
     drop_t *drop;
     int cell;
     int columns;
-    SDL_Rect *rect_batch;
+    SDL_FRect *rect_batch;
     size_t batch_capacity;
 } matrix_module_t;
 
@@ -183,7 +183,7 @@ void matrix_render(SDL_Renderer *renderer) {
                     if (group > 7) group = 7;
                 }
                 if ((size_t) counts[group] >= mod.batch_capacity) continue;
-                SDL_Rect rect = {d->x + 1, y + 1, mod.cell - 2, mod.cell - 2};
+                SDL_FRect rect = {d->x + 1, y + 1, mod.cell - 2, mod.cell - 2};
                 if (rect.w < 1) rect.w = 1;
                 if (rect.h < 1) rect.h = 1;
                 mod.rect_batch[(size_t) group * mod.batch_capacity + (size_t) counts[group]++] = rect;
@@ -192,8 +192,8 @@ void matrix_render(SDL_Renderer *renderer) {
             if (head_y >= 0 && head_y < mod.base.screen_h && (size_t) counts[10] < mod.batch_capacity) {
                 const int bloom_size = mod.cell + 4;
                 mod.rect_batch[10u * mod.batch_capacity + (size_t) counts[10]++] =
-                    (SDL_Rect) {d->x + (mod.cell - bloom_size) / 2, head_y + (mod.cell - bloom_size) / 2, bloom_size,
-                                bloom_size};
+                    (SDL_FRect) {d->x + (mod.cell - bloom_size) / 2, head_y + (mod.cell - bloom_size) / 2, bloom_size,
+                                 bloom_size};
             }
         }
 
@@ -286,7 +286,7 @@ void matrix_render(SDL_Renderer *renderer) {
             if (rect.h < 1) rect.h = 1;
 
             SDL_SetRenderDrawColor(renderer, r, g, b, (uint8_t) alpha);
-            SDL_RenderFillRect(renderer, &rect);
+            SDL_RenderFillRect(renderer, MU_FRECT(&rect));
             draw_calls++;
         }
 
@@ -297,7 +297,7 @@ void matrix_render(SDL_Renderer *renderer) {
             };
 
             SDL_SetRenderDrawColor(renderer, d->r, d->g, d->b, 90);
-            SDL_RenderFillRect(renderer, &bloom);
+            SDL_RenderFillRect(renderer, MU_FRECT(&bloom));
             draw_calls++;
         }
     }

@@ -273,7 +273,6 @@ GEN_THIRDPARTY() {
 	GEN_TMP="$GEN_OUT.tmp"
 
 	GEN_ROWS=$(
-		printf '%s\t%s\n' "Android Debug Bridge" "$(GEN_EXTERNAL_VERSION muadb)"
 		printf '%s\t%s\n' "FFmpeg" "$(GEN_EXTERNAL_VERSION ffmpeg)"
 		printf '%s\t%s\n' "JSON.c" "1.1.8"
 		printf '%s\t%s\n' "LibArchive" "$(GEN_EXTERNAL_VERSION libarchive)"

@@ -4,8 +4,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_image.h>
+#include <common/compat/sdl.h>
+#include <common/compat/sdl_image.h>
 #include <common/display/image.h>
 #include <common/runtime/log.h>
 #include <common/runtime/perf.h>
@@ -106,16 +106,16 @@ static SDL_Surface *limit_surface_size(SDL_Surface *src) {
     int dst_w = (int) ((int64_t) src->w * (int64_t) dst_h / (int64_t) src->h);
     if (dst_w < 1) dst_w = 1;
 
-    SDL_Surface *dst = SDL_CreateRGBSurfaceWithFormat(0, dst_w, dst_h, 32, SDL_PIXELFORMAT_RGBA32);
+    SDL_Surface *dst = SDL_CreateSurface(dst_w, dst_h, SDL_PIXELFORMAT_RGBA32);
     if (!dst) return src;
 
     SDL_Rect dst_rect = {0, 0, dst_w, dst_h};
-    if (SDL_BlitScaled(src, NULL, dst, &dst_rect) != 0) {
-        SDL_FreeSurface(dst);
+    if (!SDL_BlitSurfaceScaled(src, NULL, dst, &dst_rect, SDL_SCALEMODE_NEAREST)) {
+        SDL_DestroySurface(dst);
         return src;
     }
 
-    SDL_FreeSurface(src);
+    SDL_DestroySurface(src);
     return dst;
 }
 
@@ -205,7 +205,7 @@ static box_cache_entry_t *cache_load_path(const int path_index) {
         return NULL;
     }
     if (!saver_image_dimensions_allowed(surf->w, surf->h)) {
-        SDL_FreeSurface(surf);
+        SDL_DestroySurface(surf);
         if (mod.bad_paths) mod.bad_paths[path_index] = 1;
         return NULL;
     }
@@ -213,7 +213,7 @@ static box_cache_entry_t *cache_load_path(const int path_index) {
     surf = limit_surface_size(surf);
 
     SDL_Texture *tex = SDL_CreateTextureFromSurface(mod.renderer, surf);
-    SDL_FreeSurface(surf);
+    SDL_DestroySurface(surf);
     if (!tex) return NULL;
 
     if (slot->tex) SDL_DestroyTexture(slot->tex);
@@ -221,7 +221,7 @@ static box_cache_entry_t *cache_load_path(const int path_index) {
     slot->tex = tex;
     slot->path_index = path_index;
     slot->ref_count = 0;
-    SDL_QueryTexture(slot->tex, NULL, NULL, &slot->tex_w, &slot->tex_h);
+    mu_texture_query(slot->tex, NULL, NULL, &slot->tex_w, &slot->tex_h);
     SDL_SetTextureBlendMode(slot->tex, SDL_BLENDMODE_BLEND);
     cache_touch(slot);
 
@@ -525,7 +525,7 @@ void boxart_render(SDL_Renderer *renderer) {
         if (alpha > 1.0f) alpha = 1.0f;
 
         SDL_SetTextureAlphaMod(entry->tex, (uint8_t) (alpha * 255.0f));
-        SDL_RenderCopy(renderer, entry->tex, NULL, &rect);
+        SDL_RenderTexture(renderer, entry->tex, NULL, MU_FRECT(&rect));
         draw_calls++;
     }
     saver_perf_note_draw_calls(draw_calls);

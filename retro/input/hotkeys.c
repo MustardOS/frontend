@@ -503,7 +503,7 @@ static void level_watch_task(const uint32_t now) {
         inotify_track(level_ino, CONF_CONFIG_PATH "settings/general", "volume", &volume_exists, &volume_config_changes);
     }
 
-    if (deadline && !SDL_TICKS_PASSED(now, deadline)) return;
+    if (deadline && !MU_TICKS_PASSED(now, deadline)) return;
     deadline = now + IDLE_MS;
     inotify_check(level_ino);
     if (ui_pnl_progress_volume && ui_pnl_progress_brightness) ui_common_progress_tick();

@@ -1,6 +1,6 @@
 #include <stdlib.h>
 #include <stdint.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/runtime/log.h>
 #include <common/config/config.h>
 #include <common/saver/saver.h>
@@ -31,7 +31,7 @@ typedef struct {
     int cell;
     int cols;
     int rows;
-    SDL_Rect *rects[LAVA_COLOURS][LAVA_SHADES];
+    SDL_FRect *rects[LAVA_COLOURS][LAVA_SHADES];
     int rect_count[LAVA_COLOURS][LAVA_SHADES];
     uint32_t event_due;
     uint32_t gather_until;
@@ -113,7 +113,7 @@ int lavalamp_init(SDL_Renderer *renderer, const int screen_w, const int screen_h
     free_rects();
     for (int c = 0; c < LAVA_COLOURS; c++) {
         for (int s = 0; s < LAVA_SHADES; s++) {
-            mod.rects[c][s] = malloc(sizeof(SDL_Rect) * (size_t) (mod.cols * mod.rows));
+            mod.rects[c][s] = malloc(sizeof(SDL_FRect) * (size_t) (mod.cols * mod.rows));
             if (!mod.rects[c][s]) {
                 free_rects();
                 return 0;
@@ -214,7 +214,7 @@ void lavalamp_render(SDL_Renderer *renderer) {
             saver_clamp_u8(mod.glow[2] + glow - 10), 255
         );
         SDL_Rect band = {0, mod.base.screen_h * i / bands, mod.base.screen_w, mod.base.screen_h / bands + 1};
-        SDL_RenderFillRect(renderer, &band);
+        SDL_RenderFillRect(renderer, MU_FRECT(&band));
     }
 
     for (int c = 0; c < LAVA_COLOURS; c++)
@@ -246,7 +246,7 @@ void lavalamp_render(SDL_Renderer *renderer) {
             if (field < 1.0f) continue;
 
             const int shade = field > 2.4f ? 2 : field > 1.4f ? 1 : 0;
-            SDL_Rect *rect = &mod.rects[owner][shade][mod.rect_count[owner][shade]++];
+            SDL_FRect *rect = &mod.rects[owner][shade][mod.rect_count[owner][shade]++];
             rect->x = col * mod.cell;
             rect->y = row * mod.cell;
             rect->w = mod.cell;

@@ -35,9 +35,6 @@ struct mux_kiosk {
         int16_t tag;
         int16_t option;
         int16_t retroarch;
-        int16_t colfilter;
-        int16_t shader;
-        int16_t overlay;
         int16_t remconfig;
         int16_t search;
         int16_t history;

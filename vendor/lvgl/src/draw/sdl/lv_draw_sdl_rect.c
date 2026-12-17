@@ -230,7 +230,7 @@ SDL_Texture *lv_draw_sdl_rect_grad_frag_obtain(
 
         SDL_Texture *target_backup = SDL_GetRenderTarget(ctx->renderer);
         SDL_SetRenderTarget(ctx->renderer, texture);
-        SDL_RenderCopy(ctx->renderer, mask, NULL, NULL);
+        SDL_RenderTexture(ctx->renderer, mask, NULL, NULL);
         SDL_DestroyTexture(mask);
 
         lv_area_t blend_coords = {.x1 = 0, .y1 = 0, .x2 = w - 1, .y2 = h - 1};
@@ -277,12 +277,10 @@ SDL_Texture *lv_draw_sdl_rect_grad_strip_obtain(lv_draw_sdl_ctx_t *ctx, const lv
         }
         int width = grad->dir == LV_GRAD_DIR_VER ? 1 : 256;
         int height = grad->dir == LV_GRAD_DIR_VER ? 256 : 1;
-        SDL_Surface *surface = SDL_CreateRGBSurfaceFrom(
-            pixels, width, height, LV_COLOR_DEPTH, width * LV_COLOR_DEPTH / 8, rmask, gmask, bmask, amask
-        );
+        SDL_Surface *surface = SDL_CreateSurfaceFrom(width, height, SDL_GetPixelFormatForMasks(LV_COLOR_DEPTH, rmask, gmask, bmask, amask), pixels, width * LV_COLOR_DEPTH / 8);
         texture = SDL_CreateTextureFromSurface(ctx->renderer, surface);
         SDL_assert(texture != NULL);
-        SDL_FreeSurface(surface);
+        SDL_DestroySurface(surface);
         *in_cache = lv_draw_sdl_texture_cache_put(ctx, &key, sizeof(key), texture);
     } else {
         *in_cache = 1;
@@ -308,7 +306,7 @@ void lv_draw_sdl_rect_bg_frag_draw_corners(
         lv_coord_t dw = lv_area_get_width(&dst_area), dh = lv_area_get_height(&dst_area);
         lv_coord_t sx = (lv_coord_t) (dst_area.x1 - corner_area.x1), sy = (lv_coord_t) (dst_area.y1 - corner_area.y1);
         SDL_Rect src_rect = {sx, sy, dw, dh};
-        SDL_RenderCopy(ctx->renderer, frag, &src_rect, &dst_rect);
+        SDL_RenderTexture(ctx->renderer, frag, MU_FRECT(&src_rect), MU_FRECT(&dst_rect));
     }
     /* Upper right, clip right edge if too big */
     corner_area.x1 = LV_MAX(coords->x2 - frag_size + 1, coords->x1 + frag_size);
@@ -322,10 +320,10 @@ void lv_draw_sdl_rect_bg_frag_draw_corners(
             lv_coord_t sx = (lv_coord_t) (dst_area.x1 - corner_area.x1),
                        sy = (lv_coord_t) (dst_area.y1 - corner_area.y1);
             SDL_Rect src_rect = {frag_size + FRAG_SPACING + sx, sy, dw, dh};
-            SDL_RenderCopy(ctx->renderer, frag, &src_rect, &dst_rect);
+            SDL_RenderTexture(ctx->renderer, frag, MU_FRECT(&src_rect), MU_FRECT(&dst_rect));
         } else {
             SDL_Rect src_rect = {corner_area.x2 - dst_area.x2, dst_area.y1 - corner_area.y1, dw, dh};
-            SDL_RenderCopyEx(ctx->renderer, frag, &src_rect, &dst_rect, 0, NULL, SDL_FLIP_HORIZONTAL);
+            SDL_RenderTextureRotated(ctx->renderer, frag, MU_FRECT(&src_rect), MU_FRECT(&dst_rect), 0, NULL, SDL_FLIP_HORIZONTAL);
         }
     }
     /* Lower right, clip bottom edge if too big */
@@ -340,11 +338,11 @@ void lv_draw_sdl_rect_bg_frag_draw_corners(
             lv_coord_t sx = (lv_coord_t) (dst_area.x1 - corner_area.x1),
                        sy = (lv_coord_t) (dst_area.y1 - corner_area.y1);
             SDL_Rect src_rect = {frag_size + FRAG_SPACING + sx, frag_size + FRAG_SPACING + sy, dw, dh};
-            SDL_RenderCopy(ctx->renderer, frag, &src_rect, &dst_rect);
+            SDL_RenderTexture(ctx->renderer, frag, MU_FRECT(&src_rect), MU_FRECT(&dst_rect));
         } else {
             SDL_Rect src_rect = {corner_area.x2 - dst_area.x2, corner_area.y2 - dst_area.y2, dw, dh};
-            SDL_RenderCopyEx(
-                ctx->renderer, frag, &src_rect, &dst_rect, 0, NULL, SDL_FLIP_HORIZONTAL | SDL_FLIP_VERTICAL
+            SDL_RenderTextureRotated(
+                ctx->renderer, frag, MU_FRECT(&src_rect), MU_FRECT(&dst_rect), 0, NULL, SDL_FLIP_HORIZONTAL | SDL_FLIP_VERTICAL
             );
         }
     }
@@ -360,10 +358,10 @@ void lv_draw_sdl_rect_bg_frag_draw_corners(
             lv_coord_t sx = (lv_coord_t) (dst_area.x1 - corner_area.x1),
                        sy = (lv_coord_t) (dst_area.y1 - corner_area.y1);
             SDL_Rect src_rect = {sx, frag_size + FRAG_SPACING + sy, dw, dh};
-            SDL_RenderCopy(ctx->renderer, frag, &src_rect, &dst_rect);
+            SDL_RenderTexture(ctx->renderer, frag, MU_FRECT(&src_rect), MU_FRECT(&dst_rect));
         } else {
             SDL_Rect src_rect = {dst_area.x1 - corner_area.x1, corner_area.y2 - dst_area.y2, dw, dh};
-            SDL_RenderCopyEx(ctx->renderer, frag, &src_rect, &dst_rect, 0, NULL, SDL_FLIP_VERTICAL);
+            SDL_RenderTextureRotated(ctx->renderer, frag, MU_FRECT(&src_rect), MU_FRECT(&dst_rect), 0, NULL, SDL_FLIP_VERTICAL);
         }
     }
 }
@@ -397,7 +395,7 @@ static void draw_bg_color(
         lv_area_to_sdl_rect(draw_area, &rect);
         SDL_SetRenderDrawColor(ctx->renderer, bg_color.r, bg_color.g, bg_color.b, dsc->bg_opa);
         SDL_SetRenderDrawBlendMode(ctx->renderer, SDL_BLENDMODE_BLEND);
-        SDL_RenderFillRect(ctx->renderer, &rect);
+        SDL_RenderFillRect(ctx->renderer, MU_FRECT(&rect));
         return;
     }
 
@@ -462,7 +460,7 @@ static void draw_bg_grad_simple(
     }
 
     SDL_SetTextureAlphaMod(grad_texture, opa);
-    SDL_RenderCopy(ctx->renderer, grad_texture, &srcrect, &dstrect);
+    SDL_RenderTexture(ctx->renderer, grad_texture, MU_FRECT(&srcrect), MU_FRECT(&dstrect));
     SDL_SetTextureAlphaMod(grad_texture, LV_OPA_COVER);
 
     if (!grad_texture_in_cache) {
@@ -857,10 +855,10 @@ static void frag_render_borders(
         lv_coord_t sy = (lv_coord_t) (dst_area.y1 - border_area.y1);
         if (full) {
             SDL_Rect src_rect = {frag_size + 1, sy, 1, lv_area_get_height(&dst_area)};
-            SDL_RenderCopy(renderer, frag, &src_rect, &dst_rect);
+            SDL_RenderTexture(renderer, frag, MU_FRECT(&src_rect), MU_FRECT(&dst_rect));
         } else {
             SDL_Rect src_rect = {frag_size - 1, sy, 1, lv_area_get_height(&dst_area)};
-            SDL_RenderCopy(renderer, frag, &src_rect, &dst_rect);
+            SDL_RenderTexture(renderer, frag, MU_FRECT(&src_rect), MU_FRECT(&dst_rect));
         }
     }
     /* Bottom border */
@@ -874,11 +872,11 @@ static void frag_render_borders(
         if (full) {
             lv_coord_t sy = (lv_coord_t) (dst_area.y1 - border_area.y1);
             SDL_Rect src_rect = {frag_size + 1, frag_size + FRAG_SPACING + sy, 1, dh};
-            SDL_RenderCopy(renderer, frag, &src_rect, &dst_rect);
+            SDL_RenderTexture(renderer, frag, MU_FRECT(&src_rect), MU_FRECT(&dst_rect));
         } else {
             lv_coord_t sy = (lv_coord_t) (border_area.y2 - dst_area.y2);
             SDL_Rect src_rect = {frag_size - 1, sy, 1, dh};
-            SDL_RenderCopyEx(renderer, frag, &src_rect, &dst_rect, 0, NULL, SDL_FLIP_VERTICAL);
+            SDL_RenderTextureRotated(renderer, frag, MU_FRECT(&src_rect), MU_FRECT(&dst_rect), 0, NULL, SDL_FLIP_VERTICAL);
         }
     }
     /* Left border */
@@ -894,10 +892,10 @@ static void frag_render_borders(
         lv_coord_t sx = (lv_coord_t) (dst_area.x1 - border_area.x1);
         if (full) {
             SDL_Rect src_rect = {sx, frag_size + 1, dw, 1};
-            SDL_RenderCopy(renderer, frag, &src_rect, &dst_rect);
+            SDL_RenderTexture(renderer, frag, MU_FRECT(&src_rect), MU_FRECT(&dst_rect));
         } else {
             SDL_Rect src_rect = {sx, frag_size - 1, dw, 1};
-            SDL_RenderCopy(renderer, frag, &src_rect, &dst_rect);
+            SDL_RenderTexture(renderer, frag, MU_FRECT(&src_rect), MU_FRECT(&dst_rect));
         }
     }
     /* Right border */
@@ -911,11 +909,11 @@ static void frag_render_borders(
         if (full) {
             lv_coord_t sx = (lv_coord_t) (dst_area.x1 - border_area.x1);
             SDL_Rect src_rect = {frag_size + FRAG_SPACING + sx, frag_size + 1, dw, 1};
-            SDL_RenderCopy(renderer, frag, &src_rect, &dst_rect);
+            SDL_RenderTexture(renderer, frag, MU_FRECT(&src_rect), MU_FRECT(&dst_rect));
         } else {
             lv_coord_t sx = (lv_coord_t) (border_area.x2 - dst_area.x2);
             SDL_Rect src_rect = {sx, frag_size - 1, dw, 1};
-            SDL_RenderCopyEx(renderer, frag, &src_rect, &dst_rect, 0, NULL, SDL_FLIP_HORIZONTAL);
+            SDL_RenderTextureRotated(renderer, frag, MU_FRECT(&src_rect), MU_FRECT(&dst_rect), 0, NULL, SDL_FLIP_HORIZONTAL);
         }
     }
 }
@@ -939,10 +937,10 @@ static void frag_render_center(
     lv_area_to_sdl_rect(&draw_area, &dst_rect);
     if (full) {
         SDL_Rect src_rect = {frag_size, frag_size, 1, 1};
-        SDL_RenderCopy(renderer, frag, &src_rect, &dst_rect);
+        SDL_RenderTexture(renderer, frag, MU_FRECT(&src_rect), MU_FRECT(&dst_rect));
     } else {
         SDL_Rect src_rect = {frag_size - 1, frag_size - 1, 1, 1};
-        SDL_RenderCopy(renderer, frag, &src_rect, &dst_rect);
+        SDL_RenderTexture(renderer, frag, MU_FRECT(&src_rect), MU_FRECT(&dst_rect));
     }
 }
 

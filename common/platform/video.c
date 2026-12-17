@@ -4,8 +4,8 @@
 #include <string.h>
 #include <math.h>
 #include <errno.h>
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_mixer.h>
+#include <common/compat/sdl.h>
+#include <common/platform/mixer.h>
 #include <libavformat/avformat.h>
 #include <libavcodec/avcodec.h>
 #include <libswscale/swscale.h>
@@ -57,8 +57,8 @@ static lv_timer_t *present_timer = NULL;
 static lv_timer_t *fade_timer = NULL;
 
 static SDL_Thread *decode_thread = NULL;
-static SDL_mutex *vq_lock = NULL;
-static SDL_cond *vq_cond = NULL;
+static SDL_Mutex *vq_lock = NULL;
+static SDL_Condition *vq_cond = NULL;
 static volatile int decode_run = 0;
 static int64_t last_pts = INT64_MIN;
 
@@ -124,11 +124,11 @@ static float audio_tmp[AUDIO_TMP_FRAMES * 2];
 static uint32_t play_start_ms = 0;
 
 static void interrupt_bgm(void) {
-    if (bgm_interrupted || !fe_bgm || !current_bgm || !Mix_PlayingMusic()) return;
+    if (bgm_interrupted || !fe_bgm || !current_bgm || !mux_music_playing()) return;
 
-    bgm_position = Mix_GetMusicPosition(current_bgm);
-    Mix_HookMusicFinished(NULL);
-    Mix_HaltMusic();
+    bgm_position = mux_music_position(current_bgm);
+    mux_music_finished(NULL);
+    mux_music_halt();
     bgm_interrupted = 1;
 }
 
@@ -136,8 +136,8 @@ static void restore_bgm(void) {
     if (!bgm_interrupted) return;
 
     if (fe_bgm && current_bgm) {
-        if (Mix_PlayMusic(current_bgm, 1) == 0 && bgm_position > 0.0) Mix_SetMusicPosition(bgm_position);
-        Mix_HookMusicFinished(play_random_bgm);
+        if (mux_music_play(current_bgm, 1) && bgm_position > 0.0) mux_music_seek(bgm_position);
+        mux_music_finished(play_random_bgm);
     }
 
     bgm_interrupted = 0;
@@ -288,7 +288,7 @@ static int wallpaper_pop_due_locked(const uint32_t ticks) {
     const int64_t moved_pts = frame_pts_ms(vq_at(0));
     const int moved = vq_pop_into(present_frame);
     if (moved) last_pts = moved_pts;
-    SDL_CondSignal(vq_cond);
+    SDL_SignalCondition(vq_cond);
 
     wallpaper_next_ticks += wallpaper_frame_ms;
     if (ticks > wallpaper_next_ticks + WALLPAPER_STALL_MS) wallpaper_next_ticks = ticks + wallpaper_frame_ms;
@@ -412,24 +412,24 @@ static void sdl_overlay_cb(SDL_Renderer *r) {
         SDL_SetRenderDrawColor(r, 0, 0, 0, 0);
         SDL_RenderClear(r);
         SDL_SetTextureBlendMode(video_tex, SDL_BLENDMODE_NONE);
-        SDL_RenderCopy(r, video_tex, NULL, NULL);
-        SDL_RenderCopy(r, corner_mask, NULL, NULL);
+        SDL_RenderTexture(r, video_tex, NULL, NULL);
+        SDL_RenderTexture(r, corner_mask, NULL, NULL);
         SDL_SetRenderTarget(r, previous_target);
         SDL_SetTextureAlphaMod(round_target, (uint8_t) preview_alpha);
-        SDL_RenderCopy(r, round_target, NULL, &video_dst);
+        SDL_RenderTexture(r, round_target, NULL, MU_FRECT(&video_dst));
     } else {
         SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_NONE);
         SDL_SetRenderDrawColor(r, 0, 0, 0, 255);
-        SDL_RenderFillRect(r, &video_dst);
+        SDL_RenderFillRect(r, MU_FRECT(&video_dst));
         SDL_SetTextureBlendMode(video_tex, SDL_BLENDMODE_BLEND);
         SDL_SetTextureAlphaMod(video_tex, (uint8_t) preview_alpha);
-        SDL_RenderCopy(r, video_tex, NULL, &video_dst);
+        SDL_RenderTexture(r, video_tex, NULL, MU_FRECT(&video_dst));
     }
 }
 
 static void wallpaper_cb(SDL_Renderer *r) {
     if (!has_frame || !video_tex) return;
-    SDL_RenderCopy(r, video_tex, NULL, &video_dst);
+    SDL_RenderTexture(r, video_tex, NULL, MU_FRECT(&video_dst));
 }
 
 static void fade_cb(lv_timer_t *t) {
@@ -532,13 +532,13 @@ static int ensure_texture(const AVFrame *f) {
         }
 
         if (!video_tex) return 0;
-        SDL_SetTextureScaleMode(video_tex, SDL_ScaleModeLinear);
+        SDL_SetTextureScaleMode(video_tex, SDL_SCALEMODE_LINEAR);
 
         video_dst = config.visual.background_scale >= 2 ? (SDL_Rect) {0, 0, tex_w, tex_h}
                                                         : (SDL_Rect) {(dw - tex_w) / 2, (dh - tex_h) / 2, tex_w, tex_h};
 
     } else {
-        const int want_round = SDL_RenderTargetSupported(sdl_ren);
+        const int want_round = MU_RENDER_TARGET_SUPPORTED(sdl_ren);
 
         if (!want_round && (fmt == AV_PIX_FMT_YUV420P || fmt == AV_PIX_FMT_YUVJ420P)) {
             video_tex = SDL_CreateTexture(sdl_ren, SDL_PIXELFORMAT_IYUV, SDL_TEXTUREACCESS_STREAMING, w, h);
@@ -554,7 +554,7 @@ static int ensure_texture(const AVFrame *f) {
         }
 
         if (!video_tex) return 0;
-        SDL_SetTextureScaleMode(video_tex, SDL_ScaleModeLinear);
+        SDL_SetTextureScaleMode(video_tex, SDL_SCALEMODE_LINEAR);
 
         const int bx = preview_embedded ? preview_area.x : PREVIEW_VIDEO_BOX_PAD_H;
         const int by = preview_embedded ? preview_area.y : PREVIEW_VIDEO_BOX_PAD_V;
@@ -576,12 +576,12 @@ static int ensure_texture(const AVFrame *f) {
 
             if (round_target && corner_mask) {
                 SDL_SetTextureBlendMode(round_target, SDL_BLENDMODE_BLEND);
-                SDL_SetTextureScaleMode(round_target, SDL_ScaleModeLinear);
+                SDL_SetTextureScaleMode(round_target, SDL_SCALEMODE_LINEAR);
                 mask_blend = SDL_ComposeCustomBlendMode(
                     SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ZERO,
                     SDL_BLENDFACTOR_SRC_ALPHA, SDL_BLENDOPERATION_ADD
                 );
-                use_round = SDL_SetTextureBlendMode(corner_mask, mask_blend) == 0;
+                use_round = SDL_SetTextureBlendMode(corner_mask, mask_blend);
             }
             if (!use_round) {
                 if (round_target) {
@@ -625,12 +625,11 @@ static void video_upload(const AVFrame *f) {
 
     if (use_iyuv) {
         ok = SDL_UpdateYUVTexture(
-                 video_tex, NULL, f->data[0], f->linesize[0], f->data[1], f->linesize[1], f->data[2], f->linesize[2]
-             )
-             == 0;
+            video_tex, NULL, f->data[0], f->linesize[0], f->data[1], f->linesize[1], f->data[2], f->linesize[2]
+        );
     } else if (sws_ctx && sws_buf) {
         int tw = 0;
-        SDL_QueryTexture(video_tex, NULL, NULL, &tw, NULL);
+        mu_texture_query(video_tex, NULL, NULL, &tw, NULL);
         if (tw <= 0) tw = f->width;
 
         uint8_t *dst[4] = {sws_buf, NULL, NULL, NULL};
@@ -661,9 +660,9 @@ static void decode_audio_pkt(const AVPacket *pkt) {
             const int n =
                 swr_convert(swr, &outp, AUDIO_TMP_FRAMES, (const uint8_t **) av_frame->data, av_frame->nb_samples);
             if (n > 0) {
-                SDL_LockAudio();
+                mux_mix_lock();
                 ring_write(audio_tmp, n);
-                SDL_UnlockAudio();
+                mux_mix_unlock();
             }
         }
 
@@ -682,7 +681,7 @@ static int vq_push_wait(AVFrame *src) {
     SDL_LockMutex(vq_lock);
 
     while (decode_run && vq_count >= VFRAME_Q) {
-        SDL_CondWait(vq_cond, vq_lock);
+        SDL_WaitCondition(vq_cond, vq_lock);
     }
 
     if (!decode_run) {
@@ -724,10 +723,10 @@ static void drain_video_decoder(void) {
 static void reset_audio_ring(void) {
     if (!ring_buf) return;
 
-    SDL_LockAudio();
+    mux_mix_lock();
     ring_r = 0;
     ring_w = 0;
-    SDL_UnlockAudio();
+    mux_mix_unlock();
 }
 
 static int restart_stream(void) {
@@ -748,7 +747,7 @@ static int restart_stream(void) {
         reset_playback_timing(SDL_GetTicks());
     }
 
-    SDL_CondSignal(vq_cond);
+    SDL_SignalCondition(vq_cond);
     SDL_UnlockMutex(vq_lock);
 
     if (swr) {
@@ -765,7 +764,7 @@ static int decode_thread_fn(void *unused __attribute__((unused))) {
     while (1) {
         SDL_LockMutex(vq_lock);
         while (decode_run && !restart_requested && vq_count >= VFRAME_Q - 2)
-            SDL_CondWait(vq_cond, vq_lock);
+            SDL_WaitCondition(vq_cond, vq_lock);
         const int run = decode_run;
         const int restart = restart_requested;
         SDL_UnlockMutex(vq_lock);
@@ -782,7 +781,7 @@ static int decode_thread_fn(void *unused __attribute__((unused))) {
 
             SDL_LockMutex(vq_lock);
             while (decode_run && !restart_requested && vq_count > 0)
-                SDL_CondWait(vq_cond, vq_lock);
+                SDL_WaitCondition(vq_cond, vq_lock);
             const int drained_run = decode_run;
             const int drained_restart = restart_requested;
             SDL_UnlockMutex(vq_lock);
@@ -822,7 +821,7 @@ static void present_cb(lv_timer_t *t __attribute__((unused))) {
 
             if (clip_end_ms > clip_start_ms && head_pts >= clip_end_ms) {
                 restart_requested = 1;
-                SDL_CondSignal(vq_cond);
+                SDL_SignalCondition(vq_cond);
             }
 
             if (last_pts != INT64_MIN && head_pts + LOOP_BACK_MS < last_pts) {
@@ -837,14 +836,14 @@ static void present_cb(lv_timer_t *t __attribute__((unused))) {
         while (!restart_requested && vq_count > 0 && frame_pts_ms(vq_at(0)) - clip_start_ms <= now + DISPLAY_SLACK) {
             if (vq_count >= 2 && frame_pts_ms(vq_at(1)) - clip_start_ms <= now + DISPLAY_SLACK) {
                 vq_pop();
-                SDL_CondSignal(vq_cond);
+                SDL_SignalCondition(vq_cond);
                 continue;
             }
 
             moved_pts = frame_pts_ms(vq_at(0));
             moved_frame = vq_pop_into(present_frame);
             if (moved_frame) last_pts = moved_pts;
-            SDL_CondSignal(vq_cond);
+            SDL_SignalCondition(vq_cond);
             break;
         }
     }
@@ -861,7 +860,7 @@ static void present_cb(lv_timer_t *t __attribute__((unused))) {
     if (is_wallpaper && wallpaper_still && has_frame) {
         SDL_LockMutex(vq_lock);
         decode_run = 0;
-        SDL_CondSignal(vq_cond);
+        SDL_SignalCondition(vq_cond);
         SDL_UnlockMutex(vq_lock);
         lv_timer_pause(present_timer);
     }
@@ -869,7 +868,7 @@ static void present_cb(lv_timer_t *t __attribute__((unused))) {
 
 static int start_decode_thread(void) {
     vq_lock = SDL_CreateMutex();
-    vq_cond = SDL_CreateCond();
+    vq_cond = SDL_CreateCondition();
 
     if (!vq_lock || !vq_cond) return 0;
 
@@ -887,7 +886,7 @@ static void stop_decode_thread(void) {
     if (decode_thread) {
         SDL_LockMutex(vq_lock);
         decode_run = 0;
-        SDL_CondSignal(vq_cond);
+        SDL_SignalCondition(vq_cond);
         SDL_UnlockMutex(vq_lock);
 
         SDL_WaitThread(decode_thread, NULL);
@@ -895,7 +894,7 @@ static void stop_decode_thread(void) {
     }
 
     if (vq_cond) {
-        SDL_DestroyCond(vq_cond);
+        SDL_DestroyCondition(vq_cond);
         vq_cond = NULL;
     }
 
@@ -949,7 +948,7 @@ static void cleanup(void) {
         present_timer = NULL;
     }
 
-    if (Mix_GetMusicHookData() == &audio_hook_owner) Mix_HookMusic(NULL, NULL);
+    if (mux_mix_hook_owner() == &audio_hook_owner) mux_mix_hook(NULL, NULL);
     restore_bgm();
 
     if (swr) {
@@ -1104,17 +1103,17 @@ static void preview_open(void) {
     vq_head = vq_tail = vq_count = 0;
 
     if (audio_si >= 0 && audio_dec && !clip_mute && audio_wake()) {
-        Uint16 mix_fmt;
-        Mix_QuerySpec(&mix_freq, &mix_fmt, &mix_ch);
+        SDL_AudioFormat mix_fmt;
+        mux_mix_query(&mix_freq, &mix_fmt, &mix_ch);
 
-        if (mix_freq > 0 && mix_ch > 0 && mix_fmt == AUDIO_F32LSB) {
+        if (mix_freq > 0 && mix_ch > 0 && mix_fmt == SDL_AUDIO_F32LE) {
             ring_frames = mix_freq * AUDIO_RING_SEC;
             ring_buf = calloc((size_t) ring_frames * 2, sizeof(float));
 
             if (ring_buf) {
                 ring_r = ring_w = 0;
                 interrupt_bgm();
-                Mix_HookMusic(audio_hook_cb, &audio_hook_owner);
+                mux_mix_hook(audio_hook_cb, &audio_hook_owner);
             }
         }
     }
@@ -1438,5 +1437,5 @@ void video_wallpaper_render_frame(SDL_Renderer *r) {
 
     if (moved_frame) video_upload(present_frame);
 
-    if (has_frame && video_tex) SDL_RenderCopy(r, video_tex, NULL, &video_dst);
+    if (has_frame && video_tex) SDL_RenderTexture(r, video_tex, NULL, MU_FRECT(&video_dst));
 }

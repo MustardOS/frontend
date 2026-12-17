@@ -146,7 +146,7 @@ void lv_draw_sdl_composite_end(lv_draw_sdl_ctx_t *ctx, const lv_area_t *apply_ar
             SDL_BLENDFACTOR_SRC_ALPHA, SDL_BLENDOPERATION_ADD
         );
         SDL_SetTextureBlendMode(internals->mask, mode);
-        SDL_RenderCopy(ctx->renderer, internals->mask, &src_rect, &src_rect);
+        SDL_RenderTexture(ctx->renderer, internals->mask, MU_FRECT(&src_rect), MU_FRECT(&src_rect));
     }
 #endif
 
@@ -199,7 +199,7 @@ void lv_draw_sdl_composite_end(lv_draw_sdl_ctx_t *ctx, const lv_area_t *apply_ar
                 /* Unsupported yet */
                 break;
         }
-        SDL_RenderCopy(ctx->renderer, internals->composition, &src_rect, &dst_rect);
+        SDL_RenderTexture(ctx->renderer, internals->composition, MU_FRECT(&src_rect), MU_FRECT(&dst_rect));
         if (!internals->composition_cached) {
             LV_LOG_WARN("Texture is not cached, this will impact performance.");
             SDL_DestroyTexture(internals->composition);
@@ -228,7 +228,7 @@ SDL_Texture *lv_draw_sdl_composite_texture_obtain(
             access = SDL_TEXTUREACCESS_TARGET;
         }
         result = SDL_CreateTexture(ctx->renderer, LV_DRAW_SDL_TEXTURE_FORMAT, access, tw, th);
-        if (id >= LV_DRAW_SDL_COMPOSITE_TEXTURE_ID_TRANSFORM0) SDL_SetTextureScaleMode(result, SDL_ScaleModeLinear);
+        if (id >= LV_DRAW_SDL_COMPOSITE_TEXTURE_ID_TRANSFORM0) SDL_SetTextureScaleMode(result, SDL_SCALEMODE_LINEAR);
         tex_size = lv_mem_alloc(sizeof(lv_point_t));
         tex_size->x = tw;
         tex_size->y = th;
@@ -281,7 +281,7 @@ static void dump_masks(SDL_Texture *texture, const lv_area_t *coords) {
     // in a CPU buffer and pushing it with SDL_UpdateTexture, which seems to be reliable across GPU
     // rendering mechanisms.  The lock path stays the fast default when it works...
     uint8_t *owned = NULL;
-    if (SDL_LockTexture(texture, &rect, (void **) &pixels, &pitch) != 0) {
+    if (!SDL_LockTexture(texture, &rect, (void **) &pixels, &pitch)) {
         pitch = rect.w * 4;
         owned = lv_mem_buf_get((uint32_t) (pitch * rect.h));
         if (!owned) return;

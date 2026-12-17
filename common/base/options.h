@@ -234,16 +234,13 @@
 #define MUOS_ACT_LOAD RUN_PATH "action"
 #define MUOS_APP_LOAD RUN_PATH "application"
 #define MUOS_CON_LOAD RUN_PATH "controller"
-#define MUOS_FLT_LOAD RUN_PATH "filter"
 #define MUOS_GOV_LOAD RUN_PATH "governor"
-#define MUOS_OVO_LOAD RUN_PATH "overlay_options"
 #define MUOS_RAC_LOAD RUN_PATH "retroarch"
 #define MUOS_ROM_LOAD RUN_PATH "content"
 #define MUOS_SPL_LOAD RUN_PATH "splash"
 #define MUOS_SAA_LOAD RUN_PATH "auto_core"
 #define MUOS_SAG_LOAD RUN_PATH "auto_governor"
 #define MUOS_SAR_LOAD RUN_PATH "auto_retroarch"
-#define MUOS_SHD_LOAD RUN_PATH "shader"
 
 #define MUOS_OPT_FROM      "/tmp/opt_fm" // Content Options Module Return
 #define MUOS_AIN_LOAD      "/tmp/ain_go" // Application Last Index

@@ -1,4 +1,4 @@
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -71,6 +71,106 @@ static int audio_muted = 0;
 
 static double core_native_rate = 48000.0;
 static SDL_AudioStream *resampler = NULL;
+
+static void SDLCALL audio_callback(void *userdata, Uint8 *stream, int len);
+
+#if MU_SDL_MAJOR == 3
+static SDL_AudioStream *device_stream = NULL;
+static Uint8 *device_buffer = NULL;
+static int device_buffer_size = 0;
+
+static void SDLCALL device_pull(void *userdata, SDL_AudioStream *stream, const int additional, const int total) {
+    (void) total;
+    if (additional <= 0) return;
+
+    if (additional > device_buffer_size) {
+        Uint8 *grown = realloc(device_buffer, (size_t) additional);
+        if (!grown) return;
+        device_buffer = grown;
+        device_buffer_size = additional;
+    }
+
+    audio_callback(userdata, device_buffer, additional);
+    SDL_PutAudioStreamData(stream, device_buffer, additional);
+}
+
+static SDL_AudioDeviceID
+device_open(const SDL_AudioSpec *want, const int period, SDL_AudioSpec *have, int *have_period) {
+    char frames[16];
+    SDL_snprintf(frames, sizeof(frames), "%d", period);
+    SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, frames);
+
+    device_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, want, device_pull, NULL);
+    if (!device_stream) return 0;
+
+    const SDL_AudioDeviceID device = SDL_GetAudioStreamDevice(device_stream);
+    SDL_AudioSpec device_spec;
+    int device_frames = 0;
+    *have = *want;
+    *have_period = period;
+    if (SDL_GetAudioDeviceFormat(device, &device_spec, &device_frames)) {
+        have->freq = device_spec.freq;
+        if (device_frames > 0) *have_period = device_frames;
+        SDL_AudioSpec stream_out = *want;
+        stream_out.freq = have->freq;
+        SDL_SetAudioStreamFormat(device_stream, NULL, &stream_out);
+    }
+
+    return device;
+}
+
+static void device_close(void) {
+    if (device_stream) SDL_DestroyAudioStream(device_stream);
+    device_stream = NULL;
+    free(device_buffer);
+    device_buffer = NULL;
+    device_buffer_size = 0;
+}
+
+static void device_lock(void) {
+    SDL_LockAudioStream(device_stream);
+}
+
+static void device_unlock(void) {
+    SDL_UnlockAudioStream(device_stream);
+}
+
+static void device_pause(const int pause) {
+    if (pause) {
+        SDL_PauseAudioStreamDevice(device_stream);
+    } else {
+        SDL_ResumeAudioStreamDevice(device_stream);
+    }
+}
+#else
+static SDL_AudioDeviceID
+device_open(const SDL_AudioSpec *want, const int period, SDL_AudioSpec *have, int *have_period) {
+    SDL_AudioSpec request = *want;
+    request.samples = (Uint16) period;
+    request.callback = audio_callback;
+    request.userdata = NULL;
+
+    const SDL_AudioDeviceID device = SDL_OpenAudioDevice(NULL, 0, &request, have, SDL_AUDIO_ALLOW_SAMPLES_CHANGE);
+    if (device) *have_period = (int) have->samples;
+    return device;
+}
+
+static void device_close(void) {
+    SDL_CloseAudioDevice(audio_dev);
+}
+
+static void device_lock(void) {
+    SDL_LockAudioDevice(audio_dev);
+}
+
+static void device_unlock(void) {
+    SDL_UnlockAudioDevice(audio_dev);
+}
+
+static void device_pause(const int pause) {
+    SDL_PauseAudioDevice(audio_dev, pause);
+}
+#endif
 
 static uint64_t submitted_frames = 0;
 static double content_fps_ema = 0.0;
@@ -184,27 +284,27 @@ static void ui_mix(int16_t *out, const uint32_t frames) {
 static void ui_sound_play(const int sound) {
     if (!audio_dev || !ui_sound_data[sound]) return;
 
-    SDL_LockAudioDevice(audio_dev);
+    device_lock();
     ui_voice = ui_sound_data[sound];
     ui_voice_frames = ui_sound_frames[sound];
     ui_voice_pos = 0;
-    SDL_UnlockAudioDevice(audio_dev);
+    device_unlock();
 
     if (device_paused && !ui_only) {
         ui_only = 1;
-        SDL_PauseAudioDevice(audio_dev, 0);
+        device_pause(0);
     }
 }
 
 static void ui_settle(void) {
     if (!ui_only) return;
 
-    SDL_LockAudioDevice(audio_dev);
+    device_lock();
     const int playing = ui_voice != NULL;
-    SDL_UnlockAudioDevice(audio_dev);
+    device_unlock();
     if (playing) return;
 
-    SDL_PauseAudioDevice(audio_dev, 1);
+    device_pause(1);
     ui_only = 0;
 }
 
@@ -224,14 +324,14 @@ static void ui_sounds_free(void) {
     ui_loaded_freq = 0;
 
     for (int i = 0; i < sound_total; i++) {
-        free(ui_sound_data[i]);
+        SDL_free(ui_sound_data[i]);
         ui_sound_data[i] = NULL;
         ui_sound_frames[i] = 0;
     }
 }
 
 static int ui_sounds_decode(void *background) {
-    if (background) SDL_SetThreadPriority(SDL_THREAD_PRIORITY_LOW);
+    if (background) SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_LOW);
     int loaded = 0;
     for (int i = 0; i < sound_total; i++) {
         char path[MAX_BUFFER_SIZE];
@@ -242,27 +342,19 @@ static int ui_sounds_decode(void *background) {
         Uint32 wav_len = 0;
         if (!SDL_LoadWAV(path, &spec, &wav, &wav_len)) continue;
 
-        SDL_AudioCVT cvt;
-        const int build = SDL_BuildAudioCVT(&cvt, spec.format, spec.channels, spec.freq, AUDIO_S16SYS, 2, opened_freq);
-        cvt.len = (int) wav_len;
-        cvt.buf = build >= 0 ? malloc((size_t) wav_len * (size_t) cvt.len_mult) : NULL;
+        const SDL_AudioSpec target = {.format = SDL_AUDIO_S16, .channels = 2, .freq = opened_freq};
+        Uint8 *converted = NULL;
+        int converted_len = 0;
 
-        if (cvt.buf) {
-            memcpy(cvt.buf, wav, wav_len);
-            if (build == 0) cvt.len_cvt = cvt.len;
-
-            if (build == 0 || SDL_ConvertAudio(&cvt) == 0) {
-                SDL_LockAudioDevice(audio_dev);
-                ui_sound_data[i] = (int16_t *) cvt.buf;
-                ui_sound_frames[i] = (uint32_t) cvt.len_cvt / (2 * sizeof(int16_t));
-                SDL_UnlockAudioDevice(audio_dev);
-                loaded++;
-            } else {
-                free(cvt.buf);
-            }
+        if (SDL_ConvertAudioSamples(&spec, wav, (int) wav_len, &target, &converted, &converted_len)) {
+            device_lock();
+            ui_sound_data[i] = (int16_t *) converted;
+            ui_sound_frames[i] = (uint32_t) converted_len / (2 * sizeof(int16_t));
+            device_unlock();
+            loaded++;
         }
 
-        SDL_FreeWAV(wav);
+        SDL_free(wav);
     }
 
     LOG_INFO(mux_module, "Loaded %d interface sound(s) at %d Hz", loaded, opened_freq);
@@ -359,7 +451,7 @@ void audio_bridge_apply_filter(void) {
 
 static void free_resampler(void) {
     if (resampler) {
-        SDL_FreeAudioStream(resampler);
+        SDL_DestroyAudioStream(resampler);
         resampler = NULL;
     }
 }
@@ -555,12 +647,12 @@ static void queue_samples(const int16_t *data, const size_t frames) {
     }
 
     const int bytes = (int) (frames * 2 * sizeof(int16_t));
-    if (SDL_AudioStreamPut(resampler, data, bytes) != 0) return;
+    if (!SDL_PutAudioStreamData(resampler, data, bytes)) return;
 
     int avail;
-    while ((avail = SDL_AudioStreamAvailable(resampler)) > 0) {
+    while ((avail = SDL_GetAudioStreamAvailable(resampler)) > 0) {
         const int chunk = avail > (int) sizeof(resample_buf) ? (int) sizeof(resample_buf) : avail;
-        const int got = SDL_AudioStreamGet(resampler, resample_buf, chunk);
+        const int got = SDL_GetAudioStreamData(resampler, resample_buf, chunk);
         if (got <= 0) break;
         drc_write_frames((const int16_t *) resample_buf, (size_t) got / (2 * sizeof(int16_t)));
     }
@@ -659,25 +751,24 @@ int audio_bridge_open(const double core_sample_rate) {
     SDL_AudioSpec want;
     SDL_AudioSpec have;
     memset(&want, 0, sizeof(want));
+    memset(&have, 0, sizeof(have));
 
-    if (!SDL_WasInit(SDL_INIT_AUDIO) && SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) {
+    if (!SDL_WasInit(SDL_INIT_AUDIO) && !SDL_InitSubSystem(SDL_INIT_AUDIO)) {
         LOG_ERROR(mux_module, "Failed to init SDL audio subsystem: %s", SDL_GetError());
         return -1;
     }
 
     want.freq = session_settings.sample_rate > 0 ? session_settings.sample_rate : AUDIO_DEVICE_DEFAULT_RATE;
-    want.format = AUDIO_S16SYS;
+    want.format = SDL_AUDIO_S16;
     want.channels = 2;
 
     int want_period = session_settings.audio_period_frames > 0 ? session_settings.audio_period_frames : 512;
     if (period_floor_frames > want_period) want_period = period_floor_frames;
 
-    want.samples = (Uint16) want_period;
     requested_period_frames = want_period;
-    want.callback = audio_callback;
-    want.userdata = NULL;
 
-    audio_dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, SDL_AUDIO_ALLOW_SAMPLES_CHANGE);
+    int have_period = 0;
+    audio_dev = device_open(&want, want_period, &have, &have_period);
     if (audio_dev == 0) {
         LOG_ERROR(mux_module, "Failed to open audio device: %s", SDL_GetError());
         return -1;
@@ -685,7 +776,7 @@ int audio_bridge_open(const double core_sample_rate) {
 
     opened_freq = have.freq;
     opened_channels = have.channels;
-    opened_period_frames = (int) have.samples;
+    opened_period_frames = have_period;
 
     fade_in_frames = (uint32_t) opened_freq * AUDIO_FADE_IN_MS / 1000;
     underrun_ramp_frames = (uint32_t) opened_freq * AUDIO_UNDERRUN_RAMP_MS / 1000;
@@ -731,7 +822,9 @@ int audio_bridge_open(const double core_sample_rate) {
     free_resampler();
     drc_rate_step = core_sample_rate > (double) have.freq ? 1.0 : core_sample_rate / (double) have.freq;
     if (core_sample_rate > (double) have.freq) {
-        resampler = SDL_NewAudioStream(AUDIO_S16SYS, 2, (int) core_sample_rate, AUDIO_S16SYS, 2, have.freq);
+        const SDL_AudioSpec resample_in = {.format = SDL_AUDIO_S16, .channels = 2, .freq = (int) core_sample_rate};
+        const SDL_AudioSpec resample_out = {.format = SDL_AUDIO_S16, .channels = 2, .freq = have.freq};
+        resampler = SDL_CreateAudioStream(&resample_in, &resample_out);
         if (!resampler) {
             LOG_ERROR(
                 mux_module, "Failed to create audio resampler (%d -> %d Hz): %s", (int) core_sample_rate, have.freq,
@@ -740,7 +833,7 @@ int audio_bridge_open(const double core_sample_rate) {
         }
     }
 
-    SDL_PauseAudioDevice(audio_dev, 1);
+    device_pause(1);
     device_paused = 1;
     resume_pending = 1;
 
@@ -757,7 +850,7 @@ int audio_bridge_open(const double core_sample_rate) {
 static void close_device(void) {
     ui_sounds_wait();
     if (audio_dev) {
-        SDL_CloseAudioDevice(audio_dev);
+        device_close();
         audio_dev = 0;
     }
 
@@ -993,7 +1086,7 @@ void audio_bridge_set_paused(const int pause) {
         if (ui_voice) {
             ui_only = 1;
         } else {
-            SDL_PauseAudioDevice(audio_dev, 1);
+            device_pause(1);
         }
         audio_bridge_clear_queued();
 
@@ -1072,15 +1165,15 @@ void audio_bridge_clear_queued(void) {
     audio_bridge_discard_sample_fifo();
 
     if (audio_dev) {
-        SDL_LockAudioDevice(audio_dev);
+        device_lock();
         const uint32_t read_idx = ring_read_index;
         ring_write_index = read_idx;
         fade_in_remaining = 0;
         fade_in_total = 0;
-        SDL_UnlockAudioDevice(audio_dev);
+        device_unlock();
     }
 
-    if (resampler) SDL_AudioStreamClear(resampler);
+    if (resampler) SDL_ClearAudioStream(resampler);
     underrun_active = 0;
     last_queued_ms_valid = 0;
 
@@ -1198,7 +1291,7 @@ static void audio_bridge_maybe_finish_resume(void) {
     last_queued_ms_valid = 1;
 
     ui_only = 0;
-    SDL_PauseAudioDevice(audio_dev, 0);
+    device_pause(0);
     LOG_DEBUG(mux_module, "Audio resumed with %ums queued (target %ums)", queued_ms, target_ms);
 }
 
@@ -1296,7 +1389,7 @@ static uint32_t recover_stale_audio(uint32_t queued, const uint32_t ceiling_ms) 
 
     const uint32_t keep_frames = (uint32_t) ((uint64_t) high * (uint64_t) opened_freq / 1000ULL);
 
-    SDL_LockAudioDevice(audio_dev);
+    device_lock();
     const uint32_t write_idx = ring_write_index;
     const uint32_t occupied = write_idx - ring_read_index;
     if (occupied > keep_frames) {
@@ -1307,7 +1400,7 @@ static uint32_t recover_stale_audio(uint32_t queued, const uint32_t ceiling_ms) 
         latency_recovery_count++;
         audio_bridge_trigger_fade_in();
     }
-    SDL_UnlockAudioDevice(audio_dev);
+    device_unlock();
 
     queued = audio_bridge_queued_ms();
     headroom_queued_avg = (double) queued;

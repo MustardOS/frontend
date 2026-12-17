@@ -88,7 +88,7 @@ static void draw_bg_color(
 
     SDL_Rect rect;
     lv_area_to_sdl_rect(draw_area, &rect);
-    SDL_RenderFillRect(ctx->renderer, &rect);
+    SDL_RenderFillRect(ctx->renderer, MU_FRECT(&rect));
 
     SDL_SetRenderDrawBlendMode(ctx->renderer, SDL_BLENDMODE_BLEND);
 }
@@ -101,7 +101,7 @@ static void draw_bg_img(
 
     SDL_Rect rect;
     lv_area_to_sdl_rect(draw_area, &rect);
-    SDL_RenderFillRect(ctx->renderer, &rect);
+    SDL_RenderFillRect(ctx->renderer, MU_FRECT(&rect));
 
     SDL_SetRenderDrawBlendMode(ctx->renderer, SDL_BLENDMODE_BLEND);
     lv_draw_rect((lv_draw_ctx_t *) ctx, dsc, coords);

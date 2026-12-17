@@ -1,8 +1,8 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <math.h>
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_image.h>
+#include <common/compat/sdl.h>
+#include <common/compat/sdl_image.h>
 #include <common/base/options.h>
 #include <common/runtime/log.h>
 #include <common/config/config.h>
@@ -119,11 +119,11 @@ static int load_art(uint8_t pixels[HALL_ART_H][HALL_ART_W][3], const char *path)
     SDL_Surface *loaded = IMG_Load(path);
     if (!loaded) return 0;
 
-    SDL_Surface *rgb = SDL_ConvertSurfaceFormat(loaded, SDL_PIXELFORMAT_RGB24, 0);
-    SDL_FreeSurface(loaded);
+    SDL_Surface *rgb = SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_RGB24);
+    SDL_DestroySurface(loaded);
     if (!rgb) return 0;
     if (rgb->w < HALL_ART_W || rgb->h < HALL_ART_H) {
-        SDL_FreeSurface(rgb);
+        SDL_DestroySurface(rgb);
         return 0;
     }
 
@@ -152,7 +152,7 @@ static int load_art(uint8_t pixels[HALL_ART_H][HALL_ART_W][3], const char *path)
         }
     }
 
-    SDL_FreeSurface(rgb);
+    SDL_DestroySurface(rgb);
     return 1;
 }
 
@@ -627,7 +627,7 @@ static int ensure_buffer(SDL_Renderer *renderer) {
     if (mod.texture) SDL_DestroyTexture(mod.texture);
     mod.texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STREAMING, mod.lw, mod.lh);
     if (!mod.texture) return 0;
-    SDL_SetTextureScaleMode(mod.texture, SDL_ScaleModeNearest);
+    SDL_SetTextureScaleMode(mod.texture, SDL_SCALEMODE_NEAREST);
     return 1;
 }
 
@@ -948,7 +948,7 @@ void hallway_render(SDL_Renderer *renderer) {
     const int margin = mod.base.screen_h / 60 + 2;
     const float bob = sinf(mod.bob_phase) * (float) mod.base.screen_h * 0.006f * calm;
     SDL_Rect dst = {0, -margin + (int) bob, mod.base.screen_w, mod.base.screen_h + margin * 2};
-    SDL_RenderCopy(renderer, mod.texture, NULL, &dst);
+    SDL_RenderTexture(renderer, mod.texture, NULL, MU_FRECT(&dst));
     saver_perf_note_draw_calls(1);
 }
 

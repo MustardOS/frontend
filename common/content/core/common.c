@@ -1,3 +1,5 @@
+#include <stdlib.h>
+#include <ctype.h>
 #include <dirent.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -474,19 +476,6 @@ int system_uses_pico8_core(char *rom_dir) {
     free(core);
 
     return is_pico8;
-}
-
-int core_external_uses_stage_overlay(const char *core) {
-    if (!core || !*core) return 0;
-
-    if (strcmp(core, "external") != 0 && strncmp(core, "ext-", 4) != 0) {
-        // Pickles and RetroArch don't bother with stage overlay anymore
-        // Well I mean RetroArch probably should but I'm not too bothered
-        return 0;
-    }
-
-    struct coredb_core definition;
-    return coredb_core_find_file(core, core_runtime_external, &definition) && definition.stage_overlay;
 }
 
 int core_uses_muxretro(const char *item_name) {

@@ -1,5 +1,5 @@
 #include <string.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/base/function_pointer.h>
 #include <common/runtime/log.h>
 #include "gl_dispatch.h"

@@ -37,7 +37,7 @@ void wasabi_spectrum_render(SDL_Renderer *renderer, const wasabi_visualiser_fram
             margin + band * available / SPECTRUM_BANDS, floor - bar_height, bar_width, bar_height
         };
         SDL_SetRenderDrawColor(renderer, frame->primary.r, frame->primary.g, frame->primary.b, frame->primary.a);
-        SDL_RenderFillRect(renderer, &rectangle);
+        SDL_RenderFillRect(renderer, MU_FRECT(&rectangle));
     }
 }
 

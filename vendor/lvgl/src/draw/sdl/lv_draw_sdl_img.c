@@ -177,7 +177,7 @@ static void calc_draw_part(
     if (SDL_RectEmpty(&header->rect)) {
         Uint32 format = 0;
         int access = 0, tw, th;
-        SDL_QueryTexture(texture, &format, &access, &tw, &th);
+        mu_texture_query(texture, &format, &access, &tw, &th);
         w = tw;
         h = th;
     } else {
@@ -259,10 +259,10 @@ static SDL_Texture *upload_img_texture(SDL_Renderer *renderer, lv_img_decoder_ds
         amask = 0x00;
     }
     SDL_Surface *surface =
-        SDL_CreateRGBSurfaceFrom(data, w, h, LV_COLOR_DEPTH, w * LV_COLOR_DEPTH / 8, rmask, gmask, bmask, amask);
-    SDL_SetColorKey(surface, chroma_keyed, lv_color_to32(LV_COLOR_CHROMA_KEY));
+        SDL_CreateSurfaceFrom(w, h, SDL_GetPixelFormatForMasks(LV_COLOR_DEPTH, rmask, gmask, bmask, amask), data, w * LV_COLOR_DEPTH / 8);
+    SDL_SetSurfaceColorKey(surface, chroma_keyed, lv_color_to32(LV_COLOR_CHROMA_KEY));
     SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, surface);
-    SDL_FreeSurface(surface);
+    SDL_DestroySurface(surface);
     return texture;
 }
 
@@ -278,10 +278,10 @@ static SDL_Texture *upload_img_texture_fallback(SDL_Renderer *renderer, lv_img_d
     Uint32 bmask = 0x000000FF;
     Uint32 amask = 0xFF000000;
     SDL_Surface *surface =
-        SDL_CreateRGBSurfaceFrom(data, w, h, LV_COLOR_DEPTH, w * LV_COLOR_DEPTH / 8, rmask, gmask, bmask, amask);
-    SDL_SetColorKey(surface, SDL_TRUE, lv_color_to32(LV_COLOR_CHROMA_KEY));
+        SDL_CreateSurfaceFrom(w, h, SDL_GetPixelFormatForMasks(LV_COLOR_DEPTH, rmask, gmask, bmask, amask), data, w * LV_COLOR_DEPTH / 8);
+    SDL_SetSurfaceColorKey(surface, true, lv_color_to32(LV_COLOR_CHROMA_KEY));
     SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, surface);
-    SDL_FreeSurface(surface);
+    SDL_DestroySurface(surface);
     lv_mem_buf_release(data);
     return texture;
 }
@@ -330,12 +330,12 @@ static void draw_img_simple(
         );
         if (temp != NULL) {
             SDL_Texture *old_target = SDL_GetRenderTarget(ctx->renderer);
-            SDL_RenderSetClipRect(ctx->renderer, NULL);
+            SDL_SetRenderClipRect(ctx->renderer, NULL);
             SDL_SetRenderTarget(ctx->renderer, temp);
 
             SDL_SetRenderDrawBlendMode(ctx->renderer, SDL_BLENDMODE_NONE);
             SDL_SetRenderDrawColor(ctx->renderer, recolor.ch.red, recolor.ch.green, recolor.ch.blue, 0);
-            SDL_RenderFillRect(ctx->renderer, &recolor_rect);
+            SDL_RenderFillRect(ctx->renderer, MU_FRECT(&recolor_rect));
 
             SDL_BlendMode alpha_stamp = SDL_ComposeCustomBlendMode(
                 SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ONE,
@@ -344,7 +344,7 @@ static void draw_img_simple(
             SDL_SetTextureBlendMode(texture, alpha_stamp);
             SDL_SetTextureColorMod(texture, 0xFF, 0xFF, 0xFF);
             SDL_SetTextureAlphaMod(texture, 0xFF);
-            SDL_RenderCopy(ctx->renderer, texture, &src_rect, &recolor_rect);
+            SDL_RenderTexture(ctx->renderer, texture, MU_FRECT(&src_rect), MU_FRECT(&recolor_rect));
             SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
 
             SDL_SetRenderTarget(ctx->renderer, old_target);
@@ -357,16 +357,16 @@ static void draw_img_simple(
             if (draw_dsc->angle != 0) {
                 SDL_Rect clip_rect;
                 lv_area_to_sdl_rect(clip, &clip_rect);
-                SDL_RenderSetClipRect(ctx->renderer, &clip_rect);
+                SDL_SetRenderClipRect(ctx->renderer, &clip_rect);
             }
-            SDL_RenderCopyEx(ctx->renderer, temp, &recolor_rect, &dst_rect, draw_dsc->angle / 10.0, &pivot, SDL_FLIP_NONE);
+            SDL_RenderTextureRotated(ctx->renderer, temp, MU_FRECT(&recolor_rect), MU_FRECT(&dst_rect), draw_dsc->angle / 10.0, MU_FPOINT(&pivot), SDL_FLIP_NONE);
             SDL_SetTextureAlphaMod(temp, 0xFF);
 
             if (!temp_in_cache) {
                 SDL_DestroyTexture(temp);
             }
             if (draw_dsc->angle != 0) {
-                SDL_RenderSetClipRect(ctx->renderer, NULL);
+                SDL_SetRenderClipRect(ctx->renderer, NULL);
             }
             return;
         }
@@ -377,12 +377,12 @@ static void draw_img_simple(
         /* No radius, set clip here */
         SDL_Rect clip_rect;
         lv_area_to_sdl_rect(clip, &clip_rect);
-        SDL_RenderSetClipRect(ctx->renderer, &clip_rect);
+        SDL_SetRenderClipRect(ctx->renderer, &clip_rect);
     }
     apply_recolor_opa(texture, draw_dsc);
-    SDL_RenderCopyEx(ctx->renderer, texture, &src_rect, &dst_rect, draw_dsc->angle / 10.0, &pivot, SDL_FLIP_NONE);
+    SDL_RenderTextureRotated(ctx->renderer, texture, MU_FRECT(&src_rect), MU_FRECT(&dst_rect), draw_dsc->angle / 10.0, MU_FPOINT(&pivot), SDL_FLIP_NONE);
     if (draw_dsc->angle != 0) {
-        SDL_RenderSetClipRect(ctx->renderer, NULL);
+        SDL_SetRenderClipRect(ctx->renderer, NULL);
     }
 }
 
@@ -429,10 +429,10 @@ static void draw_img_rounded(
         if (!_lv_area_intersect(&clip_tmp, &part, clip)) continue;
         SDL_Rect clip_rect;
         lv_area_to_sdl_rect(&clip_tmp, &clip_rect);
-        SDL_RenderSetClipRect(ctx->renderer, &clip_rect);
-        SDL_RenderCopy(ctx->renderer, texture, &src_rect, &dst_rect);
+        SDL_SetRenderClipRect(ctx->renderer, &clip_rect);
+        SDL_RenderTexture(ctx->renderer, texture, MU_FRECT(&src_rect), MU_FRECT(&dst_rect));
     }
-    SDL_RenderSetClipRect(ctx->renderer, NULL);
+    SDL_SetRenderClipRect(ctx->renderer, NULL);
 
     if (!frag_in_cache) {
         LV_LOG_WARN("Texture is not cached, this will impact performance.");
@@ -519,10 +519,10 @@ static SDL_Texture *img_rounded_frag_obtain(
                     break;
             }
             calc_draw_part(texture, header, &coords, NULL, &srcrect, &dstrect);
-            SDL_RenderSetClipRect(ctx->renderer, &cliprect);
-            SDL_RenderCopy(ctx->renderer, texture, &srcrect, &dstrect);
+            SDL_SetRenderClipRect(ctx->renderer, &cliprect);
+            SDL_RenderTexture(ctx->renderer, texture, MU_FRECT(&srcrect), MU_FRECT(&dstrect));
         }
-        SDL_RenderSetClipRect(ctx->renderer, NULL);
+        SDL_SetRenderClipRect(ctx->renderer, NULL);
 
         SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
 

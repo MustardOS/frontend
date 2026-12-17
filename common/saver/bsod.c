@@ -2,8 +2,8 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_ttf.h>
+#include <common/compat/sdl.h>
+#include <common/compat/sdl_ttf.h>
 #include <common/runtime/log.h>
 #include <common/config/config.h>
 #include <common/saver/saver.h>
@@ -155,21 +155,21 @@ static void bsod_build_crash_content(SDL_Renderer *renderer) {
     int wrap_w = mod.base.screen_w - margin_x * 2;
     if (wrap_w < 32) wrap_w = 32;
 
-    TTF_SetFontWrappedAlign(mod.font, TTF_WRAPPED_ALIGN_LEFT);
+    TTF_SetFontWrapAlignment(mod.font, TTF_HORIZONTAL_ALIGN_LEFT);
 
     const SDL_Color white = {255, 255, 255, 255};
-    SDL_Surface *surf = TTF_RenderUTF8_Blended_Wrapped(mod.font, text, white, wrap_w);
+    SDL_Surface *surf = TTF_RenderText_Blended_Wrapped(mod.font, text, 0, white, wrap_w);
     if (surf) {
         mod.tex_body = SDL_CreateTextureFromSurface(renderer, surf);
         mod.body_w = surf->w;
         mod.body_h = surf->h;
-        SDL_FreeSurface(surf);
+        SDL_DestroySurface(surf);
     } else {
         mod.body_w = 0;
         mod.body_h = 0;
     }
 
-    const int gap = mod.font ? TTF_FontLineSkip(mod.font) : 8;
+    const int gap = mod.font ? TTF_GetFontLineSkip(mod.font) : 8;
 
     mod.body_x = margin_x;
     mod.body_y = mod.title_y + mod.title_box_h + gap;
@@ -182,12 +182,12 @@ static void bsod_build_crash_content(SDL_Renderer *renderer) {
 
 static void bsod_build_title(SDL_Renderer *renderer) {
     const SDL_Color black = {0, 0, 0, 255};
-    SDL_Surface *surf = TTF_RenderUTF8_Blended(mod.font, "MustardOS", black);
+    SDL_Surface *surf = TTF_RenderText_Blended(mod.font, "MustardOS", 0, black);
     if (surf) {
         mod.tex_title = SDL_CreateTextureFromSurface(renderer, surf);
         mod.title_w = surf->w;
         mod.title_h = surf->h;
-        SDL_FreeSurface(surf);
+        SDL_DestroySurface(surf);
     }
 
     int pad_x = mod.title_w / 3;
@@ -204,32 +204,32 @@ static void bsod_build_title(SDL_Renderer *renderer) {
 
 static void bsod_build_footer(SDL_Renderer *renderer) {
     const SDL_Color white = {255, 255, 255, 255};
-    SDL_Surface *surf = TTF_RenderUTF8_Blended(mod.font, "Press any button to continue", white);
+    SDL_Surface *surf = TTF_RenderText_Blended(mod.font, "Press any button to continue", 0, white);
     if (surf) {
         mod.tex_footer = SDL_CreateTextureFromSurface(renderer, surf);
         mod.footer_w = surf->w;
         mod.footer_h = surf->h;
-        SDL_FreeSurface(surf);
+        SDL_DestroySurface(surf);
     }
 }
 
 static void bsod_build_reboot(SDL_Renderer *renderer) {
     const SDL_Color white = {255, 255, 255, 255};
 
-    SDL_Surface *surf = TTF_RenderUTF8_Blended(mod.font, "Reloading MustardOS...", white);
+    SDL_Surface *surf = TTF_RenderText_Blended(mod.font, "Reloading MustardOS...", 0, white);
     if (surf) {
         mod.tex_reboot = SDL_CreateTextureFromSurface(renderer, surf);
         mod.reboot_w = surf->w;
         mod.reboot_h = surf->h;
-        SDL_FreeSurface(surf);
+        SDL_DestroySurface(surf);
     }
 
-    surf = TTF_RenderUTF8_Blended(mod.font, "_", white);
+    surf = TTF_RenderText_Blended(mod.font, "_", 0, white);
     if (surf) {
         mod.tex_cursor = SDL_CreateTextureFromSurface(renderer, surf);
         mod.cursor_w = surf->w;
         mod.cursor_h = surf->h;
-        SDL_FreeSurface(surf);
+        SDL_DestroySurface(surf);
     }
 
     mod.reboot_x = (mod.base.screen_w - (mod.reboot_w + mod.cursor_w)) / 2;
@@ -272,8 +272,8 @@ static void bsod_on_idle_enter(void *user) {
 }
 
 int bsod_init(SDL_Renderer *renderer, const int screen_w, const int screen_h) {
-    if (!TTF_WasInit() && TTF_Init() != 0) {
-        LOG_ERROR("saver", "Blue Screen: TTF_Init failed: %s", TTF_GetError());
+    if (!TTF_WasInit() && !TTF_Init()) {
+        LOG_ERROR("saver", "Blue Screen: TTF_Init failed: %s", SDL_GetError());
         return 0;
     }
 
@@ -282,7 +282,7 @@ int bsod_init(SDL_Renderer *renderer, const int screen_w, const int screen_h) {
 
     mod.font = TTF_OpenFont(BSOD_FONT_FILE, font_size);
     if (!mod.font) {
-        LOG_ERROR("saver", "Blue Screen: failed to open font %s: %s", BSOD_FONT_FILE, TTF_GetError());
+        LOG_ERROR("saver", "Blue Screen: failed to open font %s: %s", BSOD_FONT_FILE, SDL_GetError());
         return 0;
     }
 
@@ -347,28 +347,28 @@ void bsod_render(SDL_Renderer *renderer) {
 
         const SDL_Rect title_rect = {mod.title_x, mod.title_y, mod.title_box_w, mod.title_box_h};
         SDL_SetRenderDrawColor(renderer, BSOD_TITLE_BG_R, BSOD_TITLE_BG_G, BSOD_TITLE_BG_B, 255);
-        SDL_RenderFillRect(renderer, &title_rect);
+        SDL_RenderFillRect(renderer, MU_FRECT(&title_rect));
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-        SDL_RenderDrawRect(renderer, &title_rect);
+        SDL_RenderRect(renderer, MU_FRECT(&title_rect));
 
         if (mod.tex_title) {
             const SDL_Rect dst = {
                 mod.title_x + (mod.title_box_w - mod.title_w) / 2, mod.title_y + (mod.title_box_h - mod.title_h) / 2,
                 mod.title_w, mod.title_h
             };
-            SDL_RenderCopy(renderer, mod.tex_title, NULL, &dst);
+            SDL_RenderTexture(renderer, mod.tex_title, NULL, MU_FRECT(&dst));
             draw_calls++;
         }
 
         if (mod.tex_body) {
             const SDL_Rect dst = {mod.body_x, mod.body_y, mod.body_w, mod.body_h};
-            SDL_RenderCopy(renderer, mod.tex_body, NULL, &dst);
+            SDL_RenderTexture(renderer, mod.tex_body, NULL, MU_FRECT(&dst));
             draw_calls++;
         }
 
         if (mod.footer_visible) {
             const SDL_Rect dst = {(mod.base.screen_w - mod.footer_w) / 2, mod.footer_y, mod.footer_w, mod.footer_h};
-            SDL_RenderCopy(renderer, mod.tex_footer, NULL, &dst);
+            SDL_RenderTexture(renderer, mod.tex_footer, NULL, MU_FRECT(&dst));
             draw_calls++;
         }
         saver_perf_note_draw_calls(draw_calls);
@@ -379,13 +379,13 @@ void bsod_render(SDL_Renderer *renderer) {
 
         if (mod.tex_reboot) {
             const SDL_Rect dst = {mod.reboot_x, mod.reboot_y, mod.reboot_w, mod.reboot_h};
-            SDL_RenderCopy(renderer, mod.tex_reboot, NULL, &dst);
+            SDL_RenderTexture(renderer, mod.tex_reboot, NULL, MU_FRECT(&dst));
             draw_calls++;
         }
 
         if (mod.cursor_on && mod.tex_cursor) {
             const SDL_Rect dst = {mod.cursor_x, mod.cursor_y, mod.cursor_w, mod.cursor_h};
-            SDL_RenderCopy(renderer, mod.tex_cursor, NULL, &dst);
+            SDL_RenderTexture(renderer, mod.tex_cursor, NULL, MU_FRECT(&dst));
             draw_calls++;
         }
         saver_perf_note_draw_calls(draw_calls);

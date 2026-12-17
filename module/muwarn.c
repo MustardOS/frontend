@@ -1,8 +1,8 @@
 #include <math.h>
 #include <stdio.h>
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_image.h>
-#include <SDL2/SDL_ttf.h>
+#include <common/compat/sdl.h>
+#include <common/compat/sdl_image.h>
+#include <common/compat/sdl_ttf.h>
 #include "muxshare.h"
 #include <common/display/text.h>
 
@@ -102,10 +102,10 @@ static void load_background(void) {
             g_bg.h = surf->h;
             g_bg.tex = SDL_CreateTextureFromSurface(g_renderer, surf);
             if (g_bg.tex) {
-                SDL_SetTextureScaleMode(g_bg.tex, SDL_ScaleModeLinear);
+                SDL_SetTextureScaleMode(g_bg.tex, SDL_SCALEMODE_LINEAR);
                 SDL_SetTextureBlendMode(g_bg.tex, SDL_BLENDMODE_BLEND);
             }
-            SDL_FreeSurface(surf);
+            SDL_DestroySurface(surf);
             return;
         }
     }
@@ -165,7 +165,7 @@ static void bg_render(const Uint8 alpha) {
     dst.h = dh;
 
     SDL_SetTextureAlphaMod(g_bg.tex, alpha);
-    SDL_RenderCopyF(g_renderer, g_bg.tex, &src, &dst);
+    SDL_RenderTexture(g_renderer, g_bg.tex, MU_FRECT(&src), &dst);
 }
 
 static int text_shadow_offset(void) {
@@ -283,26 +283,26 @@ fill_rounded_rect(const SDL_Rect r, const int radius, const Uint8 cr, const Uint
     SDL_SetRenderDrawColor(g_renderer, cr, cg, cb, ca);
 
     if (radius <= 0 || radius * 2 > r.w || radius * 2 > r.h) {
-        SDL_RenderFillRect(g_renderer, &r);
+        SDL_RenderFillRect(g_renderer, MU_FRECT(&r));
         return;
     }
 
     const SDL_Rect centre = {r.x + radius, r.y, r.w - radius * 2, r.h};
     const SDL_Rect left = {r.x, r.y + radius, radius, r.h - radius * 2};
     const SDL_Rect right = {r.x + r.w - radius, r.y + radius, radius, r.h - radius * 2};
-    SDL_RenderFillRect(g_renderer, &centre);
-    SDL_RenderFillRect(g_renderer, &left);
-    SDL_RenderFillRect(g_renderer, &right);
+    SDL_RenderFillRect(g_renderer, MU_FRECT(&centre));
+    SDL_RenderFillRect(g_renderer, MU_FRECT(&left));
+    SDL_RenderFillRect(g_renderer, MU_FRECT(&right));
 
     for (int cy = 0; cy < radius; cy++) {
         for (int cx = 0; cx < radius; cx++) {
             const int dx = radius - cx - 1;
             const int dy = radius - cy - 1;
             if (dx * dx + dy * dy <= radius * radius) {
-                SDL_RenderDrawPoint(g_renderer, r.x + cx, r.y + cy);
-                SDL_RenderDrawPoint(g_renderer, r.x + r.w - 1 - cx, r.y + cy);
-                SDL_RenderDrawPoint(g_renderer, r.x + cx, r.y + r.h - 1 - cy);
-                SDL_RenderDrawPoint(g_renderer, r.x + r.w - 1 - cx, r.y + r.h - 1 - cy);
+                SDL_RenderPoint(g_renderer, r.x + cx, r.y + cy);
+                SDL_RenderPoint(g_renderer, r.x + r.w - 1 - cx, r.y + cy);
+                SDL_RenderPoint(g_renderer, r.x + cx, r.y + r.h - 1 - cy);
+                SDL_RenderPoint(g_renderer, r.x + r.w - 1 - cx, r.y + r.h - 1 - cy);
             }
         }
     }
@@ -322,29 +322,29 @@ static void render_background(const float dt, const Uint8 master_alpha) {
         SDL_SetRenderDrawBlendMode(g_renderer, SDL_BLENDMODE_BLEND);
         SDL_SetRenderDrawColor(g_renderer, 0, 0, 0, dim_a);
         const SDL_Rect full = {0, 0, g_screen_w, g_screen_h};
-        SDL_RenderFillRect(g_renderer, &full);
+        SDL_RenderFillRect(g_renderer, MU_FRECT(&full));
     }
 }
 
 static void render_content(const Uint8 master_alpha, const float bar_pct) {
     SDL_SetTextureAlphaMod(g_tex_title, master_alpha);
     const SDL_Rect title_dst = {g_title_x, g_title_y, g_tex_title_w, g_tex_title_h};
-    SDL_RenderCopy(g_renderer, g_tex_title, NULL, &title_dst);
+    SDL_RenderTexture(g_renderer, g_tex_title, NULL, MU_FRECT(&title_dst));
 
     SDL_SetRenderDrawBlendMode(g_renderer, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(
         g_renderer, COL_TITLE_R, COL_TITLE_G, COL_TITLE_B, (Uint8) lroundf((float) master_alpha * 0.20f)
     );
     const SDL_Rect glow = {g_glow_x, g_glow_y, g_glow_w, g_glow_h};
-    SDL_RenderFillRect(g_renderer, &glow);
+    SDL_RenderFillRect(g_renderer, MU_FRECT(&glow));
 
     SDL_SetRenderDrawColor(g_renderer, COL_TITLE_R, COL_TITLE_G, COL_TITLE_B, master_alpha);
     const SDL_Rect line = {g_div_x, g_div_y, g_div_w, g_div_h};
-    SDL_RenderFillRect(g_renderer, &line);
+    SDL_RenderFillRect(g_renderer, MU_FRECT(&line));
 
     SDL_SetTextureAlphaMod(g_tex_body, master_alpha);
     const SDL_Rect body_dst = {g_body_x, g_body_y, g_tex_body_w, g_tex_body_h};
-    SDL_RenderCopy(g_renderer, g_tex_body, NULL, &body_dst);
+    SDL_RenderTexture(g_renderer, g_tex_body, NULL, MU_FRECT(&body_dst));
 
     const SDL_Rect track = {g_bar_x, g_bar_y, g_bar_w, g_bar_h};
     fill_rounded_rect(track, g_bar_radius, 0x22, 0x22, 0x22, (Uint8) lroundf((float) master_alpha * 0.55f));
@@ -358,30 +358,24 @@ static void render_content(const Uint8 master_alpha, const float bar_pct) {
 }
 
 static void handle_event(const SDL_Event *ev) {
-    if (ev->type == SDL_QUIT) g_running = 0;
+    if (ev->type == SDL_EVENT_QUIT) g_running = 0;
 }
 
 static void init_sdl(void) {
-    if (SDL_Init(SDL_INIT_VIDEO) < 0) sdl_text_die("SDL_Init");
-    if (TTF_Init() < 0) sdl_text_die("TTF_Init");
+    if (!SDL_Init(SDL_INIT_VIDEO)) sdl_text_die("SDL_Init");
+    if (!TTF_Init()) sdl_text_die("TTF_Init");
 
-    const int img_flags = IMG_INIT_PNG | IMG_INIT_JPG;
-    if ((IMG_Init(img_flags) & img_flags) != img_flags) LOG_WARN(mux_module, "IMG_Init partial: %s", IMG_GetError());
-
-    g_window = SDL_CreateWindow(
-        mux_module, SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, 0, 0,
-        SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_BORDERLESS
-    );
+    g_window = SDL_CreateWindow(mux_module, 0, 0, MU_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_BORDERLESS);
 
     if (!g_window) sdl_text_die("SDL_CreateWindow");
 
-    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
-
-    g_renderer = SDL_CreateRenderer(g_window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
-    if (!g_renderer) g_renderer = SDL_CreateRenderer(g_window, -1, SDL_RENDERER_SOFTWARE);
+    g_renderer = SDL_CreateRenderer(g_window, NULL);
+    if (!g_renderer) g_renderer = SDL_CreateRenderer(g_window, SDL_SOFTWARE_RENDERER);
     if (!g_renderer) sdl_text_die("SDL_CreateRenderer");
+    SDL_SetRenderVSync(g_renderer, 1);
+    SDL_SetDefaultTextureScaleMode(g_renderer, SDL_SCALEMODE_LINEAR);
 
-    SDL_GetRendererOutputSize(g_renderer, &g_screen_w, &g_screen_h);
+    SDL_GetCurrentRenderOutputSize(g_renderer, &g_screen_w, &g_screen_h);
     g_scale = (float) g_screen_h / (float) REF_H;
 
     const float scale_w = (float) g_screen_w / (float) REF_W;
@@ -389,7 +383,7 @@ static void init_sdl(void) {
     g_font_scale = scale_w < scale_h ? scale_w : scale_h;
 
     SDL_SetRenderDrawBlendMode(g_renderer, SDL_BLENDMODE_BLEND);
-    SDL_ShowCursor(SDL_DISABLE);
+    SDL_HideCursor();
 }
 
 static void load_fonts(void) {
@@ -458,7 +452,6 @@ static void cleanup(void) {
     if (g_renderer) SDL_DestroyRenderer(g_renderer);
     if (g_window) SDL_DestroyWindow(g_window);
 
-    IMG_Quit();
     TTF_Quit();
     SDL_Quit();
 }

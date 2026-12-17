@@ -1,5 +1,5 @@
 #include <string.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/platform/input.h>
 #include "../core/core.h"
 #include "../core/libretro.h"
@@ -144,22 +144,22 @@ static unsigned retro_key_for(const SDL_Scancode sc) {
 static uint16_t retro_modifiers(const uint16_t mod) {
     uint16_t out = 0;
 
-    if (mod & KMOD_SHIFT) out |= RETROKMOD_SHIFT;
-    if (mod & KMOD_CTRL) out |= RETROKMOD_CTRL;
-    if (mod & KMOD_ALT) out |= RETROKMOD_ALT;
-    if (mod & KMOD_GUI) out |= RETROKMOD_META;
-    if (mod & KMOD_NUM) out |= RETROKMOD_NUMLOCK;
-    if (mod & KMOD_CAPS) out |= RETROKMOD_CAPSLOCK;
+    if (mod & SDL_KMOD_SHIFT) out |= RETROKMOD_SHIFT;
+    if (mod & SDL_KMOD_CTRL) out |= RETROKMOD_CTRL;
+    if (mod & SDL_KMOD_ALT) out |= RETROKMOD_ALT;
+    if (mod & SDL_KMOD_GUI) out |= RETROKMOD_META;
+    if (mod & SDL_KMOD_NUM) out |= RETROKMOD_NUMLOCK;
+    if (mod & SDL_KMOD_CAPS) out |= RETROKMOD_CAPSLOCK;
 
     return out;
 }
 
-static uint32_t key_character(const SDL_Keysym *keysym) {
-    const SDL_Keycode sym = keysym->sym;
+static uint32_t key_character(const SDL_KeyboardEvent *key) {
+    const SDL_Keycode sym = MU_KEY_SYM(key);
     if (sym < 32 || sym > 126) return 0;
 
-    const int shift = (keysym->mod & KMOD_SHIFT) != 0;
-    const int caps = (keysym->mod & KMOD_CAPS) != 0;
+    const int shift = (MU_KEY_MOD(key) & SDL_KMOD_SHIFT) != 0;
+    const int caps = (MU_KEY_MOD(key) & SDL_KMOD_CAPS) != 0;
 
     if (sym >= 'a' && sym <= 'z') return shift != caps ? (uint32_t) (sym - 'a' + 'A') : (uint32_t) sym;
 
@@ -187,37 +187,35 @@ static void release_all_keys(void) {
 
 static void handle_event(const SDL_Event *ev) {
     switch (ev->type) {
-        case SDL_KEYDOWN:
-        case SDL_KEYUP: {
+        case SDL_EVENT_KEY_DOWN:
+        case SDL_EVENT_KEY_UP: {
             if (ev->key.repeat) break;
 
-            const unsigned key = retro_key_for(ev->key.keysym.scancode);
+            const unsigned key = retro_key_for(MU_KEY_SCANCODE(&ev->key));
             if (key == RETROK_UNKNOWN || key >= RETROK_LAST) break;
 
-            const int down = ev->type == SDL_KEYDOWN;
+            const int down = ev->type == SDL_EVENT_KEY_DOWN;
             if (down && pause_menu_is_active()) break;
             if (!down && !key_held[key]) break;
 
-            send_key(
-                key, down, down ? key_character(&ev->key.keysym) : 0, retro_modifiers((uint16_t) ev->key.keysym.mod)
-            );
+            send_key(key, down, down ? key_character(&ev->key) : 0, retro_modifiers((uint16_t) MU_KEY_MOD(&ev->key)));
             break;
         }
-        case SDL_MOUSEMOTION:
+        case SDL_EVENT_MOUSE_MOTION:
             if (mouse_event_is_touch(ev->motion.which)) break;
             mouse_dx += ev->motion.xrel;
             mouse_dy += ev->motion.yrel;
             break;
-        case SDL_MOUSEBUTTONDOWN:
-        case SDL_MOUSEBUTTONUP:
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP:
             if (mouse_event_is_touch(ev->button.which) || ev->button.button >= 32) break;
-            if (ev->type == SDL_MOUSEBUTTONDOWN) {
+            if (ev->type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
                 mouse_buttons |= 1u << ev->button.button;
             } else {
                 mouse_buttons &= ~(1u << ev->button.button);
             }
             break;
-        case SDL_MOUSEWHEEL:
+        case SDL_EVENT_MOUSE_WHEEL:
             if (mouse_event_is_touch(ev->wheel.which)) break;
             if (ev->wheel.y > 0) mouse_wheel_up = 1;
             if (ev->wheel.y < 0) mouse_wheel_down = 1;

@@ -1,6 +1,6 @@
 #include <stdlib.h>
 #include <stdint.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/config/config.h>
 #include <common/runtime/log.h>
 #include <common/saver/saver.h>
@@ -27,7 +27,7 @@ typedef struct {
     int rows;
 
     uint8_t *shimmer_phase;
-    SDL_Rect *rect_batch;
+    SDL_FRect *rect_batch;
     size_t cell_total;
 
     uint32_t last_spawn;
@@ -228,7 +228,7 @@ void pulse_render(SDL_Renderer *renderer) {
                 int inset = mod.cell / 5;
                 if (inset < 1) inset = 1;
 
-                SDL_Rect rect = {x + inset, y + inset, mod.cell - inset * 2, mod.cell - inset * 2};
+                SDL_FRect rect = {x + inset, y + inset, mod.cell - inset * 2, mod.cell - inset * 2};
 
                 if (rect.w < 1) rect.w = 1;
                 if (rect.h < 1) rect.h = 1;
@@ -260,7 +260,7 @@ void pulse_render(SDL_Renderer *renderer) {
                 SDL_SetRenderDrawColor(
                     renderer, mod.base.colour_r, mod.base.colour_g, mod.base.colour_b, (uint8_t) (4 + wave * 14 / 256)
                 );
-                SDL_RenderFillRect(renderer, &rect);
+                SDL_RenderFillRect(renderer, MU_FRECT(&rect));
                 draw_calls++;
             }
         }
@@ -319,7 +319,7 @@ void pulse_render(SDL_Renderer *renderer) {
                 int inset = mod.cell / 5;
                 if (inset < 1) inset = 1;
 
-                SDL_Rect rect = {x + inset, y + inset, mod.cell - inset * 2, mod.cell - inset * 2};
+                SDL_FRect rect = {x + inset, y + inset, mod.cell - inset * 2, mod.cell - inset * 2};
 
                 if (rect.w < 1) rect.w = 1;
                 if (rect.h < 1) rect.h = 1;

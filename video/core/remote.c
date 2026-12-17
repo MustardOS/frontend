@@ -1,6 +1,6 @@
 #include "remote.h"
 
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

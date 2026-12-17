@@ -125,7 +125,7 @@ void lv_draw_sdl_draw_letter(
         lv_sdl_to_8bpp(buf, bmp, g.box_w, g.box_h, g.box_w, g.bpp);
         SDL_Surface *mask = lv_sdl_create_opa_surface(buf, g.box_w, g.box_h, g.box_w);
         texture = SDL_CreateTextureFromSurface(renderer, mask);
-        SDL_FreeSurface(mask);
+        SDL_DestroySurface(mask);
         lv_mem_free(buf);
         in_cache = lv_draw_sdl_texture_cache_put(ctx, &glyph_key, sizeof(glyph_key), texture);
     } else {
@@ -159,7 +159,7 @@ void lv_draw_sdl_draw_letter(
     SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
     SDL_SetTextureAlphaMod(texture, opa);
     SDL_SetTextureColorMod(texture, color.ch.red, color.ch.green, color.ch.blue);
-    SDL_RenderCopy(renderer, texture, &srcrect, &dstrect);
+    SDL_RenderTexture(renderer, texture, MU_FRECT(&srcrect), MU_FRECT(&dstrect));
 
     lv_draw_sdl_composite_end(ctx, &apply_area, dsc->blend_mode);
 

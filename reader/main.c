@@ -6,8 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_ttf.h>
+#include <common/compat/sdl.h>
+#include <common/compat/sdl_ttf.h>
 #include <common/base/options.h>
 #include <common/config/capability.h>
 #include <common/config/config.h>
@@ -710,7 +710,7 @@ static int repeat_step(repeat_state *state, const int down, const uint32_t now) 
         state->next = now + REPEAT_DELAY_MS;
         return 1;
     }
-    if (SDL_TICKS_PASSED(now, state->next)) {
+    if (MU_TICKS_PASSED(now, state->next)) {
         state->next = now + REPEAT_RATE_MS;
         return 1;
     }
@@ -876,7 +876,7 @@ static void handle_input(void) {
 
     if (menu_active() && menu_held_at) {
         if (mask & BIT(mux_input_menu)) {
-            if (!peeking && SDL_TICKS_PASSED(now, menu_held_at + MENU_PEEK_MS)) {
+            if (!peeking && MU_TICKS_PASSED(now, menu_held_at + MENU_PEEK_MS)) {
                 peeking = 1;
                 menu_peek(1);
                 dirty = 1;
@@ -1247,7 +1247,7 @@ static void present(const int redraw) {
 static void fail_and_wait(const char *message) {
     toast_message(message, TOAST_MS * 2);
     const uint32_t until = SDL_GetTicks() + TOAST_MS * 2;
-    while (!SDL_TICKS_PASSED(SDL_GetTicks(), until) && !terminate_requested) {
+    while (!MU_TICKS_PASSED(SDL_GetTicks(), until) && !terminate_requested) {
         notify_tick();
         present(1);
         SDL_Delay(33);
@@ -1376,7 +1376,7 @@ int main(const int argc, char **argv) {
 
         const uint32_t now = SDL_GetTicks();
         notify_tick();
-        if (SDL_TICKS_PASSED(now, datetime_deadline)) {
+        if (MU_TICKS_PASSED(now, datetime_deadline)) {
             datetime_task(NULL);
             datetime_deadline = now + 1000;
             if (!menu_active()) {
@@ -1387,12 +1387,12 @@ int main(const int argc, char **argv) {
         }
 
         if (menu_active()) reset_auto_turn(now);
-        if (settings.auto_turn && !view_animating() && SDL_TICKS_PASSED(now, auto_deadline)) {
+        if (settings.auto_turn && !view_animating() && MU_TICKS_PASSED(now, auto_deadline)) {
             reset_auto_turn(now);
             advance_screen();
         }
 
-        if (position_pending && !view_animating() && SDL_TICKS_PASSED(now, position_deadline)) save_position();
+        if (position_pending && !view_animating() && MU_TICKS_PASSED(now, position_deadline)) save_position();
 
         if (view_tick()) dirty = 1;
 
@@ -1402,7 +1402,7 @@ int main(const int argc, char **argv) {
 
         /* Once the screen is settled the pages either side are drawn ahead so turning is instant */
         if (!redraw && !menu_active() && !view_animating() && page_count > 1
-            && SDL_TICKS_PASSED(SDL_GetTicks(), last_activity + PREFETCH_IDLE)) {
+            && MU_TICKS_PASSED(SDL_GetTicks(), last_activity + PREFETCH_IDLE)) {
             const doc_view view = current_view();
             const int ahead = clamp_page(page + travel);
             const int behind = clamp_page(page - travel);

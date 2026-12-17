@@ -3,10 +3,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_image.h>
-#include <SDL2/SDL_ttf.h>
-#include <SDL2/SDL_mixer.h>
+#include <common/compat/sdl.h>
+#include <common/compat/sdl_image.h>
+#include <common/compat/sdl_ttf.h>
+#include <common/platform/mixer.h>
 #include "muxshare.h"
 #include <common/base/message.h>
 #include <common/display/text.h>
@@ -215,7 +215,7 @@ static TTF_Font *g_font_big = NULL;
 static TTF_Font *g_font_med = NULL;
 static TTF_Font *g_font_sml = NULL;
 
-static Mix_Music *g_music = NULL;
+static mux_music *g_music = NULL;
 
 static int g_reel_height = 0;
 static float g_scroll_y = 0.0f;
@@ -344,9 +344,9 @@ static SDL_Texture *load_image_scaled(const char *path, const int target_w, int 
     if (target_w > 0 && surf->w != target_w) {
         const float r = (float) target_w / (float) surf->w;
         const int new_h = (int) lroundf((float) surf->h * r);
-        scaled = SDL_CreateRGBSurfaceWithFormat(0, target_w, new_h, 32, SDL_PIXELFORMAT_RGBA32);
+        scaled = SDL_CreateSurface(target_w, new_h, SDL_PIXELFORMAT_RGBA32);
         if (scaled) {
-            SDL_BlitScaled(surf, NULL, scaled, NULL);
+            SDL_BlitSurfaceScaled(surf, NULL, scaled, NULL, SDL_SCALEMODE_NEAREST);
         } else {
             scaled = surf;
         }
@@ -356,8 +356,8 @@ static SDL_Texture *load_image_scaled(const char *path, const int target_w, int 
     *out_w = scaled->w;
     *out_h = scaled->h;
 
-    if (scaled != surf) SDL_FreeSurface(scaled);
-    SDL_FreeSurface(surf);
+    if (scaled != surf) SDL_DestroySurface(scaled);
+    SDL_DestroySurface(surf);
     return t;
 }
 
@@ -416,17 +416,16 @@ static SDL_Surface *bg_decode(const char *key, const int target_h) {
         if (!surf) continue;
         if (target_h <= 0 || surf->h <= target_h) return surf;
 
-        SDL_Surface *rgba = SDL_ConvertSurfaceFormat(surf, SDL_PIXELFORMAT_RGBA32, 0);
+        SDL_Surface *rgba = SDL_ConvertSurface(surf, SDL_PIXELFORMAT_RGBA32);
         const int target_w = (int) lroundf((float) surf->w * (float) target_h / (float) surf->h);
-        SDL_Surface *scaled =
-            rgba ? SDL_CreateRGBSurfaceWithFormat(0, target_w, target_h, 32, SDL_PIXELFORMAT_RGBA32) : NULL;
-        if (scaled && SDL_SoftStretchLinear(rgba, NULL, scaled, NULL) == 0) {
-            SDL_FreeSurface(rgba);
-            SDL_FreeSurface(surf);
+        SDL_Surface *scaled = rgba ? SDL_CreateSurface(target_w, target_h, SDL_PIXELFORMAT_RGBA32) : NULL;
+        if (scaled && SDL_StretchSurface(rgba, NULL, scaled, NULL, SDL_SCALEMODE_LINEAR)) {
+            SDL_DestroySurface(rgba);
+            SDL_DestroySurface(surf);
             return scaled;
         }
-        if (scaled) SDL_FreeSurface(scaled);
-        if (rgba) SDL_FreeSurface(rgba);
+        if (scaled) SDL_DestroySurface(scaled);
+        if (rgba) SDL_DestroySurface(rgba);
         return surf;
     }
     return NULL;
@@ -443,10 +442,10 @@ static void bg_upload(bg_image_t *slot) {
     slot->h = surf->h;
     slot->tex = SDL_CreateTextureFromSurface(g_renderer, surf);
     if (slot->tex) {
-        SDL_SetTextureScaleMode(slot->tex, SDL_ScaleModeLinear);
+        SDL_SetTextureScaleMode(slot->tex, SDL_SCALEMODE_LINEAR);
         SDL_SetTextureBlendMode(slot->tex, SDL_BLENDMODE_BLEND);
     }
-    SDL_FreeSurface(surf);
+    SDL_DestroySurface(surf);
 }
 
 static void bg_upload_next(void) {
@@ -612,7 +611,7 @@ static void bg_render_one(const bg_image_t *bg, const float kb_t, const float kb
     dst.h = dh;
 
     SDL_SetTextureAlphaMod(bg->tex, alpha);
-    SDL_RenderCopyF(g_renderer, bg->tex, &src, &dst);
+    SDL_RenderTexture(g_renderer, bg->tex, MU_FRECT(&src), &dst);
 }
 
 static void render_backgrounds(const float dt) {
@@ -758,7 +757,7 @@ static void add_logo(void) {
     if (!tmp) return;
     const int natural_w = tmp->w;
     const int natural_h = tmp->h;
-    SDL_FreeSurface(tmp);
+    SDL_DestroySurface(tmp);
 
     int target_h = (int) ((float) g_screen_h * 0.30f);
     const float aspect = natural_h > 0 ? (float) natural_w / (float) natural_h : 1.0f;
@@ -836,7 +835,7 @@ static void add_names_impl(const char **names, const int n, const SDL_Color col,
     int total_name_w = 0;
     for (int i = 0; i < n; ++i) {
         int tw = 0, th = 0;
-        TTF_SizeUTF8(g_font_sml, names[i], &tw, &th);
+        TTF_GetStringSize(g_font_sml, names[i], 0, &tw, &th);
         widths[i] = tw;
         total_name_w += tw;
     }
@@ -847,7 +846,7 @@ static void add_names_impl(const char **names, const int n, const SDL_Color col,
     if (avail < 1) goto cleanup;
 
     const int cell_inset = sx(10);
-    int line_h = TTF_FontHeight(g_font_sml) + sx(6) + text_shadow_offset();
+    int line_h = TTF_GetFontHeight(g_font_sml) + sx(6) + text_shadow_offset();
     if (line_h < 1) line_h = 1;
 
     int top_cols;
@@ -885,10 +884,10 @@ static void add_names_impl(const char **names, const int n, const SDL_Color col,
 
     const int total_h = total_rows * line_h;
 
-    full = SDL_CreateRGBSurfaceWithFormat(0, avail, total_h, 32, SDL_PIXELFORMAT_RGBA32);
+    full = SDL_CreateSurface(avail, total_h, SDL_PIXELFORMAT_RGBA32);
     if (!full) goto cleanup;
 
-    SDL_FillRect(full, NULL, SDL_MapRGBA(full->format, 0, 0, 0, 0));
+    SDL_FillSurfaceRect(full, NULL, SDL_MapSurfaceRGBA(full, 0, 0, 0, 0));
 
     int cursor_y = 0;
 
@@ -932,10 +931,10 @@ static void add_names_impl(const char **names, const int n, const SDL_Color col,
                             dst.h = th;
 
                             SDL_SetSurfaceBlendMode(ns, SDL_BLENDMODE_BLEND);
-                            SDL_BlitScaled(ns, NULL, full, &dst);
+                            SDL_BlitSurfaceScaled(ns, NULL, full, &dst, SDL_SCALEMODE_NEAREST);
                         }
 
-                        SDL_FreeSurface(ns);
+                        SDL_DestroySurface(ns);
                     }
 
                     r++;
@@ -958,7 +957,7 @@ static void add_names_impl(const char **names, const int n, const SDL_Color col,
     }
 
 cleanup:
-    if (full) SDL_FreeSurface(full);
+    if (full) SDL_DestroySurface(full);
     free(widths);
     free(tier);
 }
@@ -1186,7 +1185,7 @@ static void render_texture_perspective(
         if (a > 1.0f) a = 1.0f;
 
         SDL_SetTextureAlphaMod(tex, (Uint8) lroundf(a * 255.0f));
-        SDL_RenderCopyF(g_renderer, tex, NULL, &dst);
+        SDL_RenderTexture(g_renderer, tex, NULL, &dst);
         return;
     }
 
@@ -1224,7 +1223,7 @@ static void render_texture_perspective(
 
         const float a = get_perspective_alpha(mid_y);
         SDL_SetTextureAlphaMod(tex, (Uint8) lroundf(a * 255.0f));
-        SDL_RenderCopyF(g_renderer, tex, &src, &dst);
+        SDL_RenderTexture(g_renderer, tex, MU_FRECT(&src), &dst);
     }
 }
 
@@ -1302,12 +1301,12 @@ static void try_start_music(void) {
     for (int i = 0; exts[i]; ++i) {
         char path[512];
         snprintf(path, sizeof(path), "%s/music.%s", MEDIA_DIR, exts[i]);
-        g_music = Mix_LoadMUS(path);
+        g_music = mux_music_load(path);
         if (g_music) break;
     }
     if (g_music) {
-        Mix_VolumeMusic(MIX_MAX_VOLUME * 3 / 4);
-        Mix_FadeInMusic(g_music, -1, (int) (MUSIC_FADE_IN_S * 1000));
+        mux_music_volume(MUX_MIX_MAX_VOLUME * 3 / 4);
+        mux_music_fade_in(g_music, -1, (int) (MUSIC_FADE_IN_S * 1000));
     }
 }
 
@@ -1328,7 +1327,7 @@ static void quit_credits(void) {
 
     if (config.boot.factory_reset) write_text_to_file(FACTORY_COMPLETE_FILE, "w", CHAR, "1");
 
-    if (g_music && Mix_PlayingMusic()) Mix_FadeOutMusic((int) (QUIT_FADE_S * 1000.0f));
+    if (g_music && mux_music_playing()) mux_music_fade_out((int) (QUIT_FADE_S * 1000.0f));
 }
 
 static void render_quit_fade(const float dt) {
@@ -1344,63 +1343,59 @@ static void render_quit_fade(const float dt) {
     SDL_SetRenderDrawColor(g_renderer, 0, 0, 0, alpha);
 
     const SDL_Rect full = {0, 0, g_screen_w, g_screen_h};
-    SDL_RenderFillRect(g_renderer, &full);
+    SDL_RenderFillRect(g_renderer, MU_FRECT(&full));
 
     if (g_quit_fade >= 1.0f) finish_credits();
 }
 
 static void handle_event(const SDL_Event *ev) {
-    if (ev->type == SDL_QUIT) {
+    if (ev->type == SDL_EVENT_QUIT) {
         if (config.boot.factory_reset && !g_first_pass_done) return;
         quit_credits();
         return;
     }
 
-    if (ev->type == SDL_KEYDOWN || ev->type == SDL_JOYBUTTONDOWN || ev->type == SDL_CONTROLLERBUTTONDOWN) {
+    if (ev->type == SDL_EVENT_KEY_DOWN || ev->type == SDL_EVENT_JOYSTICK_BUTTON_DOWN
+        || ev->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
         if (config.boot.factory_reset) return;
         g_skip_requested = 1;
     }
 }
 
 static void init_sdl(void) {
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER) < 0)
-        sdl_text_die("SDL_Init");
-    if (TTF_Init() < 0) sdl_text_die("TTF_Init");
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD)) sdl_text_die("SDL_Init");
+    if (!TTF_Init()) sdl_text_die("TTF_Init");
 
-    const int img_flags = IMG_INIT_PNG | IMG_INIT_JPG;
-    if ((IMG_Init(img_flags) & img_flags) != img_flags) LOG_WARN(mux_module, "IMG_Init partial: %s", IMG_GetError());
-
-    if (Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 1024) < 0) {
-        LOG_WARN(mux_module, "Mix_OpenAudio failed: %s", Mix_GetError());
+    if (!mux_mix_open(44100, SDL_AUDIO_S16, 2, 1024)) {
+        LOG_WARN(mux_module, "Audio open failed: %s", SDL_GetError());
         g_audio_open = 0;
     } else {
         g_audio_open = 1;
     }
 
-    g_window = SDL_CreateWindow(
-        mux_module, SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, 0, 0,
-        SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_BORDERLESS
-    );
+    g_window = SDL_CreateWindow(mux_module, 0, 0, MU_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_BORDERLESS);
 
     if (!g_window) sdl_text_die("SDL_CreateWindow");
 
-    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
-
-    g_renderer = SDL_CreateRenderer(g_window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
-    if (!g_renderer) g_renderer = SDL_CreateRenderer(g_window, -1, SDL_RENDERER_SOFTWARE);
+    g_renderer = SDL_CreateRenderer(g_window, NULL);
+    if (!g_renderer) g_renderer = SDL_CreateRenderer(g_window, SDL_SOFTWARE_RENDERER);
     if (!g_renderer) sdl_text_die("SDL_CreateRenderer");
+    SDL_SetRenderVSync(g_renderer, 1);
+    SDL_SetDefaultTextureScaleMode(g_renderer, SDL_SCALEMODE_LINEAR);
 
-    SDL_GetRendererOutputSize(g_renderer, &g_screen_w, &g_screen_h);
+    SDL_GetCurrentRenderOutputSize(g_renderer, &g_screen_w, &g_screen_h);
     g_scale = (float) g_screen_h / (float) REF_H;
 
     recompute_text_shadow_offset();
 
     SDL_SetRenderDrawBlendMode(g_renderer, SDL_BLENDMODE_BLEND);
-    SDL_ShowCursor(SDL_DISABLE);
+    SDL_HideCursor();
 
-    const int n = SDL_NumJoysticks();
-    for (int i = 0; i < n; ++i)
-        SDL_JoystickOpen(i);
+    int n = 0;
+    SDL_JoystickID *ids = SDL_GetJoysticks(&n);
+    for (int i = 0; ids && i < n; ++i)
+        SDL_OpenJoystick(ids[i]);
+    SDL_free(ids);
 }
 
 static void load_fonts(void) {
@@ -1452,7 +1447,7 @@ static void main_loop(void) {
 
                 if (!g_factory_music_fading && g_scroll_y >= fade_trigger_y) {
                     g_factory_music_fading = 1;
-                    if (g_music && Mix_PlayingMusic()) Mix_FadeOutMusic((int) (OUTRO_HOLD_S * 1000.0f));
+                    if (g_music && mux_music_playing()) mux_music_fade_out((int) (OUTRO_HOLD_S * 1000.0f));
                 }
 
                 if (g_scroll_y >= end_y) {
@@ -1506,7 +1501,7 @@ static void cleanup(void) {
 
     for (int i = 0; i < g_bg_count; ++i) {
         if (g_bgs[i].tex) SDL_DestroyTexture(g_bgs[i].tex);
-        if (g_bgs[i].surf) SDL_FreeSurface(g_bgs[i].surf);
+        if (g_bgs[i].surf) SDL_DestroySurface(g_bgs[i].surf);
     }
 
     g_bg_count = 0;
@@ -1517,11 +1512,11 @@ static void cleanup(void) {
     if (g_font_sml) TTF_CloseFont(g_font_sml);
 
     if (g_music) {
-        Mix_HaltMusic();
-        Mix_FreeMusic(g_music);
+        mux_music_halt();
+        mux_music_free(g_music);
     }
 
-    if (g_audio_open) Mix_CloseAudio();
+    if (g_audio_open) mux_mix_close();
 
     if (g_renderer) SDL_DestroyRenderer(g_renderer);
     if (g_window) SDL_DestroyWindow(g_window);
@@ -1530,9 +1525,8 @@ static void cleanup(void) {
     g_quote_raw = NULL;
     g_quote_block = NULL;
 
-    IMG_Quit();
     TTF_Quit();
-    Mix_Quit();
+    mux_mix_quit();
     SDL_Quit();
 }
 

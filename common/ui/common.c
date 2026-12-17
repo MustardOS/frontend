@@ -1,6 +1,7 @@
+#include <math.h>
 #include <stdlib.h>
 #include <common/ui/rich_text.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <unistd.h>
 #include <common/runtime/exec.h>
 #include <common/ui/common.h>

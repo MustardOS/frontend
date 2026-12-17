@@ -33,7 +33,7 @@ static SDL_Color visualiser_colour(const uint32_t colour, const uint8_t alpha) {
 void wasabi_visualiser_capture(const float *samples, const int frames, const int channels) {
     if (!samples || frames <= 0 || channels <= 0 || config.video.visualiser <= wasabi_visualiser_disabled) return;
     const uint32_t now = SDL_GetTicks();
-    if (next_capture && !SDL_TICKS_PASSED(now, next_capture)) return;
+    if (next_capture && !MU_TICKS_PASSED(now, next_capture)) return;
     next_capture = now + VISUALISER_CAPTURE_PERIOD;
 
     float mono[WASABI_VISUALISER_SAMPLES];
@@ -54,12 +54,12 @@ void wasabi_visualiser_capture(const float *samples, const int frames, const int
         mono[index] = (left[index] + right[index]) * 0.5f;
     }
 
-    SDL_AtomicLock(&sample_lock);
+    SDL_LockSpinlock(&sample_lock);
     memcpy(captured_mono, mono, sizeof(captured_mono));
     memcpy(captured_left, left, sizeof(captured_left));
     memcpy(captured_right, right, sizeof(captured_right));
     captured_channels = channels;
-    SDL_AtomicUnlock(&sample_lock);
+    SDL_UnlockSpinlock(&sample_lock);
 }
 
 void wasabi_visualiser_render(SDL_Renderer *renderer) {
@@ -68,15 +68,15 @@ void wasabi_visualiser_render(SDL_Renderer *renderer) {
         return;
 
     wasabi_visualiser_frame frame = {0};
-    if (SDL_GetRendererOutputSize(renderer, &frame.width, &frame.height) != 0 || frame.width <= 0 || frame.height <= 0)
+    if (!SDL_GetCurrentRenderOutputSize(renderer, &frame.width, &frame.height) || frame.width <= 0 || frame.height <= 0)
         return;
 
-    SDL_AtomicLock(&sample_lock);
+    SDL_LockSpinlock(&sample_lock);
     memcpy(frame.mono, captured_mono, sizeof(frame.mono));
     memcpy(frame.left, captured_left, sizeof(frame.left));
     memcpy(frame.right, captured_right, sizeof(frame.right));
     frame.channels = captured_channels;
-    SDL_AtomicUnlock(&sample_lock);
+    SDL_UnlockSpinlock(&sample_lock);
 
     float total = 0.0f;
     for (int index = 0; index < WASABI_VISUALISER_SAMPLES; index++)
@@ -125,18 +125,18 @@ void wasabi_visualiser_render(SDL_Renderer *renderer) {
 int wasabi_visualiser_tick(void) {
     if (config.video.visualiser <= wasabi_visualiser_disabled) return 0;
     const uint32_t now = SDL_GetTicks();
-    if (!SDL_TICKS_PASSED(now, next_frame)) return 0;
+    if (!MU_TICKS_PASSED(now, next_frame)) return 0;
     next_frame = now + VISUALISER_PERIOD;
     return 1;
 }
 
 void wasabi_visualiser_reset(void) {
-    SDL_AtomicLock(&sample_lock);
+    SDL_LockSpinlock(&sample_lock);
     memset(captured_mono, 0, sizeof(captured_mono));
     memset(captured_left, 0, sizeof(captured_left));
     memset(captured_right, 0, sizeof(captured_right));
     captured_channels = 0;
-    SDL_AtomicUnlock(&sample_lock);
+    SDL_UnlockSpinlock(&sample_lock);
     wasabi_spectrum_reset();
     wasabi_orbit_reset();
     wasabi_meter_reset();

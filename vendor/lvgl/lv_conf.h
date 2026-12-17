@@ -206,7 +206,7 @@ extern uint64_t mux_tick(void);
 /*Use SDL renderer API*/
 #define LV_USE_GPU_SDL 1
 #if LV_USE_GPU_SDL
-#define LV_GPU_SDL_INCLUDE_PATH <SDL2/SDL.h>
+#define LV_GPU_SDL_INCLUDE_PATH <common/compat/sdl.h>
 /*Texture cache size, 8MB by default*/
 #define LV_GPU_SDL_LRU_SIZE (1024 * 1024 * 32)
 /*Custom blend mode for mask drawing, disable if you need to link with older SDL2 lib*/

@@ -32,7 +32,7 @@ static void draw_meter(
         const SDL_Rect rectangle = {x, base - (segment + 1) * height / segments, width, segment_height};
         const uint8_t alpha = segment < active || segment == peak_segment ? colour.a : 42;
         SDL_SetRenderDrawColor(renderer, colour.r, colour.g, colour.b, alpha);
-        SDL_RenderFillRect(renderer, &rectangle);
+        SDL_RenderFillRect(renderer, MU_FRECT(&rectangle));
     }
 }
 

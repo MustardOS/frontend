@@ -1,6 +1,6 @@
 #pragma once
 
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 
 int blank_init(SDL_Renderer *renderer, int screen_width, int screen_height);
 

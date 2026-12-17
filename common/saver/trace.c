@@ -1,6 +1,6 @@
 #include <stdlib.h>
 #include <stdint.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/config/config.h>
 #include <common/runtime/log.h>
 #include <common/saver/saver.h>
@@ -325,7 +325,7 @@ static void draw_pad(
     if (size < 3) size = 3;
     const SDL_Rect pad = {x - size / 2, y - size / 2, size, size};
     SDL_SetRenderDrawColor(renderer, r, g, b, alpha);
-    SDL_RenderFillRect(renderer, &pad);
+    SDL_RenderFillRect(renderer, MU_FRECT(&pad));
 }
 
 void trace_render(SDL_Renderer *renderer) {
@@ -342,15 +342,15 @@ void trace_render(SDL_Renderer *renderer) {
         if (alpha < 8) alpha = 8;
 
         SDL_SetRenderDrawColor(renderer, s->r, s->g, s->b, (uint8_t) alpha);
-        SDL_RenderDrawLine(renderer, s->x1, s->y1, s->x2, s->y2);
+        SDL_RenderLine(renderer, s->x1, s->y1, s->x2, s->y2);
         draw_calls += 5;
 
         const int halo = alpha / 3;
         SDL_SetRenderDrawColor(renderer, s->r, s->g, s->b, (uint8_t) halo);
-        SDL_RenderDrawLine(renderer, s->x1 + 1, s->y1, s->x2 + 1, s->y2);
-        SDL_RenderDrawLine(renderer, s->x1 - 1, s->y1, s->x2 - 1, s->y2);
-        SDL_RenderDrawLine(renderer, s->x1, s->y1 + 1, s->x2, s->y2 + 1);
-        SDL_RenderDrawLine(renderer, s->x1, s->y1 - 1, s->x2, s->y2 - 1);
+        SDL_RenderLine(renderer, s->x1 + 1, s->y1, s->x2 + 1, s->y2);
+        SDL_RenderLine(renderer, s->x1 - 1, s->y1, s->x2 - 1, s->y2);
+        SDL_RenderLine(renderer, s->x1, s->y1 + 1, s->x2, s->y2 + 1);
+        SDL_RenderLine(renderer, s->x1, s->y1 - 1, s->x2, s->y2 - 1);
 
         if (mod.base.speed >= SAVER_SPEED_COLOUR_THRESHOLD) {
             draw_pad(renderer, s->x2, s->y2, s->r, s->g, s->b, (uint8_t) alpha);
@@ -374,7 +374,7 @@ void trace_render(SDL_Renderer *renderer) {
         if (glow < 4) glow = 4;
 
         SDL_Rect rect = {x - glow / 2, y - glow / 2, glow, glow};
-        SDL_RenderDrawRect(renderer, &rect);
+        SDL_RenderRect(renderer, MU_FRECT(&rect));
     }
 
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);

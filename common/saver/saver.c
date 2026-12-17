@@ -4,8 +4,8 @@
 #include <string.h>
 #include <time.h>
 #include <sys/stat.h>
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_ttf.h>
+#include <common/compat/sdl.h>
+#include <common/compat/sdl_ttf.h>
 #include <common/runtime/log.h>
 #include <common/storage/inotify.h>
 #include <common/runtime/init.h>
@@ -212,8 +212,8 @@ int saver_message_init(
     message->screen_width = screen_width;
     message->screen_height = screen_height;
 
-    if (!TTF_WasInit() && TTF_Init() != 0) {
-        LOG_ERROR("saver", "TTF_Init failed: %s", TTF_GetError());
+    if (!TTF_WasInit() && !TTF_Init()) {
+        LOG_ERROR("saver", "TTF_Init failed: %s", SDL_GetError());
         return 0;
     }
 
@@ -222,28 +222,28 @@ int saver_message_init(
 
     TTF_Font *font = TTF_OpenFont(SAVER_FONT_PATH, font_size);
     if (!font) {
-        LOG_ERROR("saver", "Failed to open font %s: %s", SAVER_FONT_PATH, TTF_GetError());
+        LOG_ERROR("saver", "Failed to open font %s: %s", SAVER_FONT_PATH, SDL_GetError());
         return 0;
     }
 
-    TTF_SetFontWrappedAlign(font, TTF_WRAPPED_ALIGN_CENTER);
+    TTF_SetFontWrapAlignment(font, TTF_HORIZONTAL_ALIGN_CENTER);
 
     int wrap_width = screen_width - (int) ((float) screen_width * 0.2f);
     if (wrap_width < 32) wrap_width = 32;
 
     const SDL_Color white = {255, 255, 255, 255};
-    SDL_Surface *surface = TTF_RenderUTF8_Blended_Wrapped(font, text, white, wrap_width);
+    SDL_Surface *surface = TTF_RenderText_Blended_Wrapped(font, text, 0, white, wrap_width);
     TTF_CloseFont(font);
 
     if (!surface) {
-        LOG_ERROR("saver", "Failed to render message: %s", TTF_GetError());
+        LOG_ERROR("saver", "Failed to render message: %s", SDL_GetError());
         return 0;
     }
 
     message->texture = SDL_CreateTextureFromSurface(renderer, surface);
     message->width = surface->w;
     message->height = surface->h;
-    SDL_FreeSurface(surface);
+    SDL_DestroySurface(surface);
 
     return message->texture != NULL;
 }
@@ -262,7 +262,7 @@ void saver_message_render(const saver_message_t *message, SDL_Renderer *renderer
         message->width,
         message->height,
     };
-    SDL_RenderCopy(renderer, message->texture, NULL, &destination);
+    SDL_RenderTexture(renderer, message->texture, NULL, MU_FRECT(&destination));
 }
 
 void saver_message_destroy(saver_message_t *message) {
@@ -318,7 +318,7 @@ SDL_Texture *saver_snapshot_texture(SDL_Renderer *renderer, const saver_snapshot
         SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STATIC, snapshot->w, snapshot->h);
     if (!texture) return NULL;
 
-    if (SDL_UpdateTexture(texture, NULL, snapshot->rgb, snapshot->w * 3) != 0) {
+    if (!SDL_UpdateTexture(texture, NULL, snapshot->rgb, snapshot->w * 3)) {
         SDL_DestroyTexture(texture);
         return NULL;
     }

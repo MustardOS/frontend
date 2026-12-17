@@ -1,7 +1,7 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/runtime/log.h>
 #include <common/config/config.h>
 #include <common/saver/saver.h>
@@ -248,9 +248,9 @@ void glitch_render(SDL_Renderer *renderer) {
     if (empty) {
         SDL_SetRenderDrawColor(renderer, 30, 30, 30, 255);
         for (int c = 1; c < mod.cols; c++)
-            SDL_RenderDrawLine(renderer, w * c / mod.cols, 0, w * c / mod.cols, h);
+            SDL_RenderLine(renderer, w * c / mod.cols, 0, w * c / mod.cols, h);
         for (int r = 1; r < mod.rows; r++)
-            SDL_RenderDrawLine(renderer, 0, h * r / mod.rows, w, h * r / mod.rows);
+            SDL_RenderLine(renderer, 0, h * r / mod.rows, w, h * r / mod.rows);
         saver_perf_note_draw_calls((unsigned) (mod.cols + mod.rows));
         return;
     }
@@ -279,7 +279,9 @@ void glitch_render(SDL_Renderer *renderer) {
         }
         if (dst.y > h) continue;
 
-        SDL_RenderCopyEx(renderer, mod.texture, &src, &dst, t->angle, NULL, (SDL_RendererFlip) t->flip);
+        SDL_RenderTextureRotated(
+            renderer, mod.texture, MU_FRECT(&src), MU_FRECT(&dst), t->angle, NULL, (SDL_FlipMode) t->flip
+        );
         draw_calls++;
     }
 

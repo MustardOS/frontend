@@ -17,7 +17,6 @@ struct coredb_core {
     char control[COREDB_NAME_MAX];
     enum core_runtime runtime;
     int bios_required;
-    int stage_overlay;
 };
 
 struct coredb_system {

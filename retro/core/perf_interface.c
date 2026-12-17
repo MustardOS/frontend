@@ -1,7 +1,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <time.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/runtime/init.h>
 #include <common/runtime/log.h>
 #include "perf_interface.h"

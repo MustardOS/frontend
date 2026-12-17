@@ -1,6 +1,6 @@
 #pragma once
 
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 
 int dvd_init(SDL_Renderer *renderer, const char *png_path, int screen_w, int screen_h);
 

@@ -99,6 +99,7 @@ typedef struct {
     GLboolean(GL_APIENTRY *IsEnabled)(GLenum);
     void(GL_APIENTRY *Enable)(GLenum);
     void(GL_APIENTRY *Disable)(GLenum);
+    void(GL_APIENTRY *BindTexture)(GLenum, GLuint);
 } wasabi_gl_api;
 
 static wasabi_gl_api gl_api;
@@ -145,6 +146,7 @@ static int load_gl(void) {
     LOAD_GL(IsEnabled);
     LOAD_GL(Enable);
     LOAD_GL(Disable);
+    LOAD_GL(BindTexture);
 #undef LOAD_GL
     return 1;
 }
@@ -179,6 +181,7 @@ static int load_gl(void) {
 #define glIsEnabled                gl_api.IsEnabled
 #define glEnable                   gl_api.Enable
 #define glDisable                  gl_api.Disable
+#define glBindTexture              gl_api.BindTexture
 
 static const char vertex_source[] = "attribute vec2 a_pos;\n"
                                     "attribute vec2 a_uv;\n"
@@ -596,7 +599,7 @@ draw_shader(SDL_Texture *source, const int source_width, const int source_height
     float texture_width = 1.0f;
     float texture_height = 1.0f;
     glActiveTexture(GL_TEXTURE0);
-    if (SDL_GL_BindTexture(source, &texture_width, &texture_height) != 0) return 0;
+    if (!mu_gl_bind_texture(source, glBindTexture, &texture_width, &texture_height)) return 0;
     const GLfloat vertices[] = {
         -1.0f, -1.0f, 0.0f, 0.0f,           1.0f, -1.0f, texture_width, 0.0f,
         -1.0f, 1.0f,  0.0f, texture_height, 1.0f, 1.0f,  texture_width, texture_height,
@@ -630,7 +633,7 @@ draw_shader(SDL_Texture *source, const int source_width, const int source_height
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     if (attribute_position >= 0) glDisableVertexAttribArray((GLuint) attribute_position);
     if (attribute_uv >= 0) glDisableVertexAttribArray((GLuint) attribute_uv);
-    SDL_GL_UnbindTexture(source);
+    mu_gl_unbind_texture(source, glBindTexture);
     shader_frame++;
     return 1;
 }
@@ -649,7 +652,7 @@ static int draw_colour(SDL_Texture *source, const int width, const int height, c
     float texture_width = 1.0f;
     float texture_height = 1.0f;
     glActiveTexture(GL_TEXTURE0);
-    if (SDL_GL_BindTexture(source, &texture_width, &texture_height) != 0) return 0;
+    if (!mu_gl_bind_texture(source, glBindTexture, &texture_width, &texture_height)) return 0;
     const GLfloat vertices[] = {
         -1.0f, -1.0f, 0.0f, 0.0f,           1.0f, -1.0f, texture_width, 0.0f,
         -1.0f, 1.0f,  0.0f, texture_height, 1.0f, 1.0f,  texture_width, texture_height,
@@ -679,7 +682,7 @@ static int draw_colour(SDL_Texture *source, const int width, const int height, c
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     if (colour_attribute_position >= 0) glDisableVertexAttribArray((GLuint) colour_attribute_position);
     if (colour_attribute_uv >= 0) glDisableVertexAttribArray((GLuint) colour_attribute_uv);
-    SDL_GL_UnbindTexture(source);
+    mu_gl_unbind_texture(source, glBindTexture);
     return 1;
 }
 
@@ -690,7 +693,7 @@ int video_effects_active(void) {
 
 int video_effects_render(
     SDL_Renderer *renderer, SDL_Texture *source, SDL_Texture *next, const Uint8 next_alpha, const SDL_Rect *source_rect,
-    const SDL_Rect *destination, const double rotation, const SDL_RendererFlip flip
+    const SDL_Rect *destination, const double rotation, const SDL_FlipMode flip
 ) {
     if (!renderer || !source || !source_rect || !destination || destination->w <= 0 || destination->h <= 0) return 0;
     float matrix[9];
@@ -703,13 +706,13 @@ int video_effects_render(
         return 0;
 
     SDL_Texture *previous_target = SDL_GetRenderTarget(renderer);
-    if (SDL_SetRenderTarget(renderer, input_texture) != 0) return 0;
+    if (!SDL_SetRenderTarget(renderer, input_texture)) return 0;
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
-    SDL_RenderCopy(renderer, source, source_rect, NULL);
+    SDL_RenderTexture(renderer, source, MU_FRECT(source_rect), NULL);
     if (next && next_alpha > 0) {
         SDL_SetTextureAlphaMod(next, next_alpha);
-        SDL_RenderCopy(renderer, next, source_rect, NULL);
+        SDL_RenderTexture(renderer, next, MU_FRECT(source_rect), NULL);
     }
     GLint previous_program = 0;
     GLint previous_viewport[4] = {0};
@@ -722,8 +725,8 @@ int video_effects_render(
     SDL_Texture *result = output_texture;
     int drawn = 0;
     if (shader) {
-        if (SDL_SetRenderTarget(renderer, output_texture) != 0) goto restore;
-        SDL_RenderFlush(renderer);
+        if (!SDL_SetRenderTarget(renderer, output_texture)) goto restore;
+        SDL_FlushRenderer(renderer);
         drawn = draw_shader(input_texture, input_width, input_height, destination->w, destination->h);
         if (!drawn) goto restore;
         if (colour) {
@@ -731,14 +734,14 @@ int video_effects_render(
                     renderer, &colour_texture, &colour_width, &colour_height, destination->w, destination->h
                 ))
                 goto restore;
-            if (SDL_SetRenderTarget(renderer, colour_texture) != 0) goto restore;
-            SDL_RenderFlush(renderer);
+            if (!SDL_SetRenderTarget(renderer, colour_texture)) goto restore;
+            SDL_FlushRenderer(renderer);
             drawn = draw_colour(output_texture, destination->w, destination->h, matrix);
             result = colour_texture;
         }
     } else {
-        if (SDL_SetRenderTarget(renderer, output_texture) != 0) goto restore;
-        SDL_RenderFlush(renderer);
+        if (!SDL_SetRenderTarget(renderer, output_texture)) goto restore;
+        SDL_FlushRenderer(renderer);
         drawn = draw_colour(input_texture, destination->w, destination->h, matrix);
     }
 restore:
@@ -748,7 +751,7 @@ restore:
     if (scissor) glEnable(GL_SCISSOR_TEST);
     SDL_SetRenderTarget(renderer, previous_target);
     if (!drawn) return 0;
-    SDL_RenderCopyEx(renderer, result, NULL, destination, rotation, NULL, flip);
+    SDL_RenderTextureRotated(renderer, result, NULL, MU_FRECT(destination), rotation, NULL, flip);
     return 1;
 }
 

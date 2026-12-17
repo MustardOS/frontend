@@ -94,8 +94,6 @@ double perf_stage_mean_ms(enum perf_stage stage);
 
 double perf_stage_p95_ms(enum perf_stage stage);
 
-int perf_external_stage_active(void);
-
 uint64_t perf_begin(void);
 
 void perf_end(enum perf_stage stage, uint64_t start);

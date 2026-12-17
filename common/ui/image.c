@@ -5,7 +5,7 @@
 #include <stdatomic.h>
 #include <pthread.h>
 #include <sys/stat.h>
-#include <SDL2/SDL_image.h>
+#include <common/compat/sdl_image.h>
 #if defined(__aarch64__)
 #include <arm_neon.h>
 #endif
@@ -150,15 +150,15 @@ static image_buffer_t *image_scale_bgra(const image_job_t *job) {
     SDL_Surface *loaded = IMG_Load(job->path);
     if (!loaded || loaded->w <= 0 || loaded->h <= 0 || loaded->w > 8192 || loaded->h > 8192
         || (int64_t) loaded->w * loaded->h > 16 * 1024 * 1024) {
-        if (loaded) SDL_FreeSurface(loaded);
+        if (loaded) SDL_DestroySurface(loaded);
         return NULL;
     }
     if (!image_generation_current(job->obj, job->generation)) {
-        SDL_FreeSurface(loaded);
+        SDL_DestroySurface(loaded);
         return NULL;
     }
-    SDL_Surface *surface = SDL_ConvertSurfaceFormat(loaded, SDL_PIXELFORMAT_BGRA32, 0);
-    SDL_FreeSurface(loaded);
+    SDL_Surface *surface = SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_BGRA32);
+    SDL_DestroySurface(loaded);
     if (!surface) return NULL;
 
     const size_t bytes = (size_t) job->tw * (size_t) job->th * 4u;
@@ -173,7 +173,7 @@ static image_buffer_t *image_scale_bgra(const image_job_t *job) {
         free(sx1);
         free(sy0);
         free(sy1);
-        SDL_FreeSurface(surface);
+        SDL_DestroySurface(surface);
         return NULL;
     }
 
@@ -195,7 +195,7 @@ static image_buffer_t *image_scale_bgra(const image_job_t *job) {
             free(sx1);
             free(sy0);
             free(sy1);
-            SDL_FreeSurface(surface);
+            SDL_DestroySurface(surface);
             return NULL;
         }
 
@@ -234,7 +234,7 @@ static image_buffer_t *image_scale_bgra(const image_job_t *job) {
     free(sx1);
     free(sy0);
     free(sy1);
-    SDL_FreeSurface(surface);
+    SDL_DestroySurface(surface);
 
     if (bytes <= IMAGE_CACHE_BUDGET / 2u) {
         int slot = -1;

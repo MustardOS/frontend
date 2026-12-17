@@ -62,7 +62,7 @@ static void draw_cell(
     }
     const SDL_Color wave = vis_alpha(frame->primary, alpha);
     SDL_SetRenderDrawColor(renderer, wave.r, wave.g, wave.b, wave.a);
-    SDL_RenderDrawLinesF(renderer, points, SCOPE_WINDOW);
+    SDL_RenderLines(renderer, points, SCOPE_WINDOW);
 }
 
 void wasabi_scope_render(SDL_Renderer *renderer, const wasabi_visualiser_frame *frame) {

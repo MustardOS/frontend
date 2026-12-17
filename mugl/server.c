@@ -11,7 +11,7 @@
 #include <sys/syscall.h>
 #include <time.h>
 #include <unistd.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <GLES2/gl2.h>
 #include <GLES2/gl2ext.h>
 #include "server.h"
@@ -67,7 +67,7 @@ static void finish(int code) {
         futex(&hdr->rpos, FUTEX_WAKE, 1, NULL);
         futex(&hdr->swap_seq, FUTEX_WAKE, 1, NULL);
     }
-    if (context) SDL_GL_DeleteContext(context);
+    if (context) SDL_GL_DestroyContext(context);
     if (window) SDL_DestroyWindow(window);
     SDL_Quit();
     exit(code);
@@ -809,7 +809,7 @@ static void handle_swap(void) {
     SDL_GL_SwapWindow(window);
     if (swap_start) stat_swap_ns += now_ns() - swap_start;
     SDL_PumpEvents();
-    SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+    SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
     __atomic_add_fetch(&hdr->swap_seq, 1, __ATOMIC_RELEASE);
     futex(&hdr->swap_seq, FUTEX_WAKE, 1, NULL);
 }
@@ -1047,7 +1047,7 @@ static void dispatch(uint32_t op, uint32_t len) {
 
 static void start_display(void) {
     SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
-    if (SDL_Init(SDL_INIT_VIDEO) != 0) fail_start(SDL_GetError());
+    if (!SDL_Init(SDL_INIT_VIDEO)) fail_start(SDL_GetError());
 
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
@@ -1060,13 +1060,10 @@ static void start_display(void) {
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 
-    SDL_DisplayMode mode;
-    if (SDL_GetDesktopDisplayMode(0, &mode) != 0) fail_start(SDL_GetError());
+    const SDL_DisplayMode *mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
+    if (!mode) fail_start(SDL_GetError());
 
-    window = SDL_CreateWindow(
-        "mugl", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, mode.w, mode.h,
-        SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN
-    );
+    window = SDL_CreateWindow("mugl", mode->w, mode->h, SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN);
     if (!window) fail_start(SDL_GetError());
 
     context = SDL_GL_CreateContext(window);
@@ -1083,7 +1080,7 @@ static void start_display(void) {
 
     int width = 0;
     int height = 0;
-    SDL_GL_GetDrawableSize(window, &width, &height);
+    SDL_GetWindowSizeInPixels(window, &width, &height);
     hdr->width = (uint32_t) width;
     hdr->height = (uint32_t) height;
     server_frame_open(hdr->width, hdr->height);

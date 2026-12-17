@@ -2,7 +2,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 
 int scanout_take_frame(
     const void *data, int width, int height, size_t pitch, uint32_t drm_format, unsigned bytes_per_pixel,

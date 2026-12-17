@@ -1235,15 +1235,15 @@ static const char *get_display_mode(void) {
 
 static const char *get_renderer(void) {
     SDL_Renderer *renderer = display_get_renderer();
-    SDL_RendererInfo info;
-    if (!renderer || SDL_GetRendererInfo(renderer, &info) != 0 || !info.name) return lang.generic.unknown;
+    const char *name = renderer ? SDL_GetRendererName(renderer) : NULL;
+    if (!name) return lang.generic.unknown;
 
-    if (strcmp(info.name, "software") == 0) return lang.muxdetail.renderer_software;
-    if (strcmp(info.name, "opengles2") == 0) return "OpenGL ES 2.0";
-    if (strcmp(info.name, "opengles") == 0) return "OpenGL ES 1.1";
-    if (strcmp(info.name, "opengl") == 0) return "OpenGL";
+    if (strcmp(name, SDL_SOFTWARE_RENDERER) == 0) return lang.muxdetail.renderer_software;
+    if (strcmp(name, "opengles2") == 0) return "OpenGL ES 2.0";
+    if (strcmp(name, "opengles") == 0) return "OpenGL ES 1.1";
+    if (strcmp(name, "opengl") == 0) return "OpenGL";
 
-    return info.name;
+    return name;
 }
 
 static const char *get_speed_range(void) {
@@ -1377,7 +1377,7 @@ CAPABILITY_GROUP(
 )
 CAPABILITY_GROUP(
     visual_features, cap_theme, cap_layout, cap_colour, cap_wallpaper, cap_colour_filter, cap_shader, cap_overlay,
-    cap_extra_processing, cap_stage_overlay
+    cap_extra_processing
 )
 CAPABILITY_GROUP(
     interface_features, cap_onscreen, cap_notification, cap_level_bar, cap_loading, cap_power_effect, cap_chime

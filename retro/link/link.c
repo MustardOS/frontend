@@ -7,7 +7,7 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/platform/device.h>
 #include <common/runtime/init.h>
 #include <common/runtime/log.h>
@@ -483,7 +483,7 @@ static void election_receive(const uint32_t now) {
 }
 
 static void election_send(const uint32_t now) {
-    if (!SDL_TICKS_PASSED(now, election_next_tx)) return;
+    if (!MU_TICKS_PASSED(now, election_next_tx)) return;
 
     uint8_t packet[LINK_ELECTION_PACKET_SIZE] = {'P', 'K', 'G', 'E', LINK_ELECTION_VERSION, (uint8_t) direct_role, 0, 0,
                                                  0,   0,   0,   0};
@@ -504,7 +504,7 @@ static void election_tick(const uint32_t now) {
     if (election_fd < 0) return;
 
     election_receive(now);
-    if (!direct_paired && SDL_TICKS_PASSED(now, election_opened_at + LINK_ELECTION_HOST_DELAY_MS))
+    if (!direct_paired && MU_TICKS_PASSED(now, election_opened_at + LINK_ELECTION_HOST_DELAY_MS))
         election_apply_role(link_mode_host);
     election_send(now);
 }
@@ -608,7 +608,7 @@ static int control_source_allowed(const struct sockaddr_in *source, const uint32
         if (inet_pton(AF_INET, direct_peer, &expected) != 1 || source->sin_addr.s_addr != expected.s_addr) return 0;
     }
 
-    if (control_peer_known && !SDL_TICKS_PASSED(now, control_last_rx + LINK_CONTROL_TIMEOUT_MS))
+    if (control_peer_known && !MU_TICKS_PASSED(now, control_last_rx + LINK_CONTROL_TIMEOUT_MS))
         return source->sin_addr.s_addr == control_peer.sin_addr.s_addr && source->sin_port == control_peer.sin_port;
     return 1;
 }
@@ -641,7 +641,7 @@ static void control_receive(const uint32_t now) {
 }
 
 static void control_send(const uint32_t now) {
-    if (!control_peer_known || !SDL_TICKS_PASSED(now, control_next_tx)) return;
+    if (!control_peer_known || !MU_TICKS_PASSED(now, control_next_tx)) return;
 
     const uint8_t packet[LINK_CONTROL_PACKET_SIZE] = {
         'P', 'K', 'G', 'L', LINK_CONTROL_VERSION, control_local_menu != 0, (uint8_t) control_role, 0
@@ -662,7 +662,7 @@ static void control_tick(const uint32_t now) {
     control_receive(now);
     if (control_role == link_mode_host) control_send(now);
 
-    if (control_connected && SDL_TICKS_PASSED(now, control_last_rx + LINK_CONTROL_TIMEOUT_MS)) {
+    if (control_connected && MU_TICKS_PASSED(now, control_last_rx + LINK_CONTROL_TIMEOUT_MS)) {
         control_connected = 0;
         control_peer_menu = 0;
         if (control_role == link_mode_host) control_peer_known = 0;
@@ -672,7 +672,7 @@ static void control_tick(const uint32_t now) {
 void link_tick(const unsigned int now, const int local_menu_open) {
     control_local_menu = local_menu_open != 0;
 
-    if (!direct_poll_at || SDL_TICKS_PASSED(now, direct_poll_at)) {
+    if (!direct_poll_at || MU_TICKS_PASSED(now, direct_poll_at)) {
         direct_refresh();
         direct_poll_at = now + DIRECT_LINK_POLL_MS;
     }

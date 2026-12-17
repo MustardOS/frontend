@@ -8,8 +8,8 @@
 #include <spawn.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_image.h>
+#include <common/compat/sdl.h>
+#include <common/compat/sdl_image.h>
 #include <common/runtime/init.h>
 #include <common/config/config.h>
 #include <common/platform/device.h>
@@ -274,24 +274,24 @@ static void restore_slot(const char *theme_folder, const char *slot) {
 }
 
 static int save_png(SDL_Surface *source, const SDL_Rect *crop, const char *to, const int width, const int height) {
-    SDL_Surface *output = SDL_CreateRGBSurfaceWithFormat(0, width, height, 32, SDL_PIXELFORMAT_ARGB8888);
-    int ok = output && SDL_SoftStretchLinear(source, crop, output, NULL) == 0;
+    SDL_Surface *output = SDL_CreateSurface(width, height, SDL_PIXELFORMAT_ARGB8888);
+    int ok = output && SDL_StretchSurface(source, crop, output, NULL, SDL_SCALEMODE_LINEAR);
 
     char temporary[PATH_MAX];
     snprintf(temporary, sizeof(temporary), "%s.part", to);
-    ok = ok && IMG_SavePNG(output, temporary) == 0 && file_rename(temporary, to) == 0;
+    ok = ok && IMG_SavePNG(output, temporary) && file_rename(temporary, to) == 0;
     if (!ok) remove(temporary);
 
-    SDL_FreeSurface(output);
+    SDL_DestroySurface(output);
     return ok;
 }
 
 static SDL_Surface *load_argb(const char *from) {
     SDL_Surface *loaded = IMG_Load(from);
-    SDL_Surface *source = loaded ? SDL_ConvertSurfaceFormat(loaded, SDL_PIXELFORMAT_ARGB8888, 0) : NULL;
-    SDL_FreeSurface(loaded);
+    SDL_Surface *source = loaded ? SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_ARGB8888) : NULL;
+    SDL_DestroySurface(loaded);
     if (source && (source->w <= 0 || source->h <= 0)) {
-        SDL_FreeSurface(source);
+        SDL_DestroySurface(source);
         return NULL;
     }
     return source;
@@ -309,7 +309,7 @@ static int save_cover_png(const char *from, const char *to, const int width, con
     const SDL_Rect crop = {(source->w - crop_w) / 2, (source->h - crop_h) / 2, crop_w, crop_h};
 
     const int ok = save_png(source, &crop, to, width, height);
-    SDL_FreeSurface(source);
+    SDL_DestroySurface(source);
     return ok;
 }
 
@@ -322,7 +322,7 @@ static int save_fit_png(const char *from, const char *to, const int limit) {
     const int height = LV_MAX(1, (int) (source->h * scale + 0.5));
 
     const int ok = save_png(source, NULL, to, width, height);
-    SDL_FreeSurface(source);
+    SDL_DestroySurface(source);
     return ok;
 }
 
@@ -1335,7 +1335,7 @@ static int save_same_png(const char *from, const char *to) {
     if (!source) return 0;
 
     const int ok = save_png(source, NULL, to, source->w, source->h);
-    SDL_FreeSurface(source);
+    SDL_DestroySurface(source);
     return ok;
 }
 

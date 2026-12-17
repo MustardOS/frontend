@@ -20,7 +20,7 @@ void wasabi_orbit_render(SDL_Renderer *renderer, const wasabi_visualiser_frame *
     for (int orbit = 0; orbit < 4; orbit++) {
         const SDL_Color colour = orbit & 1 ? frame->secondary : frame->primary;
         const float radius = maximum * (0.12f + orbit * 0.07f) * (0.8f + frame->level * 0.35f);
-        SDL_Point points[ORBIT_POINTS + 1];
+        SDL_FPoint points[ORBIT_POINTS + 1];
         const float orbit_phase = phase * (float) (orbit + 1);
         const float orbit_cos = cosf(orbit_phase);
         const float orbit_sin = sinf(orbit_phase);
@@ -32,7 +32,7 @@ void wasabi_orbit_render(SDL_Renderer *renderer, const wasabi_visualiser_frame *
             points[index].y = frame->height / 2 + (int) (y * radius * wobble);
         }
         SDL_SetRenderDrawColor(renderer, colour.r, colour.g, colour.b, colour.a);
-        SDL_RenderDrawLines(renderer, points, ORBIT_POINTS + 1);
+        SDL_RenderLines(renderer, points, ORBIT_POINTS + 1);
     }
 }
 

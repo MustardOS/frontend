@@ -1,6 +1,6 @@
 #include <string.h>
 #include <unistd.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include "input.h"
 #include "menu.h"
 #include "osk.h"
@@ -30,7 +30,7 @@ void input_write(const char *data, const size_t length) {
 
 static void send_keyboard(const SDL_KeyboardEvent *key) {
     if (menu_is_active()) {
-        switch (key->keysym.sym) {
+        switch (MU_KEY_SYM(key)) {
             case SDLK_UP:
                 menu_move(-1);
                 break;
@@ -57,11 +57,11 @@ static void send_keyboard(const SDL_KeyboardEvent *key) {
     }
     if (readonly_mode) return;
 
-    const SDL_Keycode sym = key->keysym.sym;
+    const SDL_Keycode sym = MU_KEY_SYM(key);
     const SDL_Keymod mods = SDL_GetModState();
-    const int ctrl = (mods & (KMOD_LCTRL | KMOD_RCTRL)) != 0;
-    const int shift = (mods & (KMOD_LSHIFT | KMOD_RSHIFT)) != 0;
-    const int alt = (mods & (KMOD_LALT | KMOD_RALT)) != 0;
+    const int ctrl = (mods & (SDL_KMOD_LCTRL | SDL_KMOD_RCTRL)) != 0;
+    const int shift = (mods & (SDL_KMOD_LSHIFT | SDL_KMOD_RSHIFT)) != 0;
+    const int alt = (mods & (SDL_KMOD_LALT | SDL_KMOD_RALT)) != 0;
 
     if (sym == SDLK_UP || sym == SDLK_DOWN || sym == SDLK_RIGHT || sym == SDLK_LEFT) {
         char sequence[3] = {'\x1B', vt_cursor_keys_app() ? 'O' : '[', 'A'};
@@ -99,8 +99,8 @@ static void send_keyboard(const SDL_KeyboardEvent *key) {
     }
 
     if (ctrl) {
-        if (sym >= SDLK_a && sym <= SDLK_z) {
-            const char control = (char) (sym - SDLK_a + 1);
+        if (sym >= SDLK_A && sym <= SDLK_Z) {
+            const char control = (char) (sym - SDLK_A + 1);
             input_write(&control, 1);
             return;
         }
@@ -163,17 +163,17 @@ void input_handle_raw(const SDL_Event *event) {
     if (!event) return;
 
     switch (event->type) {
-        case SDL_QUIT:
+        case SDL_EVENT_QUIT:
             quit_requested = 1;
             break;
-        case SDL_TEXTINPUT:
+        case SDL_EVENT_TEXT_INPUT:
             if (!menu_is_active() && !osk_is_visible()) {
                 input_write(event->text.text, strlen(event->text.text));
                 vt_scroll_set(0);
             }
             break;
-        case SDL_KEYDOWN:
-            if (event->key.keysym.sym == SDLK_MENU) {
+        case SDL_EVENT_KEY_DOWN:
+            if (MU_KEY_SYM(&event->key) == SDLK_MENU) {
                 if (menu_is_active())
                     menu_close();
                 else {
@@ -182,11 +182,11 @@ void input_handle_raw(const SDL_Event *event) {
                 }
             } else if (osk_is_visible() && !menu_is_active()) {
                 break;
-            } else if (event->key.keysym.sym == SDLK_ESCAPE && shell_is_dead && SDL_GetModState() == KMOD_NONE) {
+            } else if (MU_KEY_SYM(&event->key) == SDLK_ESCAPE && shell_is_dead && SDL_GetModState() == SDL_KMOD_NONE) {
                 quit_requested = 1;
-            } else if (event->key.keysym.sym == SDLK_PAGEUP) {
+            } else if (MU_KEY_SYM(&event->key) == SDLK_PAGEUP) {
                 vt_scroll_adjust(visible_rows / 2, visible_rows);
-            } else if (event->key.keysym.sym == SDLK_PAGEDOWN) {
+            } else if (MU_KEY_SYM(&event->key) == SDLK_PAGEDOWN) {
                 vt_scroll_adjust(-(visible_rows / 2), visible_rows);
             } else {
                 send_keyboard(&event->key);

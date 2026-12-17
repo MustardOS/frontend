@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <dirent.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -5,7 +6,7 @@
 #include <string.h>
 #include <time.h>
 #include <strings.h>
-#include <SDL2/SDL_mixer.h>
+#include <common/platform/mixer.h>
 #include <common/platform/soundfont.h>
 #include <common/platform/audio.h>
 #include <common/platform/device.h>
@@ -32,8 +33,8 @@ static char sf_playing[MAX_BUFFER_SIZE];
 static char sf_pending_path[PATH_MAX];
 static char sf_pending_midi[PATH_MAX];
 
-static Mix_Music *sf_music = NULL;
-static Mix_Music *sf_loaded = NULL;
+static mux_music *sf_music = NULL;
+static mux_music *sf_loaded = NULL;
 
 static void soundfont_preview_reset(int restore);
 
@@ -204,12 +205,12 @@ static void *soundfont_load_thread(void *arg) {
     snprintf(midi, sizeof(midi), "%s", sf_pending_midi);
     pthread_mutex_unlock(&sf_lock);
 
-    Mix_SetSoundFonts(font);
-    Mix_Music *music = Mix_LoadMUS(midi);
+    mux_music_soundfonts(font);
+    mux_music *music = mux_music_load(midi);
 
     pthread_mutex_lock(&sf_lock);
     if (generation != sf_generation) {
-        if (music) Mix_FreeMusic(music);
+        if (music) mux_music_free(music);
     } else {
         sf_loaded = music;
         sf_load_done = 1;
@@ -222,12 +223,12 @@ static void *soundfont_load_thread(void *arg) {
 
 static void soundfont_preview_release(void) {
     if (sf_music) {
-        Mix_FreeMusic(sf_music);
+        mux_music_free(sf_music);
         sf_music = NULL;
     }
 
     if (sf_loaded) {
-        Mix_FreeMusic(sf_loaded);
+        mux_music_free(sf_loaded);
         sf_loaded = NULL;
     }
 }
@@ -238,7 +239,7 @@ static void soundfont_restore_bgm(void) {
     sf_bgm_yielded = 0;
 
     if (fe_bgm) {
-        Mix_HookMusicFinished(play_random_bgm);
+        mux_music_finished(play_random_bgm);
         play_random_bgm();
     }
 }
@@ -271,7 +272,7 @@ void soundfont_preview_start(const char *name) {
         return;
     }
 
-    Mix_HookMusicFinished(NULL);
+    mux_music_finished(NULL);
     free_bgm();
     sf_bgm_yielded = 1;
 
@@ -311,7 +312,7 @@ static void soundfont_preview_reset(const int restore) {
         sf_thread_live = 0;
     }
 
-    Mix_HaltMusic();
+    mux_music_halt();
     soundfont_preview_release();
 
     sf_state = soundfont_idle;
@@ -329,7 +330,7 @@ void soundfont_preview_poll(void) {
         pthread_mutex_lock(&sf_lock);
 
         const int done = sf_load_done;
-        Mix_Music *ready = sf_loaded;
+        mux_music *ready = sf_loaded;
         sf_loaded = NULL;
 
         pthread_mutex_unlock(&sf_lock);
@@ -342,7 +343,7 @@ void soundfont_preview_poll(void) {
         }
 
         if (!ready) {
-            LOG_ERROR("soundfont", "Preview load failed: %s", Mix_GetError());
+            LOG_ERROR("soundfont", "Preview load failed: %s", SDL_GetError());
             sf_state = soundfont_failed;
             sf_playing[0] = '\0';
             soundfont_restore_bgm();
@@ -350,10 +351,10 @@ void soundfont_preview_poll(void) {
         }
 
         sf_music = ready;
-        Mix_VolumeMusic(MIX_MAX_VOLUME);
+        mux_music_volume(MUX_MIX_MAX_VOLUME);
 
-        if (Mix_PlayMusic(sf_music, 1) < 0) {
-            LOG_ERROR("soundfont", "Preview playback failed: %s", Mix_GetError());
+        if (!mux_music_play(sf_music, 1)) {
+            LOG_ERROR("soundfont", "Preview playback failed: %s", SDL_GetError());
             soundfont_preview_release();
             sf_state = soundfont_failed;
             sf_playing[0] = '\0';
@@ -365,7 +366,7 @@ void soundfont_preview_poll(void) {
         return;
     }
 
-    if (sf_state == soundfont_playing && !Mix_PlayingMusic()) {
+    if (sf_state == soundfont_playing && !mux_music_playing()) {
         soundfont_preview_release();
         sf_state = soundfont_idle;
         sf_playing[0] = '\0';

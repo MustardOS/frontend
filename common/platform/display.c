@@ -6,8 +6,8 @@
 #include <unistd.h>
 #include <linux/fb.h>
 #include <sys/ioctl.h>
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_image.h>
+#include <common/compat/sdl.h>
+#include <common/compat/sdl_image.h>
 #include <lvgl/src/draw/sdl/lv_draw_sdl.h>
 #include <common/runtime/perf.h>
 #include <lvgl/src/draw/sdl/lv_draw_sdl_texture_cache.h>
@@ -179,12 +179,12 @@ static void update_blend_mode(void) {
 static SDL_Texture *load_image(SDL_Renderer *renderer, const char *path) {
     SDL_Surface *surf = IMG_Load(path);
     if (!surf) {
-        LOG_ERROR("video", "Image loading failure: %s", IMG_GetError());
+        LOG_ERROR("video", "Image loading failure: %s", SDL_GetError());
         return NULL;
     }
 
     SDL_Texture *tex = SDL_CreateTextureFromSurface(renderer, surf);
-    SDL_FreeSurface(surf);
+    SDL_DestroySurface(surf);
 
     if (!tex) LOG_ERROR("video", "Texture creation failure: %s", SDL_GetError());
     return tex;
@@ -201,7 +201,7 @@ void display_set_theme_overlay(SDL_Texture *tex, const uint8_t opacity) {
     monitor.theme_overlay_opacity = opacity;
 
     int tex_w = 0, tex_h = 0;
-    if (tex && SDL_QueryTexture(tex, NULL, NULL, &tex_w, &tex_h) == 0) {
+    if (tex && mu_texture_query(tex, NULL, NULL, &tex_w, &tex_h)) {
         monitor.theme_overlay_rect =
             (SDL_Rect) {(device.screen.width - tex_w) / 2, (device.screen.height - tex_h) / 2, tex_w, tex_h};
         SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
@@ -817,7 +817,7 @@ static void update_render_state(void) {
 static void render_startup_splash(void) {
     int splash_w = 0;
     int splash_h = 0;
-    SDL_QueryTexture(startup_splash, NULL, NULL, &splash_w, &splash_h);
+    mu_texture_query(startup_splash, NULL, NULL, &splash_w, &splash_h);
 
     const int turns = hdmi_mode ? 0 : device.sdl.rotate & 3;
     if ((turns & 1) && (splash_w < splash_h) != (device.screen.width < device.screen.height)) {
@@ -825,11 +825,13 @@ static void render_startup_splash(void) {
             (device.screen.width - device.screen.height) / 2, (device.screen.height - device.screen.width) / 2,
             device.screen.height, device.screen.width
         };
-        SDL_RenderCopyEx(monitor.renderer, startup_splash, NULL, &dst, -90.0 * turns, NULL, SDL_FLIP_NONE);
+        SDL_RenderTextureRotated(
+            monitor.renderer, startup_splash, NULL, MU_FRECT(&dst), -90.0 * turns, NULL, SDL_FLIP_NONE
+        );
         return;
     }
 
-    SDL_RenderCopy(monitor.renderer, startup_splash, NULL, NULL);
+    SDL_RenderTexture(monitor.renderer, startup_splash, NULL, NULL);
 }
 
 void sdl_init(void) {
@@ -839,49 +841,48 @@ void sdl_init(void) {
         SDL_SetHintWithPriority("SDL_BLITTER_DISABLED", "1", SDL_HINT_OVERRIDE);
 
     SDL_SetHint(SDL_HINT_FRAMEBUFFER_ACCELERATION, "1");
+#if MU_SDL_MAJOR == 2
     SDL_SetHint(SDL_HINT_AUDIO_RESAMPLING_MODE, "1");
-    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
+#endif
     SDL_SetHint(SDL_HINT_APP_NAME, MUX_CALLER);
-    SDL_SetHint(SDL_HINT_RENDER_BATCHING, "1");
     SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengles2");
 
     SDL_SetHint(SDL_HINT_RENDER_VSYNC, "1");
 
-    if (SDL_Init(SDL_INIT_VIDEO) < 0) {
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
         LOG_ERROR("video", "SDL Init Failed: %s", SDL_GetError());
         exit(EXIT_FAILURE);
     }
     LOG_INFO("video", "SDL video ready (driver: %s)", SDL_GetCurrentVideoDriver());
 
-    if (SDL_InitSubSystem(SDL_INIT_JOYSTICK) < 0) LOG_ERROR("video", "SDL Joystick Init Failed: %s", SDL_GetError());
+    if (!SDL_InitSubSystem(SDL_INIT_JOYSTICK)) LOG_ERROR("video", "SDL Joystick Init Failed: %s", SDL_GetError());
     LOG_INFO("video", "SDL joystick ready");
 
-    if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) < 0)
-        LOG_ERROR("video", "SDL Game Controller Init Failed: %s", SDL_GetError());
+    if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) LOG_ERROR("video", "SDL Game Controller Init Failed: %s", SDL_GetError());
     LOG_INFO("video", "SDL game controller ready");
 
-    SDL_GameControllerEventState(SDL_ENABLE);
-    SDL_JoystickEventState(SDL_ENABLE);
+    SDL_SetGamepadEventsEnabled(true);
+    SDL_SetJoystickEventsEnabled(true);
 
-    if (!(IMG_Init(IMG_INIT_PNG) & IMG_INIT_PNG)) LOG_ERROR("video", "PNG Init Failed: %s", IMG_GetError());
-    LOG_INFO("video", "PNG decoder ready");
-
-    SDL_ShowCursor(SDL_DISABLE);
+    SDL_HideCursor();
     update_render_state();
 
     monitor.window = SDL_CreateWindow(
-        MUX_CALLER, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, device.screen.width, device.screen.height,
-        SDL_WINDOW_FULLSCREEN | SDL_WINDOW_ALWAYS_ON_TOP | SDL_WINDOW_ALLOW_HIGHDPI
+        MUX_CALLER, device.screen.width, device.screen.height,
+        SDL_WINDOW_FULLSCREEN | SDL_WINDOW_ALWAYS_ON_TOP | SDL_WINDOW_HIGH_PIXEL_DENSITY
     );
     if (!monitor.window) {
         LOG_ERROR("video", "Window Creation Failed: %s", SDL_GetError());
         exit(EXIT_FAILURE);
     }
 
-    SDL_DisplayMode display_mode;
-    if (SDL_GetWindowDisplayMode(monitor.window, &display_mode) == 0) {
-        panel_refresh_hz = (double) display_mode.refresh_rate;
-        LOG_INFO("video", "Display reports %dx%d @ %dHz", display_mode.w, display_mode.h, display_mode.refresh_rate);
+    const SDL_DisplayMode *display_mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(monitor.window));
+    if (display_mode) {
+        panel_refresh_hz = (double) display_mode->refresh_rate;
+        LOG_INFO(
+            "video", "Display reports %dx%d @ %.3fHz", display_mode->w, display_mode->h,
+            (double) display_mode->refresh_rate
+        );
     }
 
     if (device.screen.refresh > 0.0f) {
@@ -889,13 +890,14 @@ void sdl_init(void) {
         LOG_INFO("video", "Output rate %.3fHz from device configuration", panel_refresh_hz);
     }
 
-    monitor.renderer = SDL_CreateRenderer(monitor.window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+    monitor.renderer = SDL_CreateRenderer(monitor.window, NULL);
     if (!monitor.renderer) {
         LOG_WARN("video", "Accelerated Renderer Creation Failed: %s", SDL_GetError());
-        monitor.renderer = SDL_CreateRenderer(monitor.window, -1, SDL_RENDERER_SOFTWARE);
+        monitor.renderer = SDL_CreateRenderer(monitor.window, SDL_SOFTWARE_RENDERER);
         renderer_software = monitor.renderer != NULL;
         if (renderer_software) LOG_WARN("video", "Falling back to the software renderer");
     }
+    if (monitor.renderer) SDL_SetDefaultTextureScaleMode(monitor.renderer, SDL_SCALEMODE_NEAREST);
     if (!monitor.renderer) {
         LOG_ERROR("video", "Renderer Creation Failed: %s", SDL_GetError());
         exit(EXIT_FAILURE);
@@ -920,11 +922,11 @@ void sdl_init(void) {
 
         if (surface) {
             startup_splash = SDL_CreateTextureFromSurface(monitor.renderer, surface);
-            SDL_FreeSurface(surface);
+            SDL_DestroySurface(surface);
 
             if (startup_splash) {
                 SDL_SetTextureBlendMode(startup_splash, SDL_BLENDMODE_BLEND);
-                SDL_SetTextureScaleMode(startup_splash, SDL_ScaleModeLinear);
+                SDL_SetTextureScaleMode(startup_splash, SDL_SCALEMODE_LINEAR);
                 SDL_SetRenderDrawColor(monitor.renderer, 0, 0, 0, 255);
                 SDL_RenderClear(monitor.renderer);
                 render_startup_splash();
@@ -936,7 +938,7 @@ void sdl_init(void) {
     }
 
     int out_w = 0, out_h = 0;
-    SDL_GetRendererOutputSize(monitor.renderer, &out_w, &out_h);
+    SDL_GetCurrentRenderOutputSize(monitor.renderer, &out_w, &out_h);
 
     monitor.texture = SDL_CreateTexture(
         monitor.renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, device.mux.width, device.mux.height
@@ -946,7 +948,7 @@ void sdl_init(void) {
         exit(EXIT_FAILURE);
     }
 
-    SDL_SetTextureScaleMode(monitor.texture, SDL_ScaleModeNearest);
+    SDL_SetTextureScaleMode(monitor.texture, SDL_SCALEMODE_NEAREST);
     update_blend_mode();
 
     if (config.visual.render_shadows) {
@@ -979,11 +981,11 @@ void sdl_init(void) {
 
     LOG_INFO("video", "SDL Video Initialised Successfully");
 
-    SDL_RendererInfo info;
-    SDL_GetRendererInfo(monitor.renderer, &info);
+    const char *renderer_name = SDL_GetRendererName(monitor.renderer);
+    const int max_texture = mu_renderer_max_texture_size(monitor.renderer);
 
-    LOG_INFO("video", "SDL Renderer Method: %s (%dx%d)", info.name, out_w, out_h);
-    LOG_INFO("video", "SDL Renderer Texture: %dx%d", info.max_texture_width, info.max_texture_height);
+    LOG_INFO("video", "SDL Renderer Method: %s (%dx%d)", renderer_name ? renderer_name : "unknown", out_w, out_h);
+    LOG_INFO("video", "SDL Renderer Texture: %dx%d", max_texture, max_texture);
 
     reload_background(config.theme.active);
     reload_saver();
@@ -1032,8 +1034,6 @@ static void release_display(void) {
     if (monitor.texture) SDL_DestroyTexture(monitor.texture);
     if (monitor.renderer) SDL_DestroyRenderer(monitor.renderer);
     if (monitor.window) SDL_DestroyWindow(monitor.window);
-
-    IMG_Quit();
 }
 
 void sdl_cleanup(void) {
@@ -1049,7 +1049,7 @@ static void drain_saver_launch_input(void) {
     SDL_Event ev;
     const uint32_t start = SDL_GetTicks();
 
-    SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+    SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
 
     while (SDL_GetTicks() - start < 180) {
         while (SDL_PollEvent(&ev)) {
@@ -1089,21 +1089,23 @@ static int saver_event_is_touch(const SDL_Event *ev) {
     if (!device.board.has_touch) return 0;
 
     switch (ev->type) {
-        case SDL_FINGERDOWN:
-        case SDL_FINGERUP:
-        case SDL_FINGERMOTION:
+        case SDL_EVENT_FINGER_DOWN:
+        case SDL_EVENT_FINGER_UP:
+        case SDL_EVENT_FINGER_MOTION:
+#if MU_SDL_MAJOR == 2
         case SDL_MULTIGESTURE:
         case SDL_DOLLARGESTURE:
         case SDL_DOLLARRECORD:
+#endif
             return 1;
-        case SDL_MOUSEBUTTONDOWN:
-        case SDL_MOUSEBUTTONUP:
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP:
             if (ev->button.which == SDL_TOUCH_MOUSEID) return 1;
             return 1;
-        case SDL_MOUSEMOTION:
+        case SDL_EVENT_MOUSE_MOTION:
             if (ev->motion.which == SDL_TOUCH_MOUSEID) return 1;
             return 1;
-        case SDL_MOUSEWHEEL:
+        case SDL_EVENT_MOUSE_WHEEL:
             if (ev->wheel.which == SDL_TOUCH_MOUSEID) return 1;
             return 1;
         default:
@@ -1115,15 +1117,15 @@ static int saver_event_should_stop(const SDL_Event *ev) {
     if (saver_event_is_touch(ev)) return 0;
 
     switch (ev->type) {
-        case SDL_KEYDOWN:
-        case SDL_CONTROLLERBUTTONDOWN:
-        case SDL_JOYBUTTONDOWN:
-        case SDL_MOUSEBUTTONDOWN:
-        case SDL_QUIT:
+        case SDL_EVENT_KEY_DOWN:
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+        case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_QUIT:
             return 1;
-        case SDL_CONTROLLERAXISMOTION:
-            return abs(ev->caxis.value) >= 16384;
-        case SDL_JOYAXISMOTION:
+        case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+            return abs(ev->gaxis.value) >= 16384;
+        case SDL_EVENT_JOYSTICK_AXIS_MOTION:
             return abs(ev->jaxis.value) >= 16384;
         default:
             return 0;
@@ -1152,7 +1154,7 @@ static void run_saver_loop(int preview) {
 
         if (SDL_WaitEventTimeout(&ev, timeout)) {
             do {
-                if (ev.type == SDL_CONTROLLERDEVICEADDED || ev.type == SDL_JOYDEVICEADDED) {
+                if (ev.type == SDL_EVENT_GAMEPAD_ADDED || ev.type == SDL_EVENT_JOYSTICK_ADDED) {
                     mux_input_scan_devices();
                     continue;
                 }
@@ -1195,7 +1197,7 @@ static void run_saver_loop(int preview) {
     monitor.force_clear = 1;
     monitor.refresh = 1;
 
-    SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+    SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
     mux_input_resume();
 }
 
@@ -1266,7 +1268,7 @@ void display_clear_ui_layer(void) {
     SDL_BlendMode previous_blend = SDL_BLENDMODE_BLEND;
     SDL_Rect previous_viewport;
     SDL_Rect previous_clip;
-    const SDL_bool clip_enabled = SDL_RenderIsClipEnabled(monitor.renderer);
+    const bool clip_enabled = SDL_RenderClipEnabled(monitor.renderer);
     Uint8 red = 0;
     Uint8 green = 0;
     Uint8 blue = 0;
@@ -1274,24 +1276,24 @@ void display_clear_ui_layer(void) {
 
     SDL_GetRenderDrawBlendMode(monitor.renderer, &previous_blend);
     SDL_GetRenderDrawColor(monitor.renderer, &red, &green, &blue, &alpha);
-    SDL_RenderGetViewport(monitor.renderer, &previous_viewport);
-    SDL_RenderGetClipRect(monitor.renderer, &previous_clip);
+    SDL_GetRenderViewport(monitor.renderer, &previous_viewport);
+    SDL_GetRenderClipRect(monitor.renderer, &previous_clip);
     SDL_SetRenderTarget(monitor.renderer, monitor.texture);
-    SDL_RenderSetViewport(monitor.renderer, NULL);
-    SDL_RenderSetClipRect(monitor.renderer, NULL);
+    SDL_SetRenderViewport(monitor.renderer, NULL);
+    SDL_SetRenderClipRect(monitor.renderer, NULL);
     SDL_SetRenderDrawBlendMode(monitor.renderer, SDL_BLENDMODE_NONE);
     SDL_SetRenderDrawColor(monitor.renderer, 0, 0, 0, 0);
     SDL_RenderFillRect(monitor.renderer, NULL);
     if (monitor.shadow_layer) {
         SDL_SetRenderTarget(monitor.renderer, monitor.shadow_layer);
-        SDL_RenderSetViewport(monitor.renderer, NULL);
-        SDL_RenderSetClipRect(monitor.renderer, NULL);
+        SDL_SetRenderViewport(monitor.renderer, NULL);
+        SDL_SetRenderClipRect(monitor.renderer, NULL);
         SDL_RenderFillRect(monitor.renderer, NULL);
     }
-    SDL_RenderFlush(monitor.renderer);
+    SDL_FlushRenderer(monitor.renderer);
     SDL_SetRenderTarget(monitor.renderer, previous_target);
-    SDL_RenderSetViewport(monitor.renderer, &previous_viewport);
-    SDL_RenderSetClipRect(monitor.renderer, clip_enabled ? &previous_clip : NULL);
+    SDL_SetRenderViewport(monitor.renderer, &previous_viewport);
+    SDL_SetRenderClipRect(monitor.renderer, clip_enabled ? &previous_clip : NULL);
     SDL_SetRenderDrawColor(monitor.renderer, red, green, blue, alpha);
     SDL_SetRenderDrawBlendMode(monitor.renderer, previous_blend);
 }
@@ -1360,9 +1362,12 @@ void display_render_logical_texture(SDL_Renderer *renderer, SDL_Texture *texture
     if (!renderer || !texture) return;
 
     if (monitor.angle == 0.0) {
-        SDL_RenderCopy(renderer, texture, NULL, &monitor.dest_rect);
+        SDL_RenderTexture(renderer, texture, NULL, MU_FRECT(&monitor.dest_rect));
     } else {
-        SDL_RenderCopyEx(renderer, texture, NULL, &monitor.dest_rect, monitor.angle, monitor.pivot_ptr, SDL_FLIP_NONE);
+        SDL_RenderTextureRotated(
+            renderer, texture, NULL, MU_FRECT(&monitor.dest_rect), monitor.angle, MU_FPOINT(monitor.pivot_ptr),
+            SDL_FLIP_NONE
+        );
     }
 }
 
@@ -1414,7 +1419,7 @@ static void composite_to(SDL_Texture *target, const int present) {
 
     if (monitor.background_image && !skip_wallpaper) {
         const SDL_Rect full = {0, 0, device.screen.width, device.screen.height};
-        SDL_RenderCopy(monitor.renderer, monitor.background_image, NULL, &full);
+        SDL_RenderTexture(monitor.renderer, monitor.background_image, NULL, MU_FRECT(&full));
     } else if (!video_covers_all) {
         SDL_SetRenderDrawColor(monitor.renderer, theme.sdl.solid.r, theme.sdl.solid.g, theme.sdl.solid.b, 255);
         SDL_RenderClear(monitor.renderer);
@@ -1428,11 +1433,10 @@ static void composite_to(SDL_Texture *target, const int present) {
             int gw, gh;
             ui_common_get_gradient_buffer(&buf, &gw, &gh);
             if (buf) {
-                SDL_Surface *s =
-                    SDL_CreateRGBSurfaceFrom(buf, gw, gh, 32, gw * 4, 0x00FF0000, 0x0000FF00, 0x000000FF, 0);
+                SDL_Surface *s = SDL_CreateSurfaceFrom(gw, gh, SDL_PIXELFORMAT_XRGB8888, buf, gw * 4);
                 if (s) {
                     anim_set_gradient(SDL_CreateTextureFromSurface(monitor.renderer, s));
-                    SDL_FreeSurface(s);
+                    SDL_DestroySurface(s);
                 }
                 gradient_captured = 1;
             }
@@ -1448,34 +1452,33 @@ static void composite_to(SDL_Texture *target, const int present) {
     if (!ui_layer_hidden) {
         if (monitor.shadow_layer) {
             if (monitor.angle == 0.0) {
-                SDL_RenderCopy(monitor.renderer, monitor.shadow_layer, NULL, &monitor.dest_rect);
+                SDL_RenderTexture(monitor.renderer, monitor.shadow_layer, NULL, MU_FRECT(&monitor.dest_rect));
             } else {
-                SDL_RenderCopyEx(
-                    monitor.renderer, monitor.shadow_layer, NULL, &monitor.dest_rect, monitor.angle, monitor.pivot_ptr,
-                    SDL_FLIP_NONE
+                SDL_RenderTextureRotated(
+                    monitor.renderer, monitor.shadow_layer, NULL, MU_FRECT(&monitor.dest_rect), monitor.angle,
+                    MU_FPOINT(monitor.pivot_ptr), SDL_FLIP_NONE
                 );
             }
         }
 
         if (!monitor_blend_configured) {
-            if (SDL_SetTextureBlendMode(
+            if (!SDL_SetTextureBlendMode(
                     monitor.texture,
                     SDL_ComposeCustomBlendMode(
                         SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD,
                         SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD
                     )
-                )
-                != 0)
+                ))
                 SDL_SetTextureBlendMode(monitor.texture, SDL_BLENDMODE_BLEND);
             monitor_blend_configured = 1;
         }
 
         if (monitor.angle == 0.0) {
-            SDL_RenderCopy(monitor.renderer, monitor.texture, NULL, &monitor.dest_rect);
+            SDL_RenderTexture(monitor.renderer, monitor.texture, NULL, MU_FRECT(&monitor.dest_rect));
         } else {
-            SDL_RenderCopyEx(
-                monitor.renderer, monitor.texture, NULL, &monitor.dest_rect, monitor.angle, monitor.pivot_ptr,
-                SDL_FLIP_NONE
+            SDL_RenderTextureRotated(
+                monitor.renderer, monitor.texture, NULL, MU_FRECT(&monitor.dest_rect), monitor.angle,
+                MU_FPOINT(monitor.pivot_ptr), SDL_FLIP_NONE
             );
         }
     }
@@ -1483,7 +1486,7 @@ static void composite_to(SDL_Texture *target, const int present) {
     if (anim_fg) anim_tick(monitor.renderer);
 
     if (monitor.theme_overlay && !ui_layer_hidden && monitor.theme_overlay_rect.w > 0)
-        SDL_RenderCopy(monitor.renderer, monitor.theme_overlay, NULL, &monitor.theme_overlay_rect);
+        SDL_RenderTexture(monitor.renderer, monitor.theme_overlay, NULL, MU_FRECT(&monitor.theme_overlay_rect));
 
     if (video_overlay_fn_ptr) video_overlay_fn_ptr(monitor.renderer);
 
@@ -1569,7 +1572,7 @@ static SDL_Texture *capture_target(void) {
     SDL_RenderClear(monitor.renderer);
 
     composite_to(capture_tex, 0);
-    SDL_RenderFlush(monitor.renderer);
+    SDL_FlushRenderer(monitor.renderer);
 
     return capture_tex;
 }
@@ -1623,10 +1626,10 @@ int display_capture_clean_pixels(uint8_t *rgb, const int width, const int height
     if (width != device.screen.width || height != device.screen.height) return -1;
     if (!capture_target()) return -1;
 
-    const int ret = SDL_RenderReadPixels(monitor.renderer, NULL, SDL_PIXELFORMAT_RGB24, rgb, width * 3);
+    const bool read = mu_render_read_pixels(monitor.renderer, NULL, SDL_PIXELFORMAT_RGB24, rgb, width * 3);
     SDL_SetRenderTarget(monitor.renderer, monitor.texture);
 
-    return ret == 0 ? 0 : -1;
+    return read ? 0 : -1;
 }
 
 int display_mirror_to_fb(void) {
@@ -1666,7 +1669,7 @@ int display_mirror_to_fb(void) {
     }
 
     int ret = -1;
-    if (capture_target() && SDL_RenderReadPixels(monitor.renderer, NULL, SDL_PIXELFORMAT_RGB24, rgb, width * 3) == 0) {
+    if (capture_target() && mu_render_read_pixels(monitor.renderer, NULL, SDL_PIXELFORMAT_RGB24, rgb, width * 3)) {
         ret = 0;
 
         for (uint32_t y = 0; y < var.yres && ret == 0; y++) {

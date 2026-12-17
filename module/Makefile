@@ -6,12 +6,12 @@ LDFLAGS = $(COMMON_LIBS) $(LIB_LDFLAGS) $(SHARED_PIC) \
           -L../bin/lib -lui -lmuxcom -lplutosvg
 
 MODULES = muxactivity muxadjust muxadjustscreen muxapp muxappcon muxprofile muxdetail muxarchive muxarc muxassign muxbackup muxbtall \
-          muxbtcon muxbtdev muxcolfilter muxcollect muxcolour muxconfig muxconnect \
+          muxbtcon muxbtdev muxcollect muxcolour muxconfig muxconnect \
           muxcontrol muxcustom muxdanger muxdevice muxdistemp \
           muxgov muxhdmi muxhistory muxinfo muxinstall muxkiosk \
           muxlanguage muxlaunch muxlink muxlogo muxmenuadjust muxnetadv muxnetprofile muxnetproxy muxnetscan muxportal \
-          muxnetwork muxoption muxorder muxoverlay muxpass muxpasscfg muxpicker muxplore \
-          muxpower muxraopt muxrgb muxrgbzone muxrtc muxsaver muxsearch muxshader muxshot muxsort \
+          muxnetwork muxoption muxorder muxpass muxpasscfg muxpicker muxplore \
+          muxpower muxraopt muxrgb muxrgbzone muxrtc muxsaver muxsearch muxshot muxsort \
           muxsoundfont muxspace muxsplash muxstorage muxtag muxtask muxtheme \
           muxthemedown muxthemefilter muxtester muxtext muxtimezone \
           muxtweakadv muxtweakgen muxwebserv muxwebcode muxremap muxthird

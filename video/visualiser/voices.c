@@ -1,6 +1,6 @@
 #include "voices.h"
 
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <gme/gme.h>
 #include <limits.h>
 #include <stdio.h>
@@ -24,8 +24,8 @@ static int voice_selected;
 static char voice_names[WASABI_VOICE_MAX][WASABI_VOICE_NAME];
 
 static SDL_Thread *voice_thread;
-static SDL_mutex *voice_lock;
-static SDL_atomic_t voice_running;
+static SDL_Mutex *voice_lock;
+static SDL_AtomicInt voice_running;
 static double voice_target;
 static float voice_ring[WASABI_VOICE_MAX][WASABI_VOICE_SAMPLES];
 static int voice_ring_head;
@@ -101,7 +101,7 @@ static int voice_worker(void *data __attribute__((unused))) {
     long frames = 0;
     short buffer[VOICE_CHUNK * 2];
 
-    while (SDL_AtomicGet(&voice_running)) {
+    while (SDL_GetAtomicInt(&voice_running)) {
         SDL_LockMutex(voice_lock);
         const double target_seconds = voice_target;
         SDL_UnlockMutex(voice_lock);
@@ -118,7 +118,7 @@ static int voice_worker(void *data __attribute__((unused))) {
 
         long wanted = target - frames;
         if (wanted > VOICE_MAX_STEP) wanted = VOICE_MAX_STEP;
-        while (wanted > 0 && SDL_AtomicGet(&voice_running)) {
+        while (wanted > 0 && SDL_GetAtomicInt(&voice_running)) {
             const int chunk = wanted > VOICE_CHUNK ? VOICE_CHUNK : (int) wanted;
             for (int voice = 0; voice < count; voice++) {
                 if (!emus[voice] || gme_play(emus[voice], chunk * 2, buffer)) memset(buffer, 0, sizeof(buffer));
@@ -148,7 +148,7 @@ static int voice_worker(void *data __attribute__((unused))) {
 
 static void voices_stop(void) {
     if (!voice_thread) return;
-    SDL_AtomicSet(&voice_running, 0);
+    SDL_SetAtomicInt(&voice_running, 0);
     SDL_WaitThread(voice_thread, NULL);
     voice_thread = NULL;
 }
@@ -159,9 +159,9 @@ static void voices_start(void) {
     if (!voice_lock) return;
     memset(voice_ring, 0, sizeof(voice_ring));
     voice_ring_head = 0;
-    SDL_AtomicSet(&voice_running, 1);
+    SDL_SetAtomicInt(&voice_running, 1);
     voice_thread = SDL_CreateThread(voice_worker, "wasabi_voices", NULL);
-    if (!voice_thread) SDL_AtomicSet(&voice_running, 0);
+    if (!voice_thread) SDL_SetAtomicInt(&voice_running, 0);
 }
 
 void wasabi_voices_close(void) {

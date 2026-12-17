@@ -1,7 +1,7 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/display/theme.h>
 #include <common/config/config.h>
 #include <common/runtime/log.h>
@@ -315,11 +315,11 @@ static void draw_cell(SDL_Renderer *renderer, int gx, int gy, int id, int alpha)
     if (rect.h < 1) rect.h = 1;
 
     SDL_SetRenderDrawColor(renderer, r, g, b, (uint8_t) alpha);
-    SDL_RenderFillRect(renderer, &rect);
+    SDL_RenderFillRect(renderer, MU_FRECT(&rect));
 
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, (uint8_t) (alpha / 4));
-    SDL_RenderDrawLine(renderer, rect.x, rect.y, rect.x + rect.w, rect.y);
-    SDL_RenderDrawLine(renderer, rect.x, rect.y, rect.x, rect.y + rect.h);
+    SDL_RenderLine(renderer, rect.x, rect.y, rect.x + rect.w, rect.y);
+    SDL_RenderLine(renderer, rect.x, rect.y, rect.x, rect.y + rect.h);
 }
 
 static void rebuild_board_texture(SDL_Renderer *renderer) {
@@ -339,12 +339,12 @@ static void rebuild_board_texture(SDL_Renderer *renderer) {
 
     if (mod.cell >= 10) {
         const size_t count = (size_t) mod.cols * (size_t) mod.rows;
-        SDL_Rect *dots = malloc(count * sizeof(*dots));
+        SDL_FRect *dots = malloc(count * sizeof(*dots));
         if (dots) {
             size_t used = 0;
             for (int y = 0; y < mod.rows; y++)
                 for (int x = 0; x < mod.cols; x++)
-                    dots[used++] = (SDL_Rect) {x * mod.cell + mod.cell / 2, y * mod.cell + mod.cell / 2, 1, 1};
+                    dots[used++] = (SDL_FRect) {x * mod.cell + mod.cell / 2, y * mod.cell + mod.cell / 2, 1, 1};
             SDL_SetRenderDrawColor(renderer, mod.base.colour_r, mod.base.colour_g, mod.base.colour_b, 10);
             SDL_RenderFillRects(renderer, dots, (int) used);
             free(dots);
@@ -379,7 +379,7 @@ void blockfall_render(SDL_Renderer *renderer) {
     if (mod.grid_texture) {
         rebuild_board_texture(renderer);
         const SDL_Rect dst = {mod.board_x, mod.board_y, mod.board_w, mod.board_h};
-        SDL_RenderCopy(renderer, mod.grid_texture, NULL, &dst);
+        SDL_RenderTexture(renderer, mod.grid_texture, NULL, MU_FRECT(&dst));
         draw_calls++;
     }
 
@@ -404,7 +404,7 @@ void blockfall_render(SDL_Renderer *renderer) {
                 SDL_Rect dot = {
                     mod.board_x + x * mod.cell + mod.cell / 2, mod.board_y + y * mod.cell + mod.cell / 2, 1, 1
                 };
-                SDL_RenderFillRect(renderer, &dot);
+                SDL_RenderFillRect(renderer, MU_FRECT(&dot));
                 draw_calls++;
             }
         }

@@ -21,8 +21,8 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_mixer.h>
+#include <common/compat/sdl.h>
+#include <common/platform/mixer.h>
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/channel_layout.h>
@@ -58,7 +58,7 @@ typedef struct {
 } background_audio;
 
 static volatile sig_atomic_t terminate_requested;
-static SDL_atomic_t paused;
+static SDL_AtomicInt paused;
 static background_audio output;
 static char hook_owner;
 static video_library_entry *entries;
@@ -187,15 +187,15 @@ static int ring_space(void) {
 }
 
 static void ring_reset(const double origin) {
-    SDL_LockAudio();
+    mux_mix_lock();
     output.read = output.write = 0;
     output.origin = origin;
     output.played = 0.0;
-    SDL_UnlockAudio();
+    mux_mix_unlock();
 }
 
 static void ring_write(const float *samples, int frames) {
-    SDL_LockAudio();
+    mux_mix_lock();
     const int space = ring_space();
     if (frames > space) frames = space;
     if (frames > 0) {
@@ -205,7 +205,7 @@ static void ring_write(const float *samples, int frames) {
         memcpy(output.ring, samples + (size_t) first * output.channels, (size_t) (frames - first) * frame_bytes);
         output.write = (output.write + frames) % output.capacity;
     }
-    SDL_UnlockAudio();
+    mux_mix_unlock();
 }
 
 static float clamp_sample(const float sample) {
@@ -239,7 +239,7 @@ static void apply_output_effects(float *samples, const int frames) {
 static void background_callback(void *unused __attribute__((unused)), Uint8 *stream, const int length) {
     const int bytes_per_frame = output.channels * (int) sizeof(float);
     SDL_memset(stream, 0, (size_t) length);
-    if (bytes_per_frame <= 0 || SDL_AtomicGet(&paused)) return;
+    if (bytes_per_frame <= 0 || SDL_GetAtomicInt(&paused)) return;
 
     const int requested = length / bytes_per_frame;
     int available = ring_available();
@@ -274,9 +274,9 @@ static void sequenced_postmix(void *unused __attribute__((unused)), Uint8 *strea
 }
 
 static double playback_position(void) {
-    SDL_LockAudio();
+    mux_mix_lock();
     const double value = output.origin + (output.rate > 0 ? output.played / output.rate : 0.0);
-    SDL_UnlockAudio();
+    mux_mix_unlock();
     return value;
 }
 
@@ -299,7 +299,7 @@ static void announce_track(void) {
 
 static void publish(const int force) {
     const uint32_t now = SDL_GetTicks();
-    if (!force && remote_deadline && !SDL_TICKS_PASSED(now, remote_deadline)) return;
+    if (!force && remote_deadline && !MU_TICKS_PASSED(now, remote_deadline)) return;
     remote_deadline = now + BACKGROUND_REMOTE_MS;
     const wasabi_remote_state state = {
         .title = information.title[0] ? information.title : current_title,
@@ -307,7 +307,7 @@ static void publish(const int force) {
         .album = information.album,
         .live = 0,
         .audio = 1,
-        .paused = SDL_AtomicGet(&paused),
+        .paused = SDL_GetAtomicInt(&paused),
         .can_seek = duration > 0.0,
         .index = (int) current,
         .count = (int) entry_count,
@@ -329,13 +329,13 @@ static int handle_command(const wasabi_remote_command *command, double *seek_to)
         idle_paused = 0;
     switch (command->type) {
         case wasabi_remote_toggle:
-            SDL_AtomicSet(&paused, !SDL_AtomicGet(&paused));
+            SDL_SetAtomicInt(&paused, !SDL_GetAtomicInt(&paused));
             break;
         case wasabi_remote_play:
-            SDL_AtomicSet(&paused, 0);
+            SDL_SetAtomicInt(&paused, 0);
             break;
         case wasabi_remote_pause:
-            SDL_AtomicSet(&paused, 1);
+            SDL_SetAtomicInt(&paused, 1);
             break;
         case wasabi_remote_seek:
             *seek_to = command->value;
@@ -384,17 +384,17 @@ static int handle_command(const wasabi_remote_command *command, double *seek_to)
 
 static void idle_tick(void) {
     const uint32_t now = SDL_GetTicks();
-    if (idle_deadline && !SDL_TICKS_PASSED(now, idle_deadline)) return;
+    if (idle_deadline && !MU_TICKS_PASSED(now, idle_deadline)) return;
     idle_deadline = now + BACKGROUND_IDLE_CHECK_MS;
 
     const int idle = config.settings.power.idle.mute && read_line_int_from(BACKGROUND_IDLE_STATE, 1) == 1;
-    if (idle && !idle_paused && !SDL_AtomicGet(&paused)) {
+    if (idle && !idle_paused && !SDL_GetAtomicInt(&paused)) {
         idle_paused = 1;
-        SDL_AtomicSet(&paused, 1);
+        SDL_SetAtomicInt(&paused, 1);
         publish(1);
     } else if (!idle && idle_paused) {
         idle_paused = 0;
-        SDL_AtomicSet(&paused, 0);
+        SDL_SetAtomicInt(&paused, 0);
         publish(1);
     }
 }
@@ -413,28 +413,28 @@ static int poll_commands(double *seek_to) {
 static void tick_history(void) {
     const uint32_t now = SDL_GetTicks();
     if (!history_deadline) history_deadline = now + BACKGROUND_HISTORY_MS;
-    if (!SDL_TICKS_PASSED(now, history_deadline)) return;
+    if (!MU_TICKS_PASSED(now, history_deadline)) return;
     history_deadline = now + BACKGROUND_HISTORY_MS;
-    if (!SDL_AtomicGet(&paused)) save_progress(0);
+    if (!SDL_GetAtomicInt(&paused)) save_progress(0);
 }
 
 static track_result play_sequenced(const char *uri, const double start) {
     char soundfont[PATH_MAX];
     if (soundfont_resolve(config.settings.general.soundfont, soundfont, sizeof(soundfont)))
-        Mix_SetSoundFonts(soundfont);
-    Mix_Music *music = Mix_LoadMUS(uri);
+        mux_music_soundfonts(soundfont);
+    mux_music *music = mux_music_load(uri);
     if (!music) return track_failed;
-    duration = Mix_MusicDuration(music);
+    duration = mux_music_duration(music);
     if (duration < 0.0) duration = 0.0;
     const int volume = config.video.volume < 100 ? config.video.volume : 100;
-    Mix_VolumeMusic(volume * MIX_MAX_VOLUME / 100);
-    Mix_SetPostMix(sequenced_postmix, NULL);
-    if (Mix_PlayMusic(music, 0) < 0) {
-        Mix_SetPostMix(NULL, NULL);
-        Mix_FreeMusic(music);
+    mux_music_volume(volume * MUX_MIX_MAX_VOLUME / 100);
+    mux_mix_postmix(sequenced_postmix, NULL);
+    if (!mux_music_play(music, 0)) {
+        mux_mix_postmix(NULL, NULL);
+        mux_music_free(music);
         return track_failed;
     }
-    if (start > 0.0 && (duration <= 0.0 || start < duration)) Mix_SetMusicPosition(start);
+    if (start > 0.0 && (duration <= 0.0 || start < duration)) mux_music_seek(start);
     wasabi_audio_cleanup(&information);
     wasabi_audio_metadata(NULL, uri, current_title, &information);
     announce_track();
@@ -448,25 +448,25 @@ static track_result play_sequenced(const char *uri, const double start) {
             result = (track_result) command;
             break;
         }
-        const int now_paused = SDL_AtomicGet(&paused);
+        const int now_paused = SDL_GetAtomicInt(&paused);
         if (now_paused != was_paused) {
             if (now_paused)
-                Mix_PauseMusic();
+                mux_music_pause();
             else
-                Mix_ResumeMusic();
+                mux_music_resume();
             was_paused = now_paused;
         }
-        if (seek_to >= 0.0) Mix_SetMusicPosition(seek_to);
-        const double value = Mix_GetMusicPosition(music);
+        if (seek_to >= 0.0) mux_music_seek(seek_to);
+        const double value = mux_music_position(music);
         if (value >= 0.0) position = value;
-        if (!now_paused && !Mix_PlayingMusic()) break;
+        if (!now_paused && !mux_music_playing()) break;
         publish(0);
         tick_history();
         SDL_Delay(BACKGROUND_IDLE_MS * 5);
     }
-    Mix_HaltMusic();
-    Mix_SetPostMix(NULL, NULL);
-    Mix_FreeMusic(music);
+    mux_music_halt();
+    mux_mix_postmix(NULL, NULL);
+    mux_music_free(music);
     return result;
 }
 
@@ -539,18 +539,18 @@ static track_result play_stream(const char *uri, const double start) {
         tick_history();
 
         if (at_end) {
-            SDL_LockAudio();
+            mux_mix_lock();
             const int remaining = ring_available();
-            SDL_UnlockAudio();
+            mux_mix_unlock();
             if (!remaining) break;
             SDL_Delay(BACKGROUND_IDLE_MS);
             continue;
         }
 
-        SDL_LockAudio();
+        mux_mix_lock();
         const int space = ring_space();
-        SDL_UnlockAudio();
-        if (space < output.capacity / 2 || SDL_AtomicGet(&paused)) {
+        mux_mix_unlock();
+        if (space < output.capacity / 2 || SDL_GetAtomicInt(&paused)) {
             SDL_Delay(BACKGROUND_IDLE_MS);
             continue;
         }
@@ -693,8 +693,8 @@ static int open_output(void) {
         if (init_audio_backend_spec(rates[config.video.sample_rate], periods[config.video.audio_period])) break;
         usleep(100000U << attempt);
     }
-    Uint16 format = 0;
-    if (!Mix_QuerySpec(&output.rate, &format, &output.channels) || format != AUDIO_F32LSB || output.channels <= 0)
+    SDL_AudioFormat format = 0;
+    if (!mux_mix_query(&output.rate, &format, &output.channels) || format != SDL_AUDIO_F32LE || output.channels <= 0)
         return 0;
     output.capacity = output.rate * BACKGROUND_RING_SECONDS + 1;
     output.ring = calloc((size_t) output.capacity * (size_t) output.channels, sizeof(*output.ring));
@@ -718,7 +718,7 @@ int wasabi_background_run(const char *source, const size_t index, const char *tr
     write_text_to_file(IDLE_SLEEP_INHIBIT, "w", INT, (int) getpid());
     wasabi_eq_changed();
     if (!open_output()) {
-        Mix_CloseAudio();
+        mux_mix_close();
         remove(WASABI_BACKGROUND_PID);
         wasabi_session_end();
         video_library_free(entries, entry_count);
@@ -727,7 +727,7 @@ int wasabi_background_run(const char *source, const size_t index, const char *tr
         return EXIT_FAILURE;
     }
     wasabi_remote_open();
-    Mix_HookMusic(background_callback, &hook_owner);
+    mux_mix_hook(background_callback, &hook_owner);
     srandom((unsigned) SDL_GetTicks() ^ (unsigned) getpid());
 
     double resume = start;
@@ -744,9 +744,9 @@ int wasabi_background_run(const char *source, const size_t index, const char *tr
 
         track_result result;
         if (video_path_is_sequenced(current_uri)) {
-            Mix_HookMusic(NULL, NULL);
+            mux_mix_hook(NULL, NULL);
             result = play_sequenced(current_uri, resume);
-            Mix_HookMusic(background_callback, &hook_owner);
+            mux_mix_hook(background_callback, &hook_owner);
         } else {
             result = play_stream(current_uri, resume);
         }
@@ -760,8 +760,8 @@ int wasabi_background_run(const char *source, const size_t index, const char *tr
     }
 
     write_state();
-    Mix_HookMusic(NULL, NULL);
-    Mix_CloseAudio();
+    mux_mix_hook(NULL, NULL);
+    mux_mix_close();
     wasabi_remote_close();
     wasabi_audio_cleanup(&information);
     wasabi_session_end();

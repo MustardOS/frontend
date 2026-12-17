@@ -5,8 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_mixer.h>
+#include <common/compat/sdl.h>
+#include <common/platform/mixer.h>
 #include <common/platform/media.h>
 #include <common/platform/audio.h>
 #include <common/platform/soundfont.h>
@@ -23,7 +23,7 @@ int fe_snd;
 int fe_bgm;
 cached_sound sound_cache[sound_total];
 int is_silence_playing = 0;
-Mix_Music *current_bgm = NULL;
+mux_music *current_bgm = NULL;
 int bgm_volume = 90;
 int nav_volume = 90;
 
@@ -50,7 +50,7 @@ static int audio_frequency = 44100;
 static int audio_samples = 2048;
 static int snd_loaded_type = 0;
 static int snd_loaded_frequency = 0;
-static Uint16 snd_loaded_format = 0;
+static SDL_AudioFormat snd_loaded_format = 0;
 static int snd_loaded_channels = 0;
 
 static void load_sound_cache_locked(int snd_type);
@@ -58,13 +58,13 @@ static void load_sound_cache_locked(int snd_type);
 static int audio_open_locked(void) {
     if (audio_open) return 1;
 
-    if (SDL_InitSubSystem(SDL_INIT_AUDIO) < 0) {
+    if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
         LOG_ERROR("audio", "SDL audio init failed: %s", SDL_GetError());
         return 0;
     }
 
-    if (Mix_OpenAudio(audio_frequency, AUDIO_F32LSB, 2, audio_samples) < 0) {
-        LOG_ERROR("audio", "SDL_mixer open failed: %s", Mix_GetError());
+    if (!mux_mix_open(audio_frequency, SDL_AUDIO_F32LE, 2, audio_samples)) {
+        LOG_ERROR("audio", "SDL_mixer open failed: %s", SDL_GetError());
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
         return 0;
     }
@@ -73,9 +73,9 @@ static int audio_open_locked(void) {
     audio_last_use = SDL_GetTicks();
 
     int frequency = 0;
-    Uint16 format = 0;
+    SDL_AudioFormat format = 0;
     int channels = 0;
-    Mix_QuerySpec(&frequency, &format, &channels);
+    mux_mix_query(&frequency, &format, &channels);
     if (fe_snd && snd_loaded_frequency
         && (frequency != snd_loaded_frequency || format != snd_loaded_format || channels != snd_loaded_channels)) {
         LOG_INFO("audio", "Audio format changed on reopen, reloading sounds");
@@ -88,14 +88,14 @@ static int audio_open_locked(void) {
 static void audio_close_locked(void) {
     if (!audio_open) return;
 
-    Mix_CloseAudio();
+    mux_mix_close();
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
     audio_open = 0;
 }
 
 static int audio_idle_locked(void) {
     if (!audio_open || audio_holds || fe_bgm || current_bgm) return 0;
-    if (Mix_PlayingMusic() || Mix_Playing(-1) || Mix_GetMusicHookData()) return 0;
+    if (mux_music_playing() || mux_sound_playing(-1) || mux_mix_hook_owner()) return 0;
 
     const int preview = soundfont_preview_state();
     if (preview == soundfont_loading || preview == soundfont_playing) return 0;
@@ -106,7 +106,7 @@ static int audio_idle_locked(void) {
 static void play_chunk_locked(const int sound) {
     const cached_sound *cs = &sound_cache[sound];
     if (cs->chunk) {
-        Mix_PlayChannel(-1, cs->chunk, 0);
+        mux_sound_play(cs->chunk);
     } else {
         LOG_ERROR("sound", "Sound not found or cached: %s.wav", snd_names[sound]);
     }
@@ -193,20 +193,20 @@ int play_sound_wait(const int sound) {
     const cached_sound *cs = &sound_cache[sound];
     if (!cs->chunk) return 0;
 
-    if (Mix_PlayingMusic()) {
+    if (mux_music_playing()) {
         fe_bgm = 0;
-        Mix_HookMusicFinished(NULL);
+        mux_music_finished(NULL);
         free_bgm();
     }
 
-    const int channel = Mix_PlayChannel(-1, cs->chunk, 0);
+    const int channel = mux_sound_play(cs->chunk);
     if (channel < 0) return 0;
 
     const Uint32 started = SDL_GetTicks();
-    while (Mix_Playing(channel)) {
+    while (mux_sound_playing(channel)) {
         if ((Uint32) (SDL_GetTicks() - started) >= SOUND_WAIT_TIMEOUT_MS) {
             LOG_WARN("audio", "Timed out waiting for sound: %s.wav", snd_names[sound]);
-            Mix_HaltChannel(channel);
+            mux_sound_halt(channel);
             return 0;
         }
 
@@ -243,7 +243,7 @@ void play_sound(const int sound) {
 void free_sound_cache(void) {
     for (int i = 0; i < sound_total; ++i) {
         if (sound_cache[i].chunk) {
-            Mix_FreeChunk(sound_cache[i].chunk);
+            mux_sound_free(sound_cache[i].chunk);
             sound_cache[i].chunk = NULL;
         }
     }
@@ -251,14 +251,14 @@ void free_sound_cache(void) {
 
 void set_nav_volume(int volume) {
     if (volume < 0) volume = 0;
-    if (volume > MIX_MAX_VOLUME) volume = MIX_MAX_VOLUME;
+    if (volume > MUX_MIX_MAX_VOLUME) volume = MUX_MIX_MAX_VOLUME;
     if (volume == nav_volume) return;
 
     nav_volume = volume;
 
     for (int i = 0; i < sound_total; i++) {
         if (sound_cache[i].chunk) {
-            Mix_VolumeChunk(sound_cache[i].chunk, nav_volume);
+            mux_sound_volume(sound_cache[i].chunk, nav_volume);
         }
     }
 }
@@ -266,8 +266,8 @@ void set_nav_volume(int volume) {
 void free_bgm(void) {
     if (!current_bgm) return;
 
-    Mix_HaltMusic();
-    Mix_FreeMusic(current_bgm);
+    mux_music_halt();
+    mux_music_free(current_bgm);
 
     current_bgm = NULL;
 }
@@ -284,11 +284,11 @@ static void free_bgm_files(void) {
 void set_bgm_volume(int volume) {
     if (current_bgm) {
         if (volume < 0) volume = 0;
-        if (volume > MIX_MAX_VOLUME) volume = MIX_MAX_VOLUME;
+        if (volume > MUX_MIX_MAX_VOLUME) volume = MUX_MIX_MAX_VOLUME;
         if (volume == bgm_volume) return;
 
         bgm_volume = volume;
-        Mix_VolumeMusic(bgm_volume);
+        mux_music_volume(bgm_volume);
     }
 }
 
@@ -324,11 +324,11 @@ void play_random_bgm(void) {
 
     free_bgm();
 
-    current_bgm = Mix_LoadMUS(path);
+    current_bgm = mux_music_load(path);
     if (current_bgm) {
         is_silence_playing = 0;
-        Mix_VolumeMusic(config.settings.general.bgmvol * MIX_MAX_VOLUME / 100);
-        Mix_PlayMusic(current_bgm, 1);
+        mux_music_volume(config.settings.general.bgmvol * MUX_MIX_MAX_VOLUME / 100);
+        mux_music_play(current_bgm, 1);
     }
 }
 
@@ -344,7 +344,7 @@ void bgm_media_tick(void) {
         }
         return;
     }
-    if (bgm_held && !Mix_PlayingMusic()) {
+    if (bgm_held && !mux_music_playing()) {
         bgm_held = 0;
         play_random_bgm();
     }
@@ -352,7 +352,7 @@ void bgm_media_tick(void) {
 
 void play_silence_bgm(void) {
     fe_bgm = 0;
-    Mix_HookMusicFinished(NULL);
+    mux_music_finished(NULL);
     free_bgm();
     free_bgm_files();
     is_silence_playing = 1;
@@ -361,10 +361,7 @@ void play_silence_bgm(void) {
 }
 
 int init_audio_backend_spec(const int frequency, const int samples) {
-    const int flags = MIX_INIT_OGG | MIX_INIT_MID;
-    const int inited = Mix_Init(flags);
-    if (!(inited & MIX_INIT_OGG)) LOG_ERROR("audio", "Missing SDL_mixer support for OGG");
-    if (!(inited & MIX_INIT_MID)) LOG_WARN("audio", "Missing SDL_mixer support for MIDI");
+    mux_mix_init();
 
     pthread_mutex_lock(&audio_lock);
     audio_frequency = frequency;
@@ -440,14 +437,14 @@ static void load_sound_cache_locked(const int snd_type) {
         char path[MAX_BUFFER_SIZE];
 
         if (sound_file_path(snd_type, i, path, sizeof(path))) {
-            sound_cache[i].chunk = Mix_LoadWAV(path);
+            sound_cache[i].chunk = mux_sound_load(path);
         } else {
             sound_cache[i].chunk = NULL;
         }
     }
 
     snd_loaded_type = snd_type;
-    Mix_QuerySpec(&snd_loaded_frequency, &snd_loaded_format, &snd_loaded_channels);
+    mux_mix_query(&snd_loaded_frequency, &snd_loaded_format, &snd_loaded_channels);
     fe_snd = 1;
     LOG_SUCCESS("audio", "FE Sound Started");
 }
@@ -465,7 +462,7 @@ int bgm_supported(const char *name) {
 
 void init_fe_bgm(int *fe_bgm, int bgm_type, int re_init) {
     *fe_bgm = 0;
-    Mix_HookMusicFinished(NULL);
+    mux_music_finished(NULL);
     free_bgm();
     free_bgm_files();
 
@@ -534,7 +531,7 @@ void init_fe_bgm(int *fe_bgm, int bgm_type, int re_init) {
 
     if (bgm_file_count > 0) {
         *fe_bgm = 1;
-        Mix_HookMusicFinished(play_random_bgm);
+        mux_music_finished(play_random_bgm);
         play_random_bgm();
         LOG_SUCCESS("audio", "FE Music playback started");
     } else {

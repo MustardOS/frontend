@@ -141,7 +141,7 @@ static void profile_start_save(int index);
 static void profile_rebuild_at_current(void);
 
 static int profile_undo_available(void) {
-    return profile_undo_until && !SDL_TICKS_PASSED(SDL_GetTicks(), profile_undo_until);
+    return profile_undo_until && !MU_TICKS_PASSED(SDL_GetTicks(), profile_undo_until);
 }
 
 static const char *profile_y_label(const int index) {

@@ -102,7 +102,6 @@ Linking them statically means the version shipped in a device rootfs never matte
 * `module`: Frontend menu system modules
 * `mugl`: 32-bit GLES2 forwarder for TrimUI devices
 * `retro`: LibRetro core host
-* `stage`: Hardware overlay staging system
 * `terminal`: Mustard Terminal emulator, settings menu and on-screen keyboard
 * `tooling`: Build and development helpers
 * `vendor`: Bundled third party source and licence files
@@ -153,7 +152,6 @@ source groups so adding a file does not silently alter `libmuxcom.so`.
 * `muxbtall`: Bluetooth Device List
 * `muxbtcon`: Bluetooth Connection Manager
 * `muxbtdev`: Bluetooth Device Information
-* `muxcolfilter`: Content Colour Filter Menu
 * `muxcollect`: Content Collection Manager
 * `muxconfig`: Configuration Menu
 * `muxconnect`: Connectivity Menu
@@ -181,7 +179,6 @@ source groups so adding a file does not silently alter `libmuxcom.so`.
 * `muxnetwork`: Network Configuration
 * `muxoption`: Content Explorer Options
 * `muxorder`: Content Sort Order
-* `muxoverlay`: Content Overlay Settings
 * `muxpass`: Passcode Screen
 * `muxpasscfg`: Passcode Configuration
 * `muxpicker`: Customisation Package Selector
@@ -194,7 +191,6 @@ source groups so adding a file does not silently alter `libmuxcom.so`.
 * `muxrgbzone`: RGB LED Zone Settings
 * `muxrtc`: Date and Time
 * `muxsearch`: Content Search
-* `muxshader`: Shader Settings
 * `muxshare`: Shared Frontend Module State
 * `muxshot`: Screenshot Viewer
 * `muxsort`: Sorting Settings

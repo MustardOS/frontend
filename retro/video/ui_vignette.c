@@ -130,7 +130,7 @@ static int secret_tick(void) {
             continue;
         }
 
-        if (secret_fired[i] || !SDL_TICKS_PASSED(now, secret_since[i] + SECRET_HOLD_MS)) continue;
+        if (secret_fired[i] || !MU_TICKS_PASSED(now, secret_since[i] + SECRET_HOLD_MS)) continue;
 
         secret_fired[i] = 1;
         session_settings.vignette_shape = shapes[i];

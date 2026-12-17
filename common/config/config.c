@@ -159,7 +159,6 @@ static const cfg_field cfg_fields[] = {
     {CONF_CONFIG_PATH "settings/advanced", "zramfile", CFG_OFF(settings.advanced.zramfile), 0, {.i = 0}, 1, 0, 1024},
     {CONF_CONFIG_PATH "settings/advanced", "lidswitch", CFG_OFF(settings.advanced.lid_switch), 0, {.i = 1}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/advanced", "disp_suspend", CFG_OFF(settings.advanced.disp_suspend), 0, {.i = 0}, 1, 0, 1},
-    {CONF_CONFIG_PATH "settings/advanced", "stage_overlay", CFG_OFF(settings.advanced.stage_overlay), 0, {.i = 1}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/advanced", "hw_render_effects", CFG_OFF(settings.advanced.hw_render_effects), 0,
      {.i = 0}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/advanced", "hardware_scaler", CFG_OFF(settings.advanced.hardware_scaler), 0,
@@ -237,19 +236,6 @@ static const cfg_field cfg_fields[] = {
     {CONF_CONFIG_PATH "settings/network", "proxy_noproxy", CFG_OFF(settings.network.proxy_noproxy), 1, {.s = "localhost,127.0.0.1,::1"}},
     {CONF_CONFIG_PATH "settings/network", "system_dns", CFG_OFF(settings.network.system_dns), 0, {.i = 0}, 1, 0, 3},
 
-    // settings/overlay/
-    {CONF_CONFIG_PATH "settings/overlay", "gen_alpha", CFG_OFF(settings.overlay.gen_alpha), 0, {.i = 255}, 1, 0, 255},
-    {CONF_CONFIG_PATH "settings/overlay", "gen_anchor", CFG_OFF(settings.overlay.gen_anchor), 0, {.i = 4}, 1, 0, 8},
-    {CONF_CONFIG_PATH "settings/overlay", "gen_scale", CFG_OFF(settings.overlay.gen_scale), 0, {.i = 0}, 1, 0, 2},
-    {CONF_CONFIG_PATH "settings/overlay", "bat_alpha", CFG_OFF(settings.overlay.bat_alpha), 0, {.i = 255}, 1, 0, 255},
-    {CONF_CONFIG_PATH "settings/overlay", "bat_anchor", CFG_OFF(settings.overlay.bat_anchor), 0, {.i = 0}, 1, 0, 8},
-    {CONF_CONFIG_PATH "settings/overlay", "bat_scale", CFG_OFF(settings.overlay.bat_scale), 0, {.i = 0}, 1, 0, 2},
-    {CONF_CONFIG_PATH "settings/overlay", "vol_alpha", CFG_OFF(settings.overlay.vol_alpha), 0, {.i = 255}, 1, 0, 255},
-    {CONF_CONFIG_PATH "settings/overlay", "vol_anchor", CFG_OFF(settings.overlay.vol_anchor), 0, {.i = 2}, 1, 0, 8},
-    {CONF_CONFIG_PATH "settings/overlay", "vol_scale", CFG_OFF(settings.overlay.vol_scale), 0, {.i = 0}, 1, 0, 2},
-    {CONF_CONFIG_PATH "settings/overlay", "bri_alpha", CFG_OFF(settings.overlay.bri_alpha), 0, {.i = 255}, 1, 0, 255},
-    {CONF_CONFIG_PATH "settings/overlay", "bri_anchor", CFG_OFF(settings.overlay.bri_anchor), 0, {.i = 2}, 1, 0, 8},
-    {CONF_CONFIG_PATH "settings/overlay", "bri_scale", CFG_OFF(settings.overlay.bri_scale), 0, {.i = 0}, 1, 0, 2},
 
     // settings/power/
     {CONF_CONFIG_PATH "settings/power", "low_battery", CFG_OFF(settings.power.low_battery), 0, {.i = 0}, 1, 0, 100},
@@ -548,7 +534,6 @@ void load_config(struct mux_config *config) {
         config_defaults(config, CONF_CONFIG_PATH "settings/general", "theme_scaling");
     }
     if (!capable(cap_wallpaper)) config->visual.video_wallpaper = 0;
-    if (!capable(cap_stage_overlay)) config->settings.advanced.stage_overlay = 0;
     if (!capable(cap_colour_filter) && !capable(cap_shader)) config->settings.advanced.hw_render_effects = 0;
     if (!capable(cap_extra_cores)) config->settings.advanced.extra_cores = 1;
     if (!capable(cap_hook)) config->settings.advanced.user_init = 0;

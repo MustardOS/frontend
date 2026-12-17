@@ -1,7 +1,7 @@
 #pragma once
 
 #include <stdint.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 
 typedef void (*crt_effect_draw_fn)(SDL_Renderer *renderer, const SDL_Rect *rect, void *userdata);
 

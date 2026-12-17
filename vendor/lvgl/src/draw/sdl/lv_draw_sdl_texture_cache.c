@@ -108,7 +108,7 @@ int lv_draw_sdl_texture_cache_put_advanced(
     }
     Uint32 format;
     int access, width, height;
-    if (SDL_QueryTexture(texture, &format, &access, &width, &height) != 0) {
+    if (!mu_texture_query(texture, &format, &access, &width, &height)) {
         return 0;
     }
     LV_LOG_INFO("cache texture %p, %d*%d@%dbpp", texture, width, height, SDL_BITSPERPIXEL(format));

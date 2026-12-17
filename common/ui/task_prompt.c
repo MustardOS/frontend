@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <string.h>
 #include <common/ui/task_prompt.h>
 #include <common/platform/audio.h>

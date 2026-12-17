@@ -12,9 +12,9 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_image.h>
-#include <SDL2/SDL_ttf.h>
+#include <common/compat/sdl.h>
+#include <common/compat/sdl_image.h>
+#include <common/compat/sdl_ttf.h>
 #include <common/base/options.h>
 #include <common/config/config.h>
 #include <common/display/datetime.h>
@@ -165,7 +165,7 @@ static int reload_terminal_fonts(void) {
 
     int width = 0;
     int height = 0;
-    TTF_SizeUTF8(replacement[0], "M", &width, &height);
+    TTF_GetStringSize(replacement[0], "M", 0, &width, &height);
     if (width < 1) width = 8;
     if (height < 1) height = 16;
 
@@ -537,7 +537,7 @@ static void handle_controller(int *running) {
         handle_direction(direction);
         repeat_direction = direction;
         repeat_at = now + (uint32_t) term_config.dpad_repeat_delay;
-    } else if (direction >= 0 && repeat_direction == direction && SDL_TICKS_PASSED(now, repeat_at)) {
+    } else if (direction >= 0 && repeat_direction == direction && MU_TICKS_PASSED(now, repeat_at)) {
         handle_direction(direction);
         repeat_at = now + (uint32_t) term_config.dpad_repeat_rate;
     } else if (direction < 0) {
@@ -597,8 +597,8 @@ int main(const int argc, char **argv) {
     apply_theme_defaults();
     init_display();
     init_navigation_sound();
-    if (!TTF_WasInit() && TTF_Init() != 0) {
-        fprintf(stderr, "Cannot initialise terminal fonts: %s\n", TTF_GetError());
+    if (!TTF_WasInit() && !TTF_Init()) {
+        fprintf(stderr, "Cannot initialise terminal fonts: %s\n", SDL_GetError());
         return EXIT_FAILURE;
     }
 
@@ -611,7 +611,7 @@ int main(const int argc, char **argv) {
     }
 
     if (!reload_terminal_fonts()) {
-        fprintf(stderr, "Cannot open terminal font '%s': %s\n", term_config.term_font_path, TTF_GetError());
+        fprintf(stderr, "Cannot open terminal font '%s': %s\n", term_config.term_font_path, SDL_GetError());
         return EXIT_FAILURE;
     }
 
@@ -658,7 +658,7 @@ int main(const int argc, char **argv) {
         SDL_Surface *surface = IMG_Load(term_config.bg_image);
         if (surface) {
             background_texture = SDL_CreateTextureFromSurface(renderer, surface);
-            SDL_FreeSurface(surface);
+            SDL_DestroySurface(surface);
         }
     }
 
@@ -684,7 +684,7 @@ int main(const int argc, char **argv) {
     if (!non_interactive) {
         board_init(device.board.name);
         mux_input_open();
-        SDL_StartTextInput();
+        SDL_StartTextInput(display_get_window());
     }
 
     display_set_video_background(draw_terminal);
@@ -769,14 +769,14 @@ int main(const int argc, char **argv) {
 
         const uint32_t now = SDL_GetTicks();
         notify_tick();
-        if (SDL_TICKS_PASSED(now, datetime_deadline)) {
+        if (MU_TICKS_PASSED(now, datetime_deadline)) {
             datetime_task(NULL);
             datetime_deadline = now + 1000;
         }
         if (term_config.force_redraw) vt_mark_all_rows_dirty();
         int redraw_terminal = vt_is_dirty() || term_config.force_redraw;
         if (vt_cursor_visible() && !term_config.readonly && !vt_scroll_offset()
-            && SDL_TICKS_PASSED(now, cursor_deadline)) {
+            && MU_TICKS_PASSED(now, cursor_deadline)) {
             vt_mark_cursor_row_dirty();
             redraw_terminal = 1;
             cursor_deadline = now + 500;
@@ -803,7 +803,7 @@ int main(const int argc, char **argv) {
 
     menu_close();
     if (!non_interactive) {
-        SDL_StopTextInput();
+        SDL_StopTextInput(display_get_window());
         mux_input_close();
     }
     display_clear_video_background();

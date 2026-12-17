@@ -13,7 +13,7 @@
 #include "ui_audio.h"
 #include "subtitle.h"
 
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -2828,7 +2828,7 @@ void video_playback_ui_tick(void) {
         }
     }
     if (menu_active && !naming_active && !video_playback_ui_modal_active() && !menu_combo_consumed && menu_pressed_at
-        && mux_input_pressed(mux_input_menu) && SDL_TICKS_PASSED(now, menu_pressed_at + menu_peek_delay_ms))
+        && mux_input_pressed(mux_input_menu) && MU_TICKS_PASSED(now, menu_pressed_at + menu_peek_delay_ms))
         set_menu_peeking(1);
     if (menu_active && settings_active && settings_page == wasabi_page_vignette && current_item_index == 0) {
         const int held[2] = {mux_input_pressed(mux_input_x), mux_input_pressed(mux_input_y)};
@@ -2844,7 +2844,7 @@ void video_playback_ui_tick(void) {
                 vignette_secret_since[index] = now;
                 continue;
             }
-            if (!vignette_secret_fired[index] && SDL_TICKS_PASSED(now, vignette_secret_since[index] + 1500)) {
+            if (!vignette_secret_fired[index] && MU_TICKS_PASSED(now, vignette_secret_since[index] + 1500)) {
                 vignette_secret_fired[index] = 1;
                 if (wasabi_vignette_secret(shapes[index])) {
                     char value[128];
@@ -2870,25 +2870,25 @@ void video_playback_ui_tick(void) {
             redraw = 1;
         }
     }
-    if (!menu_active && config.video.header_visibility && SDL_TICKS_PASSED(now, header_deadline)) {
+    if (!menu_active && config.video.header_visibility && MU_TICKS_PASSED(now, header_deadline)) {
         update_header_playback_time();
         if (header_shows_clock()) datetime_task(NULL);
         if (header_shows_battery()) battery_capacity_task(NULL);
         header_deadline = now + 1000;
         redraw = 1;
     }
-    if (mode_deadline && SDL_TICKS_PASSED(now, mode_deadline)) {
+    if (mode_deadline && MU_TICKS_PASSED(now, mode_deadline)) {
         mode_deadline = 0;
         lv_obj_add_flag(mode_panel, LV_OBJ_FLAG_HIDDEN);
         align_status_panel();
         redraw = 1;
     }
-    if (timeline_deadline && SDL_TICKS_PASSED(now, timeline_deadline)) {
+    if (timeline_deadline && MU_TICKS_PASSED(now, timeline_deadline)) {
         timeline_deadline = 0;
         lv_obj_add_flag(timeline_panel, LV_OBJ_FLAG_HIDDEN);
         redraw = 1;
     }
-    if (status_deadline && SDL_TICKS_PASSED(now, status_deadline)) {
+    if (status_deadline && MU_TICKS_PASSED(now, status_deadline)) {
         status_deadline = 0;
         lv_obj_add_flag(status_panel, LV_OBJ_FLAG_HIDDEN);
         redraw = 1;

@@ -3,7 +3,7 @@
 #include <string.h>
 #include <signal.h>
 #include <time.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 
 #define GCB_PATH_MAIN "/usr/lib/gamecontrollerdb.txt"
 #define GCB_PATH_USER "/opt/muos/share/info/gamecontrollerdb/user.txt"
@@ -74,16 +74,16 @@ static int capture_event(const int slot_idx, char *out) {
         if (!SDL_WaitEventTimeout(&ev, 250)) continue;
 
         switch (ev.type) {
-            case SDL_JOYBUTTONDOWN:
+            case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
                 snprintf(out, 32, "b%d", ev.jbutton.button);
                 printf("b%d\n", ev.jbutton.button);
                 return 1;
-            case SDL_JOYHATMOTION:
+            case SDL_EVENT_JOYSTICK_HAT_MOTION:
                 if (ev.jhat.value == SDL_HAT_CENTERED) continue;
                 snprintf(out, 32, "h%d.%d", ev.jhat.hat, ev.jhat.value);
                 printf("h%d.%d\n", ev.jhat.hat, ev.jhat.value);
                 return 1;
-            case SDL_JOYAXISMOTION: {
+            case SDL_EVENT_JOYSTICK_AXIS_MOTION: {
                 const int16_t val = ev.jaxis.value;
                 if (val < -AXIS_THRESHOLD || val > AXIS_THRESHOLD) {
                     const int axis = ev.jaxis.axis;
@@ -98,7 +98,7 @@ static int capture_event(const int slot_idx, char *out) {
                 }
                 break;
             }
-            case SDL_QUIT:
+            case SDL_EVENT_QUIT:
                 quit = 1;
                 break;
             default:
@@ -137,26 +137,29 @@ int main(const int argc, char **argv) {
     signal(SIGINT, handle_signal);
     signal(SIGTERM, handle_signal);
 
-    if (SDL_Init(SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER) < 0) {
+    if (!SDL_Init(SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD)) {
         fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
         return 1;
     }
 
-    SDL_GameControllerAddMappingsFromFile(GCB_PATH_MAIN);
-    SDL_GameControllerAddMappingsFromFile(GCB_PATH_USER);
+    SDL_AddGamepadMappingsFromFile(GCB_PATH_MAIN);
+    SDL_AddGamepadMappingsFromFile(GCB_PATH_USER);
 
-    SDL_JoystickEventState(SDL_ENABLE);
+    SDL_SetJoystickEventsEnabled(true);
     SDL_PumpEvents();
-    SDL_JoystickUpdate();
+    SDL_UpdateJoysticks();
 
-    const int num = SDL_NumJoysticks();
-    if (num <= 0) {
+    int num = 0;
+    SDL_JoystickID *ids = SDL_GetJoysticks(&num);
+    if (!ids || num <= 0) {
+        SDL_free(ids);
         fprintf(stderr, "No joystick/controller detected.\n");
         SDL_Quit();
         return 1;
     }
 
-    SDL_Joystick *joy = SDL_JoystickOpen(0);
+    SDL_Joystick *joy = SDL_OpenJoystick(ids[0]);
+    SDL_free(ids);
     if (!joy) {
         fprintf(stderr, "Failed to open joystick: %s\n", SDL_GetError());
         SDL_Quit();
@@ -164,10 +167,10 @@ int main(const int argc, char **argv) {
     }
 
     char guid[64];
-    const SDL_JoystickGUID joy_guid = SDL_JoystickGetGUID(joy);
-    SDL_JoystickGetGUIDString(joy_guid, guid, sizeof(guid));
+    const SDL_GUID joy_guid = SDL_GetJoystickGUID(joy);
+    SDL_GUIDToString(joy_guid, guid, sizeof(guid));
 
-    const char *name = SDL_JoystickName(joy);
+    const char *name = SDL_GetJoystickName(joy);
     if (!name) name = "Unknown";
 
     printf("muremap - MustardOS Input Remap Tool\n");
@@ -175,8 +178,8 @@ int main(const int argc, char **argv) {
     printf("Device : %s\n", name);
     printf("GUID   : %s\n", guid);
     printf(
-        "Axes   : %d   Buttons: %d   Hats: %d\n\n", SDL_JoystickNumAxes(joy), SDL_JoystickNumButtons(joy),
-        SDL_JoystickNumHats(joy)
+        "Axes   : %d   Buttons: %d   Hats: %d\n\n", SDL_GetNumJoystickAxes(joy), SDL_GetNumJoystickButtons(joy),
+        SDL_GetNumJoystickHats(joy)
     );
     printf("Press each physical input when prompted.\n");
     printf("Press Ctrl-C during a prompt to skip that slot.\n");
@@ -206,7 +209,7 @@ int main(const int argc, char **argv) {
         }
     }
 
-    SDL_JoystickClose(joy);
+    SDL_CloseJoystick(joy);
     SDL_Quit();
 
     return 0;

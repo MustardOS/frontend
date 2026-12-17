@@ -29,6 +29,8 @@ done
 printf 'libarchive codecs:%s\n' "${CODEC_LIBS:- none}"
 
 ID="$VERSION|$EXT_ARCH_FLAGS|$CODEC_ARGS"
+mkdir -p "$EXT_PREFIX"
+printf 'LIBARCHIVE_SYSLIBS :=%s\n' "$CODEC_LIBS" >"$EXT_PREFIX/libarchive.mk"
 EXT_UP_TO_DATE libarchive lib/libarchive.a "$ID" && exit 0
 
 EXT_FETCH "$URL" "$TARBALL" "$SHA256"
@@ -75,8 +77,6 @@ printf 'Building libarchive %s for %s\n' "$VERSION" "$DEVICE"
 
 make -j"$EXT_JOBS"
 make DESTDIR= install
-
-printf 'LIBARCHIVE_SYSLIBS :=%s\n' "$CODEC_LIBS" >"$EXT_PREFIX/libarchive.mk"
 
 EXT_STAMP libarchive "$ID"
 

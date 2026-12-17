@@ -27,5 +27,3 @@ without changing the library ABI.
 - Preserve `libmuxcom.so` symbols when relocating existing code. Directory boundaries are organisational and are not a reason to split the runtime ABI.
 - Put generated output in `generated` and update its generator and build or packaging integration together.
 
-`compat/sdl_cursor.c` is intentionally built into both `libmuxcom.so` and the standalone `libmucursor.so`. The former preserves existing frontend behaviour and
-symbols; the latter remains available for SDL compatibility injection.

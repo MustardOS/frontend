@@ -3,8 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_ttf.h>
+#include <common/compat/sdl.h>
+#include <common/compat/sdl_ttf.h>
 #include <common/runtime/log.h>
 #include <common/saver/saver.h>
 #include <common/config/config.h>
@@ -94,7 +94,7 @@ static TTF_Font *dt_open_font(const char *name, const int size) {
     }
 
     const long face = config.settings.font.face >= 0 ? config.settings.font.face : 0;
-    return TTF_OpenFontIndex(path, size, face);
+    return mu_ttf_open_font_index(path, (float) size, face);
 }
 
 static int dt_load_fonts(int screen_h) {
@@ -112,7 +112,7 @@ static int dt_load_fonts(int screen_h) {
     }
 
     if (!mod.font_time) {
-        LOG_ERROR("saver", "DateTime: failed to open time font: %s", TTF_GetError());
+        LOG_ERROR("saver", "DateTime: failed to open time font: %s", SDL_GetError());
         return 0;
     }
 
@@ -122,7 +122,7 @@ static int dt_load_fonts(int screen_h) {
     }
 
     if (!mod.font_date) {
-        LOG_ERROR("saver", "DateTime: failed to open date font: %s", TTF_GetError());
+        LOG_ERROR("saver", "DateTime: failed to open date font: %s", SDL_GetError());
         TTF_CloseFont(mod.font_time);
         mod.font_time = NULL;
         return 0;
@@ -159,8 +159,8 @@ int datetime_init(
 ) {
     (void) renderer;
 
-    if (!TTF_WasInit() && TTF_Init() != 0) {
-        LOG_ERROR("saver", "DateTime: TTF_Init failed: %s", TTF_GetError());
+    if (!TTF_WasInit() && !TTF_Init()) {
+        LOG_ERROR("saver", "DateTime: TTF_Init failed: %s", SDL_GetError());
         return 0;
     }
 
@@ -247,11 +247,11 @@ static void dt_destroy_texture(SDL_Texture **tex) {
 
 static SDL_Texture *dt_render_text(SDL_Renderer *renderer, TTF_Font *font, const char *text) {
     SDL_Color c = {mod.col_r, mod.col_g, mod.col_b, 255};
-    SDL_Surface *surf = TTF_RenderUTF8_Blended(font, text, c);
+    SDL_Surface *surf = TTF_RenderText_Blended(font, text, 0, c);
     if (!surf) return NULL;
 
     SDL_Texture *tex = SDL_CreateTextureFromSurface(renderer, surf);
-    SDL_FreeSurface(surf);
+    SDL_DestroySurface(surf);
 
     if (tex) SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
     return tex;
@@ -261,11 +261,11 @@ static void dt_blit(SDL_Renderer *renderer, SDL_Texture *tex, int x, int y, uint
     if (!tex) return;
     int w, h;
 
-    SDL_QueryTexture(tex, NULL, NULL, &w, &h);
+    mu_texture_query(tex, NULL, NULL, &w, &h);
     SDL_Rect r = {x, y, w, h};
 
     SDL_SetTextureAlphaMod(tex, alpha);
-    SDL_RenderCopy(renderer, tex, NULL, &r);
+    SDL_RenderTexture(renderer, tex, NULL, MU_FRECT(&r));
 }
 
 static void dt_format_strings(const struct tm *tm, char time_str[32], char date_str[64]) {
@@ -292,7 +292,7 @@ static void dt_refresh_time_texture(SDL_Renderer *renderer, const char *time_str
     mod.time_left_w = 0;
     mod.colon_w = 0;
 
-    TTF_SizeUTF8(mod.font_time, time_str, &mod.time_w, &mod.time_h);
+    TTF_GetStringSize(mod.font_time, time_str, 0, &mod.time_w, &mod.time_h);
 
     if (config.clock.notation == 0) {
         const char *cp = strchr(time_str, ':');
@@ -310,8 +310,8 @@ static void dt_refresh_time_texture(SDL_Renderer *renderer, const char *time_str
             mod.tex_time_right = dt_render_text(renderer, mod.font_time, right);
 
             int dummy;
-            TTF_SizeUTF8(mod.font_time, left, &mod.time_left_w, &dummy);
-            TTF_SizeUTF8(mod.font_time, ":", &mod.colon_w, &dummy);
+            TTF_GetStringSize(mod.font_time, left, 0, &mod.time_left_w, &dummy);
+            TTF_GetStringSize(mod.font_time, ":", 0, &mod.colon_w, &dummy);
         } else {
             mod.tex_time = dt_render_text(renderer, mod.font_time, time_str);
         }
@@ -333,7 +333,7 @@ static void dt_refresh_date_texture(SDL_Renderer *renderer, const char *date_str
     if (strcmp(mod.cached_date, date_str) == 0) return;
 
     dt_destroy_texture(&mod.tex_date);
-    TTF_SizeUTF8(mod.font_date, date_str, &mod.date_w, &mod.date_h);
+    TTF_GetStringSize(mod.font_date, date_str, 0, &mod.date_w, &mod.date_h);
     mod.tex_date = dt_render_text(renderer, mod.font_date, date_str);
     snprintf(mod.cached_date, sizeof(mod.cached_date), "%s", date_str);
 }

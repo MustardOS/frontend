@@ -21,8 +21,6 @@ int system_uses_pico8_core(char *rom_dir);
 
 int core_uses_muxretro(const char *item_name);
 
-int core_external_uses_stage_overlay(const char *core);
-
 const char *format_core_name(const char *core, int use_lang, int is_muxretro);
 
 const char *core_assigned_name(const char *system, const char *tag, const char *core_file, int is_muxretro);

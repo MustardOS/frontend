@@ -1,7 +1,7 @@
 #pragma once
 
 #include <stdint.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 
 #define SAVER_FRAME_SHF 16
 #define SAVER_FRAME_ONE (1 << SAVER_FRAME_SHF)

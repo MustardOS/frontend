@@ -146,7 +146,7 @@ static void fill_rect_px(SDL_Surface *s, Uint32 col, int x, int y, int w, int h)
     if (w <= 0 || h <= 0) return;
 
     SDL_Rect r = {x, y, w, h};
-    SDL_FillRect(s, &r, col);
+    SDL_FillSurfaceRect(s, &r, col);
 }
 
 static void draw_hline_mid(SDL_Surface *s, Uint32 col, int ch, int fx, int tx, int t) {
@@ -217,12 +217,12 @@ static void draw_arrow_up_px(SDL_Surface *s, Uint32 col, int x, int y0, int y1, 
 }
 
 static SDL_Surface *render_vt_soft_glyph(Uint32 cp, SDL_Color fg, int cw, int ch) {
-    SDL_Surface *surf = SDL_CreateRGBSurfaceWithFormat(0, cw, ch, 32, SDL_PIXELFORMAT_RGBA8888);
+    SDL_Surface *surf = SDL_CreateSurface(cw, ch, SDL_PIXELFORMAT_RGBA8888);
 
     if (!surf) return NULL;
 
-    SDL_FillRect(surf, NULL, 0);
-    Uint32 col = SDL_MapRGBA(surf->format, fg.r, fg.g, fg.b, 255);
+    SDL_FillSurfaceRect(surf, NULL, 0);
+    Uint32 col = SDL_MapSurfaceRGBA(surf, fg.r, fg.g, fg.b, 255);
 
     int cx = cw / 2;
     int cy = ch / 2;
@@ -710,7 +710,7 @@ static SDL_Surface *render_vt_soft_glyph(Uint32 cp, SDL_Color fg, int cw, int ch
         return surf;
     }
 
-    SDL_FreeSurface(surf);
+    SDL_DestroySurface(surf);
     return NULL;
 }
 
@@ -774,7 +774,7 @@ static GlyphEntry *glyph_cache_get(SDL_Renderer *ren, Uint32 cp, SDL_Color fg, U
         }
 
         utf8_encode(utf8, cp);
-        surf = TTF_RenderUTF8_Blended(font, utf8, fg);
+        surf = TTF_RenderText_Blended(font, utf8, 0, fg);
     }
 
     if (!surf) {
@@ -786,7 +786,7 @@ static GlyphEntry *glyph_cache_get(SDL_Renderer *ren, Uint32 cp, SDL_Color fg, U
     ne->w = surf->w;
     ne->h = surf->h;
 
-    SDL_FreeSurface(surf);
+    SDL_DestroySurface(surf);
 
     if (!ne->tex) {
         free(ne);
@@ -819,7 +819,7 @@ void render_init(TTF_Font *fonts[8], int cell_w, int cell_h, SDL_Color def_fg, S
 }
 
 static void render_overlay_badge(SDL_Renderer *ren, const char *text, SDL_Color col, int screen_w, int *y) {
-    SDL_Surface *s = TTF_RenderUTF8_Blended(g_fonts[0], text, col);
+    SDL_Surface *s = TTF_RenderText_Blended(g_fonts[0], text, 0, col);
     if (!s) return;
 
     SDL_Texture *t = SDL_CreateTextureFromSurface(ren, s);
@@ -828,12 +828,12 @@ static void render_overlay_badge(SDL_Renderer *ren, const char *text, SDL_Color 
         SDL_Rect bg = {dst.x - 4, dst.y - 2, dst.w + 8, dst.h + 4};
         SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
         SDL_SetRenderDrawColor(ren, 0, 0, 0, 180);
-        SDL_RenderFillRect(ren, &bg);
-        SDL_RenderCopy(ren, t, NULL, &dst);
+        SDL_RenderFillRect(ren, MU_FRECT(&bg));
+        SDL_RenderTexture(ren, t, NULL, MU_FRECT(&dst));
         *y += s->h + 4;
         SDL_DestroyTexture(t);
     }
-    SDL_FreeSurface(s);
+    SDL_DestroySurface(s);
 }
 
 void render_screen(
@@ -856,7 +856,7 @@ void render_screen(
 
     if (full_clear) {
         if (bg_tex) {
-            SDL_RenderCopy(ren, bg_tex, NULL, NULL);
+            SDL_RenderTexture(ren, bg_tex, NULL, NULL);
         } else if (use_solid_bg) {
             SDL_SetRenderDrawColor(ren, solid_bg.r, solid_bg.g, solid_bg.b, 255);
             SDL_RenderClear(ren);
@@ -881,7 +881,7 @@ void render_screen(
             SDL_Rect _br = {(PX_), (PY_), _px_w, g_cell_h};                                                            \
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);                                                       \
             SDL_SetRenderDrawColor(ren, _bg.r, _bg.g, _bg.b, 255);                                                     \
-            SDL_RenderFillRect(ren, &_br);                                                                             \
+            SDL_RenderFillRect(ren, MU_FRECT(&_br));                                                                   \
         }                                                                                                              \
         if ((CELL_)->codepoint != (Uint32) ' ') {                                                                      \
             GlyphEntry *_g =                                                                                           \
@@ -889,7 +889,7 @@ void render_screen(
             if (_g) {                                                                                                  \
                 SDL_Rect _d = {(PX_), (PY_), _px_w, g_cell_h};                                                         \
                 if ((CELL_)->style & STYLE_DIM) SDL_SetTextureAlphaMod(_g->tex, 128);                                  \
-                SDL_RenderCopy(ren, _g->tex, NULL, &_d);                                                               \
+                SDL_RenderTexture(ren, _g->tex, NULL, MU_FRECT(&_d));                                                  \
                 if ((CELL_)->style & STYLE_DIM) SDL_SetTextureAlphaMod(_g->tex, 255);                                  \
             }                                                                                                          \
         }                                                                                                              \
@@ -898,7 +898,7 @@ void render_screen(
             SDL_Rect _sr = {(PX_), _sy, _px_w, (g_cell_h > 12 ? 2 : 1)};                                               \
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);                                                       \
             SDL_SetRenderDrawColor(ren, _fg.r, _fg.g, _fg.b, 255);                                                     \
-            SDL_RenderFillRect(ren, &_sr);                                                                             \
+            SDL_RenderFillRect(ren, MU_FRECT(&_sr));                                                                   \
         }                                                                                                              \
     } while (0)
 
@@ -965,7 +965,7 @@ void render_screen(
                     SDL_SetRenderDrawColor(ren, g_def_bg.r, g_def_bg.g, g_def_bg.b, 255);
                 }
 
-                SDL_RenderFillRect(ren, &row_bg);
+                SDL_RenderFillRect(ren, MU_FRECT(&row_bg));
             }
 
             for (int c = 0; c < cols; c++) {
@@ -985,7 +985,7 @@ void render_screen(
 
             SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
             SDL_SetRenderDrawColor(ren, cursor.r, cursor.g, cursor.b, 160);
-            SDL_RenderFillRect(ren, &cr);
+            SDL_RenderFillRect(ren, MU_FRECT(&cr));
         }
     }
 
@@ -995,7 +995,7 @@ void render_screen(
         SDL_Rect track = {screen_w - 3, 0, 2, screen_h};
         SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
         SDL_SetRenderDrawColor(ren, 0, 0, 0, 110);
-        SDL_RenderFillRect(ren, &track);
+        SDL_RenderFillRect(ren, MU_FRECT(&track));
 
         {
             int total = sb_count + vis_rows;
@@ -1018,7 +1018,7 @@ void render_screen(
 
             SDL_Rect thumb = {screen_w - 3, thumb_y, 2, thumb_h};
             SDL_SetRenderDrawColor(ren, 255, 200, 0, 220);
-            SDL_RenderFillRect(ren, &thumb);
+            SDL_RenderFillRect(ren, MU_FRECT(&thumb));
         }
     }
 
@@ -1080,7 +1080,7 @@ void render_screen(
 
             SDL_Rect src = {0, src_y_off, sw, vis_h};
             SDL_Rect dst = {sx * g_cell_w, dst_y, sw, vis_h};
-            SDL_RenderCopy(ren, stex, &src, &dst);
+            SDL_RenderTexture(ren, stex, MU_FRECT(&src), MU_FRECT(&dst));
 
             SDL_DestroyTexture(stex);
         }

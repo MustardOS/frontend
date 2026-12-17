@@ -24,7 +24,7 @@ static void fill_rect_alpha(SDL_Renderer *renderer, const SDL_Rect *rect, const 
     if (alpha <= 0.0f) return;
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(renderer, level, level, level, (Uint8) (alpha > 1.0f ? 255.0f : alpha * 255.0f));
-    SDL_RenderFillRect(renderer, rect);
+    SDL_RenderFillRect(renderer, MU_FRECT(rect));
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
 }
 
@@ -41,7 +41,7 @@ static void render_at(
 ) {
     int width = 0;
     int height = 0;
-    if (SDL_GetRendererOutputSize(renderer, &width, &height) != 0 || width <= 0 || height <= 0) return;
+    if (!SDL_GetCurrentRenderOutputSize(renderer, &width, &height) || width <= 0 || height <= 0) return;
 
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
@@ -106,7 +106,7 @@ void crt_effect_render_degauss(
 
     const uint32_t elapsed = now - started;
     if (elapsed >= CRT_DEGAUSS_MS) {
-        SDL_RenderCopy(renderer, texture, NULL, frame);
+        SDL_RenderTexture(renderer, texture, NULL, MU_FRECT(frame));
         return;
     }
 
@@ -126,9 +126,9 @@ void crt_effect_render_degauss(
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
 
-    const SDL_bool clipped = SDL_RenderIsClipEnabled(renderer);
+    const bool clipped = SDL_RenderClipEnabled(renderer);
     SDL_Rect previous_clip = {0};
-    if (clipped) SDL_RenderGetClipRect(renderer, &previous_clip);
+    if (clipped) SDL_GetRenderClipRect(renderer, &previous_clip);
 
     SDL_BlendMode previous_blend = SDL_BLENDMODE_NONE;
     Uint8 previous_red = 255;
@@ -155,10 +155,10 @@ void crt_effect_render_degauss(
             };
             if (clipped) {
                 SDL_Rect intersection;
-                if (!SDL_IntersectRect(&clip, &previous_clip, &intersection)) continue;
+                if (!SDL_GetRectIntersection(&clip, &previous_clip, &intersection)) continue;
                 clip = intersection;
             }
-            SDL_RenderSetClipRect(renderer, &clip);
+            SDL_SetRenderClipRect(renderer, &clip);
 
             const float position = ((float) band + 0.5f) / CRT_DEGAUSS_BANDS;
             const float phase = progress * 24.0f + position * 9.0f;
@@ -175,11 +175,11 @@ void crt_effect_render_degauss(
                 frame->w + expansion,
                 frame->h,
             };
-            SDL_RenderCopy(renderer, texture, NULL, &warped);
+            SDL_RenderTexture(renderer, texture, NULL, MU_FRECT(&warped));
         }
     }
 
-    SDL_RenderSetClipRect(renderer, clipped ? &previous_clip : NULL);
+    SDL_SetRenderClipRect(renderer, clipped ? &previous_clip : NULL);
     SDL_SetTextureColorMod(texture, previous_red, previous_green, previous_blue);
     SDL_SetTextureAlphaMod(texture, previous_alpha);
     SDL_SetTextureBlendMode(texture, previous_blend);

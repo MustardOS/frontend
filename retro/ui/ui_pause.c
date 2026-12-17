@@ -678,7 +678,7 @@ void pause_menu_clear_toast(void) {
 
 static void pause_menu_toast_tick(const uint32_t now) {
     if (!toast_active) return;
-    if (!SDL_TICKS_PASSED(now, toast_expire_tick)) return;
+    if (!MU_TICKS_PASSED(now, toast_expire_tick)) return;
 
     lv_obj_add_flag(ui_pnl_message, LV_OBJ_FLAG_HIDDEN);
     lv_obj_invalidate(ui_screen);
@@ -769,13 +769,13 @@ void pause_menu_service_tick(const uint32_t now) {
     pause_menu_toast_tick(now);
     pause_menu_menu_key_tick(now);
 
-    if (active != previous_active || SDL_TICKS_PASSED(now, playtime_deadline)) {
+    if (active != previous_active || MU_TICKS_PASSED(now, playtime_deadline)) {
         pause_menu_playtime_tick();
         playtime_deadline = now + 250;
         previous_active = active;
     }
 
-    if (header_fading && SDL_TICKS_PASSED(now, header_deadline)) {
+    if (header_fading && MU_TICKS_PASSED(now, header_deadline)) {
         pause_menu_header_fade_tick(now);
         header_deadline = now + 16;
     }

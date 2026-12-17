@@ -1,6 +1,6 @@
 #pragma once
 
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 
 void vis_fill_circle(SDL_Renderer *renderer, float x, float y, float radius, SDL_Color colour);
 void vis_ring(SDL_Renderer *renderer, float x, float y, float inner, float outer, SDL_Color colour);

@@ -1,7 +1,7 @@
 #include <stdlib.h>
 #include <stdint.h>
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_image.h>
+#include <common/compat/sdl.h>
+#include <common/compat/sdl_image.h>
 #include <common/config/config.h>
 #include <common/runtime/log.h>
 #include <common/saver/saver.h>
@@ -112,18 +112,18 @@ static void dvd_on_idle_enter(void *user) {
 int dvd_init(SDL_Renderer *renderer, const char *png_path, int screen_w, int screen_h) {
     SDL_Surface *surf = IMG_Load(png_path);
     if (!surf) {
-        LOG_ERROR("saver", "DVD Bounce PNG load failed: %s", IMG_GetError());
+        LOG_ERROR("saver", "DVD Bounce PNG load failed: %s", SDL_GetError());
         return 0;
     }
 
     mod.tex = SDL_CreateTextureFromSurface(renderer, surf);
-    SDL_FreeSurface(surf);
+    SDL_DestroySurface(surf);
     if (!mod.tex) return 0;
 
     SDL_SetTextureBlendMode(mod.tex, SDL_BLENDMODE_BLEND);
     SDL_SetTextureAlphaMod(mod.tex, 255);
 
-    SDL_QueryTexture(mod.tex, NULL, NULL, &mod.rect.w, &mod.rect.h);
+    mu_texture_query(mod.tex, NULL, NULL, &mod.rect.w, &mod.rect.h);
 
     mod.colour_mode = saver_option(config.settings.saver.dvd_colour, 3, 0);
     mod.rect.w = saver_option_scale(mod.rect.w, config.settings.saver.dvd_size);
@@ -190,7 +190,7 @@ void dvd_update(void) {
 void dvd_render(SDL_Renderer *renderer) {
     if (!mod.base.enabled || !mod.base.idle_active || !mod.tex) return;
 
-    SDL_RenderCopy(renderer, mod.tex, NULL, &mod.rect);
+    SDL_RenderTexture(renderer, mod.tex, NULL, MU_FRECT(&mod.rect));
 
     if (mod.base.speed >= SAVER_SPEED_COLOUR_THRESHOLD) {
         int range = mod.base.speed - SAVER_SPEED_COLOUR_THRESHOLD;
@@ -202,7 +202,7 @@ void dvd_render(SDL_Renderer *renderer) {
 
         SDL_SetTextureBlendMode(mod.tex, SDL_BLENDMODE_ADD);
         SDL_SetTextureAlphaMod(mod.tex, (uint8_t) boost);
-        SDL_RenderCopy(renderer, mod.tex, NULL, &mod.rect);
+        SDL_RenderTexture(renderer, mod.tex, NULL, MU_FRECT(&mod.rect));
 
         SDL_SetTextureBlendMode(mod.tex, SDL_BLENDMODE_BLEND);
         SDL_SetTextureAlphaMod(mod.tex, 255);

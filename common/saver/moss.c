@@ -1,7 +1,7 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/runtime/log.h>
 #include <common/config/config.h>
 #include <common/saver/saver.h>
@@ -29,7 +29,7 @@ typedef struct {
     int rows;
     uint8_t *food;
     uint8_t *level;
-    SDL_Rect *rects[2][MOSS_SHADES];
+    SDL_FRect *rects[2][MOSS_SHADES];
     int rect_count[2][MOSS_SHADES];
     int flower[MOSS_FLOWERS];
     uint8_t flower_colour[MOSS_FLOWERS];
@@ -136,7 +136,7 @@ int moss_init(SDL_Renderer *renderer, const int screen_w, const int screen_h) {
     mod.level = calloc(count, 1);
     for (int k = 0; k < 2; k++)
         for (int s = 0; s < MOSS_SHADES; s++)
-            mod.rects[k][s] = malloc(sizeof(SDL_Rect) * count);
+            mod.rects[k][s] = malloc(sizeof(SDL_FRect) * count);
     for (int k = 0; k < 2; k++) {
         for (int s = 0; s < MOSS_SHADES; s++) {
             if (!mod.rects[k][s]) {
@@ -269,7 +269,7 @@ void moss_render(SDL_Renderer *renderer) {
     if (mod.texture) {
         SDL_Rect dst = {0, 0, mod.base.screen_w, mod.base.screen_h};
         SDL_SetTextureColorMod(mod.texture, 90, 90, 90);
-        SDL_RenderCopy(renderer, mod.texture, NULL, &dst);
+        SDL_RenderTexture(renderer, mod.texture, NULL, MU_FRECT(&dst));
         draw_calls++;
     }
 
@@ -284,7 +284,7 @@ void moss_render(SDL_Renderer *renderer) {
             if (!level) continue;
             const int shade = level * MOSS_SHADES / 256;
             const int kind = wilting ? 1 : 0;
-            SDL_Rect *rect = &mod.rects[kind][shade][mod.rect_count[kind][shade]++];
+            SDL_FRect *rect = &mod.rects[kind][shade][mod.rect_count[kind][shade]++];
             rect->x = col * mod.cell;
             rect->y = row * mod.cell;
             rect->w = mod.cell;
@@ -313,7 +313,7 @@ void moss_render(SDL_Renderer *renderer) {
             SDL_Rect petal = {
                 (i % mod.cols) * mod.cell + mod.cell / 4, (i / mod.cols) * mod.cell + mod.cell / 4, dot, dot
             };
-            SDL_RenderFillRect(renderer, &petal);
+            SDL_RenderFillRect(renderer, MU_FRECT(&petal));
         }
         draw_calls += MOSS_FLOWERS;
     }

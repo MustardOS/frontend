@@ -19,7 +19,7 @@ CONFIG_SRCS = \
 PLATFORM_SRCS = \
     platform/audio.c platform/battery.c platform/bluetooth.c platform/board.c \
     platform/control.c platform/cpu_profile.c platform/device.c platform/device_key.c platform/display.c platform/input.c platform/media.c \
-    platform/h700.c platform/soundfont.c platform/stickpoll.c platform/sysinfo.c platform/thermal.c platform/timezone.c platform/video.c
+    platform/h700.c platform/mixer.c platform/soundfont.c platform/stickpoll.c platform/sysinfo.c platform/thermal.c platform/timezone.c platform/video.c
 
 STORAGE_SRCS = \
     storage/archive.c storage/curl_api.c storage/download.c storage/file_rename.c storage/fileio.c storage/fileio_lite.c storage/health.c storage/mount.c \
@@ -64,8 +64,6 @@ SAVER_SRCS = \
 TOOLING_SRCS = \
     tooling/fbset_args.c tooling/lookup_args.c tooling/message_args.c tooling/rgb_args.c
 
-COMPAT_SRCS = compat/sdl_cursor.c
-
 VENDOR_SRCS = \
     ../vendor/json/json.c ../vendor/mini/mini.c ../vendor/miniz/miniz.c \
     ../vendor/xxhash/xxhash.c
@@ -79,7 +77,7 @@ endif
 SRCS = \
     $(BASE_SRCS) $(RUNTIME_SRCS) $(CRASH_SRC) $(CONFIG_SRCS) \
     $(PLATFORM_SRCS) $(STORAGE_SRCS) $(CONTENT_SRCS) $(DISPLAY_SRCS) \
-    $(UI_SRCS) $(STYLE_SRCS) $(SAVER_SRCS) $(TOOLING_SRCS) $(COMPAT_SRCS) $(VENDOR_SRCS)
+    $(UI_SRCS) $(STYLE_SRCS) $(SAVER_SRCS) $(TOOLING_SRCS) $(VENDOR_SRCS)
 OBJS     = $(SRCS:.c=.o)
 
 ../vendor/miniz/miniz.o: CFLAGS += -DMINIZ_NO_ZLIB_COMPATIBLE_NAMES

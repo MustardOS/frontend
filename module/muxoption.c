@@ -12,9 +12,7 @@ enum { ui_count_dynamic = E_SIZE(OPTION_ELEMENTS) };
 enum {
     option_off_main = 0,
     option_len_main = E_SIZE(OPTION_MAIN_ELEMENTS),
-    option_off_display = option_off_main + option_len_main,
-    option_len_display = E_SIZE(OPTION_DISPLAY_ELEMENTS),
-    option_off_info = option_off_display + option_len_display,
+    option_off_info = option_off_main + option_len_main,
     option_len_info = E_SIZE(OPTION_INFO_ELEMENTS),
 };
 #undef OPTION
@@ -36,7 +34,6 @@ static lv_obj_t *ui_objects_value[ui_count_dynamic];
 static int rem_config = 0;
 static int core_is_muxretro = 0;
 static char core_label[MAX_BUFFER_SIZE];
-static int core_on_stage_overlay = 0;
 
 static void list_nav_move(int steps, int direction);
 
@@ -92,8 +89,6 @@ static void add_info_item_type(
     const int is_gov = strcmp(opt_type, "governor") == 0;
     const int is_con = strcmp(opt_type, "control") == 0;
     const int is_tag = strcmp(opt_type, "tag") == 0;
-    const int is_flt = strcmp(opt_type, "filter") == 0;
-    const int is_shd = strcmp(opt_type, "shader") == 0;
     const int is_rac = strcmp(opt_type, "retroarch") == 0;
 
     if (!*value) {
@@ -101,8 +96,6 @@ static void add_info_item_type(
                 : is_gov ? "default"
                 : is_con ? lang.muxoption.none
                 : is_tag ? lang.muxoption.not_assigned
-                : is_flt ? lang.muxoption.none
-                : is_shd ? lang.muxoption.none
                 : is_rac ? lang.generic.disabled
                          : lang.generic.unknown;
     }
@@ -122,28 +115,8 @@ static void add_info_item_type(
         } else {
             snprintf(cap_value, sizeof(cap_value), "%s", lang.generic.enabled);
         }
-    } else if (is_shd) {
-        if (strcmp(value, lang.muxoption.none) == 0) {
-            snprintf(cap_value, sizeof(cap_value), "%s", lang.muxoption.none);
-        } else {
-            char *meta_name = read_shader_info(value, "Name");
-
-            if (meta_name && *meta_name) {
-                snprintf(cap_value, sizeof(cap_value), "%s", meta_name);
-            } else {
-                char *display_value = str_replace(value, "_", " ");
-                snprintf(cap_value, sizeof(cap_value), "%s", display_value);
-                free(display_value);
-            }
-
-            if (meta_name) free(meta_name);
-        }
     } else if (is_gov) {
         snprintf(cap_value, sizeof(cap_value), "%s", cpu_profile_value_label(value));
-    } else if (is_flt) {
-        char *display_value = str_replace(value, "_", " ");
-        snprintf(cap_value, sizeof(cap_value), "%s", display_value);
-        free(display_value);
     } else {
         snprintf(cap_value, sizeof(cap_value), "%s", value);
     }
@@ -231,20 +204,6 @@ static void populate_info_values(void) {
     const char *rac_dir = get_content_line(sys_dir, NULL, "rac", 1);
     add_info_item_type(ui_val_retro_arch_option, rac_file, rac_dir, "retroarch", 1, 0);
 
-    const char *flt_file = get_content_line(sys_dir, file_name, "flt", 1);
-    const char *flt_dir = get_content_line(sys_dir, NULL, "flt", 1);
-    add_info_item_type(ui_val_col_filter_option, flt_file, flt_dir, "filter", 1, 0);
-
-    const char *shd_file = get_content_line(sys_dir, file_name, "shd", 1);
-    const char *shd_dir = get_content_line(sys_dir, NULL, "shd", 1);
-    add_info_item_type(ui_val_shader_option, shd_file, shd_dir, "shader", 1, 0);
-
-    const char *ovl_file = get_content_line(sys_dir, file_name, "ovl", 1);
-    const char *ovl_dir = get_content_line(sys_dir, NULL, "ovl", 1);
-    apply_theme_list_value(
-        &theme, ui_val_overlay_option, *ovl_file || *ovl_dir ? lang.muxoption.modified : lang.muxoption.dflt
-    );
-
     if (!is_dir) {
         const char *tag_file = get_content_line(sys_dir, file_name, "tag", 1);
         const char *tag_dir = get_content_line(sys_dir, NULL, "tag", 1);
@@ -295,15 +254,6 @@ static void hide_unused_items(void) {
         HIDE_VALUE_ITEM(option, retro_arch);
         if (!core_is_muxretro) HIDE_VALUE_ITEM(option, rem_config);
     }
-
-    if (hdmi_mode || !config.settings.advanced.stage_overlay || !core_on_stage_overlay) {
-        HIDE_VALUE_ITEM(option, col_filter);
-        HIDE_VALUE_ITEM(option, shader);
-    }
-
-    if (hdmi_mode || !config.settings.advanced.stage_overlay || !(core_on_stage_overlay || core_is_retroarch)) {
-        HIDE_VALUE_ITEM(option, overlay);
-    }
 }
 
 static void build_all_items(void) {
@@ -328,10 +278,6 @@ static void build_all_items(void) {
     );
     INIT_VALUE_ITEM(-1, option, tag, lang.muxoption.tag, "tag", "");
 
-    INIT_VALUE_ITEM(-1, option, col_filter, lang.muxoption.colfilter, "colfilter", "");
-    INIT_VALUE_ITEM(-1, option, shader, lang.muxoption.shader, "shader", "");
-    INIT_VALUE_ITEM(-1, option, overlay, lang.muxoption.overlay, "overlay", "");
-
     INIT_VALUE_ITEM(-1, option, storage, lang.generic.storage, "storage", "");
     INIT_VALUE_ITEM(-1, option, folder, lang.muxoption.folder, "folder", "");
     INIT_VALUE_ITEM(-1, option, name, lang.muxoption.name, "name", "");
@@ -349,7 +295,6 @@ static void build_all_items(void) {
 
     static const list_frame frames[] = {
         {lang.muxoption.section.options, option_off_main, option_len_main},
-        {lang.muxoption.section.display, option_off_display, option_len_display},
         {lang.muxoption.section.info, option_off_info, option_len_info},
     };
 
@@ -603,9 +548,6 @@ static void handle_a(void) {
         {"retroarch", &kiosk.content.retroarch},
         {NULL, NULL},
         {"tag", &kiosk.content.tag},
-        {"filter", &kiosk.content.colfilter},
-        {"shader", &kiosk.content.shader},
-        {"overlay", &kiosk.content.overlay},
     };
 
     const int row = list_frame_current_row();

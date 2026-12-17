@@ -2,7 +2,7 @@
 
 #include <stdint.h>
 #include <linux/input.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 
 #define BIT(n) (UINT64_C(1) << (n))
 

@@ -163,7 +163,6 @@ static void save_tweak_options(void) {
     CHECK_AND_SAVE_DEV_VAL(tweakadv, rumble_strength, "board/strength", INT, rumble_strength_values);
     CHECK_AND_SAVE_STD(tweakadv, lid_switch, "settings/advanced/lidswitch", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, disp_suspend, "settings/advanced/disp_suspend", INT, 0);
-    CHECK_AND_SAVE_STD(tweakadv, stage_overlay, "settings/advanced/stage_overlay", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, hw_render_effects, "settings/advanced/hw_render_effects", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, hardware_scaler, "settings/advanced/hardware_scaler", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, max_gpu, "settings/advanced/maxgpu", INT, 0);
@@ -258,7 +257,6 @@ static void init_navigation_group(void) {
     INIT_OPTION_ITEM(-1, tweakadv, inc_bright, lang.muxtweakadv.incbright, "incbright", NULL, 0);
     INIT_OPTION_ITEM(-1, tweakadv, disp_suspend, lang.muxtweakadv.dispsuspend, "dispsuspend", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, lid_switch, lang.muxtweakadv.lidswitch, "lidswitch", disabled_enabled, 2);
-    INIT_OPTION_ITEM(-1, tweakadv, stage_overlay, lang.muxtweakadv.stageoverlay, "stageoverlay", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, hw_render_effects, lang.muxtweakadv.hwrendereffects, "shader", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, hardware_scaler, lang.muxtweakadv.hardwarescaler, "hwscaler", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, box_art_pad_div, lang.muxtweakadv.box_art_pad_div, "boxartpaddiv", NULL, 0);
@@ -361,7 +359,6 @@ static void init_navigation_group(void) {
         HIDE_OPTION_ITEM(tweakadv, retro_wait);
         HIDE_OPTION_ITEM(tweakadv, retro_cache);
     }
-    if (!capable(cap_stage_overlay)) HIDE_OPTION_ITEM(tweakadv, stage_overlay);
     if (!capable(cap_colour_filter) && !capable(cap_shader)) HIDE_OPTION_ITEM(tweakadv, hw_render_effects);
     if (!device.screen.hardware_scaler) HIDE_OPTION_ITEM(tweakadv, hardware_scaler);
     if (!capable(cap_extra_cores)) HIDE_OPTION_ITEM(tweakadv, extra_cores);

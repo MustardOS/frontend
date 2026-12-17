@@ -168,12 +168,6 @@ char *load_content_control_scheme(char *sys_dir, const char *pointer, int force,
 
 char *load_content_retroarch(char *sys_dir, const char *pointer, int force, int run_quit, int is_app);
 
-char *load_content_filter(char *sys_dir, const char *pointer, int force, int run_quit, int is_app);
-
-char *load_content_shader(char *sys_dir, const char *pointer, int force, int run_quit, int is_app);
-
-char *load_content_overlay(char *sys_dir, const char *pointer, int force, int run_quit, int is_app);
-
 int32_t get_directory_item_count(const char *base_dir, const char *dir_name, int run_skip);
 
 void update_file_counter(lv_obj_t *counter, int file_count);
@@ -248,8 +242,6 @@ void create_marker_assignment(
     enum gen_type method
 );
 
-char *read_shader_info(const char *shader_store, const char *key);
-
 void net_trim(char *value);
 
 int read_wpa_status_value(const char *key, char *value);
@@ -283,8 +275,6 @@ int muxbtall_main(void);
 int muxbtcon_main(void);
 
 int muxbtdev_main(void);
-
-void muxcolfilter_main(int auto_assign, const char *name, const char *dir, const char *sys, int app);
 
 int muxcollect_main(int add, const char *dir, int last_index);
 
@@ -354,8 +344,6 @@ int muxnetwork_main(void);
 
 void muxoption_main(int auto_assign, const char *name, const char *dir, const char *sys, int app);
 
-void muxoverlay_main(int auto_assign, const char *name, const char *dir, const char *sys, int app);
-
 int muxpass_main(int auth_type);
 
 int muxpasscfg_main(void);
@@ -385,8 +373,6 @@ int muxcolour_main(void);
 int muxrtc_main(void);
 
 int muxsearch_main(char *dir);
-
-void muxshader_main(int auto_assign, const char *name, const char *dir, const char *sys, int app);
 
 int muxshot_main(void);
 

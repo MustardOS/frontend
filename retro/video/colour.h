@@ -5,7 +5,7 @@
 #include <common/base/options.h>
 #include "../core/paths.h"
 #include <stdio.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 
 #define COLOUR_SHADER_PARAM_MAX 16
 #define COLOUR_PRESET_FILE_MAX  (128 * 1024)

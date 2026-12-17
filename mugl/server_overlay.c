@@ -4,7 +4,7 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <GLES2/gl2.h>
 #include <GLES2/gl2ext.h>
 #include "server.h"

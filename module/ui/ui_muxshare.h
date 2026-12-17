@@ -363,9 +363,6 @@
     KIOSK(retro_arch, "retroarch")                                                                                     \
     KIOSK(search, "search")                                                                                            \
     KIOSK(tag, "tag")                                                                                                  \
-    KIOSK(col_filter, "colfilter")                                                                                     \
-    KIOSK(shader, "shader")                                                                                            \
-    KIOSK(overlay, "overlay")                                                                                          \
     KIOSK(rem_config, "remconfig")                                                                                     \
     KIOSK(catalogue, "catalogue")                                                                                      \
     KIOSK(ra_config, "raconfig")                                                                                       \
@@ -443,11 +440,6 @@
     OPTION(rem_config, "remconfig")                                                                                    \
     OPTION(tag, "tag")
 
-#define OPTION_DISPLAY_ELEMENTS                                                                                        \
-    OPTION(col_filter, "colfilter")                                                                                    \
-    OPTION(shader, "shader")                                                                                           \
-    OPTION(overlay, "overlay")
-
 #define OPTION_INFO_ELEMENTS                                                                                           \
     OPTION(storage, "storage")                                                                                         \
     OPTION(folder, "folder")                                                                                           \
@@ -457,22 +449,7 @@
 
 #define OPTION_ELEMENTS                                                                                                \
     OPTION_MAIN_ELEMENTS                                                                                               \
-    OPTION_DISPLAY_ELEMENTS                                                                                            \
     OPTION_INFO_ELEMENTS
-
-#define OVERLAY_ELEMENTS                                                                                               \
-    OVERLAY(gen_alpha, "gen_alpha")                                                                                    \
-    OVERLAY(gen_anchor, "gen_anchor")                                                                                  \
-    OVERLAY(gen_scale, "gen_scale")                                                                                    \
-    OVERLAY(bat_alpha, "bat_alpha")                                                                                    \
-    OVERLAY(bat_anchor, "bat_anchor")                                                                                  \
-    OVERLAY(bat_scale, "bat_scale")                                                                                    \
-    OVERLAY(vol_alpha, "vol_alpha")                                                                                    \
-    OVERLAY(vol_anchor, "vol_anchor")                                                                                  \
-    OVERLAY(vol_scale, "vol_scale")                                                                                    \
-    OVERLAY(bri_alpha, "bri_alpha")                                                                                    \
-    OVERLAY(bri_anchor, "bri_anchor")                                                                                  \
-    OVERLAY(bri_scale, "bri_scale")
 
 #define PASSCFG_ELEMENTS                                                                                               \
     PASSCFG(boot_code, "boot_lock")                                                                                    \
@@ -671,7 +648,6 @@
     TWEAKADV(inc_bright, "incbright")                                                                                  \
     TWEAKADV(disp_suspend, "dispsuspend")                                                                              \
     TWEAKADV(lid_switch, "lidswitch")                                                                                  \
-    TWEAKADV(stage_overlay, "stageoverlay")                                                                            \
     TWEAKADV(hw_render_effects, "shader")                                                                              \
     TWEAKADV(hardware_scaler, "hwscaler")                                                                              \
     TWEAKADV(box_art_pad_div, "boxartpaddiv")

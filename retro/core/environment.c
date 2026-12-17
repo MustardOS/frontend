@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/sysinfo.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/platform/battery.h>
 #include <common/storage/fileio.h>
 #include <common/platform/display.h>

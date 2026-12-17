@@ -319,7 +319,6 @@ struct mux_config {
             int16_t zramfile;
             int16_t lid_switch;
             int16_t disp_suspend;
-            int16_t stage_overlay;
             int16_t hw_render_effects;
             int16_t hardware_scaler;
             int16_t inc_bright;
@@ -393,20 +392,6 @@ struct mux_config {
             char proxy_noproxy[MAX_BUFFER_SIZE];
             int16_t system_dns;
         } network;
-        struct {
-            int16_t gen_alpha;
-            int16_t gen_anchor;
-            int16_t gen_scale;
-            int16_t bat_alpha;
-            int16_t bat_anchor;
-            int16_t bat_scale;
-            int16_t vol_alpha;
-            int16_t vol_anchor;
-            int16_t vol_scale;
-            int16_t bri_alpha;
-            int16_t bri_anchor;
-            int16_t bri_scale;
-        } overlay;
         struct {
             int16_t dvd_colour;
             int16_t dvd_size;

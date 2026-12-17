@@ -1,7 +1,8 @@
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_image.h>
+#include <common/compat/sdl.h>
+#include <common/compat/sdl_image.h>
 #include <lvgl/src/draw/sdl/lv_draw_sdl.h>
 #include <lvgl/src/draw/sdl/lv_draw_sdl_priv.h>
 #include <common/base/options.h>
@@ -66,19 +67,18 @@ static const art_source *source_for(const char *item, const int height) {
     if (!find_art_path(item, path, sizeof(path))) return source;
 
     SDL_Surface *loaded = IMG_Load(path);
-    SDL_Surface *argb = loaded ? SDL_ConvertSurfaceFormat(loaded, SDL_PIXELFORMAT_ARGB8888, 0) : NULL;
-    SDL_FreeSurface(loaded);
+    SDL_Surface *argb = loaded ? SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_ARGB8888) : NULL;
+    SDL_DestroySurface(loaded);
     if (!argb || argb->h <= 0) {
-        SDL_FreeSurface(argb);
+        SDL_DestroySurface(argb);
         return source;
     }
 
     const int width = argb->w * height / argb->h;
-    SDL_Surface *scaled =
-        width > 0 ? SDL_CreateRGBSurfaceWithFormat(0, width, height, 32, SDL_PIXELFORMAT_ARGB8888) : NULL;
+    SDL_Surface *scaled = width > 0 ? SDL_CreateSurface(width, height, SDL_PIXELFORMAT_ARGB8888) : NULL;
     if (scaled) {
         SDL_SetSurfaceBlendMode(argb, SDL_BLENDMODE_NONE);
-        SDL_BlitScaled(argb, NULL, scaled, NULL);
+        SDL_BlitSurfaceScaled(argb, NULL, scaled, NULL, SDL_SCALEMODE_NEAREST);
         source->pixels = malloc((size_t) width * height * sizeof(uint32_t));
         if (source->pixels) {
             for (int y = 0; y < height; y++) {
@@ -91,9 +91,9 @@ static const art_source *source_for(const char *item, const int height) {
             source->h = height;
             source->found = 1;
         }
-        SDL_FreeSurface(scaled);
+        SDL_DestroySurface(scaled);
     }
-    SDL_FreeSurface(argb);
+    SDL_DestroySurface(argb);
     return source;
 }
 
@@ -165,22 +165,22 @@ static void draw_slice(lv_draw_ctx_t *ctx, const art_panel *art, const lv_area_t
     for (int i = 0; i < 4; i++) {
         const float u = (crop + xs[i]) / span;
         vertices[i].position = (SDL_FPoint) {x0 + xs[i], y0 + ys[i]};
-        vertices[i].color = colour;
+        vertices[i].color = mu_vertex_colour(colour);
         vertices[i].tex_coord = (SDL_FPoint) {u < 0.0f ? 0.0f : u > 1.0f ? 1.0f : u, ys[i] / (float) h};
     }
 
     SDL_Rect previous;
-    const SDL_bool clipped = SDL_RenderIsClipEnabled(renderer);
-    SDL_RenderGetClipRect(renderer, &previous);
+    const bool clipped = SDL_RenderClipEnabled(renderer);
+    SDL_GetRenderClipRect(renderer, &previous);
     const SDL_Rect clip = {
         ctx->clip_area->x1 - ox, ctx->clip_area->y1 - oy, lv_area_get_width(ctx->clip_area),
         lv_area_get_height(ctx->clip_area)
     };
-    SDL_RenderSetClipRect(renderer, &clip);
+    SDL_SetRenderClipRect(renderer, &clip);
 
     static const int indices[] = {0, 1, 2, 0, 2, 3};
     SDL_RenderGeometry(renderer, texture, vertices, 4, indices, 6);
-    SDL_RenderSetClipRect(renderer, clipped ? &previous : NULL);
+    SDL_SetRenderClipRect(renderer, clipped ? &previous : NULL);
 }
 
 static void art_draw_cb(lv_event_t *e) {

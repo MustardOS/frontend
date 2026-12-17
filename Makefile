@@ -10,12 +10,11 @@ MODULE_DAEMONS = muaudio mudns mulink muweb
 INPUT_DAEMON = muinput
 DAEMONS = $(MODULE_DAEMONS) $(INPUT_DAEMON)
 SOURCE_TOOLS = muarchive mubind mubootlogo mulibpack mulog muvarctl mudisp murgb musftpjail mustate mususpend muswitch muverify muscreen mucpu muexfat muidle mustick mutop mutrack muwait mubootbar
-EXTERNAL_TOOLS = muadb mumtp
+EXTERNAL_TOOLS = mumtp
 TOOLS = $(SOURCE_TOOLS) $(EXTERNAL_TOOLS)
-CURSOR_LIB = $(LIB_DIR)/libmucursor.so
 
 MODULE_BINS = muxfrontend muxcharge muxmessage mucredits muwarn musplash
-DAEMON_BINS = mubattery muhotkey muaudio mudns mulink muweb muinput muadb mumtp
+DAEMON_BINS = mubattery muhotkey muaudio mudns mulink muweb muinput mumtp
 BIN_ROLE = $(if $(filter $1,$(MODULE_BINS)),module,$(if $(filter $1,$(DAEMON_BINS)),daemon,tool))
 BIN_DEST = $(BIN_DIR)/$(call BIN_ROLE,$1)
 
@@ -46,7 +45,7 @@ murgb_SRC = common/tooling/rgb_args.c common/config/config.c common/config/confi
 muverify_LDLIBS = $(EXTERNAL_LIB)/libcrypto.a -ldl -lpthread $(EXTERNAL_HIDE)
 
 muscreen_SRC = common/display/screenshot.c
-muscreen_LDLIBS = -lSDL2 -lm -ldl
+muscreen_LDLIBS = $(SDL_LIB) -lm -ldl
 muswitch_LDLIBS = $(LDLIBS)
 muarchive_LDLIBS = $(LIBARCHIVE_LIBS)
 
@@ -73,16 +72,16 @@ $(shell mkdir -p $(DEPDIR))
 
 COMPILER_TARGET  := $(shell $(CC) -dumpmachine 2>/dev/null)
 COMPILER_VERSION := $(shell $(CC) -dumpfullversion -dumpversion 2>/dev/null)
-CONFIG_ID    := $(DEVICE)|$(BUILD)|$(OPT_LEVEL)|$(DEBUGSYM)|$(CROSS_COMPILE)|$(COMPILER_TARGET)|$(COMPILER_VERSION)
+CONFIG_ID    := $(DEVICE)|$(BUILD)|$(SDL_MAJOR)|$(OPT_LEVEL)|$(DEBUGSYM)|$(CROSS_COMPILE)|$(COMPILER_TARGET)|$(COMPILER_VERSION)
 CONFIG_STAMP := .build-config
 DEP_READY_STAMP := $(DEP_ROOT)/.ready
 
-.PHONY: all $(MODULES) $(DAEMONS) $(TOOLS) cursor prebuild vendor-external generated config-guard clean notify info \
-        dep-stage dep-plutosvg dep-lvgl dep-common dep-module dep-retro dep-terminal dep-video dep-reader dep-mugl
+.PHONY: all $(MODULES) $(DAEMONS) $(TOOLS) prebuild vendor-external generated config-guard clean notify info \
+        dep-plutosvg dep-lvgl dep-common dep-module dep-retro dep-terminal dep-video dep-reader dep-mugl
 
 .DEFAULT_GOAL := all
 
-all: info prebuild cursor $(MODULES) $(DAEMONS) $(TOOLS) notify
+all: info prebuild $(MODULES) $(DAEMONS) $(TOOLS) notify
 
 $(MODULES) $(DAEMONS) $(TOOLS): | prebuild
 notify: | $(MODULES) $(DAEMONS) $(TOOLS)
@@ -111,17 +110,13 @@ config-guard: | vendor-external
 generated: | config-guard
 	$(VERBOSE)sh tooling/generate.sh $(QUIET) || exit 1
 
-dep-stage dep-plutosvg dep-lvgl dep-mugl: | generated
+dep-plutosvg dep-lvgl dep-mugl: | generated
 dep-common: dep-plutosvg
 dep-module: dep-common dep-lvgl
 dep-retro: dep-module
 dep-terminal: dep-module
 dep-video: dep-module
 dep-reader: dep-module
-
-dep-stage:
-	@echo "Building Stage Overlay: libmustage.so"
-	$(VERBOSE)$(MAKE) -C stage DEVICE="$(DEVICE)" DEBUG="$(DEBUG)" $(QUIET) || exit 1
 
 dep-common dep-module:
 	@echo "Building Dependency: $(@:dep-%=%)"
@@ -145,7 +140,7 @@ dep-terminal:
 
 dep-mugl:
 	@echo "Building GL Forwarder: mugl"
-	$(VERBOSE)OUT="$(BIN_DIR)" MUGL_CC64="$(CROSS_COMPILE)gcc" MUGL_SYSROOT="$(SYSROOT)" sh mugl/build.sh $(QUIET) || exit 1
+	$(VERBOSE)OUT="$(BIN_DIR)" SDL_MAJOR="$(SDL_MAJOR)" MUGL_CC64="$(CROSS_COMPILE)gcc" MUGL_SYSROOT="$(SYSROOT)" sh mugl/build.sh $(QUIET) || exit 1
 
 dep-video:
 	@echo "Building Wasabi: muxmedia"
@@ -155,7 +150,7 @@ dep-reader:
 	@echo "Building Chutney: muxreader"
 	$(VERBOSE)$(MAKE) -C reader DEVICE="$(DEVICE)" DEBUG="$(DEBUG)" $(QUIET) || exit 1
 
-prebuild: dep-stage dep-retro dep-terminal dep-video dep-reader $(MUGL_DEP)
+prebuild: dep-retro dep-terminal dep-video dep-reader $(MUGL_DEP)
 
 clean:
 	$(VERBOSE)rm -rf $(BIN_DIR) $(CONFIG_STAMP) $(DEP_ROOT) vendor/lvgl/build mugl/.gen \
@@ -204,25 +199,11 @@ $(SOURCE_TOOLS):
 	$(VERBOSE)$(CC) -D$(DEVICE) $(CFLAGS) $(INCLUDES) $(MODULE_DIR)/$@.c $($@_SRC) $(RENAME_SRC) -o $(call BIN_DEST,$@)/$@ \
 		-MF $(DEP_ROOT)/root/$@.d $($@_LDLIBS) $(BIN_LDFLAGS) $(QUIET) || { echo "Error building $@"; exit 1; }
 
-muadb:
-	@echo "Installing Tool: $@"
-	@mkdir -p $(call BIN_DEST,$@) $(BIN_DIR)/license
-	$(VERBOSE)cp "$(EXTERNAL_PREFIX)/bin/muadb" "$(call BIN_DEST,$@)/muadb"
-	$(VERBOSE)cp "$(EXTERNAL_PREFIX)/share/licenses/muadb/copyright" "$(BIN_DIR)/license/Android-tools.txt"
-
 mumtp:
 	@echo "Installing Tool: $@"
 	@mkdir -p $(call BIN_DEST,$@) $(BIN_DIR)/license
 	$(VERBOSE)cp "$(EXTERNAL_PREFIX)/bin/mumtp" "$(call BIN_DEST,$@)/mumtp"
 	$(VERBOSE)cp "$(EXTERNAL_PREFIX)/share/licenses/umtprd/LICENSE" "$(BIN_DIR)/license/uMTP-Responder.txt"
-
-cursor: $(CURSOR_LIB)
-
-$(CURSOR_LIB): common/compat/sdl_cursor.c | prebuild
-	@echo "Building SDL Cursor Compatibility Library: $@"
-	@mkdir -p $(LIB_DIR)
-	$(VERBOSE)$(CC) $(CFLAGS) $(SHARED_PIC) $< -o $@ -ldl $(LIB_LDFLAGS) $(QUIET) || \
-		{ echo "Error building $@"; exit 1; }
 
 notify:
 	@printf "Compiled %d Modules, %d Daemons and %d Tools\n============== Complete! ==============\n" \

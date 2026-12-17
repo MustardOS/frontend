@@ -1214,13 +1214,13 @@ int main(int argc, char *argv[]) {
         if (pwr_fd < 0) LOG_WARN("input", "Power input event%d could not be opened", power_idx);
     }
 
-    if (SDL_Init(SDL_INIT_EVENTS | SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER) != 0) {
+    if (!SDL_Init(SDL_INIT_EVENTS | SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD)) {
         LOG_ERROR("input", "SDL init failed: %s", SDL_GetError());
         return 1;
     }
 
-    SDL_GameControllerEventState(SDL_ENABLE);
-    SDL_JoystickEventState(SDL_ENABLE);
+    SDL_SetGamepadEventsEnabled(true);
+    SDL_SetJoystickEventsEnabled(true);
 
     for (int opt; (opt = getopt(argc, argv, "vlhL")) != -1;) {
         switch (opt) {

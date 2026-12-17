@@ -6,7 +6,7 @@
 #include <drm/drm.h>
 #include <drm/drm_fourcc.h>
 #include <drm/drm_mode.h>
-#include <SDL2/SDL_syswm.h>
+#include <common/compat/sdl.h>
 #include <common/runtime/init.h>
 #include <common/runtime/log.h>
 #include <common/platform/device.h>
@@ -246,18 +246,10 @@ static int probe(void) {
     if (probed) return usable;
     probed = 1;
 
-#if defined(SDL_VIDEO_DRIVER_KMSDRM)
-    SDL_SysWMinfo info;
-    SDL_VERSION(&info.version);
     SDL_Window *window = display_get_window();
-    if (!window || !SDL_GetWindowWMInfo(window, &info) || info.subsystem != SDL_SYSWM_KMSDRM) {
-        LOG_INFO(mux_module, "Hardware scaler unavailable: the display is not KMS");
-        return 0;
-    }
-    drm_fd = info.info.kmsdrm.drm_fd;
-#endif
+    drm_fd = window ? mu_window_drm_fd(window) : -1;
     if (drm_fd < 0) {
-        LOG_INFO(mux_module, "Hardware scaler unavailable: no KMS device");
+        LOG_INFO(mux_module, "Hardware scaler unavailable: the display is not KMS");
         return 0;
     }
 

@@ -111,7 +111,7 @@ static void logo_download_complete(const int result) {
 static void logo_download_start(void) {
     if (!device.board.has_network || !logo_desired[0] || logo_downloading[0]
         || atomic_load_explicit(&download_in_progress, memory_order_acquire) || strcmp(logo_desired, logo_failed) == 0
-        || !SDL_TICKS_PASSED(SDL_GetTicks(), logo_ready_at))
+        || !MU_TICKS_PASSED(SDL_GetTicks(), logo_ready_at))
         return;
 
     char path[PATH_MAX];

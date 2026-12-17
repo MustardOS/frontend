@@ -1,6 +1,6 @@
 #pragma once
 
-#include <SDL2/SDL_mixer.h>
+#include <common/platform/mixer.h>
 
 enum { sound_total = 12 };
 
@@ -24,7 +24,7 @@ enum sound_type {
 };
 
 typedef struct {
-    Mix_Chunk *chunk;
+    mux_sound *chunk;
 } cached_sound;
 
 extern cached_sound sound_cache[sound_total];
@@ -33,7 +33,7 @@ extern const char *snd_names[sound_total];
 extern int fe_snd;
 extern int fe_bgm;
 extern int is_silence_playing;
-extern Mix_Music *current_bgm;
+extern mux_music *current_bgm;
 extern int bgm_volume;
 extern int nav_volume;
 

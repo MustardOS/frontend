@@ -1,7 +1,7 @@
 #pragma once
 
 #include <stddef.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 
 void sixel_decode(const char *data, size_t len, int cell_x, int cell_y);
 

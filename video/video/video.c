@@ -6,8 +6,8 @@
 #include <common/ui/crt.h>
 
 #include <drm/drm_fourcc.h>
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_image.h>
+#include <common/compat/sdl.h>
+#include <common/compat/sdl_image.h>
 #include <libavutil/imgutils.h>
 #include <libavutil/mem.h>
 #include <libavutil/pixfmt.h>
@@ -110,12 +110,11 @@ static void create_audio_background_texture(void) {
     int height = 0;
     ui_common_get_gradient_buffer(&pixels, &width, &height);
     if (!pixels || width < 1 || height < 1) return;
-    SDL_Surface *surface = SDL_CreateRGBSurfaceFrom(
-        pixels, width, height, 32, width * (int) sizeof(lv_color_t), 0x00FF0000, 0x0000FF00, 0x000000FF, 0
-    );
+    SDL_Surface *surface =
+        SDL_CreateSurfaceFrom(width, height, SDL_PIXELFORMAT_XRGB8888, pixels, width * (int) sizeof(lv_color_t));
     if (!surface) return;
     audio_background_texture = SDL_CreateTextureFromSurface(renderer, surface);
-    SDL_FreeSurface(surface);
+    SDL_DestroySurface(surface);
     if (!audio_background_texture) return;
     SDL_SetTextureBlendMode(audio_background_texture, SDL_BLENDMODE_BLEND);
     SDL_SetTextureAlphaMod(audio_background_texture, (Uint8) theme.system.background_alpha);
@@ -133,11 +132,11 @@ static uint32_t static_next_random(void) {
 static int update_static_texture(const int force) {
     if (!renderer || !static_active) return 0;
     const uint32_t now = SDL_GetTicks();
-    if (!force && !SDL_TICKS_PASSED(now, static_deadline)) return 0;
+    if (!force && !MU_TICKS_PASSED(now, static_deadline)) return 0;
 
     int output_width = 0;
     int output_height = 0;
-    if (SDL_GetRendererOutputSize(renderer, &output_width, &output_height) != 0 || output_width <= 0
+    if (!SDL_GetCurrentRenderOutputSize(renderer, &output_width, &output_height) || output_width <= 0
         || output_height <= 0)
         return 0;
     const int wanted_width = output_width / 4 > 0 ? output_width / 4 : 1;
@@ -155,13 +154,13 @@ static int update_static_texture(const int force) {
         }
         static_width = wanted_width;
         static_height = wanted_height;
-        SDL_SetTextureScaleMode(static_texture, SDL_ScaleModeNearest);
+        SDL_SetTextureScaleMode(static_texture, SDL_SCALEMODE_NEAREST);
         SDL_SetTextureBlendMode(static_texture, SDL_BLENDMODE_NONE);
     }
 
     void *pixels = NULL;
     int pitch = 0;
-    if (SDL_LockTexture(static_texture, NULL, &pixels, &pitch) != 0) return 0;
+    if (!SDL_LockTexture(static_texture, NULL, &pixels, &pitch)) return 0;
     for (int y = 0; y < static_height; y++) {
         uint32_t *row = (uint32_t *) ((uint8_t *) pixels + (size_t) y * (size_t) pitch);
         const uint8_t scanline = (y & 1) ? 8 : 0;
@@ -422,7 +421,7 @@ static void update_overlay(void) {
         }
         if (selected > 0 && path && path[0]) overlay_texture = IMG_LoadTexture(renderer, path);
         if (overlay_texture) {
-            SDL_QueryTexture(overlay_texture, NULL, NULL, &overlay_width, &overlay_height);
+            mu_texture_query(overlay_texture, NULL, NULL, &overlay_width, &overlay_height);
             SDL_SetTextureBlendMode(overlay_texture, SDL_BLENDMODE_BLEND);
             SDL_SetTextureAlphaMod(overlay_texture, (Uint8) lround((double) opacity * 2.55));
         } else {
@@ -555,12 +554,12 @@ static void draw_tape_band(
 
             const SDL_Rect from = {texture_source->x, source_top, texture_source->w, source_rows};
             const SDL_Rect to = {destination.x + shift, top, destination.w, bottom - top};
-            SDL_RenderCopy(target, texture, &from, &to);
+            SDL_RenderTexture(target, texture, MU_FRECT(&from), MU_FRECT(&to));
         }
 
         SDL_SetRenderDrawColor(target, 255, 255, 255, (Uint8) (32.0f * strength));
         const SDL_Rect wash = {destination.x, top, destination.w, bottom - top};
-        SDL_RenderFillRect(target, &wash);
+        SDL_RenderFillRect(target, MU_FRECT(&wash));
     }
 
     for (int speck = 0; speck < specks; speck++) {
@@ -576,7 +575,7 @@ static void draw_tape_band(
         const SDL_Rect rect = {destination.x + (int) (noise % (uint32_t) destination.w), top, width, bottom - top};
 
         SDL_SetRenderDrawColor(target, level, level, level, alpha);
-        SDL_RenderFillRect(target, &rect);
+        SDL_RenderFillRect(target, MU_FRECT(&rect));
     }
 
     for (int line = 0; line < 3; line++) {
@@ -587,7 +586,7 @@ static void draw_tape_band(
         };
 
         SDL_SetRenderDrawColor(target, 255, 255, 255, (Uint8) (48.0f * strength));
-        SDL_RenderFillRect(target, &rect);
+        SDL_RenderFillRect(target, MU_FRECT(&rect));
     }
 }
 
@@ -608,11 +607,11 @@ static void render_seek_effect(SDL_Renderer *target, const SDL_Rect *texture_sou
     const int band_top =
         seek_effect_direction > 0 ? destination.y - band_height + offset : destination.y + destination.h - offset;
 
-    SDL_RenderSetClipRect(target, &destination);
+    SDL_SetRenderClipRect(target, &destination);
     SDL_SetRenderDrawBlendMode(target, SDL_BLENDMODE_BLEND);
     draw_tape_band(target, texture_source, band_top, band_height, strength, strength, &state, 48);
     SDL_SetRenderDrawBlendMode(target, SDL_BLENDMODE_NONE);
-    SDL_RenderSetClipRect(target, NULL);
+    SDL_SetRenderClipRect(target, NULL);
 }
 
 static float smoothstep(const float value) {
@@ -654,7 +653,7 @@ static void render_seek_hold(SDL_Renderer *target, const SDL_Rect *texture_sourc
     const uint32_t frame = (uint32_t) ((float) now / (33.0f / (0.5f + level)));
     uint32_t state = 0x85EBCA6Bu ^ (frame + 1u) * 2654435761u;
 
-    SDL_RenderSetClipRect(target, &destination);
+    SDL_SetRenderClipRect(target, &destination);
     SDL_SetRenderDrawBlendMode(target, SDL_BLENDMODE_BLEND);
     draw_tape_band(target, texture_source, band_top, band_height, strength, level, &state, 16 + (int) (48.0f * level));
 
@@ -670,11 +669,11 @@ static void render_seek_hold(SDL_Renderer *target, const SDL_Rect *texture_sourc
 
         SDL_SetRenderDrawColor(target, 255, 255, 255, (Uint8) (110.0f * strength));
         const SDL_Rect rect = {destination.x, top, destination.w, bottom - top};
-        SDL_RenderFillRect(target, &rect);
+        SDL_RenderFillRect(target, MU_FRECT(&rect));
     }
 
     SDL_SetRenderDrawBlendMode(target, SDL_BLENDMODE_NONE);
-    SDL_RenderSetClipRect(target, NULL);
+    SDL_SetRenderClipRect(target, NULL);
 }
 
 void video_render_seek_effect(const int direction) {
@@ -750,24 +749,26 @@ static float ease_out(const float value) {
 static void render_plain_texture(SDL_Renderer *target, const SDL_Rect *rect) {
     if (!texture || rect->w <= 0 || rect->h <= 0) return;
     const SDL_Rect texture_source = scaled_source();
-    const SDL_RendererFlip flip = config.video.mirrored ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
-    SDL_RenderCopyEx(target, texture, &texture_source, rect, config.video.rotation * 90.0, NULL, flip);
+    const SDL_FlipMode flip = config.video.mirrored ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
+    SDL_RenderTextureRotated(
+        target, texture, MU_FRECT(&texture_source), MU_FRECT(rect), config.video.rotation * 90.0, NULL, flip
+    );
 }
 
 static void fill_rect_alpha(SDL_Renderer *target, const SDL_Rect *rect, const Uint8 level, const float alpha) {
     if (alpha <= 0.0f) return;
     SDL_SetRenderDrawBlendMode(target, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(target, level, level, level, (Uint8) (alpha > 1.0f ? 255.0f : alpha * 255.0f));
-    SDL_RenderFillRect(target, rect);
+    SDL_RenderFillRect(target, MU_FRECT(rect));
     SDL_SetRenderDrawBlendMode(target, SDL_BLENDMODE_NONE);
 }
 
 static void render_crt_content(SDL_Renderer *target, const SDL_Rect *rect, void *userdata) {
     (void) userdata;
     if (crt_snapshot_texture)
-        SDL_RenderCopy(target, crt_snapshot_texture, NULL, rect);
+        SDL_RenderTexture(target, crt_snapshot_texture, NULL, MU_FRECT(rect));
     else if (static_active && static_texture)
-        SDL_RenderCopy(target, static_texture, NULL, rect);
+        SDL_RenderTexture(target, static_texture, NULL, MU_FRECT(rect));
     else
         render_plain_texture(target, rect);
 }
@@ -806,7 +807,7 @@ static SDL_Color ambient_sdl(const ambient_colour colour) {
 static void ambient_vertex(SDL_Vertex *vertex, const float x, const float y, const ambient_colour colour) {
     vertex->position.x = x;
     vertex->position.y = y;
-    vertex->color = ambient_sdl(colour);
+    vertex->color = mu_vertex_colour(ambient_sdl(colour));
     vertex->tex_coord.x = 0.0f;
     vertex->tex_coord.y = 0.0f;
 }
@@ -854,7 +855,7 @@ static void render_ambient_borders(SDL_Renderer *target) {
     if (!ambient_ready || destination.w <= 0 || destination.h <= 0) return;
     int width = 0;
     int height = 0;
-    if (SDL_GetRendererOutputSize(target, &width, &height) != 0 || width <= 0 || height <= 0) return;
+    if (!SDL_GetCurrentRenderOutputSize(target, &width, &height) || width <= 0 || height <= 0) return;
 
     const uint32_t now = SDL_GetTicks();
     float blend = ambient_tick ? (float) (now - ambient_tick) / AMBIENT_SMOOTH_MS : 1.0f;
@@ -983,7 +984,7 @@ static void render_frame(SDL_Renderer *target) {
         if (now - crt_degauss_start < crt_effect_degauss_duration()) {
             int width = 0;
             int height = 0;
-            SDL_GetRendererOutputSize(target, &width, &height);
+            SDL_GetCurrentRenderOutputSize(target, &width, &height);
             const SDL_Rect frame = {0, 0, width, height};
             crt_effect_render_degauss(target, &frame, crt_degauss_start, now, crt_snapshot_texture);
             return;
@@ -993,7 +994,7 @@ static void render_frame(SDL_Renderer *target) {
     if (crt_off_start) {
         int width = 0;
         int height = 0;
-        SDL_GetRendererOutputSize(target, &width, &height);
+        SDL_GetCurrentRenderOutputSize(target, &width, &height);
         const SDL_Rect frame = {0, 0, width, height};
         crt_effect_render_power_off(target, &frame, crt_off_start, now, render_crt_content, NULL);
         return;
@@ -1002,12 +1003,12 @@ static void render_frame(SDL_Renderer *target) {
         SDL_SetRenderDrawColor(target, 20, 20, 20, 255);
         SDL_RenderClear(target);
         update_static_texture(0);
-        if (static_texture) SDL_RenderCopy(target, static_texture, NULL, NULL);
+        if (static_texture) SDL_RenderTexture(target, static_texture, NULL, NULL);
         return;
     }
     if (audio_active) {
         create_audio_background_texture();
-        if (audio_background_texture) SDL_RenderCopy(target, audio_background_texture, NULL, NULL);
+        if (audio_background_texture) SDL_RenderTexture(target, audio_background_texture, NULL, NULL);
         wasabi_visualiser_render(target);
         return;
     }
@@ -1020,7 +1021,7 @@ static void render_frame(SDL_Renderer *target) {
         if (now - crt_on_start < crt_effect_power_off_duration()) {
             int width = 0;
             int height = 0;
-            SDL_GetRendererOutputSize(target, &width, &height);
+            SDL_GetCurrentRenderOutputSize(target, &width, &height);
             const SDL_Rect frame = {0, 0, width, height};
             crt_effect_render_power_on(target, &frame, crt_on_start, now, render_crt_content, NULL);
             return;
@@ -1034,7 +1035,7 @@ static void render_frame(SDL_Renderer *target) {
     SDL_RenderClear(target);
     if (texture && !clean_capture && ambient_active()) render_ambient_borders(target);
     if (texture) {
-        const SDL_RendererFlip flip = config.video.mirrored ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
+        const SDL_FlipMode flip = config.video.mirrored ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
         const SDL_Rect texture_source = scaled_source();
         const int effects_rendered = !clean_capture
                                      && video_effects_render(
@@ -1042,18 +1043,22 @@ static void render_frame(SDL_Renderer *target) {
                                          &texture_source, &destination, config.video.rotation * 90.0, flip
                                      );
         if (clean_capture || !effects_rendered) {
-            SDL_RenderCopyEx(target, texture, &texture_source, &destination, config.video.rotation * 90.0, NULL, flip);
+            SDL_RenderTextureRotated(
+                target, texture, MU_FRECT(&texture_source), MU_FRECT(&destination), config.video.rotation * 90.0, NULL,
+                flip
+            );
             if (!clean_capture && next_texture_ready && next_texture_alpha > 0) {
                 SDL_SetTextureAlphaMod(next_texture, next_texture_alpha);
-                SDL_RenderCopyEx(
-                    target, next_texture, &texture_source, &destination, config.video.rotation * 90.0, NULL, flip
+                SDL_RenderTextureRotated(
+                    target, next_texture, MU_FRECT(&texture_source), MU_FRECT(&destination),
+                    config.video.rotation * 90.0, NULL, flip
                 );
             }
         }
     }
     if (clean_capture) return;
     update_vignette();
-    if (vignette_texture) SDL_RenderCopy(target, vignette_texture, NULL, &destination);
+    if (vignette_texture) SDL_RenderTexture(target, vignette_texture, NULL, MU_FRECT(&destination));
     if (texture) {
         const SDL_Rect texture_source = scaled_source();
         render_seek_effect(target, &texture_source);
@@ -1089,7 +1094,7 @@ static void render_frame(SDL_Renderer *target) {
                 (device.mux.height - overlay_destination.h) / 2 + device.mux.height * config.video.overlay_y / 100;
         }
         if (overlay_source.w > 0 && overlay_source.h > 0 && overlay_destination.w > 0 && overlay_destination.h > 0)
-            SDL_RenderCopy(target, overlay_texture, &overlay_source, &overlay_destination);
+            SDL_RenderTexture(target, overlay_texture, MU_FRECT(&overlay_source), MU_FRECT(&overlay_destination));
     }
     if (texture) subtitle_render(target, &destination, config.video.rotation * 90.0);
 }
@@ -1134,8 +1139,8 @@ static void update_texture_scale_mode(void) {
     if (!texture) return;
     const SDL_ScaleMode mode =
         config.video.texture_filter == 1 || config.video.texture_filter == 4 || config.video.texture_filter == 5
-            ? SDL_ScaleModeLinear
-            : SDL_ScaleModeNearest;
+            ? SDL_SCALEMODE_LINEAR
+            : SDL_SCALEMODE_NEAREST;
     SDL_SetTextureScaleMode(texture, mode);
     if (next_texture) SDL_SetTextureScaleMode(next_texture, mode);
 }
@@ -1149,8 +1154,8 @@ static SDL_Texture *create_frame_texture(void) {
     SDL_SetTextureScaleMode(
         created,
         config.video.texture_filter == 1 || config.video.texture_filter == 4 || config.video.texture_filter == 5
-            ? SDL_ScaleModeLinear
-            : SDL_ScaleModeNearest
+            ? SDL_SCALEMODE_LINEAR
+            : SDL_SCALEMODE_NEAREST
     );
     return created;
 }
@@ -1260,9 +1265,9 @@ static int upload_frame(SDL_Texture *target, const AVFrame *frame) {
                 (const uint32_t *) filter_source, (uint32_t *) filter_output, source_width, source_height,
                 filter_source_pitch / 4, filter_output_pitch / 4
             );
-        return SDL_UpdateTexture(target, NULL, filter_output, filter_output_pitch) == 0;
+        return SDL_UpdateTexture(target, NULL, filter_output, filter_output_pitch);
     }
-    return SDL_UpdateYUVTexture(target, NULL, data[0], line[0], data[1], line[1], data[2], line[2]) == 0;
+    return SDL_UpdateYUVTexture(target, NULL, data[0], line[0], data[1], line[1], data[2], line[2]);
 }
 
 static int scanout_wanted(void) {
@@ -1430,7 +1435,7 @@ static int capture_crt_snapshot(void) {
     uint8_t *pixels = malloc((size_t) width * (size_t) height * 3U);
     if (!pixels) return 0;
     const int captured = display_capture_clean_pixels(pixels, width, height) == 0
-                         && SDL_UpdateTexture(crt_snapshot_texture, NULL, pixels, width * 3) == 0;
+                         && SDL_UpdateTexture(crt_snapshot_texture, NULL, pixels, width * 3);
     free(pixels);
     return captured;
 }

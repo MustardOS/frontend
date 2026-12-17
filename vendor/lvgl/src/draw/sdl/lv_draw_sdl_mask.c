@@ -70,7 +70,7 @@ lv_draw_sdl_mask_dump_texture(SDL_Renderer *renderer, const lv_area_t *coords, c
     SDL_Surface *surface = lv_sdl_create_opa_surface(mask_buf, w, h, w);
     lv_mem_buf_release(mask_buf);
     SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, surface);
-    SDL_FreeSurface(surface);
+    SDL_DestroySurface(surface);
     return texture;
 }
 

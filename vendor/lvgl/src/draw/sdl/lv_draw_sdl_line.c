@@ -6,6 +6,7 @@
 /*********************
  *      INCLUDES
  *********************/
+#include <math.h>
 #include "../../lv_conf_internal.h"
 
 #if LV_USE_GPU_SDL
@@ -93,11 +94,11 @@ void lv_draw_sdl_draw_line(
 
     SDL_Rect clip_rect;
     lv_area_to_sdl_rect(&t_clip, &clip_rect);
-    if (!SDL_RectEquals(&clip_rect, &dstrect) || angle != 0) {
-        SDL_RenderSetClipRect(renderer, &clip_rect);
+    if (!SDL_RectsEqual(&clip_rect, &dstrect) || angle != 0) {
+        SDL_SetRenderClipRect(renderer, &clip_rect);
     }
-    SDL_RenderCopyEx(renderer, texture, &srcrect, &dstrect, angle, &center, 0);
-    SDL_RenderSetClipRect(renderer, NULL);
+    SDL_RenderTextureRotated(renderer, texture, MU_FRECT(&srcrect), MU_FRECT(&dstrect), angle, MU_FPOINT(&center), 0);
+    SDL_SetRenderClipRect(renderer, NULL);
 
     lv_draw_sdl_composite_end(sdl_ctx, &apply_area, dsc->blend_mode);
     if (!in_cache) SDL_DestroyTexture(texture);
@@ -131,7 +132,7 @@ static SDL_Texture *line_texture_create(lv_draw_sdl_ctx_t *sdl_ctx, const lv_dra
     SDL_SetRenderDrawBlendMode(sdl_ctx->renderer, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(sdl_ctx->renderer, 0xFF, 0xFF, 0xFF, 0xFF);
     SDL_Rect line_rect = {1 + dsc->width / 2, 1, length, dsc->width};
-    SDL_RenderFillRect(sdl_ctx->renderer, &line_rect);
+    SDL_RenderFillRect(sdl_ctx->renderer, MU_FRECT(&line_rect));
     if (dsc->round_start || dsc->round_end) {
         lv_draw_mask_radius_param_t param;
         lv_area_t round_area = {0, 0, dsc->width - 1, dsc->width - 1};
@@ -143,9 +144,9 @@ static SDL_Texture *line_texture_create(lv_draw_sdl_ctx_t *sdl_ctx, const lv_dra
 
         SDL_Rect round_src = {0, 0, dsc->width, dsc->width};
         SDL_Rect round_dst = {line_rect.x - dsc->width / 2, 1, dsc->width, dsc->width};
-        SDL_RenderCopy(sdl_ctx->renderer, round_texture, &round_src, &round_dst);
+        SDL_RenderTexture(sdl_ctx->renderer, round_texture, MU_FRECT(&round_src), MU_FRECT(&round_dst));
         round_dst.x = line_rect.w + dsc->width / 2;
-        SDL_RenderCopy(sdl_ctx->renderer, round_texture, &round_src, &round_dst);
+        SDL_RenderTexture(sdl_ctx->renderer, round_texture, MU_FRECT(&round_src), MU_FRECT(&round_dst));
         SDL_DestroyTexture(round_texture);
     }
 

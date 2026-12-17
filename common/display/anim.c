@@ -1,5 +1,5 @@
 #include <common/display/anim.h>
-#include <SDL2/SDL_image.h>
+#include <common/compat/sdl_image.h>
 #include <stdio.h>
 #include <string.h>
 #include <limits.h>
@@ -27,7 +27,7 @@ static struct {
     int alpha;
     uint32_t last_tick;
     SDL_Texture *gradient_tex;
-    SDL_mutex *mutex;
+    SDL_Mutex *mutex;
     SDL_Thread *loader;
     int stop;
     char base_path[PATH_MAX];
@@ -118,7 +118,7 @@ static int loader_thread(void *unused) {
 
         SDL_Surface *surf = IMG_Load(path);
         if (!surf) {
-            LOG_WARN("anim", "Failed to decode frame %d: %s", i, IMG_GetError());
+            LOG_WARN("anim", "Failed to decode frame %d: %s", i, SDL_GetError());
             break;
         }
 
@@ -135,7 +135,7 @@ static int loader_thread(void *unused) {
 
         if (should_stop) {
             LOG_INFO("anim", "Loader interrupted after %d frame(s)", found);
-            SDL_FreeSurface(surf);
+            SDL_DestroySurface(surf);
             break;
         }
     }
@@ -161,7 +161,7 @@ void anim_unload(void) {
     SDL_LockMutex(anim.mutex);
     for (int i = 0; i < anim.frame_count; i++) {
         if (anim.frames[i].surface) {
-            SDL_FreeSurface(anim.frames[i].surface);
+            SDL_DestroySurface(anim.frames[i].surface);
             anim.frames[i].surface = NULL;
         }
     }
@@ -272,7 +272,7 @@ void anim_tick(SDL_Renderer *renderer) {
 
         if (surf) {
             anim.frames[i].texture = SDL_CreateTextureFromSurface(renderer, surf);
-            SDL_FreeSurface(surf);
+            SDL_DestroySurface(surf);
             if (anim.frames[i].texture) {
                 SDL_SetTextureBlendMode(anim.frames[i].texture, SDL_BLENDMODE_BLEND);
                 SDL_SetTextureAlphaMod(anim.frames[i].texture, (uint8_t) anim.alpha);
@@ -294,13 +294,13 @@ void anim_tick(SDL_Renderer *renderer) {
         anim.last_tick = now;
     }
 
-    if (!anim.foreground && anim.gradient_tex) SDL_RenderCopy(renderer, anim.gradient_tex, NULL, NULL);
+    if (!anim.foreground && anim.gradient_tex) SDL_RenderTexture(renderer, anim.gradient_tex, NULL, NULL);
 
     SDL_Texture *tex = anim.frames[anim.current_frame].texture;
     if (tex) {
         int tw, th, rw, rh;
-        SDL_QueryTexture(tex, NULL, NULL, &tw, &th);
-        SDL_GetRendererOutputSize(renderer, &rw, &rh);
+        mu_texture_query(tex, NULL, NULL, &tw, &th);
+        SDL_GetCurrentRenderOutputSize(renderer, &rw, &rh);
 
         const int col = anim.position % 3;
         const int row = anim.position / 3;
@@ -309,7 +309,7 @@ void anim_tick(SDL_Renderer *renderer) {
         const int y = row == 0 ? 0 : row == 1 ? (rh - th) / 2 : rh - th;
 
         const SDL_Rect dst = {x, y, tw, th};
-        SDL_RenderCopy(renderer, tex, NULL, &dst);
+        SDL_RenderTexture(renderer, tex, NULL, MU_FRECT(&dst));
     }
 }
 

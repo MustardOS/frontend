@@ -112,7 +112,19 @@ STRICT_CFLAGS = -Werror=return-type \
                 -Wformat-truncation=2 -Werror=format-truncation \
                 -Werror=unused-function
 
-COMMON_LIBS = -Wl,--as-needed -lSDL2 -lSDL2_mixer -lSDL2_ttf -lSDL2_image -lharfbuzz -lfreetype -lpthread -lpng -lm
+SDL_MAJOR ?= 2
+ifeq ($(SDL_MAJOR),3)
+    SDL_LIB = -lSDL3
+    SDL_LIBS = -lSDL3 -lSDL3_mixer -lSDL3_ttf -lSDL3_image
+else ifeq ($(SDL_MAJOR),2)
+    SDL_LIB = -lSDL2
+    SDL_LIBS = -lSDL2 -lSDL2_mixer -lSDL2_ttf -lSDL2_image
+else
+    $(error Unsupported SDL_MAJOR: $(SDL_MAJOR))
+endif
+BUILD_FLAGS += -DMU_SDL_MAJOR=$(SDL_MAJOR)
+
+COMMON_LIBS = -Wl,--as-needed $(SDL_LIBS) -lharfbuzz -lfreetype -lpthread -lpng -lm
 
 BIN_LDFLAGS  = -Wl,--gc-sections $(PIE_LDFLAGS) -Wl,-z,relro,-z,now \
                -Wl,--enable-new-dtags,-rpath,'$$ORIGIN/../lib' \
@@ -120,7 +132,5 @@ BIN_LDFLAGS  = -Wl,--gc-sections $(PIE_LDFLAGS) -Wl,-z,relro,-z,now \
 LIB_LDFLAGS  = -Wl,-z,relro,-z,now \
                -Wl,--enable-new-dtags,-rpath,'$$ORIGIN'
 CLOSED_LIB_LDFLAGS = $(LIB_LDFLAGS) -Wl,-z,defs
-STAGE_LDFLAGS = -Wl,-z,relro,-z,now \
-                -Wl,--enable-new-dtags,-rpath,'$$ORIGIN'
 
 SHARED_PIC = -shared -fPIC

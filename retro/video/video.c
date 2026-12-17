@@ -2,7 +2,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/platform/device.h>
 #include <common/platform/display.h>
 #include <common/config/config.h>
@@ -414,7 +414,7 @@ static void draw_sharp_bilinear(SDL_Renderer *renderer, const SDL_Rect *output_r
         );
 
         if (sharp_bilinear_tex) {
-            SDL_SetTextureScaleMode(sharp_bilinear_tex, SDL_ScaleModeLinear);
+            SDL_SetTextureScaleMode(sharp_bilinear_tex, SDL_SCALEMODE_LINEAR);
             sharp_bilinear_tex_w = want_w;
             sharp_bilinear_tex_h = want_h;
         } else {
@@ -433,7 +433,7 @@ static void draw_sharp_bilinear(SDL_Renderer *renderer, const SDL_Rect *output_r
 
     SDL_Texture *prev_target = SDL_GetRenderTarget(renderer);
     SDL_SetRenderTarget(renderer, sharp_bilinear_tex);
-    SDL_RenderCopy(renderer, frame_tex, NULL, NULL);
+    SDL_RenderTexture(renderer, frame_tex, NULL, NULL);
     SDL_SetRenderTarget(renderer, prev_target);
 
     colour_render_pass(renderer, sharp_bilinear_tex, crop_tex_rect(&crop_src, int_scale), output_rect);
@@ -514,7 +514,7 @@ atmosphere_vertex(SDL_Vertex *vertex, const float x, const float y, const atmosp
     const float b = colour.b * gain > 255.0f ? 255.0f : colour.b * gain;
     vertex->position.x = x;
     vertex->position.y = y;
-    vertex->color = (SDL_Color) {(Uint8) r, (Uint8) g, (Uint8) b, 255};
+    vertex->color = mu_vertex_colour((SDL_Color) {(Uint8) r, (Uint8) g, (Uint8) b, 255});
     vertex->tex_coord.x = 0.0f;
     vertex->tex_coord.y = 0.0f;
 }
@@ -570,7 +570,7 @@ static void draw_atmosphere_border(SDL_Renderer *renderer, const SDL_Rect *outpu
     }
 
     SDL_SetRenderDrawColor(renderer, 4, 4, 4, 255);
-    SDL_RenderFillRect(renderer, &canvas);
+    SDL_RenderFillRect(renderer, MU_FRECT(&canvas));
 
     if (!atmosphere_ready) return;
 
@@ -725,9 +725,9 @@ static void draw_video_background_logical(SDL_Renderer *renderer, const int phys
     SDL_Rect final_dst = logical_dst;
     if (physical_output) display_map_logical_rect(&logical_dst, &final_dst);
 
-    const SDL_RendererFlip flip = session_settings.mirrored ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
+    const SDL_FlipMode flip = session_settings.mirrored ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
 
-    SDL_RenderCopyEx(renderer, rotate_canvas_tex, NULL, &final_dst, (double) rot * 90.0, NULL, flip);
+    SDL_RenderTextureRotated(renderer, rotate_canvas_tex, NULL, MU_FRECT(&final_dst), (double) rot * 90.0, NULL, flip);
 }
 
 static int ensure_output_canvas(SDL_Renderer *renderer) {
@@ -758,7 +758,7 @@ static void draw_video_background(SDL_Renderer *renderer) {
     }
 
     SDL_Texture *previous_target = SDL_GetRenderTarget(renderer);
-    if (SDL_SetRenderTarget(renderer, output_canvas_tex) != 0) {
+    if (!SDL_SetRenderTarget(renderer, output_canvas_tex)) {
         draw_video_background_logical(renderer, 1);
         return;
     }
@@ -885,11 +885,11 @@ void video_bridge_apply_fps_limit(void) {
     const int software_paced = session_settings.fps_limit == fps_limit_50 || core_content_needs_pacing();
     const int want_vsync = session_settings.fps_limit == fps_limit_auto && !software_paced;
 
-    if (SDL_RenderSetVSync(renderer, want_vsync) != 0) {
-        LOG_ERROR(mux_module, "SDL_RenderSetVSync(%d) failed: %s", want_vsync, SDL_GetError());
+    if (!SDL_SetRenderVSync(renderer, want_vsync)) {
+        LOG_ERROR(mux_module, "SDL_SetRenderVSync(%d) failed: %s", want_vsync, SDL_GetError());
         vsync_in_effect = 0;
     } else {
-        LOG_INFO(mux_module, "SDL_RenderSetVSync(%d) applied", want_vsync);
+        LOG_INFO(mux_module, "SDL_SetRenderVSync(%d) applied", want_vsync);
         vsync_in_effect = want_vsync;
     }
 
@@ -899,8 +899,8 @@ void video_bridge_apply_fps_limit(void) {
     int requested_interval = want_vsync ? 1 : 0;
     if (want_vsync && hw_render_bridge_active()) requested_interval = -1;
 
-    if (SDL_GL_SetSwapInterval(requested_interval) != 0) {
-        if (requested_interval != -1 || SDL_GL_SetSwapInterval(1) != 0) {
+    if (!SDL_GL_SetSwapInterval(requested_interval)) {
+        if (requested_interval != -1 || !SDL_GL_SetSwapInterval(1)) {
             LOG_WARN(mux_module, "Could not apply GL swap interval %d: %s", requested_interval, SDL_GetError());
             return;
         }
@@ -908,7 +908,7 @@ void video_bridge_apply_fps_limit(void) {
         LOG_INFO(mux_module, "Adaptive GL swap interval unavailable; using interval 1");
     }
 
-    applied_swap_interval = SDL_GL_GetSwapInterval();
+    if (!SDL_GL_GetSwapInterval(&applied_swap_interval)) applied_swap_interval = 0;
     // The driver has the final say. If it hands back interval zero after being asked for vsync
     // then nothing is pacing the frame, and the software deadline has to take over instead.
     if (want_vsync && applied_swap_interval == 0) {
@@ -934,7 +934,7 @@ static void apply_texture_filter(void) {
     if (!frame_tex) return;
 
     const int linear = texture_filter_wants_linear_sample(session_settings.texture_filter);
-    SDL_SetTextureScaleMode(frame_tex, linear ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
+    SDL_SetTextureScaleMode(frame_tex, linear ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
 }
 
 void video_bridge_apply_filter(void) {
@@ -1041,8 +1041,8 @@ static int upload_changed_rgb565(const uint8_t *pixels, const size_t pitch) {
     const SDL_Rect changed = {0, first, tex_w, end - first};
     void *target;
     int target_pitch;
-    if (pitch == row || SDL_LockTexture(frame_tex, &changed, &target, &target_pitch) != 0) {
-        if (SDL_UpdateTexture(frame_tex, &changed, pixels + first * pitch, (int) pitch) != 0) {
+    if (pitch == row || !SDL_LockTexture(frame_tex, &changed, &target, &target_pitch)) {
+        if (!SDL_UpdateTexture(frame_tex, &changed, pixels + first * pitch, (int) pitch)) {
             previous_rgb565_valid = 0;
             return 0;
         }
@@ -1088,7 +1088,7 @@ static int upload_1555_tex(const void *pixels, const int width, const int height
 
     void *target;
     int target_pitch;
-    if (SDL_LockTexture(frame_tex, NULL, &target, &target_pitch) == 0) {
+    if (SDL_LockTexture(frame_tex, NULL, &target, &target_pitch)) {
         convert_1555_rows(target, target_pitch, pixels, pitch, width, height);
         SDL_UnlockTexture(frame_tex);
     }
@@ -1101,7 +1101,7 @@ static void upload_frame_tex(const void *pixels, const int width, const int heig
     const size_t row = (size_t) width * raw_frame_bpp;
     void *target;
     int target_pitch;
-    if (pitch == row || SDL_LockTexture(frame_tex, NULL, &target, &target_pitch) != 0) {
+    if (pitch == row || !SDL_LockTexture(frame_tex, NULL, &target, &target_pitch)) {
         SDL_UpdateTexture(frame_tex, NULL, pixels, (int) pitch);
         return;
     }
@@ -1152,7 +1152,7 @@ void video_bridge_init(void) {
 }
 
 static void draw_crt_snapshot(SDL_Renderer *renderer, const SDL_Rect *rect, void *userdata) {
-    SDL_RenderCopy(renderer, userdata, NULL, rect);
+    SDL_RenderTexture(renderer, userdata, NULL, MU_FRECT(rect));
 }
 
 static int capture_crt_snapshot(SDL_Renderer *renderer) {
@@ -1165,7 +1165,7 @@ static int capture_crt_snapshot(SDL_Renderer *renderer) {
     }
 
     SDL_Texture *previous_target = SDL_GetRenderTarget(renderer);
-    if (SDL_SetRenderTarget(renderer, crt_snapshot_tex) != 0) return 0;
+    if (!SDL_SetRenderTarget(renderer, crt_snapshot_tex)) return 0;
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);

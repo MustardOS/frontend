@@ -22,25 +22,23 @@ SDL_Surface *sdl_render_text_surface(TTF_Font *font, const char *text, const SDL
 
     const SDL_Color shadow_col = {0, 0, 0, 255};
 
-    SDL_Surface *shadow = TTF_RenderUTF8_Blended(font, text, shadow_col);
+    SDL_Surface *shadow = TTF_RenderText_Blended(font, text, 0, shadow_col);
     if (!shadow) return NULL;
 
-    SDL_Surface *front = TTF_RenderUTF8_Blended(font, text, col);
+    SDL_Surface *front = TTF_RenderText_Blended(font, text, 0, col);
     if (!front) {
-        SDL_FreeSurface(shadow);
+        SDL_DestroySurface(shadow);
         return NULL;
     }
 
-    SDL_Surface *out = SDL_CreateRGBSurfaceWithFormat(
-        0, front->w + shadow_offset, front->h + shadow_offset, 32, SDL_PIXELFORMAT_RGBA32
-    );
+    SDL_Surface *out = SDL_CreateSurface(front->w + shadow_offset, front->h + shadow_offset, SDL_PIXELFORMAT_RGBA32);
     if (!out) {
-        SDL_FreeSurface(front);
-        SDL_FreeSurface(shadow);
+        SDL_DestroySurface(front);
+        SDL_DestroySurface(shadow);
         return NULL;
     }
 
-    SDL_FillRect(out, NULL, SDL_MapRGBA(out->format, 0, 0, 0, 0));
+    SDL_FillSurfaceRect(out, NULL, SDL_MapSurfaceRGBA(out, 0, 0, 0, 0));
 
     SDL_Rect dst;
     dst.x = shadow_offset;
@@ -60,8 +58,8 @@ SDL_Surface *sdl_render_text_surface(TTF_Font *font, const char *text, const SDL
     SDL_SetSurfaceBlendMode(front, SDL_BLENDMODE_BLEND);
     SDL_BlitSurface(front, NULL, out, &dst);
 
-    SDL_FreeSurface(front);
-    SDL_FreeSurface(shadow);
+    SDL_DestroySurface(front);
+    SDL_DestroySurface(shadow);
 
     return out;
 }
@@ -73,27 +71,25 @@ SDL_Surface *sdl_render_text_wrapped_surface(
 
     const SDL_Color shadow_col = {0, 0, 0, 255};
 
-    TTF_SetFontWrappedAlign(font, TTF_WRAPPED_ALIGN_CENTER);
+    TTF_SetFontWrapAlignment(font, TTF_HORIZONTAL_ALIGN_CENTER);
 
-    SDL_Surface *shadow = TTF_RenderUTF8_Blended_Wrapped(font, text, shadow_col, wrap_w);
+    SDL_Surface *shadow = TTF_RenderText_Blended_Wrapped(font, text, 0, shadow_col, wrap_w);
     if (!shadow) return NULL;
 
-    SDL_Surface *front = TTF_RenderUTF8_Blended_Wrapped(font, text, col, wrap_w);
+    SDL_Surface *front = TTF_RenderText_Blended_Wrapped(font, text, 0, col, wrap_w);
     if (!front) {
-        SDL_FreeSurface(shadow);
+        SDL_DestroySurface(shadow);
         return NULL;
     }
 
-    SDL_Surface *out = SDL_CreateRGBSurfaceWithFormat(
-        0, front->w + shadow_offset, front->h + shadow_offset, 32, SDL_PIXELFORMAT_RGBA32
-    );
+    SDL_Surface *out = SDL_CreateSurface(front->w + shadow_offset, front->h + shadow_offset, SDL_PIXELFORMAT_RGBA32);
     if (!out) {
-        SDL_FreeSurface(front);
-        SDL_FreeSurface(shadow);
+        SDL_DestroySurface(front);
+        SDL_DestroySurface(shadow);
         return NULL;
     }
 
-    SDL_FillRect(out, NULL, SDL_MapRGBA(out->format, 0, 0, 0, 0));
+    SDL_FillSurfaceRect(out, NULL, SDL_MapSurfaceRGBA(out, 0, 0, 0, 0));
 
     SDL_Rect dst;
     dst.x = shadow_offset;
@@ -113,8 +109,8 @@ SDL_Surface *sdl_render_text_wrapped_surface(
     SDL_SetSurfaceBlendMode(front, SDL_BLENDMODE_BLEND);
     SDL_BlitSurface(front, NULL, out, &dst);
 
-    SDL_FreeSurface(front);
-    SDL_FreeSurface(shadow);
+    SDL_DestroySurface(front);
+    SDL_DestroySurface(shadow);
 
     return out;
 }
@@ -130,7 +126,7 @@ SDL_Texture *sdl_render_text(
     *out_w = surf->w;
     *out_h = surf->h;
 
-    SDL_FreeSurface(surf);
+    SDL_DestroySurface(surf);
 
     return t;
 }
@@ -146,7 +142,7 @@ SDL_Texture *sdl_render_text_wrapped(
     *out_w = surf->w;
     *out_h = surf->h;
 
-    SDL_FreeSurface(surf);
+    SDL_DestroySurface(surf);
 
     return t;
 }

@@ -5,8 +5,8 @@
 #include <png.h>
 #include <poll.h>
 #include <strings.h>
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_image.h>
+#include <common/compat/sdl.h>
+#include <common/compat/sdl_image.h>
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libswscale/swscale.h>
@@ -1738,13 +1738,13 @@ static double now_seconds(void) {
 }
 
 static int surface_to_image(SDL_Surface *surface, image_t *img) {
-    SDL_Surface *rgba = SDL_ConvertSurfaceFormat(surface, SDL_PIXELFORMAT_RGBA32, 0);
+    SDL_Surface *rgba = SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA32);
     if (!rgba) return -1;
 
     const size_t row = (size_t) rgba->w * 4;
     uint8_t *pixels = malloc(row * (size_t) rgba->h);
     if (!pixels) {
-        SDL_FreeSurface(rgba);
+        SDL_DestroySurface(rgba);
         return -1;
     }
 
@@ -1757,7 +1757,7 @@ static int surface_to_image(SDL_Surface *surface, image_t *img) {
     img->width = rgba->w;
     img->height = rgba->h;
 
-    SDL_FreeSurface(rgba);
+    SDL_DestroySurface(rgba);
     return 0;
 }
 
@@ -1873,7 +1873,7 @@ static int load_media_still(const char *path, const media_kind_t kind, image_t *
     if (!surface) return -1;
 
     const int converted = surface_to_image(surface, img);
-    SDL_FreeSurface(surface);
+    SDL_DestroySurface(surface);
 
     return converted;
 }

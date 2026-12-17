@@ -1,5 +1,5 @@
 #include <string.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/platform/input.h>
 #include "rumble.h"
 #include "../settings/settings.h"
@@ -71,7 +71,7 @@ void rumble_bridge_tick(const uint32_t now) {
     if (rumble_dirty) {
         rumble_bridge_commit();
     } else if (!rumble_suppressed && session_settings.rumble_enabled && rumble_requested()
-               && SDL_TICKS_PASSED(now, rumble_refresh_deadline)) {
+               && MU_TICKS_PASSED(now, rumble_refresh_deadline)) {
         rumble_apply(1);
     }
 }
@@ -90,7 +90,7 @@ bool rumble_bridge_test_start(void) {
 }
 
 void rumble_bridge_test_tick(void) {
-    if (!test_active || !SDL_TICKS_PASSED(SDL_GetTicks(), test_deadline)) return;
+    if (!test_active || !MU_TICKS_PASSED(SDL_GetTicks(), test_deadline)) return;
 
     test_pattern_index++;
     if (test_pattern_index >= sizeof(test_pattern)) {

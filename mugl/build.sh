@@ -8,6 +8,7 @@ XTOOL=${XTOOL:-"$HOME/x-tools"}
 CC64=${MUGL_CC64:-}
 SYS64=${MUGL_SYSROOT:-}
 CC32=${MUGL_CC32:-}
+SDL_MAJOR=${SDL_MAJOR:?SDL_MAJOR must be 2 or 3}
 
 if [ -z "$CC64" ] || [ ! -x "$CC64" ]; then
 	printf 'mugl: MUGL_CC64 does not name an executable compiler: %s\n' "$CC64" 1>&2
@@ -54,10 +55,10 @@ python3 "$HERE/gen.py" "$SYS64/usr/include/GLES2/gl2.h" "$GEN" >/dev/null
 
 # WARN and HARDEN64 deliberately expand into separate compiler arguments.
 # shellcheck disable=SC2086
-"$CC64" -O2 -mcpu=cortex-a53 $WARN $HARDEN64 -fPIE -DGL_GLEXT_PROTOTYPES -I"$HERE" -I"$GEN" \
+"$CC64" -O2 -mcpu=cortex-a53 $WARN $HARDEN64 -fPIE -DGL_GLEXT_PROTOTYPES -DMU_SDL_MAJOR="$SDL_MAJOR" -I"$HERE" -I"$HERE/.." -I"$GEN" \
 	-Wl,--gc-sections -pie -Wl,-z,relro,-z,now \
 	-Wl,--strip-all \
-	-o "$OUT/daemon/mugl-server" "$HERE/server.c" "$HERE/server_frame.c" "$HERE/server_overlay.c" "$GEN/server_gen.c" -lSDL2 -lpthread
+	-o "$OUT/daemon/mugl-server" "$HERE/server.c" "$HERE/server_frame.c" "$HERE/server_overlay.c" "$GEN/server_gen.c" -lSDL$SDL_MAJOR -lpthread
 
 if [ -z "$CC32" ] || [ ! -x "$CC32" ]; then
 	printf 'mugl: no ARM hard-float compiler found under %s; skipping the 32-bit client\n' "$XTOOL"

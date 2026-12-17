@@ -1,7 +1,7 @@
 #pragma once
 
 #include <stddef.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 
 typedef struct {
     Uint32 codepoint;

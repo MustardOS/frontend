@@ -232,7 +232,7 @@ static void destroy_shared_context(void) {
 
     if (gl_window && sdl_ctx) SDL_GL_MakeCurrent(gl_window, sdl_ctx);
 
-    SDL_GL_DeleteContext(core_ctx);
+    SDL_GL_DestroyContext(core_ctx);
     core_ctx = NULL;
 }
 
@@ -1141,7 +1141,7 @@ capture_paused_src(SDL_Renderer *renderer, const float du, const float dv, const
     if (paused_src_valid) return 1;
 
     SDL_Texture *previous_target = SDL_GetRenderTarget(renderer);
-    if (SDL_SetRenderTarget(renderer, paused_src_tex) != 0) return 0;
+    if (!SDL_SetRenderTarget(renderer, paused_src_tex)) return 0;
 
     const float v_at_top = flip_needed ? v_max - dv : dv;
     const float v_at_bottom = flip_needed ? dv : v_max - dv;
@@ -1155,7 +1155,7 @@ void hw_render_bridge_draw(SDL_Renderer *renderer, const SDL_Rect *dest_rect, co
     if (!active || !context_ready || !colour_tex[display_index] || target_w == 0 || target_h == 0) return;
     if (!prog) return;
 
-    SDL_RenderFlush(renderer);
+    SDL_FlushRenderer(renderer);
 
     const float u_max = target_w > 0 ? (float) frame_valid_w / (float) target_w : 1.0f;
     const float v_max = target_h > 0 ? (float) frame_valid_h / (float) target_h : 1.0f;
@@ -1167,14 +1167,14 @@ void hw_render_bridge_draw(SDL_Renderer *renderer, const SDL_Rect *dest_rect, co
         paused_src_valid = 0;
     } else if (capture_paused_src(renderer, du, dv, u_max, v_max)) {
         const int linear = texture_filter_wants_linear_sample(session_settings.texture_filter);
-        SDL_SetTextureScaleMode(paused_src_tex, linear ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
+        SDL_SetTextureScaleMode(paused_src_tex, linear ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
         colour_render_pass(renderer, paused_src_tex, src_rect, dest_rect);
         return;
     }
 
     if (colour_pass_needed() && ensure_filter_src(renderer)) {
         SDL_Texture *prev_target = SDL_GetRenderTarget(renderer);
-        if (SDL_SetRenderTarget(renderer, filter_src_tex) == 0) {
+        if (SDL_SetRenderTarget(renderer, filter_src_tex)) {
             const float v_at_top = flip_needed ? dv : v_max - dv;
             const float v_at_bottom = flip_needed ? v_max - dv : dv;
 
@@ -1193,11 +1193,11 @@ void hw_render_bridge_draw(SDL_Renderer *renderer, const SDL_Rect *dest_rect, co
     Uint32 target_format = 0;
     SDL_Texture *cur_target = SDL_GetRenderTarget(renderer);
     if (cur_target) {
-        SDL_QueryTexture(cur_target, &target_format, NULL, &out_w, &out_h);
+        mu_texture_query(cur_target, &target_format, NULL, &out_w, &out_h);
     } else {
         if (cached_output_renderer != renderer || cached_output_w <= 0 || cached_output_h <= 0) {
             cached_output_renderer = renderer;
-            if (SDL_GetRendererOutputSize(renderer, &cached_output_w, &cached_output_h) != 0) {
+            if (!SDL_GetCurrentRenderOutputSize(renderer, &cached_output_w, &cached_output_h)) {
                 cached_output_w = 0;
                 cached_output_h = 0;
             }

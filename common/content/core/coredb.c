@@ -586,9 +586,6 @@ fill_core(const struct json key, const struct json entry, const enum core_runtim
 
     const struct json bios = json_object_get(entry, "bios_required");
     out->bios_required = json_exists(bios) ? json_int(bios) : 0;
-
-    const struct json stage_overlay = json_object_get(entry, "stage_overlay");
-    out->stage_overlay = json_exists(stage_overlay) ? json_int(stage_overlay) : 0;
 }
 
 static int walk_cores(

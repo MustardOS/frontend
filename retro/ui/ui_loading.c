@@ -18,7 +18,7 @@
 #include <common/runtime/init.h>
 #include <common/runtime/log.h>
 #include <lvgl/lvgl.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include "ui_loading.h"
 
 static lv_obj_t *loading_root = NULL;

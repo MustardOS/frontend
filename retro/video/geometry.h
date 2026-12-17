@@ -1,6 +1,6 @@
 #pragma once
 
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 
 void video_geometry_snap_integer(SDL_Rect *rect, int source_w, int source_h);
 

@@ -482,12 +482,6 @@ struct mux_lang {
     } muxdistemp;
 
     struct {
-        char overview[MAX_BUFFER_SIZE];
-        char help[MAX_BUFFER_SIZE];
-        char none[MAX_BUFFER_SIZE];
-    } muxcolfilter;
-
-    struct {
         char title[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
         char none_hint[MAX_BUFFER_SIZE];
@@ -1464,8 +1458,6 @@ struct mux_lang {
         char retroarch[MAX_BUFFER_SIZE];
         char search[MAX_BUFFER_SIZE];
         char tag[MAX_BUFFER_SIZE];
-        char colfilter[MAX_BUFFER_SIZE];
-        char shader[MAX_BUFFER_SIZE];
         char remconfig[MAX_BUFFER_SIZE];
         char catalogue[MAX_BUFFER_SIZE];
         char raconfig[MAX_BUFFER_SIZE];
@@ -1492,7 +1484,6 @@ struct mux_lang {
         char passcode[MAX_BUFFER_SIZE];
         char temperature[MAX_BUFFER_SIZE];
         char terminal[MAX_BUFFER_SIZE];
-        char overlay[MAX_BUFFER_SIZE];
         struct {
             char main[MAX_BUFFER_SIZE];
             char access[MAX_BUFFER_SIZE];
@@ -1523,8 +1514,6 @@ struct mux_lang {
             char retro_arch[MAX_BUFFER_SIZE];
             char search[MAX_BUFFER_SIZE];
             char tag[MAX_BUFFER_SIZE];
-            char col_filter[MAX_BUFFER_SIZE];
-            char shader[MAX_BUFFER_SIZE];
             char rem_config[MAX_BUFFER_SIZE];
             char catalogue[MAX_BUFFER_SIZE];
             char ra_config[MAX_BUFFER_SIZE];
@@ -1551,7 +1540,6 @@ struct mux_lang {
             char passcode[MAX_BUFFER_SIZE];
             char temperature[MAX_BUFFER_SIZE];
             char terminal[MAX_BUFFER_SIZE];
-            char overlay[MAX_BUFFER_SIZE];
             char collect_mod[MAX_BUFFER_SIZE];
             char collect_add[MAX_BUFFER_SIZE];
             char collect_new[MAX_BUFFER_SIZE];
@@ -1970,7 +1958,6 @@ struct mux_lang {
         char overview[MAX_BUFFER_SIZE];
         struct {
             char options[MAX_BUFFER_SIZE];
-            char display[MAX_BUFFER_SIZE];
             char info[MAX_BUFFER_SIZE];
         } section;
         char name[MAX_BUFFER_SIZE];
@@ -1982,16 +1969,11 @@ struct mux_lang {
         char control[MAX_BUFFER_SIZE];
         char tag[MAX_BUFFER_SIZE];
         char retroarch[MAX_BUFFER_SIZE];
-        char colfilter[MAX_BUFFER_SIZE];
-        char shader[MAX_BUFFER_SIZE];
-        char overlay[MAX_BUFFER_SIZE];
         char remconfig[MAX_BUFFER_SIZE];
         char remcontent[MAX_BUFFER_SIZE];
         char remdir[MAX_BUFFER_SIZE];
         char remcore[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
-        char dflt[MAX_BUFFER_SIZE];
-        char modified[MAX_BUFFER_SIZE];
         char not_assigned[MAX_BUFFER_SIZE];
         char storage[MAX_BUFFER_SIZE];
         char folder[MAX_BUFFER_SIZE];
@@ -2004,9 +1986,6 @@ struct mux_lang {
             char control[MAX_BUFFER_SIZE];
             char tag[MAX_BUFFER_SIZE];
             char retro_arch[MAX_BUFFER_SIZE];
-            char col_filter[MAX_BUFFER_SIZE];
-            char shader[MAX_BUFFER_SIZE];
-            char overlay[MAX_BUFFER_SIZE];
             char rem_config[MAX_BUFFER_SIZE];
             char storage[MAX_BUFFER_SIZE];
             char folder[MAX_BUFFER_SIZE];
@@ -2055,58 +2034,6 @@ struct mux_lang {
             char smallest[MAX_BUFFER_SIZE];
         } direction;
     } muxorder;
-
-    struct {
-        char overview[MAX_BUFFER_SIZE];
-        struct {
-            struct {
-                char left[MAX_BUFFER_SIZE];
-                char middle[MAX_BUFFER_SIZE];
-                char right[MAX_BUFFER_SIZE];
-            } top;
-            struct {
-                char left[MAX_BUFFER_SIZE];
-                char middle[MAX_BUFFER_SIZE];
-                char right[MAX_BUFFER_SIZE];
-            } centre;
-            struct {
-                char left[MAX_BUFFER_SIZE];
-                char middle[MAX_BUFFER_SIZE];
-                char right[MAX_BUFFER_SIZE];
-            } bottom;
-        } anchor;
-        struct {
-            char original[MAX_BUFFER_SIZE];
-            char fit[MAX_BUFFER_SIZE];
-            char stretch[MAX_BUFFER_SIZE];
-        } scale;
-        char genalpha[MAX_BUFFER_SIZE];
-        char genanchor[MAX_BUFFER_SIZE];
-        char genscale[MAX_BUFFER_SIZE];
-        char batalpha[MAX_BUFFER_SIZE];
-        char batanchor[MAX_BUFFER_SIZE];
-        char batscale[MAX_BUFFER_SIZE];
-        char volalpha[MAX_BUFFER_SIZE];
-        char volanchor[MAX_BUFFER_SIZE];
-        char volscale[MAX_BUFFER_SIZE];
-        char brialpha[MAX_BUFFER_SIZE];
-        char brianchor[MAX_BUFFER_SIZE];
-        char briscale[MAX_BUFFER_SIZE];
-        struct {
-            char gen_alpha[MAX_BUFFER_SIZE];
-            char gen_anchor[MAX_BUFFER_SIZE];
-            char gen_scale[MAX_BUFFER_SIZE];
-            char bat_alpha[MAX_BUFFER_SIZE];
-            char bat_anchor[MAX_BUFFER_SIZE];
-            char bat_scale[MAX_BUFFER_SIZE];
-            char vol_alpha[MAX_BUFFER_SIZE];
-            char vol_anchor[MAX_BUFFER_SIZE];
-            char vol_scale[MAX_BUFFER_SIZE];
-            char bri_alpha[MAX_BUFFER_SIZE];
-            char bri_anchor[MAX_BUFFER_SIZE];
-            char bri_scale[MAX_BUFFER_SIZE];
-        } help;
-    } muxoverlay;
 
     struct {
         char title[MAX_BUFFER_SIZE];
@@ -2942,9 +2869,7 @@ struct mux_lang {
             char diagnostic_audio_queue[MAX_BUFFER_SIZE];
             char diagnostic_corrections[MAX_BUFFER_SIZE];
             char diagnostic_run_ahead[MAX_BUFFER_SIZE];
-            char diagnostic_stage[MAX_BUFFER_SIZE];
             char diagnostic_no_samples[MAX_BUFFER_SIZE];
-            char diagnostic_inactive[MAX_BUFFER_SIZE];
             char diagnostic_bypassed[MAX_BUFFER_SIZE];
             char diagnostic_unavailable[MAX_BUFFER_SIZE];
             char category_video[MAX_BUFFER_SIZE];
@@ -3464,7 +3389,6 @@ struct mux_lang {
                 char audio[MAX_BUFFER_SIZE];
                 char corrections[MAX_BUFFER_SIZE];
                 char run_ahead[MAX_BUFFER_SIZE];
-                char stage[MAX_BUFFER_SIZE];
             } diagnostic;
             struct {
                 char button_mapping[MAX_BUFFER_SIZE];
@@ -3573,12 +3497,6 @@ struct mux_lang {
             char lookup[MAX_BUFFER_SIZE];
         } help;
     } muxsearch;
-
-    struct {
-        char overview[MAX_BUFFER_SIZE];
-        char help[MAX_BUFFER_SIZE];
-        char none[MAX_BUFFER_SIZE];
-    } muxshader;
 
     struct {
         char overview[MAX_BUFFER_SIZE];
@@ -4138,7 +4056,6 @@ struct mux_lang {
         char zramfile[MAX_BUFFER_SIZE];
         char lidswitch[MAX_BUFFER_SIZE];
         char dispsuspend[MAX_BUFFER_SIZE];
-        char stageoverlay[MAX_BUFFER_SIZE];
         char hwrendereffects[MAX_BUFFER_SIZE];
         char hardwarescaler[MAX_BUFFER_SIZE];
         char secondpart[MAX_BUFFER_SIZE];
@@ -4218,7 +4135,6 @@ struct mux_lang {
             char volume[MAX_BUFFER_SIZE];
             char stick_nav[MAX_BUFFER_SIZE];
             char disp_suspend[MAX_BUFFER_SIZE];
-            char stage_overlay[MAX_BUFFER_SIZE];
             char hw_render_effects[MAX_BUFFER_SIZE];
             char hardware_scaler[MAX_BUFFER_SIZE];
             char second_part[MAX_BUFFER_SIZE];

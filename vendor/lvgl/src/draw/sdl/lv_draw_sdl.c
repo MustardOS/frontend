@@ -118,7 +118,7 @@ static void lv_draw_sdl_init_buf(lv_draw_ctx_t *draw_ctx) {
      * objects appear fully opaque. */
     SDL_SetRenderDrawBlendMode(ctx->renderer, SDL_BLENDMODE_NONE);
     SDL_SetRenderDrawColor(ctx->renderer, 0, 0, 0, 0);
-    SDL_RenderFillRect(ctx->renderer, &rect);
+    SDL_RenderFillRect(ctx->renderer, MU_FRECT(&rect));
     SDL_SetRenderDrawBlendMode(ctx->renderer, SDL_BLENDMODE_BLEND);
 }
 

@@ -1,7 +1,7 @@
 #include <pthread.h>
 #include <stdint.h>
 #include <string.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include "interframe_blend.h"
 
 // This reminds of working on the OG RG35XX RA code for NEON specific performance bumps!
@@ -508,7 +508,7 @@ static int start_workers(void) {
     workers_stop = 0;
     workers_created = 0;
     worker_generation = 0;
-    unsigned wanted_workers = SDL_GetCPUCount() > 1 ? (unsigned) SDL_GetCPUCount() - 1 : 0;
+    unsigned wanted_workers = SDL_GetNumLogicalCPUCores() > 1 ? (unsigned) SDL_GetNumLogicalCPUCores() - 1 : 0;
     if (wanted_workers > max_filter_workers) wanted_workers = max_filter_workers;
     if (!wanted_workers) return 0;
 

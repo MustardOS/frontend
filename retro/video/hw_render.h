@@ -1,7 +1,7 @@
 #pragma once
 
 #include <stdint.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include "../core/libretro.h"
 
 int hw_render_bridge_negotiate(struct retro_hw_render_callback *cb);

@@ -1,5 +1,5 @@
 #include <dlfcn.h>
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <common/base/function_pointer.h>
 
 typedef void (*egl_proc_t)(void);

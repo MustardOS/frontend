@@ -1,6 +1,6 @@
 #include "equaliser.h"
 
-#include <SDL2/SDL.h>
+#include <common/compat/sdl.h>
 #include <dirent.h>
 #include <math.h>
 #include <stdio.h>
@@ -62,7 +62,7 @@ static const eq_preset presets[] = {
 #define EQ_PRESET_COUNT ((int) (sizeof(presets) / sizeof(presets[0])))
 
 static int gains[WASABI_EQ_GAINS];
-static SDL_atomic_t generation;
+static SDL_AtomicInt generation;
 
 static int applied_generation = -1;
 static int applied_rate;
@@ -127,7 +127,7 @@ static void store_gains(void) {
     for (int index = 0; index < WASABI_EQ_GAINS; index++)
         if (gains[index]) flat = 0;
     set_text(config.video.equaliser, sizeof(config.video.equaliser), "", flat ? "" : text);
-    SDL_AtomicAdd(&generation, 1);
+    SDL_AddAtomicInt(&generation, 1);
 }
 
 static void parse_gains(const char *text, int *out) {
@@ -145,7 +145,7 @@ static void parse_gains(const char *text, int *out) {
 
 void wasabi_eq_changed(void) {
     parse_gains(config.video.equaliser, gains);
-    SDL_AtomicAdd(&generation, 1);
+    SDL_AddAtomicInt(&generation, 1);
 }
 
 int wasabi_eq_gain(const int index) {
@@ -239,7 +239,7 @@ static float soft_clip(const float sample) {
 
 void wasabi_eq_process(float *samples, const int frames, const int channels, const int rate) {
     if (!samples || frames <= 0 || channels <= 0 || rate <= 0) return;
-    const int current = SDL_AtomicGet(&generation);
+    const int current = SDL_GetAtomicInt(&generation);
     if (current != applied_generation || rate != applied_rate) prepare(rate, current);
     if (bypass) return;
 

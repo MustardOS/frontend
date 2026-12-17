@@ -4,7 +4,7 @@
 
 #define MUOS_FUNCTION_ASSIGN(target, expression)                                                                       \
     do {                                                                                                               \
-        void *muos_function_symbol_ = (expression);                                                                    \
+        __typeof__(expression) muos_function_symbol_ = (expression);                                                   \
         _Static_assert(                                                                                                \
             sizeof(target) == sizeof(muos_function_symbol_), "incompatible function pointer representation"            \
         );                                                                                                             \

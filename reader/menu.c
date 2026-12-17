@@ -838,7 +838,7 @@ int menu_action_y(void) {
 }
 
 void menu_tick(void) {
-    if (page == page_filter && filter_pending >= 0 && SDL_TICKS_PASSED(SDL_GetTicks(), filter_pending_at + 250)) {
+    if (page == page_filter && filter_pending >= 0 && MU_TICKS_PASSED(SDL_GetTicks(), filter_pending_at + 250)) {
         const int row = filter_pending;
         filter_pending = -1;
         const wasabi_asset_row_type type = wasabi_asset_browser_type(row);
@@ -848,7 +848,7 @@ void menu_tick(void) {
             reader_filter_preview();
     }
 
-    if (page == page_font && font_pending >= 0 && SDL_TICKS_PASSED(SDL_GetTicks(), font_pending_at + 250)) {
+    if (page == page_font && font_pending >= 0 && MU_TICKS_PASSED(SDL_GetTicks(), font_pending_at + 250)) {
         const int row = font_pending;
         font_pending = -1;
         if (row < row_total) {
