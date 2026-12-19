@@ -8,9 +8,11 @@
 #include <time.h>
 #include <unistd.h>
 #include <common/runtime/exec.h>
+#include <common/content/catalogue.h>
 #include <common/storage/fileio.h>
 #include <common/runtime/log.h>
 #include <common/runtime/task_exec.h>
+#include <common/ui/image.h>
 #include <module/muxshare.h>
 
 #define TASK_READ_BUDGET     8192
@@ -237,6 +239,11 @@ static void finish(const int exit_code) {
     // Task scripts routinely change settings with SET_VAR, and the frontend holds config
     // in memory, so without this the change is invisible until the next restart!
     refresh_config = 1;
+
+    // Tasks can also add, replace, or remove catalogue artwork, icons, or wallpapers
+    // on disk (for example boxart framers, scrapers, catalogue packs, and backups).
+    invalidate_catalogue_cache();
+    image_caches_reset();
 
     if (status.cancelled || exit_code != 0 || task_failed) {
         status.state = task_state_error;
