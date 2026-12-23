@@ -155,42 +155,46 @@ static int load_image_catalogue_exts(
 
     if (image_path && path_size > 0) image_path[0] = '\0';
 
-    if (!catalogue_name || !catalogue_name[0] || !image_type || !image_type[0] || !image_path || path_size == 0) {
+    if (!catalogue_name || !catalogue_name[0] || !image_type || !image_type[0] || !extensions || ext_count <= 0
+        || !image_path || path_size == 0) {
         return 0;
     }
 
     const uint64_t catalogue_start = fe_perf_begin();
 
-    for (int j = 0; j < ext_count; j++) {
-        for (size_t i = 0; i < A_SIZE(args); i++) {
-            if ((args[i].kind == cat_theme && skip_theme) || !args[i].catalogue_path || !args[i].catalogue_path[0]
-                || !args[i].program || !args[i].program[0]) {
-                continue;
+    for (size_t i = 0; i < A_SIZE(args); i++) {
+        if ((args[i].kind == cat_theme && skip_theme) || !args[i].catalogue_path || !args[i].catalogue_path[0]
+            || !args[i].program || !args[i].program[0]) {
+            continue;
+        }
+
+        char base_dir[MAX_BUFFER_SIZE];
+        const int bw =
+            snprintf(base_dir, sizeof(base_dir), "%s/%s/%s", args[i].catalogue_path, catalogue_name, image_type);
+        if (bw < 0 || (size_t) bw >= sizeof(base_dir)) continue;
+
+        char dim_clean[MAX_BUFFER_SIZE];
+        dim_clean[0] = '\0';
+
+        if (args[i].dimension && args[i].dimension[0]) {
+            snprintf(dim_clean, sizeof(dim_clean), "%s", args[i].dimension);
+
+            size_t len = strlen(dim_clean);
+            while (len > 0 && dim_clean[len - 1] == '/') {
+                dim_clean[--len] = '\0';
             }
+        }
 
-            char base_dir[MAX_BUFFER_SIZE];
-            const int bw =
-                snprintf(base_dir, sizeof(base_dir), "%s/%s/%s", args[i].catalogue_path, catalogue_name, image_type);
-            if (bw < 0 || (size_t) bw >= sizeof(base_dir)) continue;
+        char dir[MAX_BUFFER_SIZE];
+        const int dw = dim_clean[0] ? snprintf(dir, sizeof(dir), "%s/%s", base_dir, dim_clean)
+                                    : snprintf(dir, sizeof(dir), "%s", base_dir);
 
-            char dim_clean[MAX_BUFFER_SIZE];
-            dim_clean[0] = '\0';
+        if (dw < 0 || (size_t) dw >= sizeof(dir)) continue;
 
-            if (args[i].dimension && args[i].dimension[0]) {
-                snprintf(dim_clean, sizeof(dim_clean), "%s", args[i].dimension);
+        cat_dir_entry *e = cat_dir_lookup(dir);
+        if (e && e->count == 0) continue;
 
-                size_t len = strlen(dim_clean);
-                while (len > 0 && dim_clean[len - 1] == '/') {
-                    dim_clean[--len] = '\0';
-                }
-            }
-
-            char dir[MAX_BUFFER_SIZE];
-            const int dw = dim_clean[0] ? snprintf(dir, sizeof(dir), "%s/%s", base_dir, dim_clean)
-                                        : snprintf(dir, sizeof(dir), "%s", base_dir);
-
-            if (dw < 0 || (size_t) dw >= sizeof(dir)) continue;
-
+        for (int j = 0; j < ext_count; j++) {
             char filename[MAX_BUFFER_SIZE];
             const int fw = snprintf(filename, sizeof(filename), "%s.%s", args[i].program, extensions[j]);
             if (fw < 0 || (size_t) fw >= sizeof(filename)) continue;
@@ -199,7 +203,6 @@ static int load_image_catalogue_exts(
             const int pw = snprintf(full_path, sizeof(full_path), "%s/%s", dir, filename);
             if (pw < 0 || (size_t) pw >= sizeof(full_path)) continue;
 
-            cat_dir_entry *e = cat_dir_lookup(dir);
             if (e) {
                 const char *matched_name = cat_dir_find_file(e, filename);
                 if (!matched_name) continue;
@@ -330,10 +333,10 @@ int load_manual_catalogue(
     const int dw = snprintf(dir, sizeof(dir), "%s/%s/manual", INFO_CAT_PATH, catalogue_name);
     if (dw < 0 || (size_t) dw >= sizeof(dir)) return 0;
 
-    for (size_t e = 0; e < A_SIZE(extensions); e++) {
-        for (size_t i = 0; i < A_SIZE(programs); i++) {
-            if (!programs[i] || programs[i][0] == '\0') continue;
+    for (size_t i = 0; i < A_SIZE(programs); i++) {
+        if (!programs[i] || programs[i][0] == '\0') continue;
 
+        for (size_t e = 0; e < A_SIZE(extensions); e++) {
             char full_path[MAX_BUFFER_SIZE];
             const int pw = snprintf(full_path, sizeof(full_path), "%s/%s.%s", dir, programs[i], extensions[e]);
             if (pw < 0 || (size_t) pw >= sizeof(full_path)) continue;
