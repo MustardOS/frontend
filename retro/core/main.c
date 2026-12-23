@@ -80,6 +80,7 @@
 #define SLOW_CORE_PACE_RATIO      0.98
 #define PACE_CATCHUP_FRAMES       4.0
 #define CHEEVO_STARTUP_WAIT_MS    5000
+#define STARTUP_ADVANCE_LIMIT_MS  15000
 
 static inotify_status *idle_ino = NULL;
 static int mux_idle_state_exists = 0;
@@ -219,6 +220,43 @@ static void instance_lock_release(void) {
     if (instance_lock_fd < 0) return;
     close(instance_lock_fd);
     instance_lock_fd = -1;
+}
+
+static void startup_advance(const int frames) {
+    const uint32_t deadline = SDL_GetTicks() + STARTUP_ADVANCE_LIMIT_MS;
+    int ran = 0;
+
+    audio_bridge_set_muted(1);
+    rumble_bridge_set_suppressed(1);
+    hw_render_bridge_context_save();
+
+    environment_set_fixed_frame_time(1);
+    video_bridge_set_frame_skip(1);
+
+    while (ran < frames && !MU_TICKS_PASSED(SDL_GetTicks(), deadline)) {
+        if (environment_av_info_pending()) {
+            hw_render_bridge_flush_core_commands();
+            hw_render_bridge_context_restore();
+            environment_apply_pending_av_info();
+            hw_render_bridge_context_save();
+        }
+
+        input_bridge_begin_run();
+        environment_notify_frame_time();
+        current_core.retro_run();
+        audio_bridge_discard_sample_fifo();
+        ran++;
+    }
+
+    environment_set_fixed_frame_time(0);
+    hw_render_bridge_flush_core_commands();
+    hw_render_bridge_context_restore();
+    audio_bridge_clear_queued();
+    video_bridge_set_frame_skip(0);
+    rumble_bridge_set_suppressed(0);
+    audio_bridge_set_muted(0);
+
+    LOG_INFO(mux_module, "Startup advanced %d of %d frames", ran, frames);
 }
 
 static double startup_elapsed_ms(const uint64_t start) {
@@ -1107,6 +1145,10 @@ int main(const int argc, char *argv[]) {
         startup_log_stage("save-state restore", &startup_stage);
     } else {
         startup_log_stage("resume selection (no compatible state)", &startup_stage);
+        if (!startup_netplay && !startup.subsystem_ident[0] && session_settings.startup_advance > 0) {
+            startup_advance(session_settings.startup_advance);
+            startup_log_stage("content startup advance", &startup_stage);
+        }
     }
 
     pause_menu_init();

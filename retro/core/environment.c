@@ -20,6 +20,7 @@
 #include "perf_interface.h"
 #include "../input/rumble.h"
 #include "../settings/settings.h"
+#include "../state/core_state.h"
 #include "../state/vfs.h"
 #include "../video/hw_render.h"
 
@@ -66,6 +67,7 @@ static int audio_cb_enabled = 0;
 static retro_usec_t frame_time_reference = 0;
 static uint64_t frame_time_last_counter = 0;
 static int frame_time_last_valid = 0;
+static int frame_time_fixed = 0;
 static uint32_t frame_time_clamp_count = 0;
 static retro_usec_t frame_time_clamp_peak = 0;
 static retro_core_options_update_display_callback_t options_update_display_cb = NULL;
@@ -584,7 +586,7 @@ bool mux_retro_environment_cb(const unsigned cmd, void *data) {
         }
 
         case RETRO_ENVIRONMENT_GET_SAVESTATE_CONTEXT: {
-            if (data) *(enum retro_savestate_context *) data = RETRO_SAVESTATE_CONTEXT_NORMAL;
+            if (data) *(enum retro_savestate_context *) data = (enum retro_savestate_context) core_state_get_context();
             return true;
         }
 
@@ -722,10 +724,16 @@ void environment_apply_pending_av_info(void) {
     );
 }
 
+void environment_set_fixed_frame_time(const int fixed) {
+    frame_time_fixed = fixed;
+    frame_time_last_valid = 0;
+}
+
 void environment_notify_frame_time(void) {
     if (!frame_time_cb) return;
 
-    const int throttled = hotkeys_is_fast_forward_active() || hotkeys_is_slow_motion_active() || netplay_is_active();
+    const int throttled =
+        frame_time_fixed || hotkeys_is_fast_forward_active() || hotkeys_is_slow_motion_active() || netplay_is_active();
     retro_usec_t usec = frame_time_reference;
 
     if (!throttled) {

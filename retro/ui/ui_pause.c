@@ -1,3 +1,4 @@
+#include <math.h>
 #include <common/config/capability.h>
 #include <stdlib.h>
 #include <common/platform/audio.h>
@@ -44,8 +45,16 @@
 #define MENU_TAP_MS       400
 #define PAUSE_ROW_MAX     20
 
+#define TOAST_EFFECT_IN_MS   420
+#define TOAST_EFFECT_OUT_MS  240
+#define TOAST_EFFECT_GLOW_MS 1200
+#define TOAST_EFFECT_COLOUR  0xFFC73C
+
 static uint32_t toast_expire_tick = 0;
 static int toast_active = 0;
+static uint32_t toast_effect_start = 0;
+static uint32_t toast_effect_deadline = 0;
+static int toast_effect_active = 0;
 
 static uint32_t header_fade_start_tick = 0;
 static int header_fading = 0;
@@ -632,8 +641,81 @@ static void set_toast_glyph(const char *glyph) {
     lv_obj_set_width(ui_lbl_message, device.mux.width - 50 - theme.mux.item.height);
 }
 
+static void toast_effect_end(void) {
+    if (!toast_effect_active) return;
+    toast_effect_active = 0;
+
+    lv_obj_set_style_translate_y(ui_pnl_message, 0, MU_OBJ_MAIN_DEFAULT);
+    lv_obj_set_style_opa(ui_pnl_message, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
+    lv_obj_set_style_border_color(ui_pnl_message, lv_color_hex(theme.message.border), MU_OBJ_MAIN_DEFAULT);
+    lv_obj_set_style_border_opa(ui_pnl_message, theme.message.border_alpha, MU_OBJ_MAIN_DEFAULT);
+    lv_img_set_zoom(ui_img_toast_glyph, LV_IMG_ZOOM_NONE);
+}
+
+static void toast_effect_frame(const uint32_t now) {
+    const uint32_t elapsed = now - toast_effect_start;
+    const uint32_t remaining = MU_TICKS_PASSED(now, toast_expire_tick) ? 0 : toast_expire_tick - now;
+    const int still = config.visual.reduce_motion;
+
+    float shown = 1.0f;
+    if (elapsed < TOAST_EFFECT_IN_MS) shown = (float) elapsed / TOAST_EFFECT_IN_MS;
+    if (remaining < TOAST_EFFECT_OUT_MS) shown = fminf(shown, (float) remaining / TOAST_EFFECT_OUT_MS);
+
+    const float away = (1.0f - shown) * (1.0f - shown) * (1.0f - shown);
+    const lv_coord_t travel = still ? 0 : lv_obj_get_height(ui_pnl_message);
+    lv_obj_set_style_translate_y(ui_pnl_message, (lv_coord_t) lroundf(away * (float) travel), MU_OBJ_MAIN_DEFAULT);
+    lv_obj_set_style_opa(ui_pnl_message, (lv_opa_t) lroundf(fminf(1.0f, shown * 1.6f) * 255.0f), MU_OBJ_MAIN_DEFAULT);
+
+    if (!still) {
+        const float pop = elapsed < TOAST_EFFECT_IN_MS ? sinf(shown * (float) M_PI) * 0.35f : 0.0f;
+        lv_img_set_zoom(ui_img_toast_glyph, (uint16_t) lroundf(LV_IMG_ZOOM_NONE * (1.0f + pop)));
+    }
+
+    const float glow = elapsed < TOAST_EFFECT_GLOW_MS ? 1.0f - (float) elapsed / TOAST_EFFECT_GLOW_MS : 0.0f;
+    lv_obj_set_style_border_opa(ui_pnl_message, (lv_opa_t) lroundf(120.0f + glow * 135.0f), MU_OBJ_MAIN_DEFAULT);
+}
+
+static void toast_effect_begin(void) {
+    toast_effect_active = 1;
+    toast_effect_start = SDL_GetTicks();
+    toast_effect_deadline = toast_effect_start;
+
+    const lv_color_t gold = lv_color_hex(TOAST_EFFECT_COLOUR);
+    lv_obj_set_style_border_color(ui_pnl_message, gold, MU_OBJ_MAIN_DEFAULT);
+    lv_obj_set_style_img_recolor(ui_img_toast_glyph, gold, MU_OBJ_MAIN_DEFAULT);
+    lv_obj_set_style_img_recolor_opa(ui_img_toast_glyph, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
+}
+
+static void toast_effect_tick(const uint32_t now) {
+    if (!toast_effect_active || !MU_TICKS_PASSED(now, toast_effect_deadline)) return;
+    toast_effect_deadline = now + 16;
+
+    const uint32_t elapsed = now - toast_effect_start;
+    const int leaving = MU_TICKS_PASSED(now + TOAST_EFFECT_OUT_MS, toast_expire_tick);
+    static int settled = 0;
+    if (elapsed >= TOAST_EFFECT_GLOW_MS && !leaving) {
+        if (settled) return;
+        settled = 1;
+    } else {
+        settled = 0;
+    }
+
+    toast_effect_frame(now);
+}
+
+static void show_glyph_toast(const char *msg, const char *glyph, uint32_t duration_ms, int effect);
+
 void pause_menu_show_glyph_toast_timed(const char *msg, const char *glyph, const uint32_t duration_ms) {
+    show_glyph_toast(msg, glyph, duration_ms, 0);
+}
+
+void pause_menu_show_achievement_toast(const char *msg, const uint32_t duration_ms) {
+    show_glyph_toast(msg, "trophy", duration_ms, config.visual.pickles_achievement);
+}
+
+static void show_glyph_toast(const char *msg, const char *glyph, const uint32_t duration_ms, const int effect) {
     if (!ui_pnl_message || !ui_lbl_message || !capable(cap_notification)) return;
+    toast_effect_end();
 
     const int ui_was_hidden = !active && display_ui_is_hidden();
     if (ui_was_hidden) display_clear_ui_layer();
@@ -647,9 +729,13 @@ void pause_menu_show_glyph_toast_timed(const char *msg, const char *glyph, const
     lv_obj_mark_layout_as_dirty(ui_pnl_message);
     lv_obj_update_layout(ui_pnl_message);
 
-    if (active) transition_panel_play_in(ui_pnl_message, config.visual.element_transition);
+    if (active && !effect) transition_panel_play_in(ui_pnl_message, config.visual.element_transition);
     toast_expire_tick = SDL_GetTicks() + duration_ms;
     toast_active = 1;
+    if (effect) {
+        toast_effect_begin();
+        toast_effect_frame(toast_effect_start);
+    }
 
     lv_obj_invalidate(ui_screen);
     if (!active) {
@@ -671,6 +757,7 @@ void pause_menu_show_toast(const char *msg) {
 void pause_menu_clear_toast(void) {
     if (!toast_active) return;
 
+    toast_effect_end();
     lv_obj_add_flag(ui_pnl_message, LV_OBJ_FLAG_HIDDEN);
     lv_obj_invalidate(ui_screen);
     toast_active = 0;
@@ -678,8 +765,12 @@ void pause_menu_clear_toast(void) {
 
 static void pause_menu_toast_tick(const uint32_t now) {
     if (!toast_active) return;
-    if (!MU_TICKS_PASSED(now, toast_expire_tick)) return;
+    if (!MU_TICKS_PASSED(now, toast_expire_tick)) {
+        toast_effect_tick(now);
+        return;
+    }
 
+    toast_effect_end();
     lv_obj_add_flag(ui_pnl_message, LV_OBJ_FLAG_HIDDEN);
     lv_obj_invalidate(ui_screen);
     toast_active = 0;

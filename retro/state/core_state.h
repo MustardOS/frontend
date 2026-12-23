@@ -12,6 +12,8 @@ struct core_state_buffer {
 void core_state_session_init(void);
 
 int core_state_available(void);
+void core_state_set_context(int context);
+int core_state_get_context(void);
 
 size_t core_state_reported_size(size_t caller_limit, const char *operation);
 

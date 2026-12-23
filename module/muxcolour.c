@@ -75,7 +75,7 @@ static const struct {
     [colour_role_progress_bar] = {modes_plain, A_SIZE(modes_plain)},
 };
 
-static struct {
+typedef struct {
     const char *key;
     char *setting;
     char saved[16];
@@ -87,7 +87,9 @@ static struct {
     int has_gradient;
     uint32_t colours[2];
     uint32_t original_colours[2];
-} roles[colour_role_count];
+} role_state;
+
+static role_state roles[colour_role_count];
 
 static lv_obj_t *ui_objects[ui_count_dynamic];
 static lv_obj_t *ui_objects_value[ui_count_dynamic];
@@ -98,6 +100,13 @@ static colour_scheme schemes[SCHEME_MAX];
 static int scheme_count;
 static int pending_scheme = -1;
 static char scheme_folder[MAX_BUFFER_SIZE];
+
+static const int palette_roles[] = {
+    colour_role_background, colour_role_highlight, colour_role_text, colour_role_glyphs, colour_role_border
+};
+enum { palette_size = A_SIZE(palette_roles) };
+static uint32_t palettes[SCHEME_MAX][palette_size];
+static lv_obj_t *ui_palette[SCHEME_MAX];
 
 static lv_obj_t *ui_pnl_entry_colour;
 static lv_obj_t *ui_txt_entry_colour;
@@ -138,6 +147,7 @@ static int uses_colour(const int role) {
 
 static void init_rows(void) {
     memset(roles, 0, sizeof(roles));
+    memset(ui_palette, 0, sizeof(ui_palette));
     scheme_count = 0;
     pending_scheme = -1;
     scheme_folder[0] = '\0';
@@ -604,6 +614,71 @@ static void scan_schemes(const char *dir, const int user, const int folders) {
     scheme_count += colour_scheme_scan(dir, user, folders, schemes + scheme_count, SCHEME_MAX - scheme_count);
 }
 
+static int palette_read(const int index) {
+    char values[colour_role_count][COLOUR_VALUE_SIZE];
+    if (schemes[index].folder || !colour_scheme_read(schemes[index].path, values)) return 0;
+
+    role_state current[colour_role_count];
+    memcpy(current, roles, sizeof(roles));
+    for (int r = 0; r < colour_role_count; r++)
+        role_from_value(r, values[r]);
+    for (int i = 0; i < palette_size; i++)
+        palettes[index][i] = effective_colour(palette_roles[i]);
+    memcpy(roles, current, sizeof(roles));
+
+    return 1;
+}
+
+static void palette_draw(lv_event_t *event) {
+    const lv_obj_t *palette = lv_event_get_target(event);
+    const uint32_t *colours = lv_event_get_user_data(event);
+    const lv_coord_t box = lv_obj_get_height(palette);
+    const lv_coord_t step = lv_obj_get_width(palette) / palette_size;
+
+    lv_draw_rect_dsc_t style;
+    lv_draw_rect_dsc_init(&style);
+    style.radius = 4;
+    style.border_width = 1;
+    style.border_opa = LV_OPA_50;
+
+    for (int i = 0; i < palette_size; i++) {
+        style.bg_color = lv_color_hex(colours[i]);
+        style.border_color = lv_color_hex(readable_text_colour(colours[i]));
+
+        lv_area_t area = palette->coords;
+        area.x1 = (lv_coord_t) (area.x1 + i * step + step - box);
+        area.x2 = (lv_coord_t) (area.x1 + box - 1);
+        lv_draw_rect(lv_event_get_draw_ctx(event), &style, &area);
+    }
+}
+
+static void palette_show(const int index, const int visible) {
+    const int row = preset_first_scheme + index;
+
+    if (!visible) {
+        if (ui_palette[index]) lv_obj_add_flag(ui_palette[index], LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+
+    if (!ui_palette[index]) {
+        const lv_font_t *font = lv_obj_get_style_text_font(ui_objects[row], LV_PART_MAIN);
+        const lv_coord_t box = (lv_coord_t) (lv_font_get_line_height(font) * 3 / 4);
+        const lv_coord_t width = (lv_coord_t) (box * palette_size * 5 / 4);
+
+        lv_obj_t *palette = lv_obj_create(ui_objects_panel[row]);
+        lv_obj_remove_style_all(palette);
+        lv_obj_clear_flag(palette, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_add_flag(palette, LV_OBJ_FLAG_IGNORE_LAYOUT);
+        lv_obj_set_size(palette, width, box);
+        lv_obj_align(palette, LV_ALIGN_RIGHT_MID, (lv_coord_t) -theme.font.list_pad_right, 0);
+        lv_obj_add_event_cb(palette, palette_draw, LV_EVENT_DRAW_MAIN, palettes[index]);
+        ui_palette[index] = palette;
+    }
+
+    lv_obj_clear_flag(ui_palette[index], LV_OBJ_FLAG_HIDDEN);
+    lv_obj_invalidate(ui_palette[index]);
+}
+
 static int load_scheme_list(const char *select) {
     scheme_count = 0;
     if (scheme_folder[0]) {
@@ -626,6 +701,7 @@ static int load_scheme_list(const char *select) {
             apply_theme_list_glyph(&theme, ui_objects_glyph[row], mux_module, schemes[i].folder ? "folder" : "scheme");
             if (select && strcmp(schemes[i].name, select) == 0) focus = row;
         }
+        palette_show(i, i < scheme_count && palette_read(i));
         list_frame_set_suppressed(row, i >= scheme_count);
     }
 

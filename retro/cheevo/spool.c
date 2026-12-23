@@ -16,10 +16,11 @@
 
 #define CHEEVO_SPOOL_DIR        STORAGE_NETWORK "/cheevo/spool"
 #define CHEEVO_SPOOL_CAP        512
-#define CHEEVO_SPOOL_AGE        (90 * 24 * 60 * 60)
+#define CHEEVO_SPOOL_LATE_MAX   (14 * 24 * 60 * 60)
 #define CHEEVO_SPOOL_SIZE       512
 #define CHEEVO_SPOOL_TRIM_EVERY 16
-#define CHEEVO_SPOOL_REJECT_MAX 5
+#define CHEEVO_SPOOL_REJECT_MAX 10
+#define CHEEVO_SPOOL_BOOT_ID    "/proc/sys/kernel/random/boot_id"
 
 typedef struct {
     int leaderboard;
@@ -27,8 +28,63 @@ typedef struct {
     int32_t score;
     char hash[33];
     long earned;
+    long uptime;
+    char boot[40];
     int rejected;
 } spool_record;
+
+static char (*refused_names)[32];
+static unsigned refused_count;
+
+static int refused_this_session(const char *name) {
+    for (unsigned index = 0; index < refused_count; index++)
+        if (strcmp(refused_names[index], name) == 0) return 1;
+    return 0;
+}
+
+static void refuse_this_session(const char *name) {
+    if (refused_this_session(name)) return;
+    char (*grown)[32] = realloc(refused_names, (refused_count + 1) * sizeof(*refused_names));
+    if (!grown) return;
+    refused_names = grown;
+    snprintf(refused_names[refused_count++], sizeof(*refused_names), "%s", name);
+}
+
+static void allow_this_session(const char *name) {
+    for (unsigned index = 0; index < refused_count; index++) {
+        if (strcmp(refused_names[index], name) != 0) continue;
+        memmove(refused_names[index], refused_names[--refused_count], sizeof(*refused_names));
+        return;
+    }
+}
+
+static const char *boot_identity(void) {
+    static char identity[40];
+    if (identity[0]) return identity;
+
+    FILE *file = fopen(CHEEVO_SPOOL_BOOT_ID, "re");
+    if (!file) return identity;
+    if (!fgets(identity, sizeof(identity), file)) identity[0] = '\0';
+    fclose(file);
+    identity[strcspn(identity, "\r\n")] = '\0';
+    return identity;
+}
+
+static long boot_uptime(void) {
+    struct timespec now;
+    return clock_gettime(CLOCK_BOOTTIME, &now) == 0 ? (long) now.tv_sec : 0;
+}
+
+static unsigned long record_elapsed(const spool_record *record) {
+    long elapsed;
+    if (record->boot[0] && record->uptime > 0 && strcmp(record->boot, boot_identity()) == 0)
+        elapsed = boot_uptime() - record->uptime;
+    else
+        elapsed = record->earned > 0 ? (long) time(NULL) - record->earned : 0;
+
+    if (elapsed < 0) return 0;
+    return elapsed > CHEEVO_SPOOL_LATE_MAX ? CHEEVO_SPOOL_LATE_MAX : (unsigned long) elapsed;
+}
 
 static int spool_name_valid(const char *name) {
     if (!name || strncmp(name, "send-", 5) != 0) return 0;
@@ -143,9 +199,9 @@ static int record_write(const int directory, const char *name, const spool_recor
     }
 
     int okay = fprintf(
-                   file, "kind=%s\nid=%u\nscore=%d\nhash=%s\nearned=%ld\nrejected=%d\n",
+                   file, "kind=%s\nid=%u\nscore=%d\nhash=%s\nearned=%ld\nuptime=%ld\nboot=%s\nrejected=%d\n",
                    record->leaderboard ? "lbentry" : "award", record->id, record->score, record->hash, record->earned,
-                   record->rejected
+                   record->uptime, record->boot, record->rejected
                ) > 0
                && fflush(file) == 0 && fsync(descriptor) == 0;
 
@@ -200,6 +256,10 @@ static int record_read(const int directory, const char *name, spool_record *reco
             if (strlen(equals) == 32 && hex_value(equals)) snprintf(record->hash, sizeof(record->hash), "%s", equals);
         } else if (strcmp(line, "earned") == 0) {
             record->earned = strtol(equals, NULL, 10);
+        } else if (strcmp(line, "uptime") == 0) {
+            record->uptime = strtol(equals, NULL, 10);
+        } else if (strcmp(line, "boot") == 0) {
+            snprintf(record->boot, sizeof(record->boot), "%s", equals);
         } else if (strcmp(line, "rejected") == 0) {
             record->rejected = (int) strtol(equals, NULL, 10);
         }
@@ -214,7 +274,6 @@ static void spool_trim(const int directory) {
         unsigned total = 0;
         time_t oldest_time = 0;
         char oldest_name[32] = "";
-        const time_t now = time(NULL);
 
         const int scan_descriptor = dup(directory);
         if (scan_descriptor < 0) return;
@@ -231,11 +290,6 @@ static void spool_trim(const int directory) {
             struct stat file_stat;
             if (fstatat(directory, entry->d_name, &file_stat, AT_SYMLINK_NOFOLLOW) != 0 || !S_ISREG(file_stat.st_mode))
                 continue;
-
-            if (now > 0 && file_stat.st_mtime > 0 && now - file_stat.st_mtime > CHEEVO_SPOOL_AGE) {
-                unlinkat(directory, entry->d_name, 0);
-                continue;
-            }
 
             total++;
             if (!oldest_name[0] || file_stat.st_mtime < oldest_time) {
@@ -278,9 +332,16 @@ int cheevo_spool_record(const char *post, char *name, const size_t name_size) {
         snprintf(record.hash, sizeof(record.hash), "%s", content_hash);
 
     record.earned = (long) time(NULL);
-    if (form_value(post, "o", value, sizeof(value))) record.earned -= strtol(value, NULL, 10);
+    record.uptime = boot_uptime();
+    if (form_value(post, "o", value, sizeof(value))) {
+        const long late = strtol(value, NULL, 10);
+        record.earned -= late;
+        record.uptime -= late;
+    }
+    snprintf(record.boot, sizeof(record.boot), "%s", record.uptime > 0 ? boot_identity() : "");
 
     record_name(&record, name, name_size);
+    allow_this_session(name);
 
     const int directory = directory_open(1);
     if (directory < 0) return 0;
@@ -314,7 +375,8 @@ int cheevo_spool_reject(const char *name) {
     const int directory = directory_open(0);
     if (directory < 0) return -1;
 
-    // Rewriting the record moves it to the back so one refusal cannot hold up the rest
+    refuse_this_session(name);
+
     spool_record record;
     int dropped = 0;
     if (record_read(directory, name, &record) != 0 || ++record.rejected >= CHEEVO_SPOOL_REJECT_MAX) {
@@ -349,7 +411,7 @@ unsigned cheevo_spool_count(void) {
     struct dirent *entry;
 
     while ((entry = readdir(scan)))
-        if (spool_name_valid(entry->d_name)) total++;
+        if (spool_name_valid(entry->d_name) && !refused_this_session(entry->d_name)) total++;
 
     closedir(scan);
     close(directory);
@@ -390,7 +452,7 @@ int cheevo_spool_next(
     char oldest_name[32] = "";
     struct dirent *entry;
     while ((entry = readdir(scan))) {
-        if (!spool_name_valid(entry->d_name)) continue;
+        if (!spool_name_valid(entry->d_name) || refused_this_session(entry->d_name)) continue;
 
         struct stat file_stat;
         if (fstatat(directory, entry->d_name, &file_stat, AT_SYMLINK_NOFOLLOW) != 0 || !S_ISREG(file_stat.st_mode))
@@ -411,8 +473,7 @@ int cheevo_spool_next(
     }
     close(directory);
 
-    const long now = (long) time(NULL);
-    unsigned long elapsed = record.earned > 0 && now > record.earned ? (unsigned long) (now - record.earned) : 0;
+    const unsigned long elapsed = record_elapsed(&record);
 
     char identity[32];
     char score[32];

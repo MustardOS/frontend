@@ -29,16 +29,10 @@ The **Achievements** item appears in the main pause menu only after an account h
 - the network is unavailable and suitable data has not been cached; or
 - the game has no published achievement set.
 
-## Softcore and Hardcore
+## Softcore Only
 
-Select **Mode** in the RetroAchievements settings to switch between:
-
-- **Softcore**, which permits the normal Pickles convenience features; and
-- **Hardcore**, which applies RetroAchievements restrictions and resets the content when enabled.
-
-Hardcore restricts features that could alter or restore gameplay, including state loading, run-ahead, cheats, RELISH macros, turbo, fast-forward and slow
-motion. Pausing may also be delayed until RetroAchievements reports that it is safe. Hardcore cannot be enabled during Network Play or while gameplay patches
-are active.
+Pickles always plays in Softcore, which allows save states, Run Ahead, cheats, RELISH macros, turbo, fast-forward and slow motion. RetroAchievements only
+accepts Hardcore unlocks from clients it has verified, and Pickles is not one of them, so there is no Hardcore option.
 
 ## Notifications
 
@@ -47,6 +41,8 @@ Use left or right on **Notifications** to choose:
 - **Disabled** -- no normal achievement notifications;
 - **Basic** -- shows an achievement only when it is awarded; or
 - **Detailed** -- also shows measured progress, active challenges and leaderboard activity.
+
+An unlocked achievement slides in with a gold trophy and border. Turn **Achievement Animation** off under **Customisation** to show a plain message instead.
 
 An awarded achievement uses a short trophy notification containing its name and point value. Pickles also captures a clean gameplay screenshot for that
 achievement when possible.
@@ -83,9 +79,11 @@ and saved previews may remain available, but new awards and leaderboard submissi
 - HTTP work runs away from the emulation frame loop through a bounded asynchronous queue. Responses are size-limited and TLS certificates are verified.
 - Account storage contains the username and returned token, never the entered password. The directory uses owner-only permissions, files are written atomically
   and unsafe links or ownership are rejected.
-- Unlocks and leaderboard results are written to an owner-only durable queue before transmission. Held records use increasing retry delays and are removed only
-  after an explicit successful API response.
-- The response cache is limited to 32 MiB and entries expire after 30 days. **Refresh Data** bypasses the normal cached game-data lookup.
+- Unlocks and leaderboard results are written to an owner-only durable queue before transmission. Held records use increasing retry delays and are sent from any
+  signed-in session, including one whose content has no achievements. They are removed after an explicit successful API response or ten refusals, one per
+  session.
+- RetroAchievements accepts late unlocks for up to 14 days. Anything held for longer is sent as 14 days late, so it still counts but shows a later date.
+- The response cache is limited to 32 MiB and entries expire after 180 days. **Refresh Data** bypasses the normal cached game-data lookup.
 - Unlock previews are stored per game and achievement. Missing or failed captures safely fall back to the normal trophy presentation.
-- Achievement progress is included with compatible Pickles save states in Softcore mode. Loading states is unavailable in Hardcore mode.
+- Achievement progress is included with compatible Pickles save states.
 - Achievement processing enters spectator mode and is suspended for the duration of a Network Play session.

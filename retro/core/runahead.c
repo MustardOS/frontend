@@ -57,7 +57,9 @@ static int ensure_anchor_buf(void) {
         return 1;
     }
 
+    core_state_set_context(RETRO_SAVESTATE_CONTEXT_RUNAHEAD_SAME_INSTANCE);
     const size_t size = core_state_reported_size(0, "run-ahead size");
+    core_state_set_context(RETRO_SAVESTATE_CONTEXT_NORMAL);
     if (size == 0) return 0;
 
     anchor_size = size;
@@ -109,7 +111,10 @@ void runahead_before_frame(const int allow_replay) {
 
     if (allow_replay && anchor_valid && sig != anchor_sig) {
         const uint64_t restore_start = perf_begin();
-        if (core_state_restore(anchor.data, anchor.size, 0, "run-ahead restore") == 0) {
+        core_state_set_context(RETRO_SAVESTATE_CONTEXT_RUNAHEAD_SAME_INSTANCE);
+        const int restored = core_state_restore(anchor.data, anchor.size, 0, "run-ahead restore") == 0;
+        core_state_set_context(RETRO_SAVESTATE_CONTEXT_NORMAL);
+        if (restored) {
             perf_end(perf_stage_runahead_restore, restore_start);
             rumble_bridge_set_suppressed(1);
             audio_bridge_set_muted(1);
@@ -136,7 +141,10 @@ void runahead_before_frame(const int allow_replay) {
     runahead_settle_cheevo();
 
     const uint64_t capture_start = perf_begin();
-    if (core_state_capture(&anchor, anchor_size, 0, 0, "run-ahead capture") != 0) {
+    core_state_set_context(RETRO_SAVESTATE_CONTEXT_RUNAHEAD_SAME_INSTANCE);
+    const int captured = core_state_capture(&anchor, anchor_size, 0, 0, "run-ahead capture") == 0;
+    core_state_set_context(RETRO_SAVESTATE_CONTEXT_NORMAL);
+    if (!captured) {
         perf_end(perf_stage_runahead_capture, capture_start);
         size_refresh_countdown = 0;
         runahead_fail("retro_serialize failed");

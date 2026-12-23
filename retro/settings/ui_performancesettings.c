@@ -20,23 +20,27 @@ enum {
     row_frame_delay,
     row_run_ahead,
     row_gpu_hard_sync,
+    row_startup_advance,
     row_state_thumbnail,
     row_performance_capture,
     row_count
 };
 
 static const char *row_labels[row_count] = {
-    lang.muxretro.settings_screen.fps_limit,       lang.muxretro.settings_screen.frame_delay,
-    lang.muxretro.settings_screen.run_ahead,       lang.muxretro.settings_screen.gpu_hard_sync,
-    lang.muxretro.settings_screen.state_thumbnail, lang.muxretro.settings_screen.performance_capture
+    lang.muxretro.settings_screen.fps_limit,          lang.muxretro.settings_screen.frame_delay,
+    lang.muxretro.settings_screen.run_ahead,          lang.muxretro.settings_screen.gpu_hard_sync,
+    lang.muxretro.settings_screen.startup_advance,    lang.muxretro.settings_screen.state_thumbnail,
+    lang.muxretro.settings_screen.performance_capture
 };
 
-static const char *row_glyphs[row_count] = {"fpslimit", "framedelay", "runahead", "hardsync", "state", "info"};
+static const char *row_glyphs[row_count] = {"fpslimit",    "framedelay", "runahead", "hardsync",
+                                            "fastforward", "state",      "info"};
 
 static const char *row_help[row_count] = {
     lang.muxretro.help.performance.fps_limit,       lang.muxretro.help.performance.frame_delay,
     lang.muxretro.help.performance.run_ahead,       lang.muxretro.help.performance.gpu_hard_sync,
-    lang.muxretro.help.performance.state_thumbnail, lang.muxretro.help.performance.capture
+    lang.muxretro.help.performance.startup_advance, lang.muxretro.help.performance.state_thumbnail,
+    lang.muxretro.help.performance.capture
 };
 
 static void row_value_text(const int index, char *buf, const size_t buf_len) {
@@ -55,6 +59,9 @@ static void row_value_text(const int index, char *buf, const size_t buf_len) {
             break;
         case row_gpu_hard_sync:
             snprintf(buf, buf_len, "%s", session_settings.gpu_hard_sync ? lang.generic.enabled : lang.generic.disabled);
+            break;
+        case row_startup_advance:
+            snprintf(buf, buf_len, "%s", session_settings_startup_advance_name(session_settings.startup_advance));
             break;
         case row_state_thumbnail:
             snprintf(buf, buf_len, "%s", session_settings_state_thumbnail_name(session_settings.state_thumbnail));
@@ -228,6 +235,9 @@ static void cycle_row(const int index, const int direction) {
             break;
         case row_gpu_hard_sync:
             session_settings_cycle_gpu_hard_sync(direction);
+            break;
+        case row_startup_advance:
+            session_settings_cycle_startup_advance(direction);
             break;
         case row_state_thumbnail:
             session_settings_cycle_state_thumbnail(direction);

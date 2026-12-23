@@ -762,11 +762,13 @@
     VISUAL(title_include_root_drive, "titleincluderootdrive")                                                          \
     VISUAL(folder_item_count, "folderitemcount")                                                                       \
     VISUAL(display_empty_folder, "displayemptyfolder")                                                                 \
+    VISUAL(single_folder, "singlefolder")                                                                              \
     VISUAL(menu_counter_folder, "menucounterfolder")                                                                   \
     VISUAL(menu_counter_file, "menucounterfile")                                                                       \
     VISUAL(hidden, "hidden")                                                                                           \
     VISUAL(content_collect, "contentcollect")                                                                          \
     VISUAL(content_history, "contenthistory")                                                                          \
+    VISUAL(history_limit, "historylimit")                                                                              \
     VISUAL(mixed_content, "mixedcontent")                                                                              \
     VISUAL(forward_history, "forwardhistory")                                                                          \
     VISUAL(content_width, "width")                                                                                     \
@@ -784,6 +786,7 @@
     VISUAL(launch_swap, "launch_swap")                                                                                 \
     VISUAL(launchsplash, "splash")                                                                                     \
     VISUAL(pickles_startup_messages, "picklesstartupmessages")                                                         \
+    VISUAL(pickles_achievement, "picklesachievement")                                                                  \
     VISUAL(power_off, "blackfade")                                                                                     \
     VISUAL(shuffle, "shuffle")
 

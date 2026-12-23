@@ -576,6 +576,7 @@ struct mux_config {
         int16_t background_scale;
         int16_t launchsplash;
         int16_t pickles_startup_messages;
+        int16_t pickles_achievement;
         int16_t power_off;
         int16_t blackfade;
         int16_t notify_time;
@@ -587,6 +588,8 @@ struct mux_config {
         int16_t group_content;
         int16_t content_collect;
         int16_t content_history;
+        int16_t history_limit;
+        int16_t single_folder;
         int16_t mixed_content;
         int16_t forward_history;
         int16_t name_scroll;

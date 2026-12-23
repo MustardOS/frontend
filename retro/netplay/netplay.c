@@ -55,7 +55,8 @@
 #define NETPLAY_STATE_CAP              (128U * 1024U * 1024U)
 #define NETPLAY_IO_TIMEOUT_MS          30000U
 #define NETPLAY_DIGEST_INTERVAL        300U
-#define NETPLAY_DIGEST_INTERVAL_MAX    3600U
+#define NETPLAY_DIGEST_INTERVAL_MAX    2400U
+#define NETPLAY_DIGEST_PROBE           30U
 #define NETPLAY_DIGEST_BUDGET_MS       4.0
 #define NETPLAY_CLIENT_CAPACITY        3U
 #define NETPLAY_HASH_CACHE             RETRO_HSH_PATH "/netplay"
@@ -75,6 +76,7 @@
 #define NETPLAY_DELAY_MIN              2U
 #define NETPLAY_DELAY_MAX              8U
 #define NETPLAY_DELAY_SETTLE_MS        5000U
+#define NETPLAY_STALL_MS               3000U
 #define NETPLAY_TIMEOUT_DEFAULT        10U
 #define NETPLAY_DISCOVERY_EXPIRE_MS    3500U
 #define NETPLAY_PACKET_CAP             (64U * 1024U)
@@ -204,6 +206,9 @@ typedef struct {
     uint64_t remote_input_generation[NETPLAY_PORT_COUNT];
     uint64_t remote_input_frame[NETPLAY_PORT_COUNT];
     uint64_t frame;
+    uint64_t base_frame;
+    uint32_t stalled_since;
+    int stall_recovered;
     struct retro_netpacket_callback netpacket;
     int netpacket_available;
     int netpacket_started;
@@ -265,6 +270,9 @@ typedef struct {
     uint64_t local_digest_frame;
     uint64_t digest_next_frame;
     unsigned digest_interval;
+    unsigned digest_epoch;
+    int digest_trusted;
+    int digest_unreliable;
     double digest_serialise_ms;
     uint8_t local_digest[SHA256_DIGEST_LENGTH];
     int remote_digest_pending[NETPLAY_PORT_COUNT];
@@ -282,6 +290,8 @@ typedef struct {
     int digest_job_busy;
     int digest_ready;
     uint64_t digest_job_frame;
+    unsigned digest_job_epoch;
+    unsigned digest_ready_epoch;
     uint64_t digest_ready_frame;
     uint8_t digest_ready_value[SHA256_DIGEST_LENGTH];
     uint8_t *digest_hash_state;
@@ -775,9 +785,11 @@ static int check_hello(netplay_peer *peer, const uint8_t *payload, const size_t 
     if (payload[2] != (netplay.role == netplay_role_host ? netplay_role_client : netplay_role_host)
         || (payload[3] & 1U) != (uint8_t) (netplay.netpacket_available != 0))
         return -1;
-    if (memcmp(payload + 4, netplay.manifest.core_hash, SHA256_DIGEST_LENGTH) != 0) return -2;
-    if (memcmp(payload + 36, netplay.manifest.content_hash, SHA256_DIGEST_LENGTH) != 0) return -3;
-    if (memcmp(payload + 68, netplay.manifest.option_hash, SHA256_DIGEST_LENGTH) != 0) return -4;
+    if (!netplay.netpacket_available) {
+        if (memcmp(payload + 4, netplay.manifest.core_hash, SHA256_DIGEST_LENGTH) != 0) return -2;
+        if (memcmp(payload + 36, netplay.manifest.content_hash, SHA256_DIGEST_LENGTH) != 0) return -3;
+        if (memcmp(payload + 68, netplay.manifest.option_hash, SHA256_DIGEST_LENGTH) != 0) return -4;
+    }
     if (strncmp((const char *) payload + 100, netplay.manifest.core_name, 64) != 0) return -2;
     if (strncmp((const char *) payload + 164, netplay.manifest.core_version, 32) != 0) return -2;
     if (netplay.role == netplay_role_client) {
@@ -1074,7 +1086,9 @@ static int receive_message(netplay_peer *peer) {
         }
         netplay.public_info.ping_ms = (unsigned) lround(rtt);
         netplay.public_info.jitter_ms = (unsigned) lround(variance);
-        if (netplay.role == netplay_role_host && !netplay.netpacket_available) update_delay_locked(now, rtt, variance);
+        if (netplay.role == netplay_role_host && !netplay.netpacket_available
+            && netplay.status == netplay_status_playing)
+            update_delay_locked(now, rtt, variance);
         pthread_mutex_unlock(&netplay.mutex);
     } else if (type == netplay_message_menu_state && netplay.role == netplay_role_host && size == 1
                && payload[0] <= 1) {
@@ -1349,6 +1363,11 @@ static int peer_send_pending(netplay_peer *peer) {
         const int all_ready = peer_count_with(2) >= netplay.host_slots;
         pthread_mutex_unlock(&netplay.mutex);
         if (all_ready && !ready_sent) {
+            if (delay_pending) {
+                if (send_message(peer, netplay_message_delay, delay_frame, &delay_value, sizeof(delay_value)) != 0)
+                    return -1;
+                peer->sent_delay_generation = delay_generation;
+            }
             if (send_message(peer, netplay_message_ready, 0, NULL, 0) != 0) return -1;
             pthread_mutex_lock(&netplay.mutex);
             peer->ready_sent = 1;
@@ -1383,10 +1402,10 @@ static int peer_send_pending(netplay_peer *peer) {
     if (status == netplay_status_playing && !netplay.netpacket_available && digest_pending)
         peer->sent_digest_generation = digest_generation;
 
-    if (status == netplay_status_playing && delay_pending
+    if (status == netplay_status_playing && peer->sent_delay_generation != delay_generation
         && send_message(peer, netplay_message_delay, delay_frame, &delay_value, sizeof(delay_value)) != 0)
         return -1;
-    if (status == netplay_status_playing && delay_pending) peer->sent_delay_generation = delay_generation;
+    if (status == netplay_status_playing) peer->sent_delay_generation = delay_generation;
 
     if (status == netplay_status_playing && menu_state_pending
         && send_message(peer, netplay_message_menu_state, current_frame, &menu_state, sizeof(menu_state)) != 0)
@@ -1423,10 +1442,32 @@ static int reconnect_allowed(const netplay_peer *peer, const int error) {
            && !peer->said_goodbye && error != EPROTO && error != ENOBUFS && error != EOVERFLOW;
 }
 
-static void begin_resync_locked(void) {
-    netplay.sync_state_sent = 0;
+static void digest_restart_locked(void) {
+    netplay.digest_epoch++;
+    netplay.digest_trusted = 0;
     netplay.digest_due = 0;
     netplay.local_digest_frame = 0;
+    netplay.digest_next_frame = netplay.frame + NETPLAY_DIGEST_PROBE;
+}
+
+static void rebase_locked(const uint64_t frame) {
+    netplay.frame = frame;
+    netplay.base_frame = frame;
+    netplay.stalled_since = 0;
+    memset(netplay.local_history, 0, sizeof(netplay.local_history));
+    memset(netplay.remote_history, 0, sizeof(netplay.remote_history));
+    netplay.local_input_generation = 0;
+    netplay.local_input_frame = frame;
+    memset(netplay.remote_input_generation, 0, sizeof(netplay.remote_input_generation));
+    memset(netplay.remote_input_frame, 0, sizeof(netplay.remote_input_frame));
+    memset(netplay.remote_digest_pending, 0, sizeof(netplay.remote_digest_pending));
+    digest_restart_locked();
+}
+
+static void begin_resync_locked(void) {
+    netplay.sync_state_sent = 0;
+    netplay.stalled_since = 0;
+    digest_restart_locked();
     for (unsigned index = 0; index < netplay.peer_count; index++) {
         netplay.peers[index].ready_received = 0;
         netplay.peers[index].ready_sent = 0;
@@ -1987,7 +2028,16 @@ static void *connect_thread(void *unused) {
 
 static int queue_host_state(void) {
     struct core_state_buffer capture = {0};
-    if (core_state_capture(&capture, 0, NETPLAY_STATE_CAP, 1, "Network Play host sync") != 0) return -1;
+    core_state_set_context(RETRO_SAVESTATE_CONTEXT_ROLLBACK_NETPLAY);
+    const int captured = core_state_capture(&capture, 0, NETPLAY_STATE_CAP, 1, "Network Play host sync") == 0;
+    if (captured && core_state_restore(capture.data, capture.size, NETPLAY_STATE_CAP, "Network Play host sync") != 0)
+        LOG_WARN(mux_module, "netplay: the host could not load the state it is about to send");
+    core_state_set_context(RETRO_SAVESTATE_CONTEXT_NORMAL);
+    if (!captured) {
+        free(capture.data);
+        return -1;
+    }
+    runahead_invalidate();
     uint8_t *state = capture.data;
     const size_t size = capture.size;
 
@@ -2001,15 +2051,13 @@ static int queue_host_state(void) {
     netplay.sync_state_size = size;
     netplay.sync_state_frame = netplay.frame;
     netplay.sync_state_refs = netplay.peer_count;
-    memset(netplay.local_history, 0, sizeof(netplay.local_history));
-    memset(netplay.remote_history, 0, sizeof(netplay.remote_history));
-    netplay.local_input_generation = 0;
-    netplay.local_input_frame = netplay.frame;
-    memset(netplay.remote_input_generation, 0, sizeof(netplay.remote_input_generation));
-    memset(netplay.remote_input_frame, 0, sizeof(netplay.remote_input_frame));
-    memset(netplay.remote_digest_pending, 0, sizeof(netplay.remote_digest_pending));
-    netplay.digest_due = 0;
-    netplay.local_digest_frame = 0;
+    rebase_locked(netplay.frame);
+    if (netplay.delay_change_pending) netplay.public_info.input_delay = netplay.delay_change_value;
+    netplay.delay_change_pending = 0;
+    netplay.delay_low_since = 0;
+    netplay.delay_send_value = (uint8_t) netplay.public_info.input_delay;
+    netplay.delay_send_frame = netplay.frame;
+    netplay.delay_send_generation++;
     for (unsigned index = 0; index < netplay.peer_count; index++) {
         memset(netplay.peers[index].sent_input_frame, 0, sizeof(netplay.peers[index].sent_input_frame));
         memset(netplay.peers[index].sent_input_valid, 0, sizeof(netplay.peers[index].sent_input_valid));
@@ -2036,6 +2084,7 @@ static void *digest_worker(void *argument) {
         netplay.digest_job_busy = 1;
         const size_t size = netplay.digest_hash_size;
         const uint64_t frame = netplay.digest_job_frame;
+        const unsigned epoch = netplay.digest_job_epoch;
         uint8_t *state = netplay.digest_hash_state;
         pthread_mutex_unlock(&netplay.digest_mutex);
 
@@ -2045,6 +2094,7 @@ static void *digest_worker(void *argument) {
         pthread_mutex_lock(&netplay.digest_mutex);
         memcpy(netplay.digest_ready_value, digest, sizeof(digest));
         netplay.digest_ready_frame = frame;
+        netplay.digest_ready_epoch = epoch;
         netplay.digest_ready = 1;
         netplay.digest_job_busy = 0;
         pthread_mutex_unlock(&netplay.digest_mutex);
@@ -2100,7 +2150,9 @@ static int queue_state_digest(const uint64_t frame) {
         .data = netplay.digest_state, .capacity = netplay.digest_state_capacity, .size = 0
     };
     const uint64_t serialise_start = SDL_GetPerformanceCounter();
+    core_state_set_context(RETRO_SAVESTATE_CONTEXT_ROLLBACK_NETPLAY);
     const int capture_result = core_state_capture(&capture, 0, NETPLAY_STATE_CAP, 1, "Network Play digest capture");
+    core_state_set_context(RETRO_SAVESTATE_CONTEXT_NORMAL);
     const double serialise_ms =
         (double) (SDL_GetPerformanceCounter() - serialise_start) * 1000.0 / (double) SDL_GetPerformanceFrequency();
     netplay.digest_state = capture.data;
@@ -2115,8 +2167,8 @@ static int queue_state_digest(const uint64_t frame) {
     unsigned interval = NETPLAY_DIGEST_INTERVAL;
     if (netplay.digest_serialise_ms > NETPLAY_DIGEST_BUDGET_MS) {
         const double scale = netplay.digest_serialise_ms / NETPLAY_DIGEST_BUDGET_MS;
-        const double scaled = (double) NETPLAY_DIGEST_INTERVAL * scale;
-        interval = scaled >= (double) NETPLAY_DIGEST_INTERVAL_MAX ? NETPLAY_DIGEST_INTERVAL_MAX : (unsigned) scaled;
+        while (interval < NETPLAY_DIGEST_INTERVAL_MAX && (double) interval < (double) NETPLAY_DIGEST_INTERVAL * scale)
+            interval *= 2U;
     }
     if (interval != netplay.digest_interval) {
         LOG_INFO(
@@ -2125,7 +2177,7 @@ static int queue_state_digest(const uint64_t frame) {
         );
         netplay.digest_interval = interval;
     }
-    netplay.digest_next_frame = netplay.frame + interval;
+    const unsigned epoch = netplay.digest_epoch;
     pthread_mutex_unlock(&netplay.mutex);
 
     pthread_mutex_lock(&netplay.digest_mutex);
@@ -2137,6 +2189,7 @@ static int queue_state_digest(const uint64_t frame) {
     netplay.digest_hash_capacity = capacity;
     netplay.digest_hash_size = size;
     netplay.digest_job_frame = frame;
+    netplay.digest_job_epoch = epoch;
     netplay.digest_job_pending = 1;
     pthread_cond_signal(&netplay.digest_wake);
     pthread_mutex_unlock(&netplay.digest_mutex);
@@ -2158,24 +2211,17 @@ static int apply_client_state(void) {
     pthread_mutex_unlock(&netplay.mutex);
     if (!state) return -1;
 
+    core_state_set_context(RETRO_SAVESTATE_CONTEXT_ROLLBACK_NETPLAY);
     const int okay = core_state_restore(state, size, NETPLAY_STATE_CAP, "Network Play peer sync") == 0;
+    core_state_set_context(RETRO_SAVESTATE_CONTEXT_NORMAL);
     free(state);
     if (!okay) return -1;
 
     audio_bridge_clear_queued();
     runahead_invalidate();
     pthread_mutex_lock(&netplay.mutex);
-    netplay.frame = frame;
+    rebase_locked(frame);
     netplay.public_info.frame = frame;
-    memset(netplay.local_history, 0, sizeof(netplay.local_history));
-    memset(netplay.remote_history, 0, sizeof(netplay.remote_history));
-    netplay.local_input_generation = 0;
-    netplay.local_input_frame = frame;
-    memset(netplay.remote_input_generation, 0, sizeof(netplay.remote_input_generation));
-    memset(netplay.remote_input_frame, 0, sizeof(netplay.remote_input_frame));
-    memset(netplay.remote_digest_pending, 0, sizeof(netplay.remote_digest_pending));
-    netplay.digest_due = 0;
-    netplay.local_digest_frame = 0;
     memset(peer->sent_input_frame, 0, sizeof(peer->sent_input_frame));
     memset(peer->sent_input_valid, 0, sizeof(peer->sent_input_valid));
     peer->ready_sent = 1;
@@ -2560,6 +2606,11 @@ void netplay_disconnect(void) {
     netplay.digest_due = 0;
     netplay.digest_interval = hw_render_bridge_active() ? NETPLAY_DIGEST_INTERVAL * 4 : NETPLAY_DIGEST_INTERVAL;
     netplay.digest_next_frame = 0;
+    netplay.digest_trusted = 0;
+    netplay.digest_unreliable = 0;
+    netplay.base_frame = 0;
+    netplay.stalled_since = 0;
+    netplay.stall_recovered = 0;
     netplay.digest_serialise_ms = 0.0;
     netplay.digest_send_generation = 0;
     netplay.delay_send_generation = 0;
@@ -2838,6 +2889,24 @@ static void reconnect_tick(const netplay_status status) {
     if (!netplay.accept_running) set_failure(lang.muxretro.netplay.reconnect_failed);
 }
 
+static void resynchronise_locked(void) {
+    netplay.status = netplay_status_synchronising;
+    netplay.public_info.status = netplay_status_synchronising;
+    atomic_store(&netplay_fast_status, netplay_status_synchronising);
+    begin_resync_locked();
+}
+
+static void recover_stall_locked(void) {
+    if (netplay.netpacket_available || netplay.role != netplay_role_host) return;
+    if (netplay.menu_pause_value && netplay.frame >= netplay.menu_pause_frame) netplay.stalled_since = 0;
+    if (!netplay.stalled_since || netplay.stall_recovered) return;
+    if (SDL_GetTicks() - netplay.stalled_since < NETPLAY_STALL_MS) return;
+
+    LOG_WARN(mux_module, "netplay: no progress at frame %llu; resynchronising", (unsigned long long) netplay.frame);
+    netplay.stall_recovered = 1;
+    resynchronise_locked();
+}
+
 int netplay_can_start_now(void) {
     if (!netplay_initialised || netplay.role != netplay_role_host || netplay.netpacket_available) return 0;
     const netplay_status status = (netplay_status) atomic_load(&netplay_fast_status);
@@ -2953,54 +3022,56 @@ void netplay_tick(void) {
         const int ready = netplay.digest_ready;
         uint8_t digest[SHA256_DIGEST_LENGTH];
         uint64_t frame = 0;
+        unsigned epoch = 0;
         if (ready) {
             memcpy(digest, netplay.digest_ready_value, sizeof(digest));
             frame = netplay.digest_ready_frame;
+            epoch = netplay.digest_ready_epoch;
             netplay.digest_ready = 0;
         }
         pthread_mutex_unlock(&netplay.digest_mutex);
 
         if (ready) {
             pthread_mutex_lock(&netplay.mutex);
-            memcpy(netplay.local_digest, digest, sizeof(digest));
-            netplay.local_digest_frame = frame;
-            netplay.digest_send_generation++;
+            if (epoch == netplay.digest_epoch) {
+                memcpy(netplay.local_digest, digest, sizeof(digest));
+                netplay.local_digest_frame = frame;
+                netplay.digest_send_generation++;
+            }
             pthread_mutex_unlock(&netplay.mutex);
         }
     }
 
-    int repeated_mismatch = 0;
     if (status == netplay_status_playing) {
         pthread_mutex_lock(&netplay.mutex);
+        recover_stall_locked();
         for (unsigned port = 0; port < NETPLAY_PORT_COUNT; port++) {
             if (!netplay.remote_digest_pending[port] || netplay.local_digest_frame != netplay.remote_digest_frame[port])
                 continue;
             const int mismatch = memcmp(netplay.local_digest, netplay.remote_digest[port], SHA256_DIGEST_LENGTH) != 0;
             netplay.remote_digest_pending[port] = 0;
-            if (!mismatch && netplay.role == netplay_role_host) netplay.resynchronisations = 0;
-            if (mismatch && netplay.role == netplay_role_host) {
-                if (netplay.resynchronisations == 0) {
-                    LOG_WARN(
-                        mux_module, "netplay: state mismatch at frame %llu from player %u; resynchronising",
-                        (unsigned long long) netplay.local_digest_frame, port + 1U
-                    );
-                    netplay.resynchronisations = 1;
-                    netplay.status = netplay_status_synchronising;
-                    netplay.public_info.status = netplay_status_synchronising;
-                    atomic_store(&netplay_fast_status, netplay_status_synchronising);
-                    begin_resync_locked();
-                    break;
-                }
-                LOG_WARN(
-                    mux_module, "netplay: repeated state mismatch at frame %llu from player %u",
-                    (unsigned long long) netplay.local_digest_frame, port + 1U
-                );
-                repeated_mismatch = 1;
+            if (netplay.role != netplay_role_host || netplay.digest_unreliable) continue;
+            if (!mismatch) {
+                netplay.digest_trusted = 1;
+                continue;
             }
+            if (!netplay.digest_trusted) {
+                LOG_WARN(
+                    mux_module, "netplay: this core's saved state differs right after a sync, so it is not compared"
+                );
+                netplay.digest_unreliable = 1;
+                continue;
+            }
+            LOG_WARN(
+                mux_module, "netplay: state mismatch at frame %llu from player %u; resynchronising",
+                (unsigned long long) netplay.local_digest_frame, port + 1U
+            );
+            netplay.resynchronisations++;
+            resynchronise_locked();
+            break;
         }
         pthread_mutex_unlock(&netplay.mutex);
     }
-    if (repeated_mismatch) set_failure(lang.muxretro.netplay.mismatch_disconnected);
 }
 
 static int16_t merge_axis(const int16_t first, const int16_t second) {
@@ -3057,10 +3128,11 @@ int netplay_before_frame(void) {
 
     netplay_pad_state delayed_local = {0};
     netplay_pad_state delayed_remote[NETPLAY_PORT_COUNT] = {0};
-    if (frame >= delay) {
+    if (frame >= netplay.base_frame + delay) {
         const uint64_t target = frame - delay;
         const netplay_input_history *local = &netplay.local_history[target % NETPLAY_INPUT_HISTORY_CAPACITY];
         if (!local->valid || local->frame != target) {
+            if (!netplay.stalled_since) netplay.stalled_since = SDL_GetTicks() | 1U;
             pthread_mutex_unlock(&netplay.mutex);
             if (input_published) wake_peers();
             return 0;
@@ -3071,6 +3143,7 @@ int netplay_before_frame(void) {
             const netplay_input_history *remote =
                 &netplay.remote_history[port][target % NETPLAY_INPUT_HISTORY_CAPACITY];
             if (!remote->valid || remote->frame != target) {
+                if (!netplay.stalled_since) netplay.stalled_since = SDL_GetTicks() | 1U;
                 pthread_mutex_unlock(&netplay.mutex);
                 if (input_published) wake_peers();
                 return 0;
@@ -3078,6 +3151,7 @@ int netplay_before_frame(void) {
             delayed_remote[port] = remote->input;
         }
     }
+    netplay.stalled_since = 0;
     pthread_mutex_unlock(&netplay.mutex);
     if (input_published) wake_peers();
 
@@ -3103,11 +3177,14 @@ void netplay_after_frame(void) {
     netplay.frame++;
     netplay.public_info.frame = netplay.frame;
     if (!netplay.digest_interval) netplay.digest_interval = NETPLAY_DIGEST_INTERVAL;
-    if (!netplay.digest_next_frame) netplay.digest_next_frame = netplay.digest_interval;
+    if (!netplay.digest_next_frame) netplay.digest_next_frame = netplay.base_frame + NETPLAY_DIGEST_PROBE;
     if (!netplay.netpacket_available && netplay.frame >= netplay.digest_next_frame) {
         netplay.digest_due = 1;
-        netplay.digest_next_frame = netplay.frame + netplay.digest_interval;
+        netplay.digest_next_frame =
+            netplay.base_frame
+            + ((netplay.frame - netplay.base_frame) / netplay.digest_interval + 1U) * netplay.digest_interval;
     }
+    if (netplay.frame - netplay.base_frame >= NETPLAY_DIGEST_INTERVAL) netplay.stall_recovered = 0;
     pthread_mutex_unlock(&netplay.mutex);
 }
 

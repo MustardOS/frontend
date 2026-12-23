@@ -52,6 +52,7 @@ static const struct session_settings_t defaults = {
     .show_playtime = 0,
     .idle_in_game = 1,
     .content_precache = content_precache_off,
+    .startup_advance = 0,
     .border_colour = border_colour_black,
     .sample_rate = 0,
     .fps_limit = fps_limit_auto,
@@ -355,6 +356,9 @@ static const char *border_names[border_colour_count] = {
 static const int sample_rate_choices[] = {0, 44100, 48000};
 #define SAMPLE_RATE_CHOICE_COUNT ((int) (sizeof(sample_rate_choices) / sizeof(sample_rate_choices[0])))
 
+#define STARTUP_ADVANCE_MAX  1800
+#define STARTUP_ADVANCE_STEP 30
+
 static const int audio_period_choices[] = {128, 256, 512, 1024, 2048};
 #define AUDIO_PERIOD_CHOICE_COUNT ((int) (sizeof(audio_period_choices) / sizeof(audio_period_choices[0])))
 
@@ -423,6 +427,7 @@ static const struct setting_descriptor setting_descriptors[] = {
     SETTING_RANGE(show_playtime, 0, 1),
     SETTING_RANGE(idle_in_game, 0, 1),
     SETTING_RANGE(content_precache, 0, content_precache_count - 1),
+    SETTING_RANGE(startup_advance, 0, STARTUP_ADVANCE_MAX),
     SETTING_RANGE(border_colour, 0, border_colour_count - 1),
     SETTING_CHOICES(sample_rate, sample_rate_choices),
     SETTING_RANGE(fps_limit, 0, fps_limit_count - 1),
@@ -725,6 +730,14 @@ const char *session_settings_content_precache_name(const int mode) {
     if (mode <= content_precache_off || mode >= content_precache_count) return lang.generic.disabled;
 
     snprintf(buf, sizeof(buf), "%d MB", content_precache_mb[mode]);
+    return buf;
+}
+
+const char *session_settings_startup_advance_name(const int frames) {
+    static char buf[MAX_BUFFER_SIZE];
+    if (frames <= 0) return lang.generic.disabled;
+
+    snprintf(buf, sizeof(buf), lang.muxretro.settings_screen.startup_advance_frames, frames);
     return buf;
 }
 
@@ -2213,6 +2226,12 @@ void session_settings_cycle_idle_in_game(const int direction) {
 void session_settings_cycle_content_precache(const int direction) {
     session_settings.content_precache =
         (session_settings.content_precache + direction + content_precache_count) % content_precache_count;
+}
+
+void session_settings_cycle_startup_advance(const int direction) {
+    const int steps = STARTUP_ADVANCE_MAX / STARTUP_ADVANCE_STEP + 1;
+    const int step = (session_settings.startup_advance / STARTUP_ADVANCE_STEP + direction + steps) % steps;
+    session_settings.startup_advance = step * STARTUP_ADVANCE_STEP;
 }
 
 void session_settings_cycle_border(const int direction) {

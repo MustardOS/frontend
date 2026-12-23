@@ -44,7 +44,7 @@
 #define CHEEVO_ACCOUNT_DIR           STORAGE_NETWORK "/cheevo"
 #define CHEEVO_PREVIEW_DIR           CHEEVO_ACCOUNT_DIR "/previews"
 #define CHEEVO_PREVIEW_CAP           16
-#define CHEEVO_HTTP_CAP              (2U * 1024U * 1024U)
+#define CHEEVO_HTTP_CAP              (8U * 1024U * 1024U)
 #define CHEEVO_QUEUE_CAP             8
 #define CHEEVO_PROGRESS_CAP          (16U * 1024U * 1024U)
 #define CHEEVO_LEADERBOARD_CAP       10
@@ -171,7 +171,7 @@ static int hash_load_active;
 static rc_client_async_handle_t *leaderboard_fetch_handle;
 static rc_client_async_handle_t *media_change_handle;
 static cheevo_leaderboard_state leaderboard_state;
-static char user_agent[192];
+static char user_agent[384];
 static int has_entries_cache = -1;
 static cheevo_leaderboard_rank leaderboard_ranks[CHEEVO_LEADERBOARD_CAP];
 static unsigned leaderboard_rank_count;
@@ -649,6 +649,7 @@ static int transient_response_failure(const cheevo_http_completion *completion) 
 // A real answer that turned the submission down, sign in failures excluded as signing in again fixes those
 static int server_refused(const cheevo_http_completion *completion, const int api_success) {
     if (api_success || completion->cache_hit || transient_response_failure(completion)) return 0;
+    if (!completion->body || !completion->body_size || !json_validn(completion->body, completion->body_size)) return 0;
     return completion->status != 401 && completion->status != 403;
 }
 
@@ -714,7 +715,8 @@ static int http_drain_limited(const unsigned budget) {
             spool_pending_valid = 0;
             LOG_WARN(
                 mux_module, "cheevo: RetroAchievements refused a submission (%s)%s",
-                error[0] ? error : "no reason given", dropped ? ", giving up on it" : ", trying the others first"
+                error[0] ? error : "no reason given",
+                dropped ? ", giving up on it" : ", keeping it for the next session"
             );
         } else if (completion.spool_name[0] && spool_retry_count < 3) {
             spool_retry_count++;
@@ -780,7 +782,12 @@ static void get_core_memory(const uint32_t id, rc_libretro_core_memory_info_t *i
 static int memory_init(rc_client_t *runtime_client) {
     if (!runtime_client) return 0;
     const rc_client_game_t *game = rc_client_get_game_info(runtime_client);
-    const uint32_t console_id = game ? game->console_id : 0;
+    if (!game || !game->console_id) {
+        rc_libretro_memory_destroy(&memory_regions);
+        memory_available = 0;
+        return 0;
+    }
+    const uint32_t console_id = game->console_id;
     struct retro_memory_map map = {memory_descriptors, memory_descriptor_count};
     memory_available =
         rc_libretro_memory_init(&memory_regions, memory_descriptor_count ? &map : NULL, get_core_memory, console_id);
@@ -818,7 +825,8 @@ static int recovery_schedule(const cheevo_recovery_action action) {
 static uint32_t
 read_memory(const uint32_t address, uint8_t *buffer, const uint32_t bytes, rc_client_t *runtime_client) {
     if (!runtime_client || !buffer) return 0;
-    if (!memory_available && !memory_initialisation_deferred && !memory_init(runtime_client))
+    if (!memory_available && !memory_initialisation_deferred && !memory_init(runtime_client)
+        && rc_client_get_game_info(runtime_client))
         memory_initialisation_deferred = 1;
     if (!memory_available) {
         if (!rc_client_is_game_loaded(runtime_client)) {
@@ -1071,7 +1079,7 @@ static void event_handler(const rc_client_event_t *event, rc_client_t *unused) {
                 message, sizeof(message), lang.muxretro.cheevo.unlock, event->achievement->title,
                 event->achievement->points
             );
-            pause_menu_show_glyph_toast_timed(message, "trophy", CHEEVO_UNLOCK_TOAST_MS);
+            pause_menu_show_achievement_toast(message, CHEEVO_UNLOCK_TOAST_MS);
             break;
         case RC_CLIENT_EVENT_ACHIEVEMENT_PROGRESS_INDICATOR_SHOW:
         case RC_CLIENT_EVENT_ACHIEVEMENT_PROGRESS_INDICATOR_UPDATE:
@@ -1112,7 +1120,7 @@ static void event_handler(const rc_client_event_t *event, rc_client_t *unused) {
             pause_menu_show_toast_timed(message, tst_wait_s);
             break;
         case RC_CLIENT_EVENT_GAME_COMPLETED:
-            pause_menu_show_toast_timed(lang.muxretro.cheevo.game_completed, tst_wait_s);
+            pause_menu_show_achievement_toast(lang.muxretro.cheevo.game_completed, CHEEVO_UNLOCK_TOAST_MS);
             break;
         case RC_CLIENT_EVENT_SUBSET_COMPLETED:
             snprintf(message, sizeof(message), lang.muxretro.cheevo.subset_completed, event->subset->title);
@@ -1218,6 +1226,39 @@ int cheevo_hash_content(const char *content_path, char out[33]) {
     return ok;
 }
 
+static void user_agent_part(const char *value, char *out, const size_t out_size) {
+    size_t length = 0;
+    for (; value && *value && length + 1 < out_size; value++) {
+        const char c = *value;
+        const int plain = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+        if (plain || strchr(".-+", c))
+            out[length++] = c;
+        else if (length && out[length - 1] != '_')
+            out[length++] = '_';
+    }
+    while (length && out[length - 1] == '_')
+        length--;
+    out[length] = '\0';
+}
+
+static void user_agent_build(const char *rcheevos_clause) {
+    char core_name[96];
+    char core_version[96];
+    char system_version[32];
+
+    user_agent_part(core_library_name(), core_name, sizeof(core_name));
+    user_agent_part(core_library_version(), core_version, sizeof(core_version));
+    snprintf(system_version, sizeof(system_version), "%s", config.system.version);
+    system_version[strspn(system_version, "0123456789.")] = '\0';
+
+    snprintf(
+        user_agent, sizeof(user_agent), "Pickles/1.0 (MustardOS%s%s)%s%s%s%s %s", system_version[0] ? " " : "",
+        system_version, core_name[0] ? " " : "", core_name, core_name[0] && core_version[0] ? "/" : "",
+        core_name[0] ? core_version : "", rcheevos_clause
+    );
+    LOG_INFO(mux_module, "cheevo: identifying as %s", user_agent);
+}
+
 static int runtime_start(void) {
     if (client) return 0;
     if (!curl_ready) {
@@ -1244,7 +1285,7 @@ static int runtime_start(void) {
     // from rcheevos itself so it cannot drift when the vendored version is bumped
     char rcheevos_clause[96];
     rc_client_get_user_agent_clause(client, rcheevos_clause, sizeof(rcheevos_clause));
-    snprintf(user_agent, sizeof(user_agent), "Pickles/1.0 (MustardOS) %s", rcheevos_clause);
+    user_agent_build(rcheevos_clause);
 
     rc_client_enable_logging(client, RC_CLIENT_LOG_LEVEL_WARN, log_message);
     rc_libretro_init_verbose_message_callback(memory_log_message);
@@ -1387,10 +1428,16 @@ static void cheevo_note_performance(void) {
     perf_note_cheevo(&snapshot);
 }
 
+static int spool_session_ready(void) {
+    if (status == cheevo_status_active || status == cheevo_status_offline) return 1;
+    return (status == cheevo_status_unsupported || status == cheevo_status_failed)
+           && rc_client_get_user_info(client) != NULL;
+}
+
 // True once there is a live session that held submissions could actually be sent over.
 static int spool_ready(void) {
     return client && !spool_in_flight && !netplay_active && dorequest_url[0] && username[0] && token[0]
-           && (status == cheevo_status_active || status == cheevo_status_offline);
+           && spool_session_ready();
 }
 
 static int spool_count(void) {

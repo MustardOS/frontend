@@ -71,6 +71,8 @@
 #define PRESENT_INTERVAL_BLEND_MS          2
 #define PRESENT_EARLY_SECONDS              0.002
 #define SEEK_HOLD_WAIT_MS                  750
+#define AUDIO_WAIT_MIN_MS                  2
+#define AUDIO_WAIT_MAX_MS                  16
 #define DECODE_LATE_MS                     80
 #define DECODE_FILTER_PERCENT              70
 #define DECODE_UNFILTERED_PERCENT          55
@@ -672,6 +674,13 @@ static void audio_write_frames_locked(const float *source, int frames) {
     player.audio_write = (player.audio_write + frames) % player.audio_capacity;
 }
 
+static uint32_t audio_wait_ms(void) {
+    const int wait = player.audio_rate > 0 ? player.audio_capacity * 250 / player.audio_rate : 0;
+    return wait < AUDIO_WAIT_MIN_MS   ? AUDIO_WAIT_MIN_MS
+           : wait > AUDIO_WAIT_MAX_MS ? AUDIO_WAIT_MAX_MS
+                                      : (uint32_t) wait;
+}
+
 static void audio_write(const float *source, int frames) {
     int offset = 0;
     while (offset < frames && !SDL_GetAtomicInt(&player.stop)) {
@@ -694,7 +703,7 @@ static void audio_write(const float *source, int frames) {
         if (count > 0) audio_write_frames_locked(source + (size_t) offset * player.audio_channels, count);
         mux_mix_unlock();
         offset += count;
-        if (count == 0) SDL_Delay(2);
+        if (count == 0) SDL_Delay(audio_wait_ms());
     }
 }
 

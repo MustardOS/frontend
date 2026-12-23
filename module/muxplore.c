@@ -192,6 +192,10 @@ static char *load_content_description(void) {
     return lang.generic.no_info;
 }
 
+static int in_content_root(const char *dir) {
+    return union_is_root(dir) || at_base(dir, MAIN_ROM_DIR);
+}
+
 static void image_refresh(const char *image_type) {
     if (!ui_count_static) return;
     if (strcasecmp(image_type, "box") == 0 && config.visual.box_art == 8) return;
@@ -208,7 +212,7 @@ static void image_refresh(const char *image_type) {
     char h_core_artwork_buf[MAX_BUFFER_SIZE];
     char *h_core_artwork;
 
-    if (union_is_root(sys_dir) || at_base(sys_dir, MAIN_ROM_DIR)) {
+    if (in_content_root(sys_dir) && items[current_item_index].content_type != content_type_item) {
         snprintf(h_core_artwork_buf, sizeof(h_core_artwork_buf), "Folder");
         h_core_artwork = h_core_artwork_buf;
     } else {
@@ -476,6 +480,39 @@ static int get_visible_dir_count(const char *base_dir, const char *name, const i
     }
 
     return union_get_directory_item_count(base_dir, name, count_both);
+}
+
+static int lone_folder(const char *root, char *out, const size_t out_size) {
+    if (!config.visual.single_folder || !in_content_root(root)) return 0;
+
+    char **dir_names = NULL;
+    char **dir_paths = NULL;
+    char **file_names = NULL;
+    char **file_paths = NULL;
+    int *item_counts = NULL;
+    int dirs = 0;
+    int files = 0;
+
+    union_collect_limited(
+        root, &dir_names, &dir_paths, &dirs, &file_names, &file_paths, &files, &item_counts, LARGE_CONTENT_LOAD
+    );
+
+    int found = files > 0 ? 2 : 0;
+    for (int i = 0; i < dirs && found < 2; i++) {
+        if (!dir_names[i] || !dir_paths[i]) continue;
+        if (!config.visual.display_empty_folder && item_counts && item_counts[i] == 0) continue;
+        if (++found == 1) snprintf(out, out_size, "%s", dir_paths[i]);
+    }
+
+    int path_count = dirs;
+    free_item_list(&dir_names, &dirs);
+    free_item_list(&dir_paths, &path_count);
+    path_count = files;
+    free_item_list(&file_names, &files);
+    free_item_list(&file_paths, &path_count);
+    free(item_counts);
+
+    return found == 1;
 }
 
 static void create_content_items(void) {
@@ -1204,6 +1241,12 @@ static void handle_b(void) {
 
     *slash = '\0';
 
+    char only[PATH_MAX];
+    if (lone_folder(parent, only, sizeof(only))) {
+        reload_explore();
+        return;
+    }
+
     fwd_hist_set(sys_dir, saved_index());
     navigate_to_dir(parent, -1);
 }
@@ -1787,6 +1830,14 @@ int muxplore_main(const int index, char *dir) {
     if (index > 0) sys_index = index;
 
     init_module(__func__);
+    load_skip_patterns();
+
+    char only[PATH_MAX];
+    if (lone_folder(sys_dir, only, sizeof(only))) {
+        snprintf(sys_dir, sizeof(sys_dir), "%s", only);
+        sys_index = -1;
+    }
+
     folder_custom_set_scheme(NULL);
     folder_custom_load(sys_dir);
     init_theme(1, 1);
@@ -1814,7 +1865,6 @@ int muxplore_main(const int index, char *dir) {
     snprintf(prev_dir, sizeof(prev_dir), "%s", saved_dir ? saved_dir : "");
     free(saved_dir);
 
-    load_skip_patterns();
     load_tag_items(&tag_items, &tag_item_count);
     create_content_items();
     ui_count_static = (int) item_count;

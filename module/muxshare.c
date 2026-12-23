@@ -1121,7 +1121,7 @@ static int read_content_entry(const char *path, char **content_path, char **cont
 
     path_line[strcspn(path_line, "\r\n")] = '\0';
     dir_line[strcspn(dir_line, "\r\n")] = '\0';
-    if (!path_line[0] || !dir_line[0]) return 0;
+    if (!path_line[0]) return 0;
 
     *content_path = strdup(path_line);
     *content_dir = strdup(dir_line);

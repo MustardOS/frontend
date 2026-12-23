@@ -28,6 +28,7 @@
 #define H700_PRIVATE_SOURCE     H700_PRIVATE_DEVICE_DIR "/h700-source"
 #define H700_PRIVATE_JOYSTICK   H700_PRIVATE_DEVICE_DIR "/h700-joystick"
 #define H700_STICK_DEADZONE     0
+#define H700_STICK_NOISE        328
 
 struct h700_stick_state {
     int x;
@@ -118,6 +119,12 @@ static void store_stick_axis(struct h700_state *state, unsigned short code, int 
     stick->dirty = 1;
 }
 
+static int stick_axis_moved(int value, int emitted) {
+    if (value == emitted) return 0;
+    if (value == 0 || abs(value) >= 32767 - H700_STICK_NOISE) return 1;
+    return abs(value - emitted) >= H700_STICK_NOISE;
+}
+
 static int
 emit_stick(struct gamepad *gamepad, struct h700_stick_state *stick, unsigned short x_code, unsigned short y_code) {
     if (!stick->dirty) return 0;
@@ -127,12 +134,12 @@ emit_stick(struct gamepad *gamepad, struct h700_stick_state *stick, unsigned sho
     int y;
     apply_radial_deadzone(stick->x, stick->y, &x, &y);
     int emitted = 0;
-    if (x != stick->emitted_x) {
+    if (stick_axis_moved(x, stick->emitted_x)) {
         gamepad_emit_abs(gamepad, x_code, x);
         stick->emitted_x = x;
         emitted = 1;
     }
-    if (y != stick->emitted_y) {
+    if (stick_axis_moved(y, stick->emitted_y)) {
         gamepad_emit_abs(gamepad, y_code, y);
         stick->emitted_y = y;
         emitted = 1;

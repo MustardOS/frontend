@@ -161,6 +161,7 @@ struct session_settings_t {
     int show_playtime;
     int idle_in_game;
     int content_precache;
+    int startup_advance;
     int border_colour;
     int sample_rate;
     int fps_limit;
@@ -341,6 +342,8 @@ void session_settings_cycle_idle_in_game(int direction);
 const char *session_settings_content_precache_name(int mode);
 
 int session_settings_content_precache_mb(int mode);
+
+const char *session_settings_startup_advance_name(int frames);
 
 const char *session_settings_header_visibility_name(int mode);
 
@@ -540,6 +543,8 @@ void session_settings_cycle_fps(int direction);
 void session_settings_apply_fps_mode(void);
 
 void session_settings_cycle_content_precache(int direction);
+
+void session_settings_cycle_startup_advance(int direction);
 
 void session_settings_cycle_border(int direction);
 

@@ -99,12 +99,15 @@ a peer closure, connection timeout, invalid protocol data, state mismatch or an 
   and `63863` available from the menu.
 - Session traffic uses TLS 1.3 and ephemeral mutual certificates. The six-digit pairing code is derived from both peers' session certificates; game content and
   account credentials are not transferred.
-- The bounded `PKNP/5` protocol carries input, timing, pause and synchronisation messages with sequence and frame numbers.
+- The bounded `PKNP/6` protocol carries input, timing, pause and synchronisation messages with sequence and frame numbers.
 - Normal cores use exact-input lockstep with a delay of two to eight frames. The automatic delay follows a smoothed round trip time and its variation for
   the slowest client, measured once a second. A 256-frame transport history absorbs temporary network jitter without adding normal input delay.
-- The host compares serialised state digests every 300 frames. A mismatch starts an authoritative resynchronisation. The session ends only if the next
-  comparison after a resynchronisation also fails.
+- The host compares serialised state digests 30 frames after each synchronisation, then every 300 frames, with longer gaps while they keep matching. A
+  mismatch starts an authoritative resynchronisation. If the first comparison after a synchronisation already differs, the core does not serialise the same
+  way twice, so comparing stops for that session.
+- If play has not advanced for three seconds while the connection is still alive, the host resynchronises once.
 - A connection that fails the secure handshake is dropped, and the host keeps waiting for the remaining players.
 - Each device remembers the certificate of the devices it paired with. A reconnecting device is accepted only if its certificate matches, so the pairing
   code is not asked for again. After a reconnection the host sends its game state to every client, as it does after a state mismatch.
-- Cores that expose the libretro netpacket interface manage their own game networking through the separate core-managed path.
+- Cores that expose the libretro netpacket interface manage their own game networking through the separate core-managed path. These sessions need the same
+  core and core version but not the same content, so compatible games such as Pokémon Ruby and Pokémon Sapphire can link.

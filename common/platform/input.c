@@ -1850,9 +1850,7 @@ static void drain_fd(const int fd) {
     }
 }
 
-int mux_input_wait_event(SDL_Event *ev, const int timeout) {
-    if (SDL_PollEvent(ev)) return 1;
-    if (timeout <= 0) return 0;
+void mux_input_wait(const int timeout) {
     if (watch_dirty) rebuild_watch_fds();
 
     struct pollfd fds[1 + MAX_INPUT_DEVICES + INPUT_WATCH_EXTRA_MAX];
@@ -1884,7 +1882,13 @@ int mux_input_wait_event(SDL_Event *ev, const int timeout) {
             drain_fd(fds[i].fd);
         }
     }
+}
 
+int mux_input_wait_event(SDL_Event *ev, const int timeout) {
+    if (SDL_PollEvent(ev)) return 1;
+    if (timeout <= 0) return 0;
+
+    mux_input_wait(timeout);
     return SDL_PollEvent(ev);
 }
 

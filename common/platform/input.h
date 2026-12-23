@@ -197,6 +197,8 @@ void mux_input_set_wait(uint32_t ms);
 
 int mux_input_wait_event(SDL_Event *ev, int timeout);
 
+void mux_input_wait(int timeout);
+
 void mux_input_open(void);
 
 void mux_input_close(void);

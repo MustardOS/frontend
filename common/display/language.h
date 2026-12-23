@@ -838,6 +838,7 @@ struct mux_lang {
         char backgroundscale[MAX_BUFFER_SIZE];
         char blackfade[MAX_BUFFER_SIZE];
         char pickles_startup_messages[MAX_BUFFER_SIZE];
+        char pickles_achievement[MAX_BUFFER_SIZE];
         char power_off[MAX_BUFFER_SIZE];
         char shuffle[MAX_BUFFER_SIZE];
         char chime[MAX_BUFFER_SIZE];
@@ -2460,7 +2461,6 @@ struct mux_lang {
             char state_create_failed[MAX_BUFFER_SIZE];
             char state_rejected[MAX_BUFFER_SIZE];
             char digest_create_failed[MAX_BUFFER_SIZE];
-            char mismatch_disconnected[MAX_BUFFER_SIZE];
             char secure_unavailable[MAX_BUFFER_SIZE];
             char status_discovering[MAX_BUFFER_SIZE];
             char status_hosting[MAX_BUFFER_SIZE];
@@ -2759,6 +2759,8 @@ struct mux_lang {
             char header_all[MAX_BUFFER_SIZE];
             char sram_flush[MAX_BUFFER_SIZE];
             char content_precache[MAX_BUFFER_SIZE];
+            char startup_advance[MAX_BUFFER_SIZE];
+            char startup_advance_frames[MAX_BUFFER_SIZE];
             char timeline_saves[MAX_BUFFER_SIZE];
             char timeline_duration[MAX_BUFFER_SIZE];
             char timeline_count[MAX_BUFFER_SIZE];
@@ -3221,6 +3223,7 @@ struct mux_lang {
                 char fps_limit[MAX_BUFFER_SIZE];
                 char frame_delay[MAX_BUFFER_SIZE];
                 char run_ahead[MAX_BUFFER_SIZE];
+                char startup_advance[MAX_BUFFER_SIZE];
                 char gpu_hard_sync[MAX_BUFFER_SIZE];
                 char content_clock[MAX_BUFFER_SIZE];
                 char clock_field[MAX_BUFFER_SIZE];
@@ -4270,11 +4273,13 @@ struct mux_lang {
         char titleincluderootdrive[MAX_BUFFER_SIZE];
         char folderitemcount[MAX_BUFFER_SIZE];
         char displayemptyfolder[MAX_BUFFER_SIZE];
+        char singlefolder[MAX_BUFFER_SIZE];
         char menucounterfolder[MAX_BUFFER_SIZE];
         char menucounterfile[MAX_BUFFER_SIZE];
         char hidden[MAX_BUFFER_SIZE];
         char contentcollect[MAX_BUFFER_SIZE];
         char contenthistory[MAX_BUFFER_SIZE];
+        char historylimit[MAX_BUFFER_SIZE];
         char mixedcontent[MAX_BUFFER_SIZE];
         char forwardhistory[MAX_BUFFER_SIZE];
         char namescroll[MAX_BUFFER_SIZE];
@@ -4367,12 +4372,14 @@ struct mux_lang {
             char title_include_root_drive[MAX_BUFFER_SIZE];
             char folder_item_count[MAX_BUFFER_SIZE];
             char display_empty_folder[MAX_BUFFER_SIZE];
+            char single_folder[MAX_BUFFER_SIZE];
             char menu_counter_folder[MAX_BUFFER_SIZE];
             char menu_counter_file[MAX_BUFFER_SIZE];
             char name[MAX_BUFFER_SIZE];
             char hidden[MAX_BUFFER_SIZE];
             char content_collect[MAX_BUFFER_SIZE];
             char content_history[MAX_BUFFER_SIZE];
+            char history_limit[MAX_BUFFER_SIZE];
             char mixed_content[MAX_BUFFER_SIZE];
             char forward_history[MAX_BUFFER_SIZE];
             char name_scroll[MAX_BUFFER_SIZE];
@@ -4398,6 +4405,7 @@ struct mux_lang {
             char group_content[MAX_BUFFER_SIZE];
             char launchsplash[MAX_BUFFER_SIZE];
             char pickles_startup_messages[MAX_BUFFER_SIZE];
+            char pickles_achievement[MAX_BUFFER_SIZE];
             char power_off[MAX_BUFFER_SIZE];
             char grid_mode_content[MAX_BUFFER_SIZE];
             char box_art_hide[MAX_BUFFER_SIZE];

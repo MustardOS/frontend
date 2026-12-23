@@ -11,6 +11,7 @@
 #include <common/base/options.h>
 #include <common/config/capability.h>
 #include <common/config/config.h>
+#include <common/display/anim.h>
 #include <common/display/datetime.h>
 #include <common/platform/audio.h>
 #include <common/platform/battery.h>
@@ -1410,7 +1411,12 @@ int main(const int argc, char **argv) {
                 doc_prefetch(doc, file_page(behind), &view);
         }
 
-        SDL_Delay(redraw || menu_active() || view_animating() ? 16 : 33);
+        if (redraw || menu_active() || view_animating()) {
+            SDL_Delay(16);
+        } else {
+            const int moving = mux_input_pressed_mask() || lv_anim_count_running() || anim_is_active();
+            mux_input_wait(moving ? 33 : 100);
+        }
     }
 
     save_position();

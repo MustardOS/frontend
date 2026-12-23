@@ -1160,6 +1160,103 @@ static SDL_Texture *create_frame_texture(void) {
     return created;
 }
 
+static int simple_format(const enum AVPixelFormat format) {
+    return format == AV_PIX_FMT_YUV422P || format == AV_PIX_FMT_YUV420P10LE || format == AV_PIX_FMT_YUV422P10LE;
+}
+
+static inline uint8_t narrow_sample(const unsigned sample) {
+    return (uint8_t) (sample > 255 ? 255 : sample);
+}
+
+static void
+average_row(uint8_t *restrict out, const uint8_t *restrict first, const uint8_t *restrict second, const int width) {
+    int x = 0;
+    for (; x + 16 <= width; x += 16)
+        for (int k = 0; k < 16; k++)
+            out[x + k] = (uint8_t) ((first[x + k] + second[x + k] + 1) >> 1);
+    for (; x < width; x++)
+        out[x] = (uint8_t) ((first[x] + second[x] + 1) >> 1);
+}
+
+static void
+narrow_row(uint8_t *restrict out, const uint16_t *restrict in, const uint16_t *restrict dither, const int width) {
+    int x = 0;
+    for (; x + 16 <= width; x += 16)
+        for (int k = 0; k < 16; k++)
+            out[x + k] = narrow_sample((uint16_t) (in[x + k] + dither[k]) >> 2);
+    for (; x < width; x++)
+        out[x] = narrow_sample((in[x] + dither[x & 15]) >> 2);
+}
+
+static void narrow_average_row(
+    uint8_t *restrict out, const uint16_t *restrict first, const uint16_t *restrict second,
+    const uint16_t *restrict dither, const int width
+) {
+    int x = 0;
+    for (; x + 16 <= width; x += 16)
+        for (int k = 0; k < 16; k++)
+            out[x + k] = narrow_sample((uint16_t) (first[x + k] + second[x + k] + 2 * dither[k]) >> 3);
+    for (; x < width; x++)
+        out[x] = narrow_sample((first[x] + second[x] + 2u * dither[x & 15]) >> 3);
+}
+
+static void convert_simple(const AVFrame *frame, const uint8_t **data, int *line) {
+    static const uint16_t dither[2][16] = {
+        {0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 0, 2}, {3, 1, 3, 1, 3, 1, 3, 1, 3, 1, 3, 1, 3, 1, 3, 1}
+    };
+    const int deep = source_format != AV_PIX_FMT_YUV422P;
+    const int halve = source_format != AV_PIX_FMT_YUV420P10LE;
+    const int chroma_width = (source_width + 1) / 2;
+    const int chroma_height = (source_height + 1) / 2;
+
+    if (deep) {
+        for (int y = 0; y < source_height; y++)
+            narrow_row(
+                planes[0] + (ptrdiff_t) y * strides[0],
+                (const uint16_t *) (frame->data[0] + (ptrdiff_t) y * frame->linesize[0]), dither[y & 1], source_width
+            );
+        data[0] = planes[0];
+        line[0] = strides[0];
+    }
+
+    for (int plane = 1; plane < 3; plane++) {
+        for (int y = 0; y < chroma_height; y++) {
+            const int first_row = halve ? y * 2 : y;
+            const int second_row = first_row + 1 < source_height ? first_row + 1 : first_row;
+            const uint8_t *first = frame->data[plane] + (ptrdiff_t) first_row * frame->linesize[plane];
+            const uint8_t *second = frame->data[plane] + (ptrdiff_t) second_row * frame->linesize[plane];
+            uint8_t *out = planes[plane] + (ptrdiff_t) y * strides[plane];
+            if (!deep)
+                average_row(out, first, second, chroma_width);
+            else if (halve)
+                narrow_average_row(
+                    out, (const uint16_t *) first, (const uint16_t *) second, dither[y & 1], chroma_width
+                );
+            else
+                narrow_row(out, (const uint16_t *) first, dither[y & 1], chroma_width);
+        }
+        data[plane] = planes[plane];
+        line[plane] = strides[plane];
+    }
+}
+
+static int convert_frame(const AVFrame *frame, const uint8_t **data, int *line) {
+    for (int plane = 0; plane < 4; plane++) {
+        data[plane] = frame->data[plane];
+        line[plane] = frame->linesize[plane];
+    }
+    if (scale) {
+        if (sws_scale(scale, data, line, 0, frame->height, planes, strides) <= 0) return 0;
+        for (int plane = 0; plane < 4; plane++) {
+            data[plane] = planes[plane];
+            line[plane] = strides[plane];
+        }
+    } else if (simple_format(source_format)) {
+        convert_simple(frame, data, line);
+    }
+    return 1;
+}
+
 static int configure_frame(const AVFrame *frame) {
     release_frame_resources();
     ambient_ready = 0;
@@ -1205,6 +1302,7 @@ static int configure_frame(const AVFrame *frame) {
         release_frame_resources();
         return 0;
     }
+    if (simple_format(source_format)) return 1;
     scale = sws_getContext(
         source_width, source_height, source_format, source_width, source_height, AV_PIX_FMT_YUV420P, SWS_FAST_BILINEAR,
         NULL, NULL, NULL
@@ -1240,13 +1338,9 @@ int video_render_audio_tick(void) {
 static int upload_frame(SDL_Texture *target, const AVFrame *frame) {
     if (!target || !frame) return 0;
 
-    const uint8_t *const *data = (const uint8_t *const *) frame->data;
-    const int *line = frame->linesize;
-    if (scale) {
-        if (sws_scale(scale, data, line, 0, frame->height, planes, strides) <= 0) return 0;
-        data = (const uint8_t *const *) planes;
-        line = strides;
-    }
+    const uint8_t *data[4];
+    int line[4];
+    if (!convert_frame(frame, data, line)) return 0;
 
     update_ambient(data, line, filter_scale > 1);
     if (filter_scale > 1) {
@@ -1285,15 +1379,9 @@ static int scanout_wanted(void) {
 static int scanout_upload(const AVFrame *frame) {
     if (!scanout_wanted()) return 0;
 
-    const uint8_t *const *data = (const uint8_t *const *) frame->data;
-    const int *line = frame->linesize;
-    if (scale) {
-        if (sws_scale(scale, data, line, 0, frame->height, planes, strides) <= 0) return 0;
-        data = (const uint8_t *const *) planes;
-        line = strides;
-    } else if (source_format != AV_PIX_FMT_YUV420P) {
-        return 0;
-    }
+    const uint8_t *data[4];
+    int line[4];
+    if (!convert_frame(frame, data, line)) return 0;
 
     SDL_Rect output;
     display_map_logical_rect(&destination, &output);

@@ -253,6 +253,8 @@ void environment_apply_pending_av_info(void);
 
 void environment_notify_frame_time(void);
 
+void environment_set_fixed_frame_time(int fixed);
+
 int environment_frame_time_callback_active(void);
 
 void environment_pump_audio_callback(void);
@@ -394,6 +396,8 @@ void pause_menu_clear_toast(void);
 void pause_menu_show_toast_timed(const char *msg, uint32_t duration_ms);
 
 void pause_menu_show_glyph_toast_timed(const char *msg, const char *glyph, uint32_t duration_ms);
+
+void pause_menu_show_achievement_toast(const char *msg, uint32_t duration_ms);
 
 void pause_menu_update_header(void);
 

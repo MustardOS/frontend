@@ -9,6 +9,7 @@
 #include "core_state.h"
 
 static int session_available;
+static int state_context = RETRO_SAVESTATE_CONTEXT_NORMAL;
 
 static size_t effective_limit(const size_t caller_limit) {
     size_t limit = coreinfo_state_max_bytes();
@@ -19,6 +20,14 @@ static size_t effective_limit(const size_t caller_limit) {
 
 static int valid_size(const size_t size, const size_t limit) {
     return size > 0 && size <= limit;
+}
+
+void core_state_set_context(const int context) {
+    state_context = context;
+}
+
+int core_state_get_context(void) {
+    return state_context;
 }
 
 static void quarantine(const char *operation, const char *reason) {

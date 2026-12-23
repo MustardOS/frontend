@@ -14,7 +14,7 @@
 #include "cache.h"
 
 #define CHEEVO_CACHE_DIR STORAGE_NETWORK "/cheevo/cache"
-#define CHEEVO_HTTP_CAP  (2U * 1024U * 1024U)
+#define CHEEVO_HTTP_CAP  (8U * 1024U * 1024U)
 #define CHEEVO_CACHE_CAP (32U * 1024U * 1024U)
 #define CHEEVO_CACHE_AGE (180 * 24 * 60 * 60)
 

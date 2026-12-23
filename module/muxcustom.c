@@ -48,6 +48,7 @@ static int16_t font_panel_size_saved;
 static int16_t font_scale_saved;
 static const int text_scale_values[] = {75, 85, 100, 115, 130, 145, 160, 175, 200};
 static const int power_off_values[] = {1, 2, 3, 0};
+static const int history_limit_values[] = {0, 10, 25, 50, 100, 200, 500};
 static const int video_wallpaper_values[] = {1, 2, 0};
 static int has_theme_type;
 static int dropdown_to_canonical[4];
@@ -1243,6 +1244,7 @@ static void init_navigation_group(void) {
     INIT_OPTION_ITEM(
         -1, visual, display_empty_folder, lang.muxvisual.displayemptyfolder, "displayemptyfolder", hidden_visible, 2
     );
+    INIT_OPTION_ITEM(-1, visual, single_folder, lang.muxvisual.singlefolder, "singlefolder", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, visual, hidden, lang.muxvisual.hidden, "hidden", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, visual, group_content, lang.muxvisual.groupcontent, "groupcontent", group_content_options, 5);
     INIT_OPTION_ITEM(-1, custom, sort, lang.muxvisual.sort, "sort", NULL, 0);
@@ -1251,6 +1253,16 @@ static void init_navigation_group(void) {
     );
     INIT_OPTION_ITEM(
         -1, visual, content_history, lang.muxvisual.contenthistory, "contenthistory", toggle_icon_visible, 3
+    );
+    char history_limit_labels[A_SIZE(history_limit_values)][16];
+    char *history_limit_options[A_SIZE(history_limit_values)] = {lang.generic.disabled};
+    for (size_t i = 1; i < A_SIZE(history_limit_values); i++) {
+        snprintf(history_limit_labels[i], sizeof(history_limit_labels[i]), "%d", history_limit_values[i]);
+        history_limit_options[i] = history_limit_labels[i];
+    }
+    INIT_OPTION_ITEM(
+        -1, visual, history_limit, lang.muxvisual.historylimit, "count", history_limit_options,
+        A_SIZE(history_limit_values)
     );
     INIT_OPTION_ITEM(-1, visual, mixed_content, lang.muxvisual.mixedcontent, "mixedcontent", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, visual, forward_history, lang.muxvisual.forwardhistory, "forwardhistory", disabled_enabled, 2);
@@ -1294,6 +1306,9 @@ static void init_navigation_group(void) {
     INIT_OPTION_ITEM(
         -1, visual, pickles_startup_messages, lang.muxcustom.pickles_startup_messages, "picklesstartupmessages",
         disabled_enabled, 2
+    );
+    INIT_OPTION_ITEM(
+        -1, visual, pickles_achievement, lang.muxcustom.pickles_achievement, "picklesachievement", disabled_enabled, 2
     );
     char *power_off_options[] = {
         lang.muxcustom.power.both, lang.muxcustom.power.startup, lang.muxcustom.power.exit, lang.generic.disabled
@@ -1677,6 +1692,9 @@ static void restore_custom_options(void) {
     map_drop_down_to_index(
         ui_dro_power_off_visual, config.visual.power_off, power_off_values, A_SIZE(power_off_values), 0
     );
+    map_drop_down_to_index(
+        ui_dro_history_limit_visual, config.visual.history_limit, history_limit_values, A_SIZE(history_limit_values), 0
+    );
 
     {
         const int ddr = overlay_config_to_dropdown(config.visual.overlay_image);
@@ -1759,6 +1777,10 @@ static int save_custom_options(void) {
     CHECK_AND_SAVE_STD(visual, hidden, "visual/hidden", INT, 0);
     CHECK_AND_SAVE_STD(visual, content_collect, "visual/contentcollect", INT, 0);
     CHECK_AND_SAVE_STD(visual, content_history, "visual/contenthistory", INT, 0);
+    CHECK_AND_SAVE_MAP(
+        visual, history_limit, "visual/historylimit", history_limit_values, A_SIZE(history_limit_values), 0
+    );
+    CHECK_AND_SAVE_STD(visual, single_folder, "visual/singlefolder", INT, 0);
     CHECK_AND_SAVE_STD(visual, mixed_content, "visual/mixedcontent", INT, 0);
     CHECK_AND_SAVE_STD(visual, forward_history, "visual/forwardhistory", INT, 0);
     CHECK_AND_SAVE_STD(visual, name_scroll, "visual/namescroll", INT, 0);
@@ -1800,6 +1822,7 @@ static int save_custom_options(void) {
     CHECK_AND_SAVE_STD(visual, group_content, "visual/groupcontent", INT, 0);
     CHECK_AND_SAVE_STD(visual, launchsplash, "visual/launchsplash", INT, 0);
     CHECK_AND_SAVE_STD(visual, pickles_startup_messages, "visual/pickles_startup_messages", INT, 0);
+    CHECK_AND_SAVE_STD(visual, pickles_achievement, "visual/pickles_achievement", INT, 0);
     CHECK_AND_SAVE_MAP(visual, power_off, "visual/power_off", power_off_values, A_SIZE(power_off_values), 0);
     CHECK_AND_SAVE_STD(visual, grid_mode_content, "visual/gridmodecontent", INT, 0);
 
@@ -2107,6 +2130,7 @@ static int16_t kiosk_pass = 0;
         change)                                                                                                        \
     ROW(visual, display_empty_folder, "displayemptyfolder", folders, menu_option, NULL, NULL, &kiosk.setting.visual,   \
         NULL, change)                                                                                                  \
+    ROW(visual, single_folder, "singlefolder", folders, menu_option, NULL, NULL, &kiosk.setting.visual, NULL, change)  \
     ROW(visual, hidden, "hidden", folders, menu_option, NULL, NULL, &kiosk.setting.visual, NULL, change)               \
     ROW(visual, group_content, "groupcontent", folders, menu_option, NULL, NULL, &kiosk.setting.visual, NULL, change)  \
     ROW(custom, sort, "sort", content, menu_sort, "sort", NULL, &kiosk_pass, NULL, select)                             \
@@ -2114,6 +2138,7 @@ static int16_t kiosk_pass = 0;
         change)                                                                                                        \
     ROW(visual, content_history, "contenthistory", content, menu_option, NULL, NULL, &kiosk.setting.visual, NULL,      \
         change)                                                                                                        \
+    ROW(visual, history_limit, "historylimit", content, menu_option, NULL, NULL, &kiosk.setting.visual, NULL, change)  \
     ROW(visual, mixed_content, "mixedcontent", content, menu_option, NULL, NULL, &kiosk.setting.visual, NULL, change)  \
     ROW(visual, forward_history, "forwardhistory", content, menu_option, NULL, NULL, &kiosk.setting.visual, NULL,      \
         change)                                                                                                        \
@@ -2138,6 +2163,8 @@ static int16_t kiosk_pass = 0;
     ROW(visual, launchsplash, "splash", launching, menu_option, NULL, NULL, &kiosk.setting.visual, NULL, change)       \
     ROW(visual, pickles_startup_messages, "picklesstartupmessages", launching, menu_option, NULL, NULL,                \
         &kiosk.setting.visual, NULL, change)                                                                           \
+    ROW(visual, pickles_achievement, "picklesachievement", launching, menu_option, NULL, NULL, &kiosk.setting.visual,  \
+        NULL, change)                                                                                                  \
     ROW(visual, power_off, "blackfade", launching, menu_option, NULL, NULL, &kiosk.setting.visual, NULL, change)       \
     ROW(custom, black_fade, "blackfade", launching, menu_option, NULL, NULL, &kiosk_pass, NULL, change)                \
     ROW(custom, catalogue, "catalogue", packages, menu_catalogue, "catalogue", "package/catalogue",                    \

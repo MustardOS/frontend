@@ -525,6 +525,7 @@ static void add_collection_item(void) {
 
     char full_file_path[MAX_BUFFER_SIZE];
     snprintf(full_file_path, sizeof(full_file_path), "%s%s/%s", mount, content, base_file_name);
+    remove_double_slashes(full_file_path);
 
     free(mount);
     free(content);

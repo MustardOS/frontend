@@ -176,6 +176,12 @@ static void gen_item(const int file_count, char **file_names) {
     gen_item_from_files(INFO_HIS_PATH, file_count, file_names);
 
     sort_items_time(items, item_count);
+
+    const size_t limit = config.visual.history_limit > 0 ? (size_t) config.visual.history_limit : item_count;
+    while (item_count > limit) {
+        remove_item(&items, &item_count, item_count - 1);
+        ui_count_static--;
+    }
 }
 
 static void create_history_items(void) {
