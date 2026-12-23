@@ -18,8 +18,8 @@
 
 extern char **environ;
 
-#define JAIL_ROOT   "/opt/muos/browse"
-#define JAIL_GROUP  "muos"
+#define JAIL_ROOT  "/opt/muos/browse"
+#define JAIL_GROUP "muos"
 
 static const char *const server_paths[] = {"/usr/libexec/sftp-server"};
 

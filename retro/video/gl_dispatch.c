@@ -52,6 +52,7 @@ const gl_dispatch_t *gl_dispatch_acquire(const char *consumer, const unsigned ca
         LOAD_REQUIRED(DrawArrays);
         LOAD_REQUIRED(BindBuffer);
         LOAD_REQUIRED(ActiveTexture);
+        LOAD_REQUIRED(BindTexture);
         LOAD_REQUIRED(TexParameteri);
         LOAD_REQUIRED(BindAttribLocation);
         LOAD_REQUIRED(Enable);

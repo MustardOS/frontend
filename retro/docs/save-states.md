@@ -9,10 +9,8 @@ See [`architecture.md`](architecture.md#state) for the file-by-file breakdown of
 - **Clean Thumbnails**: the FPS counter and header clock/battery are hidden for the single composited frame the thumbnail is captured from, so none of the on
   screen indicators end up visible into a save screenshot. This has the undesired effect of sometimes flashing during timeline saves, _will eventually work that
   out_.
-- **Per-core disablement**: Pickles reads the standard `savestate = "false"` value and the MustardOS
-  `savestate_support = "disabled"` value from RetroArch-style `.info` files. Compiled definitions in `retro/coreinfo/`
-  are applied last and can independently disable save states, run-ahead and Network Play for a specific core. This keeps safety policy inside Pickles even when
-  packaged metadata is absent or out of date.
+- **Per-core disablement**: the table in `retro/coreinfo/cores.c` can independently disable save states, run-ahead and Network Play for a specific core, and set
+  its state size limit, warm-up frames and size checking. A core that is not listed has every feature on. Pickles does not read RetroArch's `.info` files.
 - Save-state capture passes the exact size declared by the core. A changed size is retried once only after an explicit failure, and further state captures are
   disabled for the session if serialisation remains unstable.
 - Manual saves, run-ahead and Network Play use the same core-state broker. Pickles validates the state envelope, bounds and checksums, then passes the saved

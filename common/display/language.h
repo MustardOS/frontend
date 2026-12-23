@@ -2349,6 +2349,8 @@ struct mux_lang {
         char content_loading[MAX_BUFFER_SIZE];
         char content_resuming[MAX_BUFFER_SIZE];
         char content_restarting[MAX_BUFFER_SIZE];
+        char content_refused[MAX_BUFFER_SIZE];
+        char core_refused[MAX_BUFFER_SIZE];
         char bios_title[MAX_BUFFER_SIZE];
         char bios_missing[MAX_BUFFER_SIZE];
         char bios_missing_any[MAX_BUFFER_SIZE];
@@ -3839,6 +3841,7 @@ struct mux_lang {
         char empty_audio[MAX_BUFFER_SIZE];
         char empty_live_tv[MAX_BUFFER_SIZE];
         char codec_unsupported[MAX_BUFFER_SIZE];
+        char too_demanding[MAX_BUFFER_SIZE];
         char playback_failed[MAX_BUFFER_SIZE];
         char progress_bar[MAX_BUFFER_SIZE];
         char progress_classic[MAX_BUFFER_SIZE];

@@ -75,6 +75,9 @@ ifneq ($(shell [ "$(CC_MAJOR)" -ge 14 ] 2>/dev/null && echo ok),ok)
 endif
 
 DEBUG  ?= 0
+
+.DELETE_ON_ERROR:
+
 VERBOSE = $(if $(filter 2,$(DEBUG)),, @)
 QUIET   = $(if $(filter 0,$(DEBUG)),>/dev/null 2>&1,)
 
@@ -98,7 +101,7 @@ PIE_CFLAGS = $(if $(filter 1,$(PIE)),-fPIE,-fno-pie)
 PIE_LDFLAGS = $(if $(filter 1,$(PIE)),-pie,-no-pie)
 LIB_PIC_CFLAGS = $(if $(filter 1,$(PIE)),,-fPIC)
 
-BASE_CFLAGS = $(ARCH) -std=c17 -O$(OPT_LEVEL) -pipe -flto=$(or $(ROUX_JOBS),auto) -MMD -MP \
+BASE_CFLAGS = $(ARCH) -std=c17 -O$(OPT_LEVEL) -pipe -flto=$(if $(ROUX_JOB_POOL),auto,$(or $(ROUX_JOBS),auto)) -MMD -MP \
               -ffunction-sections -fdata-sections \
               -Wall -Wpedantic -Wno-format-zero-length \
               -Wno-unused-function -fno-plt \

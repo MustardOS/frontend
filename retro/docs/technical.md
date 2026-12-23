@@ -12,7 +12,7 @@ cheat and overlay bridges > call `gamestate_init` > call
 `options_capture_baseline` > call `session_settings_init` (three-tier settings INI) > configure the hardware render target if the core negotiated one > open
 audio and initialise video > select and automatically load the most recent compatible save state (unless `--fresh` is used). No emulation warm-up occurs when
 there is no state. The default resume path restores immediately; a core that requires initial frames before deserialisation can set
-`savestate_warmup_frames = "N"` in its RetroArch-style `.info` file > call `pause_menu_init`. Startup logs report the time spent loading content, setting up the
+`.state_warmup_frames = N` in `retro/coreinfo/cores.c` > call `pause_menu_init`. Startup logs report the time spent loading content, setting up the
 renderer, performing an optional warm-up, reading the state and deserialising it. _That's it._
 
 ## Main Loop

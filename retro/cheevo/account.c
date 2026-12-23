@@ -146,7 +146,7 @@ int cheevo_account_save(const cheevo_account *account) {
                && fflush(file) == 0 && fsync(descriptor) == 0;
     if (fclose(file) != 0) okay = 0;
 
-    if (!okay || renameat(directory, temporary, directory, CHEEVO_ACCOUNT_FILE) != 0) {
+    if (!okay || file_rename_at(directory, temporary, CHEEVO_ACCOUNT_FILE) != 0) {
         unlinkat(directory, temporary, 0);
         close(directory);
         return -1;

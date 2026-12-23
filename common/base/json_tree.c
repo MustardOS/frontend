@@ -485,6 +485,7 @@ int json_tree_write(const json_node *node, const char *path) {
     int written = 0;
     if (file) {
         written = fwrite(text, 1, length, file) == length && fputc('\n', file) != EOF;
+        written = written && fflush(file) == 0 && fdatasync(fileno(file)) == 0;
         written = fclose(file) == 0 && written;
     }
 

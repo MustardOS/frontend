@@ -1850,7 +1850,7 @@ static void drain_fd(const int fd) {
     }
 }
 
-static int input_wait_event(SDL_Event *ev, const int timeout) {
+int mux_input_wait_event(SDL_Event *ev, const int timeout) {
     if (SDL_PollEvent(ev)) return 1;
     if (timeout <= 0) return 0;
     if (watch_dirty) rebuild_watch_fds();
@@ -1943,7 +1943,7 @@ void mux_input_task(const mux_input_options *opts) {
             const int left = spent >= refresh->period ? 0 : (int) (refresh->period - spent);
             if (timeout > left) timeout = left;
         }
-        if (!input_wait_event(&ev, timeout)) ev.type = SDL_EVENT_USER;
+        if (!mux_input_wait_event(&ev, timeout)) ev.type = SDL_EVENT_USER;
 
         const uint64_t loop_start = fe_perf_begin();
         const uint64_t input_start = fe_perf_begin();

@@ -74,3 +74,13 @@ Saving a bookmark opens the same on-screen keyboard flow used by Pickles save st
 ## Rendering
 
 YUV420 video is uploaded directly to an SDL YUV texture. Other decoded formats use the FFmpeg scaler before upload. Brightness, contrast, saturation, hue and gamma adjustments use FFmpeg's optimised video filters, while scaling, rotation, mirroring, borders, viewport changes, generated overlays and vignettes stay within the presentation path.
+
+### Demanding videos
+
+Video is decoded by the processor, so a high resolution, frame rate or bitrate can be more than a device can keep up with. When the decoder falls behind, Wasabi gives up quality in steps to hold the audio and speed steady:
+
+1. Simpler smoothing between blocks, first on some frames and then on all of them.
+2. Skipping frames that no other frame needs.
+3. Waiting for the next key frame, only when playback is close to stopping.
+
+Every skipped frame is counted under Dropped Frames in the information screen. If a video keeps losing more than a tenth of its frames, or plays slower than it should, a message names its resolution, frame rate and codec once. Turning notifications off hides it. Slow storage does not trigger the message.

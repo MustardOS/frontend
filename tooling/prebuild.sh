@@ -90,6 +90,7 @@ FIX_PERMISSIONS
 [ "${SKIP_CHECKS:-0}" -eq 1 ] && exit 0
 
 sh "$FRONTEND_DIR/tooling/generate.sh"
+chmod -R 755 "$FRONTEND_DIR/common/generated"
 PRE_BUILD_LANGUAGE
 PRE_BUILD_FORMAT
 PRE_BUILD_SHELL

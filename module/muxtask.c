@@ -123,7 +123,10 @@ static void handle_a(void) {
 
         char *mode = get_script_value(task_script, "EXECUTION_MODE", "terminal");
         char *cancel = get_script_value(task_script, "CAN_CANCEL", "0");
+        char *boost = get_script_value(task_script, "TURBO", "1");
         const int native = strcasecmp(mode, "progress") == 0 || strcasecmp(mode, "prompt") == 0;
+        const int turbo = strcmp(boost, "0") != 0;
+        free(boost);
 
         if (native) {
             const char *argv[] = {task_script, NULL};
@@ -132,7 +135,7 @@ static void handle_a(void) {
                 .argc = 1,
                 .mode = strcasecmp(mode, "prompt") == 0 ? task_mode_prompt : task_mode_progress,
                 .can_cancel = strcmp(cancel, "1") == 0,
-                .turbo = 1,
+                .turbo = turbo,
                 .title = items[current_item_index].display_name,
             };
 
@@ -157,7 +160,7 @@ static void handle_a(void) {
 
         if (exec) {
             fade_out_screen();
-            run_exec(exec, exec_count, 0, 1, NULL, NULL);
+            run_exec(exec, exec_count, 0, turbo, NULL, NULL);
             refresh_config = 1;
             invalidate_catalogue_cache();
             image_caches_reset();

@@ -131,6 +131,11 @@ static void compute_cache_path(const char *zip_path, const char *entry_name, cha
     snprintf(out_path, out_size, "%s/%08lX.bin", RETRO_ARC_PATH, (unsigned long) crc);
 }
 
+static int next_entry(struct archive *a, struct archive_entry **entry) {
+    const int status = archive_read_next_header(a, entry);
+    return status == ARCHIVE_OK || status == ARCHIVE_WARN;
+}
+
 static int extract_entry_to_file(const char *zip_path, const char *entry_name, const char *dest_path) {
     struct archive *a = archive_read_new();
     archive_read_support_format_all(a);
@@ -145,7 +150,7 @@ static int extract_entry_to_file(const char *zip_path, const char *entry_name, c
     int result = -1;
 
     struct archive_entry *entry;
-    while (archive_read_next_header(a, &entry) == ARCHIVE_OK) {
+    while (next_entry(a, &entry)) {
         const char *name = archive_entry_pathname(entry);
         if (!name || strcmp(name, entry_name) != 0) {
             archive_read_data_skip(a);

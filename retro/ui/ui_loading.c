@@ -20,6 +20,7 @@
 #include <lvgl/lvgl.h>
 #include <common/compat/sdl.h>
 #include "ui_loading.h"
+#include "../core/power_protocol.h"
 
 static lv_obj_t *loading_root = NULL;
 static lv_obj_t *loading_dim = NULL;
@@ -174,7 +175,7 @@ void loading_prompt_close(const char *title, const char *description, const char
 
     uint64_t was = loading_prompt_buttons();
 
-    for (;;) {
+    while (!power_protocol_exit_pending()) {
         loading_present();
         SDL_Delay(16);
 
@@ -197,7 +198,7 @@ int loading_prompt_confirm(const char *title, const char *description) {
     uint64_t was = loading_prompt_buttons();
     int confirmed = 0;
 
-    for (;;) {
+    while (!power_protocol_exit_pending()) {
         loading_present();
         SDL_Delay(16);
 

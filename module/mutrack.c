@@ -230,7 +230,7 @@ static int write_text(const char *path, const char *text) {
     FILE *file = fopen(temp, "w");
     int written = 0;
     if (file) {
-        written = fputs(text, file) != EOF;
+        written = fputs(text, file) != EOF && fflush(file) == 0 && fdatasync(fileno(file)) == 0;
         written = fclose(file) == 0 && written;
     }
 

@@ -1152,7 +1152,7 @@ static void run_saver_loop(int preview) {
         int timeout = until_frame > 0 ? until_frame : 0;
         if (config.visual.reduce_motion >= 2 && static_frame_rendered) timeout = 250;
 
-        if (SDL_WaitEventTimeout(&ev, timeout)) {
+        if (mux_input_wait_event(&ev, timeout)) {
             do {
                 if (ev.type == SDL_EVENT_GAMEPAD_ADDED || ev.type == SDL_EVENT_JOYSTICK_ADDED) {
                     mux_input_scan_devices();

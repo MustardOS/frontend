@@ -11,33 +11,28 @@ enum coreinfo_feature {
 
 enum coreinfo_feature_reason {
     coreinfo_reason_available = 0,
-    coreinfo_reason_core_metadata,
+    coreinfo_reason_core_unsupported,
     coreinfo_reason_packaged_rule,
     coreinfo_reason_requires_save_states
 };
 
-enum coreinfo_state_load_policy { coreinfo_state_load_exact = 0, coreinfo_state_load_core };
+enum coreinfo_state_load_policy { coreinfo_state_load_core = 0, coreinfo_state_load_exact };
 
-struct coreinfo_override {
+// Unsupported means the core cannot do it, blocked means Pickles turns it off for safety.
+enum coreinfo_rule { coreinfo_rule_allow = 0, coreinfo_rule_unsupported, coreinfo_rule_blocked };
+
+struct coreinfo_core {
     const char *name;
-    int features[coreinfo_feature_count];
+    enum coreinfo_rule save_states;
+    enum coreinfo_rule run_ahead;
+    enum coreinfo_rule netplay;
     size_t state_max_bytes;
     int state_warmup_frames;
     enum coreinfo_state_load_policy state_load_policy;
 };
 
-#define COREINFO_INHERIT (-1)
-
-#define COREINFO_CORE(IDENT, NAME, SAVE_STATES, RUN_AHEAD, NETPLAY, STATE_MAX_BYTES, WARMUP_FRAMES, LOAD_POLICY)       \
-    const struct coreinfo_override coreinfo_##IDENT = {                                                                \
-        .name = NAME,                                                                                                  \
-        .features = {SAVE_STATES, RUN_AHEAD, NETPLAY},                                                                 \
-        .state_max_bytes = STATE_MAX_BYTES,                                                                            \
-        .state_warmup_frames = WARMUP_FRAMES,                                                                          \
-        .state_load_policy = LOAD_POLICY                                                                               \
-    }
-
-#define COREINFO_DECLARE(IDENT) extern const struct coreinfo_override coreinfo_##IDENT;
+extern const struct coreinfo_core coreinfo_cores[];
+extern const size_t coreinfo_core_count;
 
 void coreinfo_init(const char *core_path);
 
@@ -52,5 +47,3 @@ int coreinfo_state_warmup_frames(void);
 enum coreinfo_state_load_policy coreinfo_state_load_policy(void);
 
 const char *coreinfo_name(void);
-
-#define COREINFO_LIST COREINFO(flycastvl) COREINFO(mame2003_midway) COREINFO(mupen64plus_next)
