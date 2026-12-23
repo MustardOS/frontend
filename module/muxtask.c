@@ -161,6 +161,9 @@ static void handle_a(void) {
         if (exec) {
             fade_out_screen();
             run_exec(exec, exec_count, 0, turbo, NULL, NULL);
+            refresh_config = 1;
+            invalidate_catalogue_cache();
+            image_caches_reset();
         }
         free(exec);
     }
