@@ -72,6 +72,7 @@ mkdir -p "$SOURCE_ROOT" "$EXT_WORK"
 printf 'Preparing video ffmpeg %s source\n' "$VERSION"
 tar xJf "$EXT_DIST/$TARBALL" -C "$SOURCE_ROOT"
 patch -d "$SOURCE" -p1 --forward --quiet <"$OVERLAY/wasabi-demuxers.patch"
+patch -d "$SOURCE" -p1 --forward --quiet <"$OVERLAY/vp9-loop-filter.patch"
 cp "$OVERLAY"/libavformat/* "$SOURCE/libavformat/"
 
 CROSS=""

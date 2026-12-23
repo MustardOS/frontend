@@ -3638,6 +3638,7 @@ static const lang_field lang_fields[] = {
     {"muxmedia", LANG_OFF(muxmedia.empty_audio), lang_specific, "No Audio Found"},
     {"muxmedia", LANG_OFF(muxmedia.empty_live_tv), lang_specific, "No Live TV Playlists Found"},
     {"muxmedia", LANG_OFF(muxmedia.codec_unsupported), lang_specific, "Video Codec Is Not Supported"},
+    {"muxmedia", LANG_OFF(muxmedia.too_demanding), lang_specific, "Video Is Too Demanding for This Device"},
     {"muxmedia", LANG_OFF(muxmedia.playback_failed), lang_specific, "Unable to Start Playback"},
     {"muxmedia", LANG_OFF(muxmedia.progress_bar), lang_specific, "Progress Bar"},
     {"muxmedia", LANG_OFF(muxmedia.progress_classic), lang_specific, "Classic"},

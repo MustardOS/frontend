@@ -27,9 +27,11 @@
 #include <libavfilter/buffersrc.h>
 #include <libavutil/channel_layout.h>
 #include <libavutil/error.h>
+#include <libavutil/imgutils.h>
 #include <libavutil/opt.h>
 #include <libavutil/pixdesc.h>
 #include <libswresample/swresample.h>
+#include <ctype.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -49,6 +51,10 @@
 
 #define VIDEO_QUEUE_SIZE                   120
 #define LOCAL_VIDEO_QUEUE_SIZE             16
+#define LOCAL_VIDEO_QUEUE_LIMIT            32
+#define LOCAL_VIDEO_QUEUE_LEAST            6
+#define LOCAL_VIDEO_QUEUE_SECONDS          0.5
+#define LOCAL_VIDEO_QUEUE_MEMORY           (64 * 1024 * 1024)
 #define LIVE_VIDEO_QUEUE_SECONDS           4.0
 #define LIVE_VIDEO_QUEUE_MEMORY            ((size_t) 96U * 1024U * 1024U)
 #define LIVE_VIDEO_TARGET                  8
@@ -67,11 +73,22 @@
 #define SEEK_HOLD_WAIT_MS                  750
 #define DECODE_LATE_MS                     80
 #define DECODE_FILTER_PERCENT              70
-#define DECODE_DROP_PERCENT                45
-#define DECODE_BIDIR_PERCENT               30
-#define DECODE_KEY_ENTER_MS                2000
-#define DECODE_KEY_HOLD_MS                 5000
+#define DECODE_UNFILTERED_PERCENT          55
+#define DECODE_DROP_PERCENT                40
+#define DECODE_BIDIR_PERCENT               25
+#define DECODE_KEY_PERCENT                 15
+#define DECODE_KEY_ENTER_MS                600
+#define DECODE_KEY_GAIN_PERCENT            3
+#define DECODE_STRAINED_MS                 30000
+#define DECODE_LIVE_SECONDS                1.0
 #define DECODE_PRIME_MS                    1000
+#define DECODE_SETTLED_PACKETS             32
+#define DECODE_THREADS                     4
+#define DECODE_THREADS_LARGE               8
+#define OVERLOAD_WINDOW_MS                 4000
+#define OVERLOAD_WINDOWS                   2
+#define OVERLOAD_LOST_PERCENT              10
+#define OVERLOAD_READ_PERCENT              30
 #define PLAYBACK_UI_INTERVAL_MS            33
 #define CHANNEL_SWITCH_DELAY_MS            1000
 #define LIVE_AUDIO_CLOCK_HARD_SECONDS      0.250
@@ -243,10 +260,26 @@ typedef struct {
     SDL_AtomicInt speed_q16;
     SDL_AtomicInt clock_ms;
     int skip_level;
-    int skip_key_only;
+    int skip_until_key;
     uint32_t skip_low_since;
-    uint32_t skip_key_until;
+    int skip_low_percent;
     uint32_t skip_prime_until;
+    uint32_t skip_strained_until;
+    int64_t decode_pending;
+    int64_t decode_delay;
+    int decode_settled;
+    int decode_skipping;
+    unsigned decode_skipped;
+    SDL_AtomicInt frames_skipped;
+    SDL_AtomicInt read_ms;
+    double frame_rate;
+    uint32_t overload_started;
+    double overload_clock;
+    unsigned overload_shown;
+    unsigned overload_lost;
+    int overload_read_ms;
+    int overload_windows;
+    int overload_reported;
     double transition_resume_origin;
     wasabi_audio_info audio_information;
     mux_music *sequenced_audio;
@@ -279,13 +312,28 @@ static int live_audio_target_seconds(void) {
     return 2;
 }
 
-static int live_video_queue_limit(void) {
-    if (!player.live || !player.format || player.video_stream < 0) return LOCAL_VIDEO_QUEUE_SIZE;
-    AVStream *stream = player.format->streams[player.video_stream];
-    const AVRational rate = av_guess_frame_rate(player.format, stream, NULL);
-    const double frames_per_second = rate.num > 0 && rate.den > 0 ? av_q2d(rate) : 30.0;
+static double stream_frame_rate(void) {
+    if (!player.format || player.video_stream < 0) return 0.0;
+    const AVRational rate = av_guess_frame_rate(player.format, player.format->streams[player.video_stream], NULL);
+    return rate.num > 0 && rate.den > 0 ? av_q2d(rate) : 0.0;
+}
+
+static int video_queue_limit(void) {
+    if (!player.format || player.video_stream < 0) return LOCAL_VIDEO_QUEUE_SIZE;
+    const AVStream *stream = player.format->streams[player.video_stream];
+    const double frames_per_second = player.frame_rate > 0.0 ? player.frame_rate : 30.0;
     const int width = player.video_decoder ? player.video_decoder->width : stream->codecpar->width;
     const int height = player.video_decoder ? player.video_decoder->height : stream->codecpar->height;
+    if (!player.live) {
+        int limit = (int) ceil(frames_per_second * LOCAL_VIDEO_QUEUE_SECONDS);
+        if (limit < LOCAL_VIDEO_QUEUE_SIZE) limit = LOCAL_VIDEO_QUEUE_SIZE;
+        if (limit > LOCAL_VIDEO_QUEUE_LIMIT) limit = LOCAL_VIDEO_QUEUE_LIMIT;
+        const int frame_bytes =
+            av_image_get_buffer_size((enum AVPixelFormat) stream->codecpar->format, width, height, 1);
+        if (frame_bytes > 0 && limit > LOCAL_VIDEO_QUEUE_MEMORY / frame_bytes)
+            limit = LOCAL_VIDEO_QUEUE_MEMORY / frame_bytes;
+        return limit > LOCAL_VIDEO_QUEUE_LEAST ? limit : LOCAL_VIDEO_QUEUE_LEAST;
+    }
     int limit = (int) ceil(frames_per_second * LIVE_VIDEO_QUEUE_SECONDS);
     if (width > 0 && height > 0) {
         const size_t frame_bytes = (size_t) width * (size_t) height * 3U / 2U;
@@ -1481,8 +1529,9 @@ static AVCodecContext *open_decoder(const int stream_index, const int hardware) 
     if (stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO) {
         int threads = SDL_GetNumLogicalCPUCores();
         if (threads < 1) threads = 1;
-        if (threads > 4) threads = 4;
         const int64_t area = (int64_t) stream->codecpar->width * stream->codecpar->height;
+        const int most = area >= (int64_t) 1920 * 1080 ? DECODE_THREADS_LARGE : DECODE_THREADS;
+        if (threads > most) threads = most;
         if (area > 0 && area < (int64_t) 640 * 480 && threads > 2)
             threads = 2;
         else if (area > 0 && area < (int64_t) 1280 * 720 && threads > 3)
@@ -1637,81 +1686,141 @@ static int setup_video_filters(const AVFrame *frame) {
     return 1;
 }
 
-static void reset_decode_skip(void) {
-    player.skip_level = -1;
-    player.skip_key_only = 0;
-    player.skip_low_since = 0;
-    player.skip_prime_until = SDL_GetTicks() + DECODE_PRIME_MS;
+static void reset_decode_count(void) {
+    player.decode_pending = 0;
+    player.decode_delay = 0;
+    player.decode_settled = 0;
+    player.decode_skipping = 0;
 }
 
-static int decode_pressure(void) {
-    if (player.audio_decoder && player.audio_capacity > 0) {
-        mux_mix_lock();
-        const int percent = (int) ((int64_t) audio_available() * 100 / player.audio_capacity);
-        mux_mix_unlock();
-        return percent;
+static void reset_decode_skip(void) {
+    player.skip_level = -1;
+    player.skip_until_key = 0;
+    player.skip_low_since = 0;
+    player.skip_prime_until = SDL_GetTicks() + DECODE_PRIME_MS;
+    reset_decode_count();
+}
+
+static void count_decoded(const int sent, const int received) {
+    player.decode_pending += sent - received;
+    if (player.skip_level >= 3) {
+        player.decode_skipping = 1;
+        player.decode_settled = 0;
+    } else if (player.decode_skipping && sent && ++player.decode_settled >= DECODE_SETTLED_PACKETS) {
+        player.decode_skipping = 0;
     }
-    const double seconds = player.presented_timestamp;
-    if (seconds < 0.0) return 100;
-    const int late = SDL_GetAtomicInt(&player.clock_ms) - (int) (seconds * 1000.0);
-    return late > DECODE_LATE_MS * 2 ? 0 : late > DECODE_LATE_MS ? DECODE_DROP_PERCENT - 1 : 100;
+    if (!player.decode_skipping) {
+        player.decode_delay = player.decode_pending;
+        return;
+    }
+    const int64_t skipped = player.decode_pending - player.decode_delay;
+    if (skipped <= 0) return;
+    player.decode_skipped += (unsigned) skipped;
+    player.decode_pending = player.decode_delay;
+    SDL_SetAtomicInt(&player.frames_skipped, (int) player.decode_skipped);
+}
+
+static unsigned frames_lost(void) {
+    return player.frames_dropped + (unsigned) SDL_GetAtomicInt(&player.frames_skipped);
+}
+
+static int decode_lead_percent(void) {
+    SDL_LockMutex(player.lock);
+    const int queued = player.video_count;
+    const int waiting = player.packet_head != NULL;
+    SDL_UnlockMutex(player.lock);
+    if (player.live && !waiting) return 100;
+
+    mux_mix_lock();
+    const int audible = player.audio_clock_valid && player.audio_capacity > 0 && player.audio_rate > 0;
+    mux_mix_unlock();
+    if (audible) {
+        double target = DECODE_LIVE_SECONDS;
+        if (!player.live) {
+            target = player.frame_rate > 0.0 ? player.video_queue_limit / player.frame_rate : LOCAL_VIDEO_QUEUE_SECONDS;
+            target /= audio_callback_speed();
+        }
+        const double capacity = (double) (player.audio_capacity - 1) / player.audio_rate;
+        if (target > capacity) target = capacity;
+        mux_mix_lock();
+        const double ready = (double) audio_available() / player.audio_rate;
+        mux_mix_unlock();
+        return ready >= target ? 100 : (int) (ready * 100.0 / target);
+    }
+
+    const double shown = player.presented_timestamp;
+    if (shown < 0.0) return 100;
+    if (SDL_GetAtomicInt(&player.clock_ms) - (int) (shown * 1000.0) > DECODE_LATE_MS * 2 && queued == 0) return 0;
+    return queued * 100 / player.video_queue_limit;
 }
 
 static void set_decode_skip(const int level) {
     if (player.skip_level == level) return;
     AVCodecContext *context = player.video_decoder;
+    const int keeps_references = context->codec_id == AV_CODEC_ID_HEVC;
     player.skip_level = level;
     context->skip_loop_filter = level >= 2 ? AVDISCARD_ALL : level == 1 ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
-    context->skip_frame = level >= 4   ? AVDISCARD_NONKEY
-                          : level == 3 ? AVDISCARD_BIDIR
-                          : level == 2 ? AVDISCARD_NONREF
-                                       : AVDISCARD_DEFAULT;
+    context->skip_frame = level >= 5                        ? AVDISCARD_NONKEY
+                          : level == 4 && !keeps_references ? AVDISCARD_BIDIR
+                          : level >= 3                      ? AVDISCARD_NONREF
+                                                            : AVDISCARD_DEFAULT;
 }
 
 static void choose_decode_skip(const AVPacket *packet) {
     if (!packet || !player.video_decoder) return;
     const uint32_t now = SDL_GetTicks();
-    const int percent = decode_pressure();
-    const int key = (packet->flags & AV_PKT_FLAG_KEY) != 0;
+    const int percent = decode_lead_percent();
 
     if (SDL_GetAtomicInt(&player.paused) || !MU_TICKS_PASSED(now, player.skip_prime_until)) {
-        if (percent >= DECODE_FILTER_PERCENT) player.skip_prime_until = now;
-        if (!player.skip_key_only) set_decode_skip(0);
+        if (percent >= DECODE_FILTER_PERCENT && player.presented_timestamp >= 0.0) player.skip_prime_until = now;
+        if (!player.skip_until_key) set_decode_skip(0);
         return;
     }
 
-    if (percent < DECODE_BIDIR_PERCENT && player.skip_level >= 3) {
-        if (!player.skip_low_since) player.skip_low_since = now ? now : 1;
-        if (!player.skip_key_only && MU_TICKS_PASSED(now, player.skip_low_since + DECODE_KEY_ENTER_MS)) {
-            player.skip_key_only = 1;
-            player.skip_key_until = now + DECODE_KEY_HOLD_MS;
-            LOG_INFO("muxmedia", "Video decoder showing key frames only");
-        }
-    } else if (percent >= DECODE_BIDIR_PERCENT) {
+    if (player.skip_until_key) {
+        if (!(packet->flags & AV_PKT_FLAG_KEY) || percent < DECODE_DROP_PERCENT) return;
+        player.skip_until_key = 0;
         player.skip_low_since = 0;
+        LOG_INFO("muxmedia", "Video decoder resumed at a key frame");
     }
 
-    if (player.skip_key_only) {
-        if (percent < DECODE_FILTER_PERCENT || !key || !MU_TICKS_PASSED(now, player.skip_key_until)) {
-            set_decode_skip(4);
-            return;
-        }
-        player.skip_key_only = 0;
-        LOG_INFO("muxmedia", "Video decoder showing every frame");
+    if (percent >= DECODE_KEY_PERCENT) {
+        player.skip_low_since = 0;
+    } else if (!player.skip_low_since || percent >= player.skip_low_percent + DECODE_KEY_GAIN_PERCENT) {
+        player.skip_low_since = now ? now : 1;
+        player.skip_low_percent = percent;
+    } else if (MU_TICKS_PASSED(now, player.skip_low_since + DECODE_KEY_ENTER_MS)) {
+        player.skip_until_key = 1;
+        player.skip_strained_until = now + DECODE_STRAINED_MS;
+        set_decode_skip(5);
+        LOG_INFO("muxmedia", "Video decoder waiting for a key frame");
+        return;
     }
 
-    set_decode_skip(
-        percent < DECODE_BIDIR_PERCENT    ? 3
-        : percent < DECODE_DROP_PERCENT   ? 2
-        : percent < DECODE_FILTER_PERCENT ? 1
-                                          : 0
-    );
+    int level = percent < DECODE_BIDIR_PERCENT        ? 4
+                : percent < DECODE_DROP_PERCENT       ? 3
+                : percent < DECODE_UNFILTERED_PERCENT ? 2
+                : percent < DECODE_FILTER_PERCENT     ? 1
+                                                      : 0;
+    if (level < 2 && player.skip_strained_until) {
+        if (MU_TICKS_PASSED(now, player.skip_strained_until))
+            player.skip_strained_until = 0;
+        else
+            level = 2;
+    }
+    set_decode_skip(level);
 }
 
 static void decode_video(const AVPacket *packet) {
     choose_decode_skip(packet);
+    if (player.skip_until_key && player.video_decoder && player.video_decoder->codec_id == AV_CODEC_ID_VP9) {
+        SDL_SetAtomicInt(&player.frames_skipped, (int) ++player.decode_skipped);
+        return;
+    }
     if (!player.video_decoder || avcodec_send_packet(player.video_decoder, packet) < 0) return;
+    count_decoded(packet != NULL, 0);
     while (!SDL_GetAtomicInt(&player.stop) && avcodec_receive_frame(player.video_decoder, player.decode_frame) >= 0) {
+        count_decoded(0, 1);
         const int revision = SDL_GetAtomicInt(&player.filter_revision);
         if (revision != player.filter_applied_revision) {
             avfilter_graph_free(&player.filter_graph);
@@ -1893,7 +2002,7 @@ void video_player_get_information(video_player_info *information) {
         SDL_LockMutex(player.lock);
         information->queued_video = player.video_count;
         information->frames_shown = player.frames_shown;
-        information->frames_dropped = player.frames_dropped;
+        information->frames_dropped = frames_lost();
         SDL_UnlockMutex(player.lock);
     }
     mux_mix_lock();
@@ -1983,8 +2092,10 @@ static int decode_thread(void *unused __attribute__((unused))) {
             if (seek) perform_seek(target);
 
             SDL_SetAtomicInt(&player.interrupt_ticks, (int) SDL_GetTicks());
+            const uint32_t read_started = SDL_GetTicks();
             const int result = av_read_frame(player.format, player.packet);
             SDL_SetAtomicInt(&player.interrupt_ticks, 0);
+            SDL_AddAtomicInt(&player.read_ms, (int) (SDL_GetTicks() - read_started));
             if (result < 0) {
                 flush_decoders();
                 continue;
@@ -2026,6 +2137,24 @@ static double playback_clock(void) {
     player.clock_speed = speed;
     player.clock_ticks = now;
     return player.clock_origin;
+}
+
+static void release_audio_clock(const double clock) {
+    if (player.live || player.audio_only || !player.video_decoder || !player.audio_ring) return;
+    if (SDL_GetAtomicInt(&player.paused) || SDL_GetAtomicInt(&player.buffering)) return;
+    SDL_LockMutex(player.lock);
+    const int waiting =
+        player.video_count > 0 && (SDL_GetAtomicInt(&player.eof) || player.video_count >= player.video_queue_limit);
+    SDL_UnlockMutex(player.lock);
+    if (!waiting) return;
+    mux_mix_lock();
+    const int finished = player.audio_clock_valid && audio_available() == 0;
+    if (finished) player.audio_clock_valid = 0;
+    mux_mix_unlock();
+    if (!finished) return;
+    player.clock_origin = clock;
+    player.clock_speed = playback_speed();
+    player.clock_ticks = SDL_GetTicks();
 }
 
 static int frame_is_blank(const uint8_t *pixels, const size_t pixel_count) {
@@ -2246,6 +2375,59 @@ static void update_audio_transport(void) {
     if (av_opt_set_int(player.format, "mute_mask", mask, AV_OPT_SEARCH_CHILDREN) >= 0) player.voice_mute_mask = mask;
 }
 
+static void report_overload(void) {
+    const AVCodecContext *decoder = player.video_decoder;
+    char details[64];
+    char message[MAX_BUFFER_SIZE];
+    snprintf(
+        details, sizeof(details), "%dp%d %s", decoder->height, (int) lround(player.frame_rate),
+        avcodec_get_name(decoder->codec_id)
+    );
+    for (char *letter = details + strcspn(details, " "); *letter; letter++)
+        *letter = (char) toupper(*letter);
+    snprintf(message, sizeof(message), "%s\n%s", lang.muxmedia.too_demanding, details);
+    LOG_WARN(
+        "muxmedia", "Video is too demanding: %s, %u shown and %u lost", details, player.frames_shown, frames_lost()
+    );
+    video_playback_ui_show_notice(message);
+}
+
+static void watch_overload(const uint32_t now, const double clock) {
+    if (player.overload_reported || !player.video_decoder) return;
+    if (SDL_GetAtomicInt(&player.paused) || SDL_GetAtomicInt(&player.buffering) || SDL_GetAtomicInt(&player.eof)
+        || player.seek_awaiting_frame || fabs(audio_callback_speed() - 1.0) > 0.001) {
+        player.overload_started = 0;
+        return;
+    }
+    const unsigned lost = frames_lost();
+    const int read_ms = SDL_GetAtomicInt(&player.read_ms);
+    if (player.overload_started && !MU_TICKS_PASSED(now, player.overload_started + OVERLOAD_WINDOW_MS)) return;
+
+    if (player.overload_started) {
+        const uint32_t elapsed = now - player.overload_started;
+        const unsigned window_lost = lost - player.overload_lost;
+        const unsigned window_total = window_lost + player.frames_shown - player.overload_shown;
+        const double advanced = (clock - player.overload_clock) * 1000.0;
+        const int reading =
+            !player.live && (uint32_t) (read_ms - player.overload_read_ms) * 100U > elapsed * OVERLOAD_READ_PERCENT;
+        const int losing = window_total && window_lost * 100U >= window_total * OVERLOAD_LOST_PERCENT;
+        const int lagging = !player.live && advanced < elapsed * (100.0 - OVERLOAD_LOST_PERCENT) / 100.0;
+        if (!reading && (losing || lagging)) {
+            if (++player.overload_windows >= OVERLOAD_WINDOWS) {
+                player.overload_reported = 1;
+                report_overload();
+            }
+        } else if (player.overload_windows > 0) {
+            player.overload_windows--;
+        }
+    }
+    player.overload_started = now ? now : 1;
+    player.overload_clock = clock;
+    player.overload_shown = player.frames_shown;
+    player.overload_lost = lost;
+    player.overload_read_ms = read_ms;
+}
+
 static void present_tick(lv_timer_t *timer __attribute__((unused))) {
     if (SDL_GetAtomicInt(&player.stop)) return;
     if (video_player_terminate) {
@@ -2364,6 +2546,7 @@ static void present_tick(lv_timer_t *timer __attribute__((unused))) {
     }
     const double clock = playback_clock();
     SDL_SetAtomicInt(&player.clock_ms, (int) (clock * 1000.0));
+    release_audio_clock(clock);
     int moved = 0;
 
     SDL_LockMutex(player.lock);
@@ -2428,6 +2611,7 @@ static void present_tick(lv_timer_t *timer __attribute__((unused))) {
         }
         player.blend_timestamp = -1.0;
     }
+    watch_overload(now, clock);
     if (player.seek_awaiting_frame && (moved || MU_TICKS_PASSED(now, player.seek_issued_ticks + SEEK_HOLD_WAIT_MS))) {
         player.seek_awaiting_frame = 0;
         if (player.seek_deferred) {
@@ -3253,7 +3437,7 @@ static void remote_tick(void) {
         .position = player.position,
         .duration = player.duration,
         .frames_shown = player.frames_shown,
-        .frames_dropped = player.frames_dropped,
+        .frames_dropped = frames_lost(),
     };
     wasabi_remote_publish(&state, changed);
 
@@ -3769,7 +3953,8 @@ static int player_open(const char *uri, const char *title, const video_player_op
         const AVCodecParameters *video = player.format->streams[player.video_stream]->codecpar;
         subtitle_open(player.format, player.uri, video->width, video->height);
     }
-    player.video_queue_limit = live_video_queue_limit();
+    player.frame_rate = stream_frame_rate();
+    player.video_queue_limit = video_queue_limit();
 
     player.packet = av_packet_alloc();
     if (player.live) player.demux_packet = av_packet_alloc();

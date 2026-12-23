@@ -98,7 +98,7 @@ PIE_CFLAGS = $(if $(filter 1,$(PIE)),-fPIE,-fno-pie)
 PIE_LDFLAGS = $(if $(filter 1,$(PIE)),-pie,-no-pie)
 LIB_PIC_CFLAGS = $(if $(filter 1,$(PIE)),,-fPIC)
 
-BASE_CFLAGS = $(ARCH) -std=c17 -O$(OPT_LEVEL) -pipe -flto=$(or $(ROUX_JOBS),auto) -MMD -MP \
+BASE_CFLAGS = $(ARCH) -std=c17 -O$(OPT_LEVEL) -pipe -flto=$(if $(ROUX_JOB_POOL),auto,$(or $(ROUX_JOBS),auto)) -MMD -MP \
               -ffunction-sections -fdata-sections \
               -Wall -Wpedantic -Wno-format-zero-length \
               -Wno-unused-function -fno-plt \

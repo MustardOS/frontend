@@ -31,8 +31,8 @@ retro/
 
 | File            | Purpose                                                                                                                                                          |
 |-----------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `coreinfo.c`    | Resolves packaged core metadata, applies compiled Pickles policy last and exposes feature, state-limit, warm-up and load-compatibility policy.                   |
-| `<core-name>.c` | Contains the small typed override for an affected core, independently controlling save states, run-ahead, Network Play, limits and qualified load compatibility. |
+| `coreinfo.c`    | Applies the per-core table and exposes feature, state-limit, warm-up and load-compatibility policy.                                                              |
+| `cores.c`       | The table of cores that need a feature turned off, a state size limit, warm-up frames or exact state sizes.                                                      |
 
 ## compat/
 
@@ -106,7 +106,7 @@ retro/
 | `vfs.c` / `vfs.h`                   | libretro VFS incl. reading content directly out of an archive member, with a persistent size/mtime-keyed cache.                                          |
 | `content_hash.c` / `content_hash.h` | Background-threaded CRC32 of the content file, cached by size+mtime.                                                                                     |
 | `patch.c` / `patch.h`               | Softpatch engine - IPS, BPS, and UPS appliers, stacking numbered patches (`.ips`, `.1.ips`, ...).                                                        |
-| `bios_check.c` / `bios_check.h`     | Reads the core's RetroArch-style `.info` file for `firmware*` entries and checks presence.                                                               |
+| `bios_check.c` / `bios_check.h`     | Looks up the system's BIOS files in the MustardOS core manifest and checks presence.                                                                     |
 | `manual.c` / `manual.h`             | Locates a core/content's bundled manual and tracks read position, font size, and word-wrap preference.                                                   |
 | `ui_gamestate.c`                    | Game State screen (slots, naming, preview mode).                                                                                                         |
 | `ui_storagesettings.c`              | Storage screen (auto save, SRAM flush interval).                                                                                                         |

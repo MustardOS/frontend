@@ -3016,6 +3016,19 @@ void video_playback_ui_show_channel(const size_t index) {
     display_composite_frame();
 }
 
+void video_playback_ui_show_notice(const char *text) {
+    if (menu_active || !status_panel || !capable(cap_notification)) return;
+    set_glyph(status_glyph, "info");
+    lv_label_set_long_mode(status_label, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(status_label, LV_SIZE_CONTENT);
+    lv_label_set_text(status_label, text);
+    align_status_panel();
+    lv_obj_clear_flag(status_panel, LV_OBJ_FLAG_HIDDEN);
+    status_deadline = SDL_GetTicks() + 5000;
+    apply_visibility();
+    display_composite_frame();
+}
+
 void video_playback_ui_hide_channel(void) {
     status_deadline = 0;
     if (playback_paused && !menu_active)
