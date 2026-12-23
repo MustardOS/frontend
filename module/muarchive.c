@@ -10,6 +10,7 @@
 #include <dirent.h>
 #include <libarchive/archive.h>
 #include <libarchive/archive_entry.h>
+#include <common/storage/fileio.h>
 
 static const char *const archive_exts[] = {".zip", ".7z"};
 
@@ -40,6 +41,11 @@ static int safe_entry(const char *name) {
     }
 
     return 1;
+}
+
+static int next_entry(struct archive *a, struct archive_entry **entry) {
+    const int status = archive_read_next_header(a, entry);
+    return status == ARCHIVE_OK || status == ARCHIVE_WARN;
 }
 
 static struct archive *open_archive(const char *path) {
@@ -83,7 +89,7 @@ static int cmd_list(const char *archive_path, const char *out_path) {
     struct archive_entry *entry;
     int rc = 0;
 
-    while (archive_read_next_header(a, &entry) == ARCHIVE_OK) {
+    while (next_entry(a, &entry)) {
         if (archive_entry_filetype(entry) != AE_IFREG) continue;
 
         const char *name = archive_entry_pathname(entry);
@@ -95,7 +101,7 @@ static int cmd_list(const char *archive_path, const char *out_path) {
     if (fclose(fp) != 0) rc = 1;
     archive_read_free(a);
 
-    if (rc == 0 && rename(tmp, out_path) != 0) rc = 1;
+    if (rc == 0 && file_rename(tmp, out_path) != 0) rc = 1;
     if (rc != 0) unlink(tmp);
 
     return rc;
@@ -215,7 +221,7 @@ static int cmd_extract(const char *archive_path, const char *entry_name, const c
     int found = 0;
     int failed = 0;
 
-    while (!failed && archive_read_next_header(a, &entry) == ARCHIVE_OK) {
+    while (!failed && next_entry(a, &entry)) {
         if (archive_entry_filetype(entry) != AE_IFREG) continue;
 
         const char *name = archive_entry_pathname(entry);

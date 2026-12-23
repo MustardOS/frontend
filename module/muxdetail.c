@@ -1240,10 +1240,14 @@ static const char *get_renderer(void) {
     const char *name = renderer ? SDL_GetRendererName(renderer) : NULL;
     if (!name) return lang.generic.unknown;
 
-    if (strcmp(name, SDL_SOFTWARE_RENDERER) == 0) name = lang.muxdetail.renderer_software;
-    else if (strcmp(name, "opengles2") == 0) name = "OpenGL ES 2.0";
-    else if (strcmp(name, "opengles") == 0) name = "OpenGL ES 1.1";
-    else if (strcmp(name, "opengl") == 0) name = "OpenGL";
+    if (strcmp(name, SDL_SOFTWARE_RENDERER) == 0)
+        name = lang.muxdetail.renderer_software;
+    else if (strcmp(name, "opengles2") == 0)
+        name = "OpenGL ES 2.0";
+    else if (strcmp(name, "opengles") == 0)
+        name = "OpenGL ES 1.1";
+    else if (strcmp(name, "opengl") == 0)
+        name = "OpenGL";
 
     snprintf(buffer, sizeof(buffer), "%s (SDL%d)", name, MU_SDL_MAJOR);
     return buffer;

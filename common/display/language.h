@@ -2349,6 +2349,8 @@ struct mux_lang {
         char content_loading[MAX_BUFFER_SIZE];
         char content_resuming[MAX_BUFFER_SIZE];
         char content_restarting[MAX_BUFFER_SIZE];
+        char content_refused[MAX_BUFFER_SIZE];
+        char core_refused[MAX_BUFFER_SIZE];
         char bios_title[MAX_BUFFER_SIZE];
         char bios_missing[MAX_BUFFER_SIZE];
         char bios_missing_any[MAX_BUFFER_SIZE];

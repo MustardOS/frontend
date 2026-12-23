@@ -2252,6 +2252,8 @@ static const lang_field lang_fields[] = {
     {"muxretro", LANG_OFF(muxretro.content_loading), lang_specific, "Content is loading..."},
     {"muxretro", LANG_OFF(muxretro.content_resuming), lang_specific, "Content is resuming..."},
     {"muxretro", LANG_OFF(muxretro.content_restarting), lang_specific, "Content is restarting..."},
+    {"muxretro", LANG_OFF(muxretro.content_refused), lang_specific, "The selected core could not open this content. It may be damaged, incomplete or not supported by this core."},
+    {"muxretro", LANG_OFF(muxretro.core_refused), lang_specific, "The selected core could not be started. It may be missing or damaged."},
     {"muxretro", LANG_OFF(muxretro.bios_title), lang_specific, "BIOS Required"},
     {"muxretro", LANG_OFF(muxretro.bios_missing), lang_specific, "The selected core cannot run without this BIOS file, and it was not found in the BIOS folder. Add it to the BIOS folder and try again."},
     {"muxretro", LANG_OFF(muxretro.bios_missing_any), lang_specific, "The selected core cannot run without one of these BIOS files, and none of them were found in the BIOS folder. Add one to the BIOS folder and try again."},

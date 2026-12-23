@@ -781,13 +781,24 @@ void core_prime_audio(void) {
     audio_bridge_note_core_frames(primed);
 }
 
-static int abort_startup(const int core_opened) {
-    governor_boost_end();
+static int stop_startup(const int core_opened) {
     if (core_opened) core_unload();
     loading_message_hide();
     mux_input_close();
     sdl_cleanup();
     return EXIT_FAILURE;
+}
+
+static int abort_startup(const int core_opened) {
+    governor_boost_end();
+    return stop_startup(core_opened);
+}
+
+static int refuse_startup(const int core_opened, const char *path, const char *message) {
+    governor_boost_end();
+    const char *name = path ? strrchr(path, '/') : NULL;
+    loading_prompt_close(lang.muxplore.error.general, name ? name + 1 : path ? path : "", message, lang.generic.close);
+    return stop_startup(core_opened);
 }
 
 static int bios_allows_start(const char *core_path) {
@@ -911,7 +922,7 @@ int main(const int argc, char *argv[]) {
 
     if (core_open(core_path_arg) != 0) {
         LOG_ERROR(mux_module, "Failed to open core: %s", core_path_arg);
-        return abort_startup(0);
+        return refuse_startup(0, core_path_arg, lang.muxretro.core_refused);
     }
     LOG_DEBUG(mux_module, "core_open done");
     startup_log_stage("frontend and core initialisation", &startup_stage);
@@ -962,7 +973,7 @@ int main(const int argc, char *argv[]) {
 
     if (core_load_content(content_path) != 0) {
         LOG_ERROR(mux_module, "Failed to load content: %s", content_path);
-        return abort_startup(1);
+        return refuse_startup(1, content_path, lang.muxretro.content_refused);
     }
     options_dirty = false;
     input_bridge_reapply_controller_ports();

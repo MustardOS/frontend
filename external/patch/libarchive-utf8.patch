@@ -1,0 +1,11 @@
+--- a/libarchive/archive_string.c
++++ b/libarchive/archive_string.c
+@@ -457,7 +457,7 @@
+ 	/* locale_charset() is broken on Mac OS */
+ 	return locale_charset();
+ #elif HAVE_NL_LANGINFO
+-	return nl_langinfo(CODESET);
++	return "UTF-8";
+ #elif defined(__BIONIC__)
+ 	return "UTF-8";
+ #else

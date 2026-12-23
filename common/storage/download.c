@@ -208,7 +208,7 @@ static int publish_download(download_target *target) {
     target->stream = NULL;
     target->file_fd = -1;
 
-    if (renameat(target->directory_fd, target->temporary_name, target->directory_fd, target->basename) != 0) return -1;
+    if (file_rename_at(target->directory_fd, target->temporary_name, target->basename) != 0) return -1;
 
     target->temporary_name[0] = '\0';
     if (fsync(target->directory_fd) == 0) return 0;

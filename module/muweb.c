@@ -161,6 +161,14 @@ struct session {
 
 static struct session sessions[MUWEB_SESSION_SLOTS];
 
+#define MUWEB_PASS_SECONDS 600
+
+static struct {
+    char token[MUWEB_TOKEN_TEXT];
+    char path[PATH_MAX];
+    time_t expires;
+} file_pass;
+
 #define MUWEB_LIMIT_SLOTS     32
 #define MUWEB_LIMIT_FAILURES  5
 #define MUWEB_LIMIT_GLOBAL    30
@@ -3296,6 +3304,19 @@ static int file_sensitive(const struct file_root *root, const char *relative) {
     return path_at_or_below(relative, "MUOS/network");
 }
 
+static int file_private(const char *path) {
+    static const char *const names[] = {"emu.cfg", "ppsspp_retroachievements.dat", "scummvm.ini"};
+    const char *slash = strrchr(path, '/');
+    const char *name = slash ? slash + 1 : path;
+
+    for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); ++i)
+        if (strcasecmp(name, names[i]) == 0) return 1;
+
+    const char *dot = strrchr(name, '.');
+    if (!dot) return 0;
+    return strcasecmp(dot, ".muxbak") == 0 || (strcasecmp(dot, ".cfg") == 0 && strncasecmp(name, "retroarch", 9) == 0);
+}
+
 static int file_resolve_existing(const struct file_root *root, const char *relative, char *out, const size_t out_size) {
     if (!file_root_available(root) || !file_relative_path(relative, 1) || file_sensitive(root, relative)) return 0;
 
@@ -3847,6 +3868,10 @@ static void file_directory_json(
         json_number(&out, "mode", (long long) (info.st_mode & 0777));
         buffer_puts(&out, ",");
         json_number(&out, "permissions", S_ISREG(info.st_mode) || S_ISDIR(info.st_mode));
+        if (code_required && S_ISREG(info.st_mode) && file_private(entry->d_name)) {
+            buffer_puts(&out, ",");
+            json_number(&out, "private", 1);
+        }
         buffer_puts(&out, "}");
         free(entry);
     }
@@ -3973,6 +3998,23 @@ static int file_change_mode(const char *path, const mode_t mode) {
     const int changed = fchmod(descriptor, mode) == 0;
     close(descriptor);
     return changed;
+}
+
+static void file_pass_open(struct connection *connection, const char *path) {
+    file_pass.token[0] = '\0';
+    if (!random_token(file_pass.token, sizeof(file_pass.token))) {
+        send_error(connection, 500, "Could not prepare that download");
+        return;
+    }
+    snprintf(file_pass.path, sizeof(file_pass.path), "%s", path);
+    file_pass.expires = time(NULL) + MUWEB_PASS_SECONDS;
+
+    struct buffer out = {0};
+    buffer_puts(&out, "{");
+    json_field(&out, "pass", file_pass.token);
+    buffer_puts(&out, "}");
+    send_json(connection, &out);
+    buffer_free(&out);
 }
 
 static int file_route(char *path, struct file_root **root, char **action, char **relative) {
@@ -4130,7 +4172,19 @@ static void file_api(
         return;
     }
 
-    if (strcmp(action, "download") == 0 && strcmp(method, "GET") == 0) {
+    if (strcmp(action, "pass-download") == 0 && strcmp(method, "GET") == 0) {
+        if (!file_archive_token_valid(relative) || strcmp(relative, file_pass.token) != 0
+            || file_pass.expires <= time(NULL)) {
+            send_error(connection, 404, "File not found");
+            return;
+        }
+        connection->attachment = 1;
+        send_file(connection, file_pass.path, range_header);
+        return;
+    }
+
+    const int pass = strcmp(action, "pass") == 0 && strcmp(method, "POST") == 0;
+    if (pass || (strcmp(action, "download") == 0 && strcmp(method, "GET") == 0)) {
         char target[PATH_MAX];
         if (!file_resolve_existing(root, relative, target, sizeof(target))) {
             send_error(connection, 404, "File not found");
@@ -4139,6 +4193,11 @@ static void file_api(
         struct stat info;
         if (stat(target, &info) == 0 && S_ISDIR(info.st_mode)) {
             send_error(connection, 400, "Download folders as an archive");
+            return;
+        }
+        if (code_required && (pass || file_private(relative) || file_private(target)) && !unlocked(connection)) return;
+        if (pass) {
+            file_pass_open(connection, target);
             return;
         }
         connection->attachment = 1;

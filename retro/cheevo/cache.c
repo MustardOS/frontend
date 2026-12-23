@@ -150,7 +150,7 @@ void cheevo_cache_store(const char *name, const char *body, const size_t body_si
     }
     const int okay = offset == body_size && fsync(fd) == 0;
     close(fd);
-    if (!okay || renameat(directory, temporary, directory, name) != 0)
+    if (!okay || file_rename_at(directory, temporary, name) != 0)
         unlinkat(directory, temporary, 0);
     else
         cache_trim(directory);

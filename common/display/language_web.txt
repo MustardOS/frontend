@@ -599,6 +599,7 @@ Preparing archive...
 Adding %s (%s of %s)
 Archive ready. Download starting...
 Could not prepare that archive
+Could not prepare that download
 Download Archive
 Choose an archive format
 ZIP (.zip)

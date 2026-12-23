@@ -383,8 +383,10 @@ static int compare_missing(const long a, const long b) {
     return 0;
 }
 
-static int compare_rule(const content_item *a, const content_item *b, const order_method method, const int variant,
-                        struct str_sort_cache *cache) {
+static int compare_rule(
+    const content_item *a, const content_item *b, const order_method method, const int variant,
+    struct str_sort_cache *cache
+) {
     const char *name_a = a->sort_name ? a->sort_name : "";
     const char *name_b = b->sort_name ? b->sort_name : "";
 

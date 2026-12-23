@@ -6,6 +6,8 @@ VERSION="3.8.11"
 SHA256="a3dc0872b1b39da34dc18ef1b944f0f11ffd37425d70ae04be679279f1cf43d2"
 TARBALL="libarchive-$VERSION.tar.xz"
 URL="https://github.com/libarchive/libarchive/releases/download/v$VERSION/$TARBALL"
+PATCH_FILE="$EXT_ROOT/patch/libarchive-utf8.patch"
+PATCH_SHA=$(sha256sum "$PATCH_FILE" | cut -d' ' -f1)
 
 CODEC_ARGS=""
 CODEC_LIBS=""
@@ -28,7 +30,7 @@ done
 
 printf 'libarchive codecs:%s\n' "${CODEC_LIBS:- none}"
 
-ID="$VERSION|$EXT_ARCH_FLAGS|$CODEC_ARGS"
+ID="$VERSION|$PATCH_SHA|$EXT_ARCH_FLAGS|$CODEC_ARGS"
 mkdir -p "$EXT_PREFIX"
 printf 'LIBARCHIVE_SYSLIBS :=%s\n' "$CODEC_LIBS" >"$EXT_PREFIX/libarchive.mk"
 EXT_UP_TO_DATE libarchive lib/libarchive.a "$ID" && exit 0
@@ -36,6 +38,10 @@ EXT_UP_TO_DATE libarchive lib/libarchive.a "$ID" && exit 0
 EXT_FETCH "$URL" "$TARBALL" "$SHA256"
 EXT_EXTRACT "$TARBALL" "libarchive-$VERSION"
 EXT_RESET_WORK libarchive
+
+SOURCE="$EXT_WORK/libarchive/source"
+cp -a "$EXT_SRC/libarchive-$VERSION" "$SOURCE"
+patch -d "$SOURCE" -p1 <"$PATCH_FILE"
 
 HOST_ARG=""
 [ -n "$EXT_HOST" ] && HOST_ARG="--host=$EXT_HOST"
@@ -47,7 +53,7 @@ cd "$EXT_WORK/libarchive" || exit 1
 # shellcheck disable=SC2086
 env -u CPPFLAGS -u CXXFLAGS -u LDFLAGS \
 	CC="$EXT_CC" AR="$EXT_AR" RANLIB="$EXT_RANLIB" CFLAGS="$EXT_CFLAGS" \
-	"$EXT_SRC/libarchive-$VERSION/configure" \
+	"$SOURCE/configure" \
 	--prefix="$EXT_PREFIX" \
 	--libdir="$EXT_PREFIX/lib" \
 	--includedir="$EXT_PREFIX/include/libarchive" \

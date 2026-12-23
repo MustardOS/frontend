@@ -151,7 +151,7 @@ static int record_write(const int directory, const char *name, const spool_recor
 
     if (fclose(file) != 0) okay = 0;
 
-    if (!okay || renameat(directory, temporary, directory, name) != 0) {
+    if (!okay || file_rename_at(directory, temporary, name) != 0) {
         unlinkat(directory, temporary, 0);
         return -1;
     }

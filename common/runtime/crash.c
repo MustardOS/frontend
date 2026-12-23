@@ -4,10 +4,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ucontext.h>
 #include <unistd.h>
 #include <common/runtime/crash.h>
 #include <common/base/options.h>
 #include <common/storage/fileio.h>
+
+#define CRASH_LOG "/opt/muos/log/crash.log"
 
 static char crash_module_name[MAX_BUFFER_SIZE];
 static char crash_label_module[MAX_BUFFER_SIZE];
@@ -50,11 +53,60 @@ static void write_hex_addr(const int fd, const uintptr_t val) {
     (void) r;
 }
 
-static void crash_signal_handler(int sig, siginfo_t *info, void *ucontext) {
-    (void) ucontext;
+static void write_text(const int fd, const char *text) {
+    const ssize_t r = write(fd, text, strlen(text));
+    (void) r;
+}
 
+static void write_crash_log(const int sig, const uintptr_t fault_addr, const void *ucontext) {
+    const int fd = open(CRASH_LOG, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    if (fd < 0) return;
+
+    uintptr_t code = 0;
+    uintptr_t caller = 0;
+    if (ucontext) {
+        const mcontext_t *machine = &((const ucontext_t *) ucontext)->uc_mcontext;
+#if defined(__aarch64__)
+        code = (uintptr_t) machine->pc;
+        caller = (uintptr_t) machine->regs[30];
+#elif defined(__arm__)
+        code = (uintptr_t) machine->arm_pc;
+        caller = (uintptr_t) machine->arm_lr;
+#elif defined(__mips__)
+        code = (uintptr_t) machine->pc;
+        caller = (uintptr_t) machine->gregs[31];
+#elif defined(__x86_64__)
+        code = (uintptr_t) machine->gregs[REG_RIP];
+#endif
+    }
+
+    write_text(fd, crash_module_name);
+    write_text(fd, " ");
+    write_text(fd, crash_sig_name(sig));
+    write_text(fd, "\naddress ");
+    write_hex_addr(fd, fault_addr);
+    write_text(fd, "\ncode ");
+    write_hex_addr(fd, code);
+    write_text(fd, "\ncaller ");
+    write_hex_addr(fd, caller);
+    write_text(fd, "\n\n");
+
+    const int maps = open("/proc/self/maps", O_RDONLY | O_CLOEXEC);
+    if (maps >= 0) {
+        char chunk[4096];
+        ssize_t got;
+        while ((got = read(maps, chunk, sizeof(chunk))) > 0)
+            if (write(fd, chunk, (size_t) got) != got) break;
+        close(maps);
+    }
+    close(fd);
+}
+
+static void crash_signal_handler(int sig, siginfo_t *info, void *ucontext) {
     uintptr_t fault_addr = 0;
     if (info) fault_addr = (uintptr_t) info->si_addr;
+
+    write_crash_log(sig, fault_addr, ucontext);
 
     int fd = open(MUOS_CRS_LOAD, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd >= 0) {

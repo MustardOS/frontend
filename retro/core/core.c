@@ -270,6 +270,11 @@ static int find_first_file(const char *dir, char *out_path) {
     return found;
 }
 
+static int next_entry(struct archive *a, struct archive_entry **entry) {
+    const int status = archive_read_next_header(a, entry);
+    return status == ARCHIVE_OK || status == ARCHIVE_WARN;
+}
+
 static int extract_archive_to_dir(const char *archive_path, const char *output_dir) {
     remove_directory_recursive(output_dir);
     create_directories(output_dir, 0);
@@ -294,7 +299,7 @@ static int extract_archive_to_dir(const char *archive_path, const char *output_d
     struct archive_entry *entry;
     int rc = 0;
 
-    while (archive_read_next_header(a, &entry) == ARCHIVE_OK) {
+    while (next_entry(a, &entry)) {
         const char *name = archive_entry_pathname(entry);
         if (!name) continue;
 
@@ -471,7 +476,7 @@ static int find_entry_in_archive(const char *archive_path, char *out_entry) {
     archive_stem(archive_path, stem, sizeof(stem));
 
     struct archive_entry *entry;
-    while (archive_read_next_header(a, &entry) == ARCHIVE_OK) {
+    while (next_entry(a, &entry)) {
         if (archive_entry_filetype(entry) != AE_IFREG) continue;
 
         const char *name = archive_entry_pathname(entry);

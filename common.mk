@@ -75,6 +75,9 @@ ifneq ($(shell [ "$(CC_MAJOR)" -ge 14 ] 2>/dev/null && echo ok),ok)
 endif
 
 DEBUG  ?= 0
+
+.DELETE_ON_ERROR:
+
 VERBOSE = $(if $(filter 2,$(DEBUG)),, @)
 QUIET   = $(if $(filter 0,$(DEBUG)),>/dev/null 2>&1,)
 

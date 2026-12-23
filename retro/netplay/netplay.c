@@ -383,7 +383,7 @@ static int host_name_save(const char *name) {
     }
     int okay = offset == length && fsync(fd) == 0;
     if (close(fd) != 0) okay = 0;
-    if (!okay || renameat(directory, ".host-name.tmp", directory, "host-name") != 0) {
+    if (!okay || file_rename_at(directory, ".host-name.tmp", "host-name") != 0) {
         unlinkat(directory, ".host-name.tmp", 0);
         close(directory);
         return -1;
