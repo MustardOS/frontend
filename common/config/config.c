@@ -142,7 +142,6 @@ static const cfg_field cfg_fields[] = {
     {CONF_CONFIG_PATH "settings/advanced", "random_theme", CFG_OFF(settings.advanced.random_theme), 0, {.i = 0}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/advanced", "retrowait", CFG_OFF(settings.advanced.retro_wait), 0, {.i = 0}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/advanced", "retrocache", CFG_OFF(settings.advanced.retro_cache), 0, {.i = 0}, 1, 0, 1},
-    {CONF_CONFIG_PATH "settings/advanced", "extracores", CFG_OFF(settings.advanced.extra_cores), 0, {.i = 0}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/advanced", "optimised", CFG_OFF(settings.advanced.optimised), 0, {.i = 1}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/advanced", "activity", CFG_OFF(settings.advanced.activity), 0, {.i = 1}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/advanced", "usb_function", CFG_OFF(settings.advanced.usb_function), 0, {.i = 0}, 1, 0, 2},
@@ -538,7 +537,6 @@ void load_config(struct mux_config *config) {
     }
     if (!capable(cap_wallpaper)) config->visual.video_wallpaper = 0;
     if (!capable(cap_colour_filter) && !capable(cap_shader)) config->settings.advanced.hw_render_effects = 0;
-    if (!capable(cap_extra_cores)) config->settings.advanced.extra_cores = 1;
     if (!capable(cap_hook)) config->settings.advanced.user_init = 0;
     if (!capable(cap_chime)) config->settings.general.chime = 0;
     if (!capable(cap_background_play)) config->settings.general.track_notice = 0;

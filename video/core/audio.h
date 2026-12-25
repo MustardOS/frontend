@@ -22,6 +22,12 @@ typedef struct {
     int artwork_temporary;
 } wasabi_audio_info;
 
+int wasabi_audio_rate(void);
+
+int wasabi_audio_period(void);
+
+int wasabi_audio_open(void);
+
 void wasabi_audio_metadata(
     AVFormatContext *format, const char *uri, const char *fallback_title, wasabi_audio_info *information
 );

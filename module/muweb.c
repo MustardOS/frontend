@@ -65,23 +65,8 @@ static struct file_root file_roots[MUWEB_FILE_ROOTS];
 static size_t file_root_count = 0;
 static size_t file_upload_count = 0;
 
-static const char *const catalogue_types[] = {
-    "box",    "grid",         "preview",         "splash",         "text",
-    "manual", "overlay/base", "overlay/battery", "overlay/bright", "overlay/volume"
-};
+static const char *const catalogue_types[] = {"box", "grid", "preview", "splash", "text", "manual", "overlay/base"};
 #define CATALOGUE_TYPE_COUNT (sizeof(catalogue_types) / sizeof(catalogue_types[0]))
-#define OVERLAY_STEPS        10
-
-static const char *const overlay_steps[] = {"overlay/battery", "overlay/bright", "overlay/volume"};
-#define OVERLAY_STEP_COUNT (sizeof(overlay_steps) / sizeof(overlay_steps[0]))
-
-static int overlay_is_stepped(const char *type) {
-    for (size_t i = 0; i < OVERLAY_STEP_COUNT; ++i)
-        if (strcmp(overlay_steps[i], type) == 0) return 1;
-
-    return 0;
-}
-
 void *mux_malloc(const size_t size) {
     void *memory = malloc(size);
     if (!memory && size) {
@@ -101,6 +86,7 @@ static char share_root[PATH_MAX];
 static char info_root[PATH_MAX];
 static char history_root[PATH_MAX];
 static char screen_script[PATH_MAX];
+static char device_script[PATH_MAX];
 static char screen_image[PATH_MAX];
 static long screen_interval = 0;
 static char screen_live[PATH_MAX];
@@ -626,6 +612,7 @@ static const char *mime_for(const char *name) {
         {"jpg", "image/jpeg"},
         {"jpeg", "image/jpeg"},
         {"webp", "image/webp"},
+        {"woff2", "font/woff2"},
         {"avif", "image/avif"},
         {"qoi", "image/qoi"},
         {"tga", "image/x-targa"},
@@ -1667,8 +1654,6 @@ static size_t catalogue_files_held(const struct catalogue_view *view, const char
     size_t held = 0;
 
     for (size_t type = 0; type < CATALOGUE_TYPE_COUNT; ++type) {
-        if (overlay_is_stepped(catalogue_types[type])) continue;
-
         held += catalogue_scan_find(&view->scans[type], stem)
                 || ((strcmp(catalogue_types[type], "splash") == 0 || strcmp(catalogue_types[type], "overlay/base") == 0)
                     && catalogue_scan_find(&view->scans[type], "default"));
@@ -1678,7 +1663,7 @@ static size_t catalogue_files_held(const struct catalogue_view *view, const char
 }
 
 static size_t content_folder_missing(const struct content_folder *folder) {
-    const size_t required = CATALOGUE_TYPE_COUNT - OVERLAY_STEP_COUNT;
+    const size_t required = CATALOGUE_TYPE_COUNT;
     size_t missing = 0;
 
     for (size_t i = 0; i < folder->count; ++i) {
@@ -1880,44 +1865,6 @@ static int content_index_json(struct buffer *out) {
     return ok && buffer_puts(out, "]}");
 }
 
-static int overlays_json(struct buffer *out, const struct catalogue_view *view) {
-    if (!buffer_puts(out, ",\"overlays\":{")) return 0;
-
-    for (size_t i = 0; i < OVERLAY_STEP_COUNT; ++i) {
-        const char *key = overlay_steps[i];
-        const char *leaf = strchr(key, '/') + 1;
-
-        size_t index = CATALOGUE_TYPE_COUNT;
-        for (size_t type = 0; type < CATALOGUE_TYPE_COUNT; ++type)
-            if (strcmp(catalogue_types[type], key) == 0) index = type;
-
-        if (i && !buffer_puts(out, ",")) return 0;
-        if (!json_string(out, leaf) || !buffer_puts(out, ":{")) return 0;
-
-        int first = 1;
-        for (int step = 0; index < CATALOGUE_TYPE_COUNT && step < OVERLAY_STEPS; ++step) {
-            char want[NAME_MAX + 1];
-            snprintf(want, sizeof(want), "%s_%d", leaf, step);
-
-            for (size_t file = 0; file < view->scans[index].count; ++file) {
-                if (strcmp(view->scans[index].files[file].stem, want) != 0) continue;
-
-                char label[16];
-                snprintf(label, sizeof(label), "%d", step);
-
-                if (!first && !buffer_puts(out, ",")) return 0;
-                if (!json_field(out, label, view->scans[index].files[file].relative)) return 0;
-                first = 0;
-                break;
-            }
-        }
-
-        if (!buffer_puts(out, "}")) return 0;
-    }
-
-    return buffer_puts(out, "}");
-}
-
 static int content_folder_json(struct buffer *out, const char *relative) {
     struct child_list directories = {0};
     struct child_list files = {0};
@@ -2020,8 +1967,6 @@ static int content_folder_json(struct buffer *out, const char *relative) {
     const int names_catalogue = catalogue && (assigned_folder || assign_lookup(leaf) != NULL);
 
     for (size_t type = 0; ok && names_catalogue && type < CATALOGUE_TYPE_COUNT; ++type) {
-        if (overlay_is_stepped(catalogue_types[type])) continue;
-
         for (size_t file = 0; ok && file < system.scans[type].count; ++file) {
             const char *stem = system.scans[type].files[file].stem;
 
@@ -2052,7 +1997,6 @@ static int content_folder_json(struct buffer *out, const char *relative) {
     ok = ok && buffer_puts(out, "]");
     if (ok && catalogue)
         ok = buffer_puts(out, ",\"defaults\":") && catalogue_files_object_json(out, &system, "default", NULL, NULL);
-    if (ok && catalogue) ok = overlays_json(out, &system);
 
     catalogue_view_free(&folders);
     catalogue_view_free(&system);
@@ -2635,6 +2579,7 @@ struct connection {
     char message[160];
     int head_only;
     int revalidate;
+    int compress;
     int attachment;
     const char *cache_header;
     char if_modified[64];
@@ -2944,6 +2889,20 @@ static int http_date(const time_t when, char *out, const size_t out_size) {
     return strftime(out, out_size, "%a, %d %b %Y %H:%M:%S GMT", &parts) > 0;
 }
 
+static int compressed_copy(const char *path, const struct stat *original, struct stat *info) {
+    char packed[PATH_MAX];
+    if ((size_t) snprintf(packed, sizeof(packed), "%s.gz", path) >= sizeof(packed)) return -1;
+
+    const int descriptor = open(packed, O_RDONLY | O_CLOEXEC);
+    if (descriptor < 0) return -1;
+
+    if (fstat(descriptor, info) < 0 || !S_ISREG(info->st_mode) || info->st_mtime < original->st_mtime) {
+        close(descriptor);
+        return -1;
+    }
+    return descriptor;
+}
+
 static void send_file(struct connection *connection, const char *path, const char *range_header) {
     struct stat info;
     if (stat(path, &info) < 0 || !S_ISREG(info.st_mode)) {
@@ -2951,7 +2910,7 @@ static void send_file(struct connection *connection, const char *path, const cha
         return;
     }
 
-    const int descriptor = open(path, O_RDONLY | O_CLOEXEC);
+    int descriptor = open(path, O_RDONLY | O_CLOEXEC);
     if (descriptor < 0) {
         send_error(connection, 403, "Cannot read that file");
         return;
@@ -2973,6 +2932,18 @@ static void send_file(struct connection *connection, const char *path, const cha
             close(descriptor);
             response_headers(connection, 304, "text/plain", 0, NULL);
             return;
+        }
+    }
+
+    int packed = 0;
+    if (connection->compress && !range_header) {
+        struct stat packed_info;
+        const int packed_descriptor = compressed_copy(path, &info, &packed_info);
+        if (packed_descriptor >= 0) {
+            close(descriptor);
+            descriptor = packed_descriptor;
+            info = packed_info;
+            packed = 1;
         }
     }
 
@@ -3018,6 +2989,8 @@ static void send_file(struct connection *connection, const char *path, const cha
             extra + used, sizeof(extra) - used, "Accept-Ranges: bytes\r\nContent-Range: bytes %lld-%lld/%lld\r\n",
             start, end, (long long) info.st_size
         );
+    else if (packed)
+        snprintf(extra + used, sizeof(extra) - used, "Content-Encoding: gzip\r\nVary: Accept-Encoding\r\n");
     else
         snprintf(extra + used, sizeof(extra) - used, "Accept-Ranges: bytes\r\n");
 
@@ -5853,23 +5826,49 @@ static double seconds_since(const struct timespec *then) {
     return (double) (now.tv_sec - then->tv_sec) + (double) (now.tv_nsec - then->tv_nsec) / 1e9;
 }
 
-static int screen_capture(const double minimum_gap) {
-    if (seconds_since(&screen_requested) < minimum_gap) return 0;
-    clock_gettime(CLOCK_MONOTONIC, &screen_requested);
-    screen_wanted = 0;
-
+static int script_start(const char *script, const char *first, const char *second) {
     const pid_t pid = fork();
-    if (pid < 0) {
-        screen_wanted = 1;
-        return 0;
-    }
+    if (pid < 0) return 0;
     if (pid > 0) return 1;
 
     setsid();
     for (int descriptor = 3; descriptor < 1024; ++descriptor)
         close(descriptor);
-    execl("/bin/sh", "sh", screen_script, screen_image, screen_public ? "all" : "private", (char *) NULL);
+    execl("/bin/sh", "sh", script, first, second, (char *) NULL);
     _exit(127);
+}
+
+static int screen_capture(const double minimum_gap) {
+    if (seconds_since(&screen_requested) < minimum_gap) return 0;
+    clock_gettime(CLOCK_MONOTONIC, &screen_requested);
+    screen_wanted = !script_start(screen_script, screen_image, screen_public ? "all" : "private");
+    return !screen_wanted;
+}
+
+static int device_action_valid(const char *action) {
+    static const char *const actions[] = {"restart", "shutdown", "report"};
+    for (size_t i = 0; i < sizeof(actions) / sizeof(actions[0]); ++i)
+        if (strcmp(action, actions[i]) == 0) return 1;
+    return 0;
+}
+
+static void handle_device_api(struct connection *connection, const char *method, const char *action) {
+    if (!device_script[0] || !device_action_valid(action)) {
+        send_error(connection, 404, "Not found");
+        return;
+    }
+    if (strcmp(method, "POST") != 0) {
+        send_error(connection, 405, "Method not allowed");
+        return;
+    }
+    if (!write_allowed(connection)) return;
+
+    if (!script_start(device_script, action, NULL)) {
+        send_error(connection, 500, "The device could not start that");
+        return;
+    }
+    log_verbose("device %s", action);
+    send_text(connection, 200, "application/json", "{\"ok\":true}");
 }
 
 static void screen_state(char *state, const size_t state_size, int *rotate) {
@@ -7422,33 +7421,6 @@ static int studio_root_of(const char *path, const char **root_id, const char **r
 
 static void studio_dim(char *out, size_t size);
 
-static int studio_overlay_steps(const char *set, const char *type) {
-    static const char *const exts[] = {"png", "jpg", "jpeg", "bmp", "gif", "webp", "svg"};
-    int found = 0;
-
-    for (int n = 0; n <= 10; n++) {
-        char step[64];
-        if (n == 10) {
-            snprintf(step, sizeof(step), "default");
-        } else {
-            snprintf(step, sizeof(step), "%s_%d", type, n);
-        }
-
-        int hit = 0;
-        for (size_t e = 0; e < sizeof(exts) / sizeof(exts[0]) && !hit; e++) {
-            char path[PATH_MAX];
-            snprintf(path, sizeof(path), RUN_STORAGE_PATH "lab/overlay/%s/%s/%s.%s", set, type, step, exts[e]);
-            hit = access(path, F_OK) == 0;
-            if (!hit && n < 10) {
-                snprintf(path, sizeof(path), RUN_STORAGE_PATH "lab/overlay/%s/%s.%s", set, step, exts[e]);
-                hit = access(path, F_OK) == 0;
-            }
-        }
-        found += hit;
-    }
-    return found;
-}
-
 static void studio_line(const char *path, char *out, const size_t size) {
     out[0] = '\0';
     FILE *file = fopen(path, "r");
@@ -7647,16 +7619,12 @@ static void studio_variants(struct buffer *out, const char *active) {
 }
 
 static void studio_overlays(struct buffer *out, const char *active) {
-    static const char *const types[] = {"battery", "bright", "volume"};
-    static const char *const slots[] = {"screen", "game", "battery", "bright", "volume"};
+    static const char *const slots[] = {"screen", "game"};
 
     buffer_puts(out, ",\"overlayfiles\":[");
-    struct buffer sets = {0};
-
     DIR *dir = opendir(RUN_STORAGE_PATH "lab/overlay");
     if (dir) {
         int first = 1;
-        int first_set = 1;
         const struct dirent *entry;
         while ((entry = readdir(dir)) != NULL) {
             if (entry->d_name[0] == '.') continue;
@@ -7664,22 +7632,9 @@ static void studio_overlays(struct buffer *out, const char *active) {
             char path[PATH_MAX];
             struct stat st;
             snprintf(path, sizeof(path), RUN_STORAGE_PATH "lab/overlay/%s", entry->d_name);
-            if (stat(path, &st) != 0) continue;
+            if (stat(path, &st) != 0 || S_ISDIR(st.st_mode)) continue;
 
-            if (S_ISDIR(st.st_mode)) {
-                if (!first_set) buffer_puts(&sets, ",");
-                buffer_puts(&sets, "{");
-                json_field(&sets, "name", entry->d_name);
-                for (size_t t = 0; t < sizeof(types) / sizeof(types[0]); t++) {
-                    char count[32];
-                    snprintf(
-                        count, sizeof(count), ",\"%s\":%d", types[t], studio_overlay_steps(entry->d_name, types[t])
-                    );
-                    buffer_puts(&sets, count);
-                }
-                buffer_puts(&sets, "}");
-                first_set = 0;
-            } else if (studio_lab_file(entry->d_name) && strcasecmp(strrchr(entry->d_name, '.'), ".mp4") != 0) {
+            if (studio_lab_file(entry->d_name) && strcasecmp(strrchr(entry->d_name, '.'), ".mp4") != 0) {
                 if (!first) buffer_puts(out, ",");
                 json_string(out, entry->d_name);
                 first = 0;
@@ -7687,10 +7642,6 @@ static void studio_overlays(struct buffer *out, const char *active) {
         }
         closedir(dir);
     }
-
-    buffer_puts(out, "],\"overlaysets\":[");
-    if (sets.data) buffer_puts(out, sets.data);
-    free(sets.data);
 
     buffer_puts(out, "],\"overlays\":{");
     for (size_t i = 0; i < sizeof(slots) / sizeof(slots[0]); i++) {
@@ -7942,6 +7893,17 @@ static void studio_lab(struct buffer *out, const char *active) {
 
     studio_overlays(out, active);
     studio_variants(out, active);
+
+    int undo = 0;
+    char undo_path[PATH_MAX];
+    if (active[0] && !strchr(active, '/')) {
+        do {
+            snprintf(undo_path, sizeof(undo_path), RUN_STORAGE_PATH "theme/%s/.lab/undo/%d", active, ++undo);
+        } while (access(undo_path, F_OK) == 0);
+        undo--;
+    }
+    buffer_puts(out, ",");
+    json_number(out, "undo", undo);
     buffer_puts(out, "}");
 }
 
@@ -8894,6 +8856,7 @@ static void handle_request(struct connection *connection) {
     connection->auth_session[0] = '\0';
     connection->system_write[0] = '\0';
     connection->if_modified[0] = '\0';
+    int accepts_gzip = 0;
     if (headers) {
         header_value(headers + 2, "X-muOS-Code", connection->auth_code, sizeof(connection->auth_code));
         header_value(headers + 2, "X-muOS-Session", connection->auth_session, sizeof(connection->auth_session));
@@ -8902,6 +8865,10 @@ static void handle_request(struct connection *connection) {
             headers + 2, "X-muOS-Archive-Format", connection->archive_format, sizeof(connection->archive_format)
         );
         header_value(headers + 2, "If-Modified-Since", connection->if_modified, sizeof(connection->if_modified));
+
+        char accepted[256];
+        accepts_gzip = header_value(headers + 2, "Accept-Encoding", accepted, sizeof(accepted)) != NULL
+                       && strstr(accepted, "gzip") != NULL;
     }
 
     log_verbose("%s %s", method, target);
@@ -9041,6 +9008,11 @@ static void handle_request(struct connection *connection) {
         return;
     }
 
+    if (strncmp(target, "/api/device/", 12) == 0) {
+        handle_device_api(connection, method, target + 12);
+        return;
+    }
+
     if (strncmp(target, "/api/tools", 10) == 0 && (target[10] == '\0' || target[10] == '/')) {
         handle_tools_api(connection, method, target + (target[10] == '/' ? 11 : 10), body, body_length);
         return;
@@ -9062,6 +9034,7 @@ static void handle_request(struct connection *connection) {
 
     if (strncmp(target, "/state/", 7) != 0) {
         connection->revalidate = 1;
+        connection->compress = accepts_gzip;
     } else {
         mark_dashboard_active();
     }
@@ -9252,6 +9225,8 @@ static void print_usage(FILE *stream) {
                 "                         assignments and built-in profiles\n"
                 "      --file-root ID=DIR storage location for Dashboard file management,\n"
                 "                         using boot, mmc, sdcard, usb or system (max 5)\n"
+                "      --device-script F  script that restarts the device, shuts it down and\n"
+                "                         saves a problem report\n"
                 "  -k, --secret FILE      device secret for the rolling code, minted if absent\n"
                 "  -o, --readonly         serve everything but refuse every change\n"
                 "  -l, --public-lists     without a secret, still allow History, Collections\n"
@@ -9381,6 +9356,7 @@ int main(const int argc, char **argv) {
         {"content", required_argument, NULL, 'm'},
         {"storage", required_argument, NULL, 'D'},
         {"share", required_argument, NULL, 'E'},
+        {"device-script", required_argument, NULL, 1001},
         {"file-root", required_argument, NULL, 1000},
         {"secret", required_argument, NULL, 'k'},
         {"readonly", no_argument, NULL, 'o'},
@@ -9486,6 +9462,9 @@ int main(const int argc, char **argv) {
                 break;
             case 1000:
                 if (!set_file_root(optarg)) return 2;
+                break;
+            case 1001:
+                snprintf(device_script, sizeof(device_script), "%s", optarg);
                 break;
             case 'k':
                 secret_argument = optarg;

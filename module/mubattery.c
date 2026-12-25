@@ -12,7 +12,6 @@
 
 #define CHECKPOINT_TICKS  60
 #define LOW_BATTERY_TICKS 2
-#define BATTERY_OVERLAY   RUN_PATH "overlay.battery"
 #define IDLE_FLAG         RUN_PATH "is_idle"
 
 static volatile sig_atomic_t running = 1;
@@ -120,7 +119,6 @@ static void check_low_battery(void) {
 
     if (!low) {
         if (low_battery_active) {
-            remove(BATTERY_OVERLAY);
             set_low_led("0\n");
             low_battery_active = 0;
         }
@@ -129,7 +127,6 @@ static void check_low_battery(void) {
 
     if (low_battery_active) return;
 
-    write_text(BATTERY_OVERLAY, "");
     set_low_led("1\n");
     low_battery_active = 1;
     low_battery_rgb();

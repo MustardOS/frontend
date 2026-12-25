@@ -339,6 +339,14 @@ static inline int mu_sdl2_set_default_scale_mode(SDL_Renderer *renderer, SDL_Sca
 
 #define mu_texture_query(texture, format, access, w, h) mu_sdl2_ok(SDL_QueryTexture(texture, format, access, w, h))
 
+static inline bool mu_renderer_has_format(SDL_Renderer *renderer, const Uint32 format) {
+    SDL_RendererInfo info;
+    if (SDL_GetRendererInfo(renderer, &info) != 0) return false;
+    for (Uint32 i = 0; i < info.num_texture_formats; i++)
+        if (info.texture_formats[i] == format) return true;
+    return false;
+}
+
 static inline bool mu_gl_bind_texture(SDL_Texture *texture, mu_gl_bind_fn bind, float *texw, float *texh) {
     (void) bind;
     return SDL_GL_BindTexture(texture, texw, texh) == 0;

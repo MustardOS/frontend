@@ -13,7 +13,6 @@ enum capability {
     cap_catalogue,
     cap_wallpaper,
     cap_background_play,
-    cap_extra_cores,
     cap_hook,
     cap_chime,
     cap_colour_filter,

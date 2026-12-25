@@ -1,5 +1,7 @@
 MustardOS website
 Toggle menu
+Light mode
+Dark mode
 Main
 Dashboard
 Activity Tracker
@@ -355,6 +357,17 @@ Request failed (%s)
 That code was not accepted
 Reading the card…
 Save as image
+Problem Report
+Collecting...
+The report could not be saved
+Restart
+Restart the device?
+Anything running is closed first. This page picks up again once the device is back.
+Restarting
+Shut Down
+Shut down the device?
+Anything running is closed first. Use the power button on the device to turn it back on.
+Shutting down
 Image saved
 Could not create the image
 Made with the MustardOS Web Dashboard
@@ -656,7 +669,6 @@ Import save game
 Refreshing...
 MustardOS Dashboard
 Editors and Tools
-MustardOS Device Dashboard
 Overall activity
 0 selected
 New Collection

@@ -59,8 +59,13 @@ static void loading_present(void) {
     display_composite_frame();
 }
 
+static int already_showing(const char *message) {
+    return message && loading_label && lv_obj_is_valid(loading_label)
+           && strcmp(lv_label_get_text(loading_label), message) == 0;
+}
+
 void loading_startup_progress(const char *message, const int show_message) {
-    if (show_message) loading_message_show(message);
+    if (show_message && !already_showing(message)) loading_message_show(message);
 }
 
 void loading_message_show(const char *message) {

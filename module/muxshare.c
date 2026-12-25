@@ -2087,6 +2087,7 @@ void theme_create_request(void) {
     int track_count = 0;
     unsigned include = 0;
     int apply = 0;
+    int shared = 0;
 
     FILE *file = fopen(THEME_CREATE_REQ, "r");
     if (file) {
@@ -2133,6 +2134,7 @@ void theme_create_request(void) {
                 snprintf(tracks[track_count++], LAB_NAME_SIZE, "%s", equals);
             }
             if (strcmp(line, "apply") == 0) apply = atoi(equals);
+            if (strcmp(line, "shared") == 0) shared = atoi(equals);
             for (size_t i = 0; i < A_SIZE(flags); i++) {
                 if (strcmp(line, flags[i].key) == 0 && atoi(equals)) include |= flags[i].flag;
             }
@@ -2160,15 +2162,24 @@ void theme_create_request(void) {
     } else if (strcmp(action, "colour") == 0) {
         result = lab_colour_apply(config.theme.active, slot, value);
         redraw = 1;
+    } else if (strcmp(action, "batch") == 0) {
+        result = lab_batch_apply(config.theme.active, THEME_CREATE_REQ, screen, shared);
+        redraw = 1;
+    } else if (strcmp(action, "undo") == 0) {
+        result = lab_undo_apply(config.theme.active);
+        redraw = 1;
     } else if (strcmp(action, "resolution") == 0) {
         result = lab_resolution_apply(config.theme.active, op, name);
+        lab_undo_clear(config.theme.active);
     } else if (strcmp(action, "tojson") == 0) {
         result = theme_lab_own(config.theme.active) && lab_scheme_to_json(config.theme.active) >= 0
                      ? theme_create_ok
                      : theme_create_failed;
+        lab_undo_clear(config.theme.active);
         redraw = 1;
     } else if (strcmp(action, "variant") == 0) {
         result = lab_variant_apply(config.theme.active, op, name, source);
+        lab_undo_clear(config.theme.active);
         redraw = 1;
     } else if (strcmp(action, "light") == 0) {
         result = lab_light_apply(config.theme.active, slot, value);

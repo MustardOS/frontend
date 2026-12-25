@@ -961,7 +961,6 @@ static void pause_menu_show_help(void) {
 void pause_menu_rebuild(void) {
     content_switch_active = 0;
     content_switch_free(&content_switch_items);
-    if (!netplay_is_active() && !link_is_engaged()) content_switch_load(&content_switch_items, core_content_path);
     lv_obj_clean(ui_pnl_content);
     reset_ui_groups();
 
@@ -993,6 +992,7 @@ void pause_menu_rebuild(void) {
 
 static void content_switch_open(void) {
     content_switch_active = 1;
+    content_switch_load(&content_switch_items, core_content_path);
     lv_obj_clean(ui_pnl_content);
     reset_ui_groups();
     ui_count_static = 0;

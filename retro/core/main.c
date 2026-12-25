@@ -623,9 +623,12 @@ static double core_panel_rate(void) {
 
 static int ppsspp_adaptive_frameskip_active(void);
 
+int core_adapts_half_rate(void) {
+    return active_core_is_flycast || ppsspp_adaptive_frameskip_active();
+}
+
 double core_pace_divisor(void) {
-    const int adaptive_half_rate = active_core_is_flycast || ppsspp_adaptive_frameskip_active();
-    return adaptive_half_rate ? audio_bridge_core_pace_divisor() : 1.0;
+    return core_adapts_half_rate() ? audio_bridge_core_pace_divisor() : 1.0;
 }
 
 static int ppsspp_adaptive_frameskip_active(void) {
@@ -706,15 +709,50 @@ static double core_reported_emulation_fps(const double core_run_hz) {
     return core_run_hz * core_nominal_emulation_fps() / locked;
 }
 
-#define PRESENT_HOLD_LIMIT 30
+#define PRESENT_HOLD_LIMIT  30
+#define STILL_SETTLE_FRAMES 8
 
 static int present_held;
+static int present_clean;
+static int present_rested;
+static unsigned still_frames;
+static double still_deadline;
 static unsigned present_hold_count;
-static unsigned present_hold_recent;
+
+static int hold_allowed(const double speed_multiplier) {
+    return speed_multiplier > 0.9999 && speed_multiplier < 1.0001 && session_settings.fps_limit != fps_limit_none
+           && !netplay_is_active() && !link_is_engaged();
+}
 
 static int present_can_hold(const double speed_multiplier) {
-    return speed_multiplier > 0.9999 && speed_multiplier < 1.0001 && session_settings.fps_limit != fps_limit_none
-           && !netplay_is_active() && !link_is_engaged() && present_hold_count < PRESENT_HOLD_LIMIT;
+    return hold_allowed(speed_multiplier) && present_hold_count < PRESENT_HOLD_LIMIT;
+}
+
+static int still_ready(void) {
+    return still_frames > STILL_SETTLE_FRAMES;
+}
+
+static int still_pace(const uint64_t frame_start, const double speed_multiplier) {
+    if (!still_ready() || !hold_allowed(speed_multiplier) || session_settings.fps_limit != fps_limit_auto
+        || !frame_pacer_vsync_effective() || core_content_needs_pacing()) {
+        still_deadline = 0.0;
+        return 0;
+    }
+
+    const double period_ms = 1000.0 / core_panel_rate();
+    const double period = period_ms / counter_ticks_to_ms;
+    const double now = (double) SDL_GetPerformanceCounter();
+    if (still_deadline <= 0.0) still_deadline = (double) frame_start;
+
+    still_deadline += period;
+    if (still_deadline < now) still_deadline = now;
+    if ((double) audio_bridge_queued_ms() > (double) audio_bridge_target_ms() + period_ms * 0.5)
+        still_deadline += period;
+
+    const uint64_t sleep_start = perf_begin();
+    frame_pacer_rest_until((uint64_t) still_deadline);
+    perf_end(perf_stage_pace_sleep, sleep_start);
+    return 1;
 }
 
 static void pace_core_output(const uint64_t frame_start, const unsigned frames, const double speed_multiplier) {
@@ -736,8 +774,7 @@ static void pace_core_output(const uint64_t frame_start, const unsigned frames, 
     const int free_running = !faster && !slower && session_settings.fps_limit == fps_limit_none && !netplay_is_active();
 
     const int auto_deadline_paced =
-        core_managed_network
-        || (auto_cadence && (core_content_needs_pacing() || !frame_pacer_vsync_effective() || present_hold_recent));
+        core_managed_network || (auto_cadence && (core_content_needs_pacing() || !frame_pacer_vsync_effective()));
 
     const uint64_t audio_wait_start = perf_begin();
     audio_bridge_drc_tick();
@@ -747,6 +784,12 @@ static void pace_core_output(const uint64_t frame_start, const unsigned frames, 
     else
         audio_bridge_wait_for_headroom(slack_ms > 0.0 ? (uint32_t) slack_ms : 0);
     perf_end(perf_stage_audio_wait, audio_wait_start);
+
+    if (still_pace(frame_start, speed_multiplier)) {
+        fps_limit_deadline = 0.0;
+        fps_limit_target_ms = 0.0;
+        return;
+    }
 
     if (faster) {
         fps_limit_deadline = 0.0;
@@ -822,6 +865,7 @@ void core_prime_audio(void) {
 static int stop_startup(const int core_opened) {
     if (core_opened) core_unload();
     loading_message_hide();
+    audio_bridge_close();
     mux_input_close();
     sdl_cleanup();
     return EXIT_FAILURE;
@@ -930,6 +974,7 @@ int main(const int argc, char *argv[]) {
     board_init(device.board.name);
     mux_input_open();
     kbm_init();
+    audio_bridge_warm_up();
     LOG_DEBUG(mux_module, "board_init/mux_input_open done");
 
     create_directories(RETRO_SRM_PATH "/", 1);
@@ -952,6 +997,7 @@ int main(const int argc, char *argv[]) {
         LOG_INFO(mux_module, "Launch stopped because the core has no BIOS");
         governor_boost_end();
         loading_message_hide();
+        audio_bridge_close();
         mux_input_close();
         sdl_cleanup();
         return EXIT_SUCCESS;
@@ -970,6 +1016,7 @@ int main(const int argc, char *argv[]) {
     perf_init();
     session_settings_init(core_path_arg, content_path);
     session_settings_launch_begin();
+    audio_bridge_open_early();
     input_bridge_apply_analogue_ports_before_load();
     if (!coreinfo_feature_enabled(coreinfo_feature_run_ahead)) session_settings.run_ahead = 0;
 
@@ -1152,6 +1199,7 @@ int main(const int argc, char *argv[]) {
     }
 
     pause_menu_init();
+    colour_prepare(!hw_render_bridge_active() && session_settings.texture_filter == texture_filter_nearest);
     loading_message_hide();
 
     if (resume_disc_failed) pause_menu_show_toast(lang.muxretro.gamestate.disc_restore_failed);
@@ -1201,6 +1249,7 @@ int main(const int argc, char *argv[]) {
         pause_menu_show_toast_timed(lang.muxretro.settings_screen.optimised_applied, tst_wait_s);
     }
 
+    governor_boost_gameplay_start();
     governor_boost_end();
 
     LOG_SUCCESS(mux_module, "Running content at %.2f fps / %.0f Hz audio", target_fps, av_info.timing.sample_rate);
@@ -1578,13 +1627,11 @@ int main(const int argc, char *argv[]) {
         }
 
         const int static_frame = core_ran && video_bridge_take_static_frame();
-        present_held = static_frame && !ui_visible && display_frame_static() && present_can_hold(speed_multiplier);
+        const int still = static_frame && !ui_visible && present_clean && display_frame_static();
+        if (core_ran) still_frames = still ? still_frames + 1 : 0;
+        present_held = still && still_ready() && present_can_hold(speed_multiplier);
         present_hold_count = present_held ? present_hold_count + 1 : 0;
-        if (present_held) {
-            present_hold_recent = PRESENT_HOLD_LIMIT * 2;
-        } else if (present_hold_recent) {
-            present_hold_recent--;
-        }
+        if (present_held) present_rested = 1;
 
         if (!present_held && !(hold_present && !ui_visible)) {
             const uint64_t present_start = core_ran ? perf_begin() : 0;
@@ -1596,19 +1643,21 @@ int main(const int argc, char *argv[]) {
                 if (core_ran && display_present_serial() == present_before_refresh) display_composite_frame();
             }
             perf_end(perf_stage_present, present_start);
+            present_clean = display_ui_is_hidden();
             if (core_ran) perf_note_present();
 
             if (core_ran) frame_pacer_after_present();
 
             static uint64_t last_present_counter = 0;
             const uint64_t present_counter = SDL_GetPerformanceCounter();
-            if (core_ran && last_present_counter && !ui_visible && speed_multiplier > 0.9999
+            if (core_ran && last_present_counter && !present_rested && !ui_visible && speed_multiplier > 0.9999
                 && speed_multiplier < 1.0001 && !netplay_is_active() && target_fps > 0.0)
                 governor_boost_gameplay_cadence(
                     (double) (present_counter - last_present_counter) * 1000.0 / (double) SDL_GetPerformanceFrequency(),
                     1000.0 / target_fps
                 );
             last_present_counter = core_ran ? present_counter : 0;
+            present_rested = 0;
         }
         if (cheevo_needs_present_tick()) cheevo_present_tick();
 

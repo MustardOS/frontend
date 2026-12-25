@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 #include <common/compat/sdl.h>
 #include <common/platform/mixer.h>
 #include <common/platform/media.h>
@@ -38,6 +39,9 @@ static size_t bgm_file_count = 0;
 #define AUDIO_IDLE_CLOSE_MS 15000U
 #define AUDIO_IDLE_CHECK_S  1
 
+#define AUDIO_DEFAULT_RATE    44100
+#define AUDIO_DEFAULT_SAMPLES 2048
+
 static pthread_mutex_t audio_lock = PTHREAD_MUTEX_INITIALIZER;
 static sem_t audio_signal;
 static int audio_worker_live = 0;
@@ -46,8 +50,8 @@ static int audio_holds = 0;
 static int audio_want_open = 0;
 static int audio_pending_sound = -1;
 static Uint32 audio_last_use = 0;
-static int audio_frequency = 44100;
-static int audio_samples = 2048;
+static int audio_frequency = AUDIO_DEFAULT_RATE;
+static int audio_samples = AUDIO_DEFAULT_SAMPLES;
 static int snd_loaded_type = 0;
 static int snd_loaded_frequency = 0;
 static SDL_AudioFormat snd_loaded_format = 0;
@@ -361,9 +365,8 @@ void play_silence_bgm(void) {
 }
 
 int init_audio_backend_spec(const int frequency, const int samples) {
-    mux_mix_init();
-
     pthread_mutex_lock(&audio_lock);
+    if (!audio_open) mux_mix_init();
     audio_frequency = frequency;
     audio_samples = samples;
     const int open = audio_open_locked();
@@ -386,7 +389,7 @@ int init_audio_backend_spec(const int frequency, const int samples) {
 }
 
 int init_audio_backend(void) {
-    return init_audio_backend_spec(44100, 2048);
+    return init_audio_backend_spec(AUDIO_DEFAULT_RATE, AUDIO_DEFAULT_SAMPLES);
 }
 
 void init_fe_snd(int *fe_snd_out, const int snd_type, const int re_init) {
@@ -403,6 +406,38 @@ void init_fe_snd(int *fe_snd_out, const int snd_type, const int re_init) {
 
     *fe_snd_out = fe_snd;
     pthread_mutex_unlock(&audio_lock);
+}
+
+static struct {
+    int frequency;
+    int samples;
+} start_spec;
+
+static void *start_sounds(void *unused __attribute__((unused))) {
+    const useconds_t backoff[] = {10000, 25000, 50000, 100000, 200000, 400000, 800000};
+    for (size_t attempt = 0; attempt < A_SIZE(backoff); attempt++) {
+        if (init_audio_backend_spec(start_spec.frequency, start_spec.samples)) {
+            init_fe_snd(&fe_snd, config.settings.general.sound, 0);
+            break;
+        }
+        usleep(backoff[attempt]);
+    }
+    return NULL;
+}
+
+void start_navigation_sounds_spec(const int frequency, const int samples) {
+    start_spec.frequency = frequency;
+    start_spec.samples = samples;
+
+    pthread_t thread;
+    if (pthread_create(&thread, NULL, start_sounds, NULL) == 0)
+        pthread_detach(thread);
+    else
+        start_sounds(NULL);
+}
+
+void start_navigation_sounds(void) {
+    start_navigation_sounds_spec(AUDIO_DEFAULT_RATE, AUDIO_DEFAULT_SAMPLES);
 }
 
 static void sound_base_path(const int snd_type, char *out, const size_t out_size) {

@@ -58,6 +58,9 @@
 #define LIVE_VIDEO_QUEUE_SECONDS           4.0
 #define LIVE_VIDEO_QUEUE_MEMORY            ((size_t) 96U * 1024U * 1024U)
 #define LIVE_VIDEO_TARGET                  8
+#define LIVE_PERFORMANCE_CHECK_MS          500
+#define LIVE_PERFORMANCE_HOLD_MS           5000
+#define LIVE_PERFORMANCE_HOLD_LIMIT_MS     80000
 #define LIVE_AUDIO_BUFFER_HEADROOM_SECONDS 3
 #define LIVE_AUDIO_UNDERRUN_GRACE          5
 #define AUDIO_CONVERT_FRAMES               65536
@@ -347,22 +350,28 @@ static int video_queue_limit(void) {
     return limit;
 }
 
-static int live_performance_begin(char *previous, const size_t size) {
-    if (!previous || size < 2 || !device.cpu.governor[0]) return 0;
+static struct {
+    char previous[64];
+    int active;
+    unsigned lost;
+    uint32_t hold_ms;
+    uint32_t steady_since;
+    uint32_t next_check;
+} live_performance;
+
+static void live_performance_begin(void) {
+    if (live_performance.active || !device.cpu.governor[0]) return;
     FILE *file = fopen(device.cpu.governor, "r");
-    if (!file) return 0;
-    const int read = fscanf(file, "%63s", previous);
+    if (!file) return;
+    const int read = fscanf(file, "%63s", live_performance.previous);
     fclose(file);
-    if (read != 1 || !previous[0] || strcmp(previous, "performance") == 0) return 0;
-    if (set_scaling_governor("performance", 0) != 0) {
-        previous[0] = '\0';
-        return 0;
-    }
-    return 1;
+    if (read != 1 || strcmp(live_performance.previous, "performance") == 0) return;
+    live_performance.active = set_scaling_governor("performance", 0) == 0;
 }
 
-static void live_performance_end(const int changed, const char *previous) {
-    if (changed && previous && previous[0]) set_scaling_governor(previous, 0);
+static void live_performance_end(void) {
+    if (live_performance.active) set_scaling_governor(live_performance.previous, 0);
+    live_performance.active = 0;
 }
 
 static int idle_saver_suppressed(void) {
@@ -1733,6 +1742,25 @@ static unsigned frames_lost(void) {
     return player.frames_dropped + (unsigned) SDL_GetAtomicInt(&player.frames_skipped);
 }
 
+static void live_performance_tick(const uint32_t now) {
+    if (!player.live || !MU_TICKS_PASSED(now, live_performance.next_check)) return;
+    live_performance.next_check = now + LIVE_PERFORMANCE_CHECK_MS;
+
+    const unsigned lost = frames_lost();
+    const int struggling = lost > live_performance.lost || (SDL_GetAtomicInt(&player.buffering) && !player.live_failed);
+    live_performance.lost = lost;
+
+    if (struggling) {
+        live_performance.steady_since = now;
+        if (live_performance.active) return;
+        if (live_performance.hold_ms < LIVE_PERFORMANCE_HOLD_LIMIT_MS) live_performance.hold_ms *= 2;
+        live_performance_begin();
+        return;
+    }
+    if (live_performance.active && now - live_performance.steady_since >= live_performance.hold_ms)
+        live_performance_end();
+}
+
 static int decode_lead_percent(void) {
     SDL_LockMutex(player.lock);
     const int queued = player.video_count;
@@ -2446,6 +2474,7 @@ static void present_tick(lv_timer_t *timer __attribute__((unused))) {
         return;
     }
     const uint32_t now = SDL_GetTicks();
+    live_performance_tick(now);
     const uint64_t degauss_mask = BIT(mux_input_start) | BIT(mux_input_select);
     const int degauss_held = (mux_input_source_pressed_mask(0) & degauss_mask) == degauss_mask;
     if (!degauss_held || video_playback_ui_menu_active() || video_playback_ui_naming_active()
@@ -3696,10 +3725,8 @@ static int player_open_sequenced(const char *uri, const char *title, const video
     if (!player.lock || !player.condition) return player_open_failed("playback synchronisation", AVERROR(ENOMEM));
 
     SDL_AudioFormat audio_format = 0;
-    if (!mux_mix_query(&player.audio_rate, &audio_format, &player.audio_channels)) {
-        if (!init_audio_backend()) return player_open_failed("audio output", 0);
-        mux_mix_query(&player.audio_rate, &audio_format, &player.audio_channels);
-    }
+    if (!wasabi_audio_open()) return player_open_failed("audio output", 0);
+    mux_mix_query(&player.audio_rate, &audio_format, &player.audio_channels);
     char soundfont[PATH_MAX];
     if (soundfont_resolve(config.settings.general.soundfont, soundfont, sizeof(soundfont)))
         mux_music_soundfonts(soundfont);
@@ -3986,15 +4013,11 @@ static int player_open(const char *uri, const char *title, const video_player_op
 
     if (player.audio_decoder) {
         SDL_AudioFormat audio_format = 0;
-        if (!mux_mix_query(&player.audio_rate, &audio_format, &player.audio_channels)) {
-            if (!init_audio_backend()) return player_open_failed("audio output", 0);
-            mux_mix_query(&player.audio_rate, &audio_format, &player.audio_channels);
-        }
+        if (!wasabi_audio_open()) return player_open_failed("audio output", 0);
+        mux_mix_query(&player.audio_rate, &audio_format, &player.audio_channels);
         if (player.audio_rate > 0 && player.audio_channels > 0 && audio_format == SDL_AUDIO_F32LE) {
-            static const int period_frames[] = {256, 512, 1024, 2048};
             static const int latency_periods[] = {3, 5, 8};
-            player.audio_capacity =
-                period_frames[config.video.audio_period] * latency_periods[config.video.audio_latency] + 1;
+            player.audio_capacity = wasabi_audio_period() * latency_periods[config.video.audio_latency] + 1;
             const int local_video_audio_capacity = player.audio_rate / 2 + 1;
             if (!player.live && !player.audio_only && player.audio_capacity < local_video_audio_capacity)
                 player.audio_capacity = local_video_audio_capacity;
@@ -4124,9 +4147,12 @@ static int player_open_live_failure(const char *uri, const char *title, const vi
 
 int video_player_run(const char *uri, const char *title, const video_player_options *options) {
     if (!uri || !uri[0] || !options) return video_player_failed;
-    char previous_governor[64] = "";
-    const int governor_changed =
-        options->live ? live_performance_begin(previous_governor, sizeof(previous_governor)) : 0;
+    if (options->live) {
+        live_performance.lost = 0;
+        live_performance.hold_ms = LIVE_PERFORMANCE_HOLD_MS;
+        live_performance.steady_since = SDL_GetTicks();
+        live_performance_begin();
+    }
     wasabi_session_begin(uri);
     wasabi_eq_changed();
     wasabi_remote_open();
@@ -4243,6 +4269,6 @@ int video_player_run(const char *uri, const char *title, const video_player_opti
     wasabi_remote_close();
     subsong_playlist_free();
     if (result != video_player_playlist_switch) shuffle_reset();
-    live_performance_end(governor_changed, previous_governor);
+    live_performance_end();
     return result;
 }

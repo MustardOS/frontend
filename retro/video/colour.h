@@ -73,6 +73,8 @@ int colour_shader_animated(void);
 
 void colour_set_suppressed(int suppressed);
 
+void colour_prepare(int area_scale);
+
 void colour_render_pass(SDL_Renderer *renderer, SDL_Texture *tex, const SDL_Rect *src_rect, const SDL_Rect *dest_rect);
 
 void colour_render_pass_area_scaled(

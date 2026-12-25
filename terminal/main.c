@@ -50,17 +50,6 @@ static int visible_rows = 1;
 static int pty_fd = -1;
 static pid_t child_pid = -1;
 
-static void init_navigation_sound(void) {
-    const useconds_t backoff[] = {10000, 25000, 50000, 100000, 200000};
-    for (size_t attempt = 0; attempt < A_SIZE(backoff); attempt++) {
-        if (init_audio_backend()) {
-            init_fe_snd(&fe_snd, config.settings.general.sound, 0);
-            return;
-        }
-        usleep(backoff[attempt]);
-    }
-}
-
 static void sigchld_handler(const int signal_number) {
     (void) signal_number;
     child_exited = 1;
@@ -596,7 +585,7 @@ int main(const int argc, char **argv) {
     init_theme(1, 0);
     apply_theme_defaults();
     init_display();
-    init_navigation_sound();
+    start_navigation_sounds();
     if (!TTF_WasInit() && !TTF_Init()) {
         fprintf(stderr, "Cannot initialise terminal fonts: %s\n", SDL_GetError());
         return EXIT_FAILURE;

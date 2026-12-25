@@ -61,21 +61,10 @@ static time_t file_mtime(const char *path) {
 
 static char namespaces[COREDB_NAMESPACE_MAX][COREDB_NAME_MAX];
 static int namespace_count;
-static int namespace_extra = -1;
 
 static struct coredb_system system_cache[COREDB_SYSTEM_MAX];
 static char system_cache_key[COREDB_NAME_MAX];
 static int system_cache_count = -1;
-static int system_cache_extra = -1;
-
-static int extra_shown(void) {
-    return config.settings.advanced.extra_cores != 0;
-}
-
-static int marked_extra(const struct json entry) {
-    const struct json value = json_object_get(entry, "extra");
-    return json_exists(value) && json_int(value) != 0;
-}
 
 const char *coredb_runtime_label(const enum core_runtime runtime) {
     switch (runtime) {
@@ -207,20 +196,15 @@ static int namespace_compare(const void *a, const void *b) {
     return strcasecmp((const char *) a, (const char *) b);
 }
 
-static int system_listed(const char *id, const struct json system) {
-    if (!extra_shown() && marked_extra(system)) return 0;
-
+static int system_listed(const char *id) {
     return coredb_core_count(id, core_runtime_pickles) > 0 || coredb_core_count(id, core_runtime_external) > 0;
 }
 
 static void collect_namespaces(void) {
     namespace_count = 0;
-    namespace_extra = extra_shown();
 
     for (int e = 0; e < entry_count; e++) {
-        const char *id = entries[e].id;
-        const struct json system = entries[e].node;
-        if (!system_listed(id, system)) continue;
+        if (!system_listed(entries[e].id)) continue;
 
         const char *name = entries[e].name_space;
         if (namespace_known(name) || namespace_count >= COREDB_NAMESPACE_MAX) continue;
@@ -389,17 +373,11 @@ void coredb_free(void) {
     loaded = 0;
 }
 
-static void refresh_namespaces(void) {
-    if (loaded && namespace_extra != extra_shown()) collect_namespaces();
-}
-
 int coredb_namespace_count(void) {
-    refresh_namespaces();
     return namespace_count;
 }
 
 const char *coredb_namespace_at(const int index) {
-    refresh_namespaces();
     return index >= 0 && index < namespace_count ? namespaces[index] : "";
 }
 
@@ -410,7 +388,7 @@ static int gather_systems(const char *name_space, struct coredb_system *out, con
         const char *id = entries[e].id;
         const struct json system = entries[e].node;
         if (name_space && strcmp(entries[e].name_space, name_space) != 0) continue;
-        if (!system_listed(id, system)) continue;
+        if (!system_listed(id)) continue;
 
         snprintf(out[count].id, COREDB_NAME_MAX, "%s", id);
         json_string_copy(json_object_get(system, "catalogue"), out[count].name, COREDB_NAME_MAX);
@@ -427,11 +405,9 @@ static int system_compare(const void *a, const void *b) {
 }
 
 static int systems_for(const char *name_space) {
-    if (system_cache_count >= 0 && system_cache_extra == extra_shown()
-        && strcmp(system_cache_key, name_space ? name_space : "") == 0)
+    if (system_cache_count >= 0 && strcmp(system_cache_key, name_space ? name_space : "") == 0)
         return system_cache_count;
 
-    system_cache_extra = extra_shown();
     system_cache_count = gather_systems(name_space, system_cache, COREDB_SYSTEM_MAX);
     qsort(system_cache, (size_t) system_cache_count, sizeof(system_cache[0]), system_compare);
     snprintf(system_cache_key, sizeof(system_cache_key), "%s", name_space ? name_space : "");
@@ -599,7 +575,6 @@ static int walk_cores(
     for (struct json key = json_first(cores); json_exists(key); key = json_next(json_next(key))) {
         const struct json entry = json_next(key);
         if (!requirements_met(entry)) continue;
-        if (!wanted_id && !extra_shown() && marked_extra(entry)) continue;
 
         if (wanted_id) {
             char id[COREDB_NAME_MAX];
@@ -619,32 +594,6 @@ static int walk_cores(
     }
 
     return wanted < 0 && !wanted_id ? index : 0;
-}
-
-int coredb_core_file_hidden(const char *core_file) {
-    if (extra_shown() || !core_file || !*core_file || !coredb_load()) return 0;
-
-    int referenced = 0;
-    for (int e = 0; e < entry_count; e++) {
-        const struct json system = entries[e].node;
-        const struct json cores = json_object_get(system, "libretro");
-        if (!json_exists(cores)) continue;
-
-        const int system_extra = marked_extra(system);
-        for (struct json core = json_first(cores); json_exists(core); core = json_next(json_next(core))) {
-            const struct json entry = json_next(core);
-            if (!requirements_met(entry)) continue;
-
-            char file[COREDB_NAME_MAX];
-            json_string_copy(json_object_get(entry, "core"), file, sizeof(file));
-            if (strcmp(file, core_file) != 0) continue;
-
-            referenced = 1;
-            if (!system_extra && !marked_extra(entry)) return 0;
-        }
-    }
-
-    return referenced;
 }
 
 int coredb_core_count(const char *system, const enum core_runtime runtime) {

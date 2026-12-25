@@ -410,27 +410,6 @@
       ]
     },
     {
-      "key": "settings/advanced/extracores",
-      "group": "advanced",
-      "type": "int",
-      "default": "0",
-      "min": 0,
-      "max": 1,
-      "label": "Additional Cores",
-      "module": "muxtweakadv",
-      "help": "Shows the extra systems and cores in Core Assignment as well as the main ones.\n\nLeave this off for a shorter list of the choices that suit most people. Content already assigned to an extra core keeps working either way.",
-      "options": [
-        {
-          "value": "0",
-          "label": "Disabled"
-        },
-        {
-          "value": "1",
-          "label": "Enabled"
-        }
-      ]
-    },
-    {
       "key": "settings/advanced/font",
       "group": "advanced",
       "type": "int",
@@ -17692,6 +17671,23 @@
       "help": "Uses plain, strongly contrasting colours whatever theme is active, so text stands clearly apart from what is behind it."
     },
     {
+      "key": "visual/historylimit",
+      "group": "visual",
+      "type": "int",
+      "default": "0",
+      "min": 0,
+      "max": 1000,
+      "label": "History Limit",
+      "module": "muxcustom",
+      "help": "How many items the history screen lists, starting with the most recently played. Older items stay in your history and return when you raise the limit.",
+      "options": [
+        {
+          "value": "0",
+          "label": "Disabled"
+        }
+      ]
+    },
+    {
       "key": "visual/labelscrollspeed",
       "group": "visual",
       "type": "int",
@@ -18472,6 +18468,26 @@
       ]
     },
     {
+      "key": "visual/pickles_achievement",
+      "group": "visual",
+      "type": "int",
+      "default": "1",
+      "min": 0,
+      "max": 1,
+      "label": "Achievement Animation",
+      "module": "muxcustom",
+      "options": [
+        {
+          "value": "0",
+          "label": "Disabled"
+        },
+        {
+          "value": "1",
+          "label": "Enabled"
+        }
+      ]
+    },
+    {
       "key": "visual/pickles_startup_messages",
       "group": "visual",
       "type": "int",
@@ -18675,6 +18691,27 @@
       "label": "Shuffle Function",
       "module": "muxcustom",
       "help": "Lets R2 throw you at a random item in the current list.\n\nHandy when you cannot decide what to play.",
+      "options": [
+        {
+          "value": "0",
+          "label": "Disabled"
+        },
+        {
+          "value": "1",
+          "label": "Enabled"
+        }
+      ]
+    },
+    {
+      "key": "visual/singlefolder",
+      "group": "visual",
+      "type": "int",
+      "default": "0",
+      "min": 0,
+      "max": 1,
+      "label": "Open Lone Folder",
+      "module": "muxcustom",
+      "help": "When your content sits in a single folder, Explore Content opens it straight away instead of listing that one folder first. Going back returns to the main menu.",
       "options": [
         {
           "value": "0",

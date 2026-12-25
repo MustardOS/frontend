@@ -1,4 +1,5 @@
 #include <common/compat/sdl.h>
+#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -71,6 +72,18 @@ static int audio_muted = 0;
 
 static double core_native_rate = 48000.0;
 static SDL_AudioStream *resampler = NULL;
+
+static struct {
+    pthread_t warm_thread;
+    pthread_t open_thread;
+    int warming;
+    int opening;
+    int want_freq;
+    int want_period;
+    SDL_AudioDeviceID device;
+    SDL_AudioSpec have;
+    int have_period;
+} early;
 
 static void SDLCALL audio_callback(void *userdata, Uint8 *stream, int len);
 
@@ -745,8 +758,72 @@ void audio_bridge_discard_sample_fifo(void) {
     sample_fifo_count = 0;
 }
 
+static int requested_rate(void) {
+    return session_settings.sample_rate > 0 ? session_settings.sample_rate : AUDIO_DEVICE_DEFAULT_RATE;
+}
+
+static int requested_period(void) {
+    const int period = session_settings.audio_period_frames > 0 ? session_settings.audio_period_frames : 512;
+    return period_floor_frames > period ? period_floor_frames : period;
+}
+
+static void *start_subsystem(void *arg) {
+    (void) arg;
+    if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) LOG_WARN(mux_module, "Early audio start failed: %s", SDL_GetError());
+    return NULL;
+}
+
+static void *open_device(void *arg) {
+    (void) arg;
+    if (early.warming) pthread_join(early.warm_thread, NULL);
+    early.warming = 0;
+    if (!SDL_WasInit(SDL_INIT_AUDIO)) return NULL;
+
+    SDL_AudioSpec want;
+    memset(&want, 0, sizeof(want));
+    want.freq = early.want_freq;
+    want.format = SDL_AUDIO_S16;
+    want.channels = 2;
+    early.device = device_open(&want, early.want_period, &early.have, &early.have_period);
+    return NULL;
+}
+
+void audio_bridge_warm_up(void) {
+    early.warming = pthread_create(&early.warm_thread, NULL, start_subsystem, NULL) == 0;
+}
+
+void audio_bridge_open_early(void) {
+    early.want_freq = requested_rate();
+    early.want_period = requested_period();
+    early.opening = pthread_create(&early.open_thread, NULL, open_device, NULL) == 0;
+}
+
+static void finish_early_open(void) {
+    if (early.opening) pthread_join(early.open_thread, NULL);
+    early.opening = 0;
+    if (early.warming) pthread_join(early.warm_thread, NULL);
+    early.warming = 0;
+}
+
+static int take_early_device(const int freq, const int period, SDL_AudioSpec *have, int *have_period) {
+    if (!early.device) return 0;
+
+    audio_dev = early.device;
+    early.device = 0;
+    if (early.want_freq == freq && early.want_period == period) {
+        *have = early.have;
+        *have_period = early.have_period;
+        return 1;
+    }
+
+    device_close();
+    audio_dev = 0;
+    return 0;
+}
+
 int audio_bridge_open(const double core_sample_rate) {
     core_native_rate = core_sample_rate;
+    finish_early_open();
 
     SDL_AudioSpec want;
     SDL_AudioSpec have;
@@ -758,17 +835,16 @@ int audio_bridge_open(const double core_sample_rate) {
         return -1;
     }
 
-    want.freq = session_settings.sample_rate > 0 ? session_settings.sample_rate : AUDIO_DEVICE_DEFAULT_RATE;
+    want.freq = requested_rate();
     want.format = SDL_AUDIO_S16;
     want.channels = 2;
 
-    int want_period = session_settings.audio_period_frames > 0 ? session_settings.audio_period_frames : 512;
-    if (period_floor_frames > want_period) want_period = period_floor_frames;
-
+    const int want_period = requested_period();
     requested_period_frames = want_period;
 
     int have_period = 0;
-    audio_dev = device_open(&want, want_period, &have, &have_period);
+    if (!take_early_device(want.freq, want_period, &have, &have_period))
+        audio_dev = device_open(&want, want_period, &have, &have_period);
     if (audio_dev == 0) {
         LOG_ERROR(mux_module, "Failed to open audio device: %s", SDL_GetError());
         return -1;
@@ -848,6 +924,12 @@ int audio_bridge_open(const double core_sample_rate) {
 }
 
 static void close_device(void) {
+    finish_early_open();
+    if (early.device) {
+        audio_dev = early.device;
+        early.device = 0;
+    }
+
     ui_sounds_wait();
     if (audio_dev) {
         device_close();
@@ -953,7 +1035,9 @@ void audio_bridge_note_core_frames(const unsigned frames) {
                                                                + quantum * CONTENT_QUANTUM_SMOOTHING;
 
         const int was_half_rate = content_half_rate;
-        if (!content_half_rate && content_quantum_fps < CONTENT_HALF_RATE_ENTER_HZ)
+        if (!core_adapts_half_rate())
+            content_half_rate = 0;
+        else if (!content_half_rate && content_quantum_fps < CONTENT_HALF_RATE_ENTER_HZ)
             content_half_rate = 1;
         else if (content_half_rate && content_quantum_fps > CONTENT_HALF_RATE_LEAVE_HZ)
             content_half_rate = 0;
@@ -1236,6 +1320,12 @@ uint32_t audio_bridge_high_water_ms(void) {
     uint32_t low, high;
     compute_latency_targets(active_min_latency_ms, &low, &high);
     return high;
+}
+
+uint32_t audio_bridge_target_ms(void) {
+    uint32_t low, high;
+    compute_latency_targets(active_min_latency_ms, &low, &high);
+    return (low + high) / 2;
 }
 
 uint32_t audio_bridge_burst_reservoir_ms(void) {

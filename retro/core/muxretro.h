@@ -113,6 +113,10 @@ void mux_retro_audio_sample_cb(int16_t left, int16_t right);
 
 size_t mux_retro_audio_sample_batch_cb(const int16_t *data, size_t frames);
 
+void audio_bridge_warm_up(void);
+
+void audio_bridge_open_early(void);
+
 int audio_bridge_open(double core_sample_rate);
 
 void audio_bridge_apply_sample_rate(void);
@@ -134,6 +138,8 @@ int audio_bridge_is_prefilling(void);
 uint32_t audio_bridge_queued_ms(void);
 
 uint32_t audio_bridge_low_water_ms(void);
+
+uint32_t audio_bridge_target_ms(void);
 
 uint32_t audio_bridge_high_water_ms(void);
 
@@ -273,6 +279,8 @@ void frame_pacer_after_present(void);
 
 void frame_pacer_wait_until(uint64_t deadline_counter);
 
+void frame_pacer_rest_until(uint64_t deadline_counter);
+
 float frame_pacer_get_refresh_hz(void);
 
 float frame_pacer_get_observed_hz(void);
@@ -286,6 +294,8 @@ int frame_pacer_vsync_effective(void);
 void core_set_target_fps(double new_fps);
 
 double core_get_target_fps(void);
+
+int core_adapts_half_rate(void);
 
 double core_pace_divisor(void);
 

@@ -41,9 +41,6 @@ const struct coreinfo_core coreinfo_cores[] = {
     {"vemulator", NO_SAVE_STATES},
     {"virtualjaguar", NO_SAVE_STATES},
     {"vitaquake2", NO_SAVE_STATES},
-    {"vitaquake2-rogue", NO_SAVE_STATES},
-    {"vitaquake2-xatrix", NO_SAVE_STATES},
-    {"vitaquake2-zaero", NO_SAVE_STATES},
 };
 
 const size_t coreinfo_core_count = sizeof(coreinfo_cores) / sizeof(coreinfo_cores[0]);

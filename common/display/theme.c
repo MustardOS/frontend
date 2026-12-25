@@ -2001,10 +2001,10 @@ void load_theme(struct theme_config *theme, const struct mux_config *config, str
         theme->list_default.radius = max_radius;
     }
 
-    if (theme->list_default.background_gradient < 0 || theme->list_default.background_gradient > LV_GRAD_DIR_HOR)
-        theme->list_default.background_gradient = 0;
-    if (theme->list_focus.background_gradient < 0 || theme->list_focus.background_gradient > LV_GRAD_DIR_HOR)
-        theme->list_focus.background_gradient = 0;
+    if (theme->list_default.gradient_direction < 0 || theme->list_default.gradient_direction > LV_GRAD_DIR_HOR)
+        theme->list_default.gradient_direction = 0;
+    if (theme->list_focus.gradient_direction < 0 || theme->list_focus.gradient_direction > LV_GRAD_DIR_HOR)
+        theme->list_focus.gradient_direction = 0;
 
     theme_before_colours = *theme;
     apply_custom_colours(theme);

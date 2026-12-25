@@ -163,14 +163,14 @@ static int open_core(const char *corefile) {
     }
 
     set_environment(mux_retro_environment_cb);
+    current_core.retro_init();
+    current_core.initialised = true;
+
     set_video_refresh(mux_retro_video_refresh_cb);
     if (set_audio_sample) set_audio_sample(mux_retro_audio_sample_cb);
     set_audio_sample_batch(mux_retro_audio_sample_batch_cb);
     set_input_poll(mux_retro_input_poll_cb);
     set_input_state(mux_retro_input_state_cb);
-
-    current_core.retro_init();
-    current_core.initialised = true;
 
     if (current_core.retro_api_version) {
         information_cache.api_version = current_core.retro_api_version();

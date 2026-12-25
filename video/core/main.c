@@ -1,4 +1,5 @@
 #include "library.h"
+#include "audio.h"
 #include "player.h"
 #include "paths.h"
 #include "state.h"
@@ -720,19 +721,6 @@ static int play_selected(void) {
     return result;
 }
 
-static void initialise_audio(void) {
-    static const int rates[] = {32000, 44100, 48000};
-    static const int periods[] = {256, 512, 1024, 2048};
-    const useconds_t backoff[] = {10000, 25000, 50000, 100000, 200000, 400000, 800000};
-    for (size_t attempt = 0; attempt < A_SIZE(backoff); attempt++) {
-        if (init_audio_backend_spec(rates[config.video.sample_rate], periods[config.video.audio_period])) {
-            init_fe_snd(&fe_snd, config.settings.general.sound, 0);
-            return;
-        }
-        usleep(backoff[attempt]);
-    }
-}
-
 static void initialise_ui(void) {
     init_theme(1, 0);
     init_display();
@@ -744,7 +732,7 @@ static void initialise_ui(void) {
     init_fonts();
     header_and_footer_setup();
     overlay_display();
-    initialise_audio();
+    start_navigation_sounds_spec(wasabi_audio_rate(), wasabi_audio_period());
     inotify_init();
     battery_init();
     init_timer(NULL, NULL);

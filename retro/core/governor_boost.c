@@ -18,6 +18,9 @@
 
 #define GAMEPLAY_CORE_PRESSURE_RATIO  0.75
 #define GAMEPLAY_CORE_PRESSURE_FRAMES 4
+#define GAMEPLAY_CORE_TARGET_RATIO    0.65
+#define GAMEPLAY_CORE_SETTLE_FRAMES   20
+#define GAMEPLAY_FULL_SPEED_WINDOWS   3
 
 #define CADENCE_WINDOW_FRAMES 120
 #define CADENCE_LATE_RATIO    1.15
@@ -33,6 +36,9 @@ static int gameplay_boost_active = 0;
 static unsigned gameplay_miss_windows = 0;
 static unsigned gameplay_stable_windows = 0;
 static unsigned gameplay_pressure_frames = 0;
+static unsigned gameplay_settle_frames = 0;
+static double gameplay_core_ratio = 0.0;
+static unsigned gameplay_full_speed_windows = 0;
 
 static struct cpu_policy cadence_policies[CPU_POLICY_MAX];
 static unsigned cadence_saved_min[CPU_POLICY_MAX];
@@ -123,65 +129,6 @@ void governor_boost_end(void) {
     saved_governor[0] = '\0';
 }
 
-void governor_boost_gameplay_update(const double observed_fps, const double target_fps, const int force) {
-    if (target_fps <= 0.0 || observed_fps < 0.0) return;
-
-    const int missed = observed_fps < target_fps * GAMEPLAY_BOOST_RATIO;
-    const int stable = !missed;
-
-    if (!gameplay_boost_active) {
-        gameplay_stable_windows = 0;
-        gameplay_miss_windows = missed ? gameplay_miss_windows + 1 : 0;
-
-        if (!force && gameplay_miss_windows < GAMEPLAY_ENTER_WINDOWS) return;
-
-        gameplay_miss_windows = 0;
-        gameplay_boost_active = 1;
-        governor_boost_begin(force ? "fast forward" : "sustained frame misses");
-        return;
-    }
-
-    gameplay_miss_windows = 0;
-    if (force) {
-        gameplay_stable_windows = 0;
-        return;
-    }
-
-    gameplay_stable_windows = stable ? gameplay_stable_windows + 1 : 0;
-    if (gameplay_stable_windows < GAMEPLAY_EXIT_WINDOWS) return;
-
-    LOG_INFO(mux_module, "Governor boost: gameplay stable; restoring the session governor");
-    gameplay_boost_active = 0;
-    gameplay_stable_windows = 0;
-    governor_boost_end();
-}
-
-void governor_boost_gameplay_pressure(const double core_ms, const double frame_budget_ms) {
-    if (core_ms <= 0.0 || frame_budget_ms <= 0.0) {
-        gameplay_pressure_frames = 0;
-        return;
-    }
-
-    if (core_ms < frame_budget_ms * GAMEPLAY_CORE_PRESSURE_RATIO) {
-        gameplay_pressure_frames = 0;
-        return;
-    }
-
-    if (gameplay_boost_active) {
-        gameplay_pressure_frames = 0;
-        gameplay_stable_windows = 0;
-        return;
-    }
-
-    if (++gameplay_pressure_frames < GAMEPLAY_CORE_PRESSURE_FRAMES) return;
-
-    gameplay_pressure_frames = 0;
-    gameplay_miss_windows = 0;
-    gameplay_stable_windows = 0;
-    gameplay_boost_active = 1;
-    governor_boost_begin("sustained core pressure");
-}
-
 static unsigned read_khz(const struct cpu_policy *policy, const char *name) {
     char path[CPU_PATH_MAX + 32];
     snprintf(path, sizeof(path), "%s/%s", policy->path, name);
@@ -210,6 +157,125 @@ static void cadence_apply(const int step) {
     }
 }
 
+static int cadence_ready(void) {
+    if (cadence_policy_count < 0) {
+        cadence_policy_count = cpu_policies_load(cadence_policies, CPU_POLICY_MAX);
+        for (int i = 0; i < cadence_policy_count; i++) {
+            cadence_saved_min[i] = read_khz(&cadence_policies[i], "scaling_min_freq");
+            cadence_saved_max[i] = read_khz(&cadence_policies[i], "scaling_max_freq");
+        }
+    }
+
+    return cadence_policy_count > 0 && cadence_policies[0].freq_count >= 2;
+}
+
+static double needed_khz(const double ratio) {
+    return gameplay_core_ratio * read_khz(&cadence_policies[0], "scaling_cur_freq") / ratio;
+}
+
+static int raise_floor(const char *reason, const int from_middle) {
+    if (!cadence_ready() || cadence_policy_count != 1) return 0;
+
+    const struct cpu_policy *policy = &cadence_policies[0];
+    const double needed = needed_khz(GAMEPLAY_CORE_TARGET_RATIO);
+    const int top = policy->freq_count - 1;
+    const int lowest = from_middle ? policy->freq_count / 2 : 0;
+    int step = cadence_step + 1 > lowest ? cadence_step + 1 : lowest;
+    while (step < top && policy->freq[step] < needed)
+        step++;
+    if (step >= top || policy->freq[step] >= cadence_saved_max[0]) return 0;
+
+    gameplay_settle_frames = GAMEPLAY_CORE_SETTLE_FRAMES;
+    cadence_step = step;
+    cadence_quiet_windows = 0;
+    cadence_apply(step);
+    LOG_INFO(mux_module, "Pacing floor raised to %u kHz for %s", policy->freq[step], reason);
+    return 1;
+}
+
+void governor_boost_gameplay_start(void) {
+    raise_floor("the start of play", 1);
+}
+
+void governor_boost_gameplay_update(const double observed_fps, const double target_fps, const int force) {
+    if (target_fps <= 0.0 || observed_fps < 0.0) return;
+
+    const int missed = observed_fps < target_fps * GAMEPLAY_BOOST_RATIO;
+    const int stable = !missed;
+
+    if (!gameplay_boost_active) {
+        gameplay_stable_windows = 0;
+        gameplay_miss_windows = missed ? gameplay_miss_windows + 1 : 0;
+
+        if (!force && gameplay_miss_windows < GAMEPLAY_ENTER_WINDOWS) return;
+
+        gameplay_miss_windows = 0;
+        if (!force && cadence_step >= 0 && raise_floor("frame misses", 1)) return;
+
+        gameplay_boost_active = 1;
+        gameplay_full_speed_windows = 0;
+        governor_boost_begin(force ? "fast forward" : "sustained frame misses");
+        return;
+    }
+
+    gameplay_miss_windows = 0;
+    if (force) {
+        gameplay_stable_windows = 0;
+        gameplay_full_speed_windows = 0;
+        return;
+    }
+
+    if (++gameplay_full_speed_windows >= GAMEPLAY_FULL_SPEED_WINDOWS && raise_floor("the measured load", 1)) {
+        gameplay_boost_active = 0;
+        gameplay_stable_windows = 0;
+        governor_boost_end();
+        return;
+    }
+
+    gameplay_stable_windows = stable ? gameplay_stable_windows + 1 : 0;
+    if (gameplay_stable_windows < GAMEPLAY_EXIT_WINDOWS) return;
+
+    LOG_INFO(mux_module, "Governor boost: gameplay stable; restoring the session governor");
+    gameplay_boost_active = 0;
+    gameplay_stable_windows = 0;
+    governor_boost_end();
+}
+
+void governor_boost_gameplay_pressure(const double core_ms, const double frame_budget_ms) {
+    if (core_ms <= 0.0 || frame_budget_ms <= 0.0) {
+        gameplay_pressure_frames = 0;
+        return;
+    }
+
+    gameplay_core_ratio = core_ms / frame_budget_ms;
+    if (gameplay_settle_frames) {
+        gameplay_settle_frames--;
+        return;
+    }
+
+    if (core_ms < frame_budget_ms * GAMEPLAY_CORE_PRESSURE_RATIO) {
+        gameplay_pressure_frames = 0;
+        return;
+    }
+
+    if (gameplay_boost_active) {
+        gameplay_pressure_frames = 0;
+        gameplay_stable_windows = 0;
+        return;
+    }
+
+    if (++gameplay_pressure_frames < GAMEPLAY_CORE_PRESSURE_FRAMES) return;
+
+    gameplay_pressure_frames = 0;
+    if (cadence_step >= 0 && raise_floor("core pressure", 0)) return;
+
+    gameplay_miss_windows = 0;
+    gameplay_stable_windows = 0;
+    gameplay_full_speed_windows = 0;
+    gameplay_boost_active = 1;
+    governor_boost_begin("sustained core pressure");
+}
+
 static void cadence_reset(void) {
     cadence_frames = 0;
     cadence_late = 0;
@@ -224,14 +290,7 @@ static void cadence_reset(void) {
 void governor_boost_gameplay_cadence(const double interval_ms, const double budget_ms) {
     if (interval_ms <= 0.0 || budget_ms <= 0.0 || gameplay_boost_active) return;
 
-    if (cadence_policy_count < 0) {
-        cadence_policy_count = cpu_policies_load(cadence_policies, CPU_POLICY_MAX);
-        for (int i = 0; i < cadence_policy_count; i++) {
-            cadence_saved_min[i] = read_khz(&cadence_policies[i], "scaling_min_freq");
-            cadence_saved_max[i] = read_khz(&cadence_policies[i], "scaling_max_freq");
-        }
-    }
-    if (cadence_policy_count <= 0 || cadence_policies[0].freq_count < 2) return;
+    if (!cadence_ready()) return;
 
     cadence_frames++;
     if (interval_ms > budget_ms * CADENCE_LATE_RATIO) cadence_late++;
@@ -258,6 +317,9 @@ void governor_boost_gameplay_cadence(const double interval_ms, const double budg
     if (late || cadence_step < 0 || ++cadence_quiet_windows < CADENCE_LOWER_WINDOWS) return;
 
     cadence_quiet_windows = 0;
+    if (cadence_step > 0
+        && needed_khz(GAMEPLAY_CORE_PRESSURE_RATIO) > (double) cadence_policies[0].freq[cadence_step - 1])
+        return;
     if (cadence_step <= first) {
         cadence_reset();
         return;

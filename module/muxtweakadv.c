@@ -184,7 +184,6 @@ static void save_tweak_options(void) {
     } while (0);
 
     CHECK_AND_SAVE_STD(tweakadv, remember_section, "settings/advanced/remember_section", INT, 0);
-    CHECK_AND_SAVE_STD(tweakadv, extra_cores, "settings/advanced/extracores", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, optimised, "settings/advanced/optimised", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, trust_modify, "settings/advanced/trust_modify", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, trust_power, "settings/advanced/trust_power", INT, 0);
@@ -288,7 +287,6 @@ static void init_navigation_group(void) {
     INIT_OPTION_ITEM(
         -1, tweakadv, remember_section, lang.muxtweakadv.remembersection, "remembersection", disabled_enabled, 2
     );
-    INIT_OPTION_ITEM(-1, tweakadv, extra_cores, lang.muxtweakadv.extracores, "extracores", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, optimised, lang.muxtweakadv.optimised, "optimised", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, trust_modify, lang.muxtweakadv.trustmodify, "trustmodify", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, trust_power, lang.muxtweakadv.trustpower, "trustpower", disabled_enabled, 2);
@@ -361,7 +359,6 @@ static void init_navigation_group(void) {
     }
     if (!capable(cap_colour_filter) && !capable(cap_shader)) HIDE_OPTION_ITEM(tweakadv, hw_render_effects);
     if (!device.screen.hardware_scaler) HIDE_OPTION_ITEM(tweakadv, hardware_scaler);
-    if (!capable(cap_extra_cores)) HIDE_OPTION_ITEM(tweakadv, extra_cores);
     if (!capable(cap_hook)) HIDE_OPTION_ITEM(tweakadv, user_init);
     if (!device.board.has_bluetooth) {
         HIDE_OPTION_ITEM(tweakadv, bt_scan_timeout);

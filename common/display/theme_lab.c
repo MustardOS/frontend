@@ -1234,63 +1234,18 @@ int lab_preview_apply(const char *theme_folder, const int slot, const char *sour
     return result;
 }
 
-static const char *const lab_overlay_slots[] = {"screen", "game", "battery", "bright", "volume"};
-static const int lab_overlay_slot_count = (int) A_SIZE(lab_overlay_slots);
-
-#define LAB_OVERLAY_STEPS      10
-#define LAB_OVERLAY_CANDIDATES 96
+#define LAB_OVERLAY_CANDIDATES 32
 
 static int lab_overlay_slot_valid(const char *slot) {
-    for (int i = 0; i < lab_overlay_slot_count; i++) {
-        if (slot && strcmp(slot, lab_overlay_slots[i]) == 0) return 1;
-    }
-    return 0;
+    return slot && (strcmp(slot, "screen") == 0 || strcmp(slot, "game") == 0);
 }
 
-static int lab_overlay_indicator(const char *slot) {
-    return slot && (strcmp(slot, "battery") == 0 || strcmp(slot, "bright") == 0 || strcmp(slot, "volume") == 0);
+static const char *overlay_stem(const char *slot) {
+    return strcmp(slot, "screen") == 0 ? "image/overlay" : "overlay/base/default";
 }
 
 static int overlay_picture(const char *name) {
     return name_valid(name) && has_ext(name, lab_image_exts, A_SIZE(lab_image_exts));
-}
-
-static int set_name(const char *source, char *out, const size_t size) {
-    const size_t length = source ? strlen(source) : 0;
-    if (length < 2 || source[length - 1] != '/') return 0;
-
-    snprintf(out, size, "%.*s", (int) (length - 1), source);
-    return name_valid(out);
-}
-
-static int set_step_file(const char *set, const char *type, const char *step, char *out, const size_t size) {
-    const int flat_ok = strcmp(step, "default") != 0;
-
-    for (size_t e = 0; e < A_SIZE(lab_image_exts); e++) {
-        snprintf(out, size, LAB_OVERLAY_PATH "/%s/%s/%s.%s", set, type, step, lab_image_exts[e]);
-        if (file_exist(out)) return 1;
-
-        if (!flat_ok) continue;
-        snprintf(out, size, LAB_OVERLAY_PATH "/%s/%s.%s", set, step, lab_image_exts[e]);
-        if (file_exist(out)) return 1;
-    }
-    return 0;
-}
-
-static int lab_overlay_set_steps(const char *set, const char *type) {
-    if (!name_valid(set) || !lab_overlay_indicator(type)) return 0;
-
-    int found = 0;
-    for (int n = 0; n < LAB_OVERLAY_STEPS; n++) {
-        char step[64];
-        char path[PATH_MAX];
-        snprintf(step, sizeof(step), "%s_%d", type, n);
-        found += set_step_file(set, type, step, path, sizeof(path));
-    }
-
-    char path[PATH_MAX];
-    found += set_step_file(set, type, "default", path, sizeof(path));
-    return found;
 }
 
 static void overlay_state_file(char *out, const size_t size, const char *theme_folder, const char *slot) {
@@ -1303,40 +1258,14 @@ overlay_candidates(const char *theme_folder, const char *slot, char relative[][M
     const char **exts = overlay_ext_list(&ext_count);
 
     char dims[LAB_DIMS_MAX][LAB_DIM_SIZE];
-    const int dim_total = clear_dims(theme_folder, dims, lab_overlay_indicator(slot));
+    const int dim_total = clear_dims(theme_folder, dims, 0);
 
     int count = 0;
     for (int d = 0; d < dim_total; d++) {
-        for (int e = 0; e < ext_count; e++) {
-            if (strcmp(slot, "screen") == 0) {
-                if (count < max) snprintf(relative[count++], MAX_BUFFER_SIZE, "%simage/overlay.%s", dims[d], exts[e]);
-            } else if (strcmp(slot, "game") == 0) {
-                if (count < max) {
-                    snprintf(relative[count++], MAX_BUFFER_SIZE, "%soverlay/base/default.%s", dims[d], exts[e]);
-                }
-            } else {
-                for (int n = 0; n <= LAB_OVERLAY_STEPS && count < max; n++) {
-                    if (n == LAB_OVERLAY_STEPS) {
-                        snprintf(relative[count++], MAX_BUFFER_SIZE, "%soverlay/%s/default.%s", dims[d], slot, exts[e]);
-                    } else {
-                        snprintf(
-                            relative[count++], MAX_BUFFER_SIZE, "%soverlay/%s/%s_%d.%s", dims[d], slot, slot, n, exts[e]
-                        );
-                    }
-                }
-            }
-        }
+        for (int e = 0; e < ext_count && count < max; e++)
+            snprintf(relative[count++], MAX_BUFFER_SIZE, "%s%s.%s", dims[d], overlay_stem(slot), exts[e]);
     }
     return count;
-}
-
-static int save_same_png(const char *from, const char *to) {
-    SDL_Surface *source = load_argb(from);
-    if (!source) return 0;
-
-    const int ok = save_png(source, NULL, to, source->w, source->h);
-    SDL_DestroySurface(source);
-    return ok;
 }
 
 static void lab_overlay_refresh(void) {
@@ -1346,24 +1275,12 @@ static void lab_overlay_refresh(void) {
 }
 
 static int overlay_apply_dim(const char *theme_folder, const char *slot, const char *source, const int had_state) {
-    const int indicator = lab_overlay_indicator(slot);
     char state[PATH_MAX];
     overlay_state_file(state, sizeof(state), theme_folder, slot);
 
-    char lab_files[LAB_OVERLAY_STEPS + 1][MAX_BUFFER_SIZE];
-    const char *lab_paths[LAB_OVERLAY_STEPS + 2] = {NULL};
-    int lab_count = 0;
-    if (strcmp(slot, "screen") == 0) {
-        snprintf(lab_files[lab_count++], MAX_BUFFER_SIZE, "%simage/overlay.png", lab_dim);
-    } else if (strcmp(slot, "game") == 0) {
-        snprintf(lab_files[lab_count++], MAX_BUFFER_SIZE, "%soverlay/base/default.png", lab_dim);
-    } else {
-        for (int n = 0; n < LAB_OVERLAY_STEPS; n++)
-            snprintf(lab_files[lab_count++], MAX_BUFFER_SIZE, "%soverlay/%s/%s_%d.png", lab_dim, slot, slot, n);
-        snprintf(lab_files[lab_count++], MAX_BUFFER_SIZE, "%soverlay/%s/default.png", lab_dim, slot);
-    }
-    for (int i = 0; i < lab_count; i++)
-        lab_paths[i] = lab_files[i];
+    char file[MAX_BUFFER_SIZE];
+    snprintf(file, sizeof(file), "%s%s.png", lab_dim, overlay_stem(slot));
+    const char *lab_paths[] = {file, NULL};
     const char *const *written = had_state ? lab_paths : NULL;
 
     char relative[LAB_OVERLAY_CANDIDATES][MAX_BUFFER_SIZE];
@@ -1377,56 +1294,20 @@ static int overlay_apply_dim(const char *theme_folder, const char *slot, const c
         return theme_create_ok;
     }
 
-    char set[LAB_NAME_SIZE];
-    const int is_set = set_name(source, set, sizeof(set));
-    if (is_set && (!indicator || !lab_overlay_set_steps(set, slot))) return theme_create_name;
-
     char from[PATH_MAX];
     snprintf(from, sizeof(from), LAB_OVERLAY_PATH "/%s", source);
-    if (!is_set && (!overlay_picture(source) || !file_exist(from))) return theme_create_name;
+    if (!overlay_picture(source) || !file_exist(from)) return theme_create_name;
 
     clear_files(theme_folder, relative, count, written);
 
-    int ok = 1;
     char target[PATH_MAX];
-    if (is_set) {
-        char steps[LAB_OVERLAY_STEPS + 1][PATH_MAX];
-        int have[LAB_OVERLAY_STEPS + 1] = {0};
-        for (int n = 0; n <= LAB_OVERLAY_STEPS; n++) {
-            char step[64];
-            snprintf(step, sizeof(step), n == LAB_OVERLAY_STEPS ? "default" : "%s_%d", slot, n);
-            have[n] = set_step_file(set, slot, step, steps[n], sizeof(steps[n]));
-        }
+    theme_file(target, sizeof(target), theme_folder, file);
+    create_directories(target, 1);
 
-        for (int n = 0; n <= LAB_OVERLAY_STEPS && ok; n++) {
-            int use = n;
-            for (int k = 1; n < LAB_OVERLAY_STEPS && !have[use] && k < LAB_OVERLAY_STEPS; k++) {
-                if (n - k >= 0 && have[n - k])
-                    use = n - k;
-                else if (n + k < LAB_OVERLAY_STEPS && have[n + k])
-                    use = n + k;
-            }
-            if (!have[use]) continue;
-
-            char file[MAX_BUFFER_SIZE];
-            if (n == LAB_OVERLAY_STEPS) {
-                snprintf(file, sizeof(file), "%soverlay/%s/default.png", lab_dim, slot);
-            } else {
-                snprintf(file, sizeof(file), "%soverlay/%s/%s_%d.png", lab_dim, slot, slot, n);
-            }
-            theme_file(target, sizeof(target), theme_folder, file);
-            create_directories(target, 1);
-            ok = save_same_png(steps[use], target);
-        }
-    } else {
-        theme_file(target, sizeof(target), theme_folder, lab_files[indicator ? LAB_OVERLAY_STEPS : 0]);
-        create_directories(target, 1);
-        int width = 0;
-        int height = 0;
-        dim_size(lab_dim, &width, &height);
-        ok = indicator ? save_same_png(from, target) : save_cover_png(from, target, width, height);
-    }
-    if (!ok) return theme_create_failed;
+    int width = 0;
+    int height = 0;
+    dim_size(lab_dim, &width, &height);
+    if (!save_cover_png(from, target, width, height)) return theme_create_failed;
 
     create_directories(state, 1);
     write_text_to_file(state, "w", CHAR, source);
@@ -1446,11 +1327,6 @@ int lab_overlay_apply(const char *theme_folder, const char *slot, const char *so
     char state[PATH_MAX];
     overlay_state_file(state, sizeof(state), theme_folder, slot);
     const int had_state = file_exist(state);
-
-    if (lab_overlay_indicator(slot)) {
-        snprintf(lab_dim, sizeof(lab_dim), "%s", lab_target);
-        return overlay_apply_dim(theme_folder, slot, source, had_state);
-    }
 
     char dims[LAB_DIMS_MAX][LAB_DIM_SIZE];
     const int total = write_dims(theme_folder, dims);
@@ -1478,7 +1354,7 @@ static int scheme_screen_valid(const char *screen) {
 
 static int scheme_targets(
     const char *theme_folder, char (*out)[MAX_BUFFER_SIZE], const int max, char *variant, const size_t variant_size,
-    char *prefix
+    char *prefix, const int shared
 ) {
     char base[PATH_MAX];
     char path[PATH_MAX];
@@ -1487,7 +1363,7 @@ static int scheme_targets(
     variant[0] = '\0';
 
     char name[MAX_BUFFER_SIZE];
-    if (get_active_alternate(name, sizeof(name)) && name_valid(name)) {
+    if (!shared && get_active_alternate(name, sizeof(name)) && name_valid(name)) {
         snprintf(variant, variant_size, "%s", name);
         snprintf(path, sizeof(path), "%s/alternate/%s", base, name);
         if (!dir_exist(path) && !lab_target[0])
@@ -1513,7 +1389,7 @@ static int
 lab_scheme_target(const char *theme_folder, char *out, const size_t size, char *variant, const size_t variant_size) {
     char targets[LAB_DIMS_MAX + 1][MAX_BUFFER_SIZE];
     char prefix[MAX_BUFFER_SIZE];
-    const int count = scheme_targets(theme_folder, targets, LAB_DIMS_MAX + 1, variant, variant_size, prefix);
+    const int count = scheme_targets(theme_folder, targets, LAB_DIMS_MAX + 1, variant, variant_size, prefix, 0);
     if (count > 1) return snprintf(out, size, "%s and %d resolution files", targets[0], count - 1) < (int) size;
     return count && snprintf(out, size, "%s", targets[0]) < (int) size;
 }
@@ -1675,12 +1551,56 @@ static int lab_scheme_changed(const char *theme_folder, const char *screen, cons
     return found;
 }
 
-static void scheme_state_update(const char *theme_folder, const char *screen, const char *entry, const int add) {
+#define LAB_EDITS_MAX  256
+#define LAB_EDIT_RAW   256
+#define LAB_EDIT_ALL   "*"
+#define LAB_ENTRY_SIZE 160
+#define LAB_UNDO_STEPS 20
+
+struct lab_edit {
+    int index;
+    char dim[LAB_DIM_SIZE];
+    char raw[LAB_EDIT_RAW];
+};
+
+static struct lab_edit lab_edits[LAB_EDITS_MAX];
+static int lab_edit_count;
+
+static int edit_add(const char *dim, const char *section, const char *key, const char *value) {
+    if (lab_edit_count >= LAB_EDITS_MAX || !scheme_name_valid(section, 0) || !scheme_name_valid(key, 1)) return 0;
+
+    const int index = theme_field_find(section, key);
+    if (index < 0) return 0;
+
+    struct lab_edit *edit = &lab_edits[lab_edit_count];
+    edit->raw[0] = '\0';
+    if (*value && !scheme_raw_value(index, value, edit->raw, sizeof(edit->raw))) return 0;
+
+    edit->index = index;
+    snprintf(edit->dim, sizeof(edit->dim), "%s", dim);
+    lab_edit_count++;
+    return 1;
+}
+
+static int edit_entry(const struct lab_edit *edit, char *out, const size_t size) {
+    struct theme_field_info info;
+    theme_field_info(edit->index, &info);
+    return snprintf(out, size, "%s %s", info.section, info.key);
+}
+
+static int edit_first(const int position) {
+    for (int i = 0; i < position; i++) {
+        if (lab_edits[i].index == lab_edits[position].index) return 0;
+    }
+    return 1;
+}
+
+static void scheme_state_update(const char *theme_folder, const char *screen) {
     char path[PATH_MAX];
     scheme_state_file(path, sizeof(path), theme_folder, screen);
 
     char *old = file_exist(path) ? read_all_char_from(path) : NULL;
-    size_t size = (old ? strlen(old) : 0) + strlen(entry) + 2;
+    const size_t size = (old ? strlen(old) : 0) + (size_t) lab_edit_count * LAB_ENTRY_SIZE + 2;
     char *text = calloc(1, size);
     if (!text) {
         free(old);
@@ -1688,10 +1608,20 @@ static void scheme_state_update(const char *theme_folder, const char *screen, co
     }
 
     size_t used = 0;
+    char entry[LAB_ENTRY_SIZE];
     for (char *line = old ? strtok(old, "\n") : NULL; line; line = strtok(NULL, "\n")) {
-        if (strcmp(line, entry) != 0 && *line) used += (size_t) snprintf(text + used, size - used, "%s\n", line);
+        int edited = 0;
+        for (int i = 0; i < lab_edit_count && !edited; i++) {
+            edit_entry(&lab_edits[i], entry, sizeof(entry));
+            edited = strcmp(line, entry) == 0;
+        }
+        if (!edited && *line) used += (size_t) snprintf(text + used, size - used, "%s\n", line);
     }
-    if (add) snprintf(text + used, size - used, "%s\n", entry);
+    for (int i = 0; i < lab_edit_count; i++) {
+        if (!lab_edits[i].raw[0] || !edit_first(i)) continue;
+        edit_entry(&lab_edits[i], entry, sizeof(entry));
+        used += (size_t) snprintf(text + used, size - used, "%s\n", entry);
+    }
     free(old);
 
     if (*text) {
@@ -1703,14 +1633,121 @@ static void scheme_state_update(const char *theme_folder, const char *screen, co
     free(text);
 }
 
+static void undo_folder(char *out, const size_t size, const char *theme_folder, const int step) {
+    snprintf(out, size, RUN_STORAGE_PATH "theme/%s/.lab/undo/%d", theme_folder, step);
+}
+
+static int undo_steps(const char *theme_folder) {
+    int steps = 0;
+    char path[PATH_MAX];
+    for (undo_folder(path, sizeof(path), theme_folder, 1); steps < LAB_UNDO_STEPS && dir_exist(path);
+         undo_folder(path, sizeof(path), theme_folder, steps + 1))
+        steps++;
+    return steps;
+}
+
+void lab_undo_clear(const char *theme_folder) {
+    char path[PATH_MAX];
+    snprintf(path, sizeof(path), RUN_STORAGE_PATH "theme/%s/.lab/undo", theme_folder);
+    if (name_valid(theme_folder) && dir_exist(path)) remove_directory_recursive(path);
+}
+
+static int undo_copy(const char *step, const char *theme_folder, const char *relative, const int restore) {
+    char live[PATH_MAX];
+    char kept[PATH_MAX];
+    theme_file(live, sizeof(live), theme_folder, relative);
+    if (snprintf(kept, sizeof(kept), "%s/files/%s", step, relative) >= (int) sizeof(kept)) return 0;
+
+    const char *from = restore ? kept : live;
+    const char *to = restore ? live : kept;
+    if (file_exist(from)) {
+        create_directories(to, 1);
+        return copy_file(from, to) == 0;
+    }
+    if (restore && file_exist(live)) remove(live);
+    return 1;
+}
+
+static void undo_keep(const char *theme_folder, const char *screen, char (*targets)[MAX_BUFFER_SIZE], const int count) {
+    int step = undo_steps(theme_folder) + 1;
+    char path[PATH_MAX];
+    if (step > LAB_UNDO_STEPS) {
+        undo_folder(path, sizeof(path), theme_folder, 1);
+        remove_directory_recursive(path);
+        for (int i = 2; i < step; i++) {
+            char next[PATH_MAX];
+            undo_folder(path, sizeof(path), theme_folder, i - 1);
+            undo_folder(next, sizeof(next), theme_folder, i);
+            rename(next, path);
+        }
+        step = LAB_UNDO_STEPS;
+    }
+
+    undo_folder(path, sizeof(path), theme_folder, step);
+    create_directories(path, 0);
+
+    char state[PATH_MAX];
+    scheme_state_file(state, sizeof(state), "", screen);
+    const char *relative = strstr(state, "/.lab/") + 1;
+
+    char list[PATH_MAX];
+    snprintf(list, sizeof(list), "%.*s/list.txt", (int) (sizeof(list) - 16), path);
+    FILE *file = fopen(list, "w");
+    if (!file) return;
+    for (int t = 0; t < count; t++) {
+        if (undo_copy(path, theme_folder, targets[t], 0)) fprintf(file, "%s\n", targets[t]);
+    }
+    if (undo_copy(path, theme_folder, relative, 0)) fprintf(file, "%s\n", relative);
+    fclose(file);
+}
+
+int lab_undo_apply(const char *theme_folder) {
+    if (!theme_lab_own(theme_folder)) return theme_create_name;
+
+    const int step = undo_steps(theme_folder);
+    if (!step) return theme_create_name;
+
+    char path[PATH_MAX];
+    undo_folder(path, sizeof(path), theme_folder, step);
+
+    char list[PATH_MAX];
+    snprintf(list, sizeof(list), "%.*s/list.txt", (int) (sizeof(list) - 16), path);
+    int ok = 1;
+    FILE *file = fopen(list, "r");
+    char line[MAX_BUFFER_SIZE];
+    while (file && fgets(line, sizeof(line), file)) {
+        line[strcspn(line, "\r\n")] = '\0';
+        if (*line && !strstr(line, "..")) ok &= undo_copy(path, theme_folder, line, 1);
+    }
+    if (file) fclose(file);
+
+    remove_directory_recursive(path);
+    return ok ? theme_create_ok : theme_create_failed;
+}
+
+static char *scheme_prune(char *data, const char *const *path, const int depth) {
+    for (int level = depth - 1; data && level > 0; level--) {
+        const struct json parent = json_path_get(data, path, level);
+        if (json_type(parent) != JSON_OBJECT || json_exists(json_first(parent))) break;
+
+        char *pruned = json_path_set(data, path, level, NULL);
+        free(data);
+        data = pruned;
+    }
+    return data;
+}
+
 static int scheme_write(
-    const char *theme_folder, const char *relative, const char *seed_relative, const char *const *path, const int depth,
-    const char *value_raw
+    const char *theme_folder, const char *relative, const char *seed_relative, const char *dim, const char *screen
 ) {
-    const int reset = value_raw == NULL;
-    char raw[MAX_BUFFER_SIZE];
-    snprintf(raw, sizeof(raw), "%s", reset ? "" : value_raw);
-    const char *value = raw;
+    int applies = 0;
+    int reset = 1;
+    for (int i = 0; i < lab_edit_count; i++) {
+        if (strcmp(lab_edits[i].dim, LAB_EDIT_ALL) != 0 && strcmp(lab_edits[i].dim, dim) != 0) continue;
+        applies = 1;
+        if (lab_edits[i].raw[0]) reset = 0;
+    }
+    if (!applies) return theme_create_ok;
 
     char target[PATH_MAX];
     char backup[PATH_MAX];
@@ -1742,81 +1779,80 @@ static int scheme_write(
     if (!data) data = strdup("{}");
     if (!data) return theme_create_failed;
 
-    if (reset && file_exist(backup)) {
-        char *original = theme_json_read_file(backup);
-        const struct json kept = original ? json_path_get(original, path, depth) : (struct json) {0};
-        if (json_exists(kept) && json_raw_length(kept) < sizeof(raw)) {
-            snprintf(raw, sizeof(raw), "%.*s", (int) json_raw_length(kept), json_raw(kept));
-            value = raw;
+    char *original = file_exist(backup) ? theme_json_read_file(backup) : NULL;
+    for (int i = 0; i < lab_edit_count && data; i++) {
+        const struct lab_edit *edit = &lab_edits[i];
+        if (strcmp(edit->dim, LAB_EDIT_ALL) != 0 && strcmp(edit->dim, dim) != 0) continue;
+
+        struct theme_field_info info;
+        theme_field_info(edit->index, &info);
+        const char *every[] = {"scheme", info.section, info.key};
+        const char *module[] = {"modules", screen, "scheme", info.section, info.key};
+        const char *const *path = *screen ? module : every;
+        const int depth = *screen ? 5 : 3;
+
+        char raw[MAX_BUFFER_SIZE];
+        snprintf(raw, sizeof(raw), "%s", edit->raw);
+        if (!*raw && original) {
+            const struct json kept = json_path_get(original, path, depth);
+            if (json_exists(kept) && json_raw_length(kept) < sizeof(raw))
+                snprintf(raw, sizeof(raw), "%.*s", (int) json_raw_length(kept), json_raw(kept));
         }
-        free(original);
+
+        char *written = json_path_set(data, path, depth, *raw ? raw : NULL);
+        free(data);
+        data = *raw ? written : scheme_prune(written, path, depth);
     }
+    free(original);
+    if (!data) return theme_create_failed;
 
-    char *written = json_path_set(data, path, depth, *value ? raw : NULL);
-    free(data);
-
-    for (int level = depth - 1; written && !*value && level > 0; level--) {
-        const struct json parent = json_path_get(written, path, level);
-        if (json_type(parent) != JSON_OBJECT || json_exists(json_first(parent))) break;
-
-        char *pruned = json_path_set(written, path, level, NULL);
-        free(written);
-        written = pruned;
-    }
-    if (!written) return theme_create_failed;
-
-    int ok = json_valid(written);
-    if (ok && file_exist(created) && !json_exists(json_first(json_parse(written)))) {
+    int ok = json_valid(data);
+    if (ok && file_exist(created) && !json_exists(json_first(json_parse(data)))) {
         remove(target);
     } else if (ok) {
         create_directories(target, 1);
-        ok = write_text_to_file_atomic(target, CHAR, written);
+        ok = write_text_to_file_atomic(target, CHAR, data);
     }
-    free(written);
-    if (!ok) return theme_create_failed;
+    free(data);
+    return ok ? theme_create_ok : theme_create_failed;
+}
 
+static int edits_apply(const char *theme_folder, const char *screen, const int shared) {
+    char targets[LAB_DIMS_MAX + 1][MAX_BUFFER_SIZE];
+    char variant[MAX_BUFFER_SIZE];
+    char prefix[MAX_BUFFER_SIZE];
+    const int target_count =
+        scheme_targets(theme_folder, targets, LAB_DIMS_MAX + 1, variant, sizeof(variant), prefix, shared);
+    if (!target_count || !lab_edit_count) return theme_create_failed;
+
+    char seed[MAX_BUFFER_SIZE + 16];
+    snprintf(seed, sizeof(seed), "%stheme.json", prefix);
+    const int seeded = lab_target[0] && strcmp(seed, targets[0]) != 0;
+
+    undo_keep(theme_folder, screen, targets, target_count);
+    for (int t = 0; t < target_count; t++) {
+        const size_t skip = strlen(prefix);
+        const char *slash = strncmp(targets[t], prefix, skip) == 0 ? strrchr(targets[t] + skip, '/') : NULL;
+        char dim[LAB_DIM_SIZE] = "";
+        if (slash) snprintf(dim, sizeof(dim), "%.*s", (int) (slash - targets[t] - skip), targets[t] + skip);
+        if (variant[0] && !prefix[0]) dim[0] = '\0';
+
+        const int result = scheme_write(theme_folder, targets[t], seeded ? seed : NULL, dim, screen);
+        if (result != theme_create_ok) return result;
+    }
+
+    scheme_state_update(theme_folder, screen);
     return theme_create_ok;
 }
 
 int lab_scheme_apply(
     const char *theme_folder, const char *screen, const char *section, const char *key, const char *value
 ) {
-    if (!theme_lab_own(theme_folder) || !scheme_screen_valid(screen) || !scheme_name_valid(section, 0)
-        || !scheme_name_valid(key, 1))
-        return theme_create_name;
+    if (!theme_lab_own(theme_folder) || !scheme_screen_valid(screen)) return theme_create_name;
 
-    const int index = theme_field_find(section, key);
-    if (index < 0) return theme_create_name;
-
-    const int reset = !*value;
-    char raw[MAX_BUFFER_SIZE];
-    if (*value && !scheme_raw_value(index, value, raw, sizeof(raw))) return theme_create_name;
-
-    char targets[LAB_DIMS_MAX + 1][MAX_BUFFER_SIZE];
-    char variant[MAX_BUFFER_SIZE];
-    char prefix[MAX_BUFFER_SIZE];
-    const int target_count = scheme_targets(theme_folder, targets, LAB_DIMS_MAX + 1, variant, sizeof(variant), prefix);
-    if (!target_count) return theme_create_failed;
-
-    char seed[MAX_BUFFER_SIZE + 16];
-    snprintf(seed, sizeof(seed), "%stheme.json", prefix);
-    const int seeded = lab_target[0] && strcmp(seed, targets[0]) != 0;
-
-    const char *every[] = {"scheme", section, key};
-    const char *module[] = {"modules", screen, "scheme", section, key};
-    const char *const *path = *screen ? module : every;
-    const int depth = *screen ? 5 : 3;
-
-    for (int t = 0; t < target_count; t++) {
-        const int result =
-            scheme_write(theme_folder, targets[t], seeded ? seed : NULL, path, depth, reset ? NULL : raw);
-        if (result != theme_create_ok) return result;
-    }
-
-    char entry[160];
-    snprintf(entry, sizeof(entry), "%s %s", section, key);
-    scheme_state_update(theme_folder, screen, entry, !reset);
-    return theme_create_ok;
+    lab_edit_count = 0;
+    if (!edit_add(LAB_EDIT_ALL, section, key, value)) return theme_create_name;
+    return edits_apply(theme_folder, screen, 0);
 }
 
 #define LAB_COLOUR_KEYS 20
@@ -1933,7 +1969,7 @@ static int colour_shown_alpha(const lab_colour_key *alpha) {
     return atoi(value);
 }
 
-int lab_colour_apply(const char *theme_folder, const char *role, const char *value) {
+static int colour_edits(const char *role, const char *value) {
     const int all = strcmp(role, "all") == 0;
     int found = 0;
 
@@ -1942,22 +1978,68 @@ int lab_colour_apply(const char *theme_folder, const char *role, const char *val
         found = 1;
 
         for (int k = 0; k < LAB_COLOUR_KEYS && lab_colour_roles[r].keys[k].section; k++) {
-            const int status = lab_scheme_apply(
-                theme_folder, "", lab_colour_roles[r].keys[k].section, lab_colour_roles[r].keys[k].key, value
-            );
-            if (status != theme_create_ok) return status;
+            if (!edit_add(LAB_EDIT_ALL, lab_colour_roles[r].keys[k].section, lab_colour_roles[r].keys[k].key, value))
+                return 0;
         }
 
         const lab_colour_key *alpha = &lab_colour_roles[r].alpha;
         if (!alpha->section) continue;
-        if (!*value) {
-            lab_scheme_apply(theme_folder, "", alpha->section, alpha->key, "");
-        } else if (strcmp(lab_colour_roles[r].role, "highlight") != 0 || colour_shown_alpha(alpha) < 128) {
-            lab_scheme_apply(theme_folder, "", alpha->section, alpha->key, "255");
-        }
+        if (*value && strcmp(lab_colour_roles[r].role, "highlight") == 0 && colour_shown_alpha(alpha) >= 128) continue;
+        if (!edit_add(LAB_EDIT_ALL, alpha->section, alpha->key, *value ? "255" : "")) return 0;
     }
 
-    return found ? theme_create_ok : theme_create_name;
+    return found;
+}
+
+int lab_colour_apply(const char *theme_folder, const char *role, const char *value) {
+    if (!theme_lab_own(theme_folder)) return theme_create_name;
+
+    lab_edit_count = 0;
+    if (!colour_edits(role, value)) return theme_create_name;
+    return edits_apply(theme_folder, "", 0);
+}
+
+static int batch_line(char *line) {
+    char *equals = strchr(line, '=');
+    char *colon = equals ? strchr(equals, ':') : NULL;
+    if (!equals || !colon) return 0;
+    *equals++ = '\0';
+    *colon++ = '\0';
+
+    if (strcmp(line, "colour") == 0) return colour_edits(equals, colon);
+
+    const char *dim = LAB_EDIT_ALL;
+    char *name = strrchr(equals, '/');
+    if (name) {
+        *name++ = '\0';
+        dim = equals;
+    } else {
+        name = equals;
+    }
+
+    char *key = strchr(name, '.');
+    if (!key) return 0;
+    *key++ = '\0';
+    return edit_add(dim, name, key, colon);
+}
+
+int lab_batch_apply(const char *theme_folder, const char *request, const char *screen, const int shared) {
+    if (!theme_lab_own(theme_folder) || !scheme_screen_valid(screen)) return theme_create_name;
+
+    FILE *file = fopen(request, "r");
+    if (!file) return theme_create_failed;
+
+    lab_edit_count = 0;
+    int ok = 1;
+    char line[MAX_BUFFER_SIZE];
+    while (ok && fgets(line, sizeof(line), file)) {
+        line[strcspn(line, "\r\n")] = '\0';
+        if (strncmp(line, "colour=", 7) == 0 || strncmp(line, "set=", 4) == 0) ok = batch_line(line);
+    }
+    fclose(file);
+
+    if (!ok || !lab_edit_count) return theme_create_name;
+    return edits_apply(theme_folder, screen, shared);
 }
 
 int lab_scheme_export(const char *theme_folder, const char *screen) {

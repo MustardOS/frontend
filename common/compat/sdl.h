@@ -67,6 +67,14 @@ static inline int mu_renderer_max_texture_size(SDL_Renderer *renderer) {
     );
 }
 
+static inline bool mu_renderer_has_format(SDL_Renderer *renderer, const Uint32 format) {
+    const SDL_PixelFormat *formats =
+        SDL_GetPointerProperty(SDL_GetRendererProperties(renderer), SDL_PROP_RENDERER_TEXTURE_FORMATS_POINTER, NULL);
+    for (; formats && *formats != SDL_PIXELFORMAT_UNKNOWN; formats++)
+        if ((Uint32) *formats == format) return true;
+    return false;
+}
+
 static inline bool mu_texture_query(SDL_Texture *texture, Uint32 *format, int *access, int *w, int *h) {
     if (!texture) return false;
     if (format) *format = (Uint32) texture->format;

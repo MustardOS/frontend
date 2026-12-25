@@ -20,6 +20,22 @@
 #include <common/display/theme.h>
 #include <common/runtime/init.h>
 #include <common/storage/fileio.h>
+#include <common/config/config.h>
+#include <common/platform/audio.h>
+
+int wasabi_audio_rate(void) {
+    static const int rates[] = {32000, 44100, 48000};
+    return rates[config.video.sample_rate];
+}
+
+int wasabi_audio_period(void) {
+    static const int periods[] = {256, 512, 1024, 2048};
+    return periods[config.video.audio_period];
+}
+
+int wasabi_audio_open(void) {
+    return init_audio_backend_spec(wasabi_audio_rate(), wasabi_audio_period());
+}
 
 #define ARTWORK_MAX_DIMENSION 1024
 

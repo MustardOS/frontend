@@ -113,7 +113,7 @@ int state_load(const char *path, const int show_message) {
         LOG_ERROR(mux_module, "Cannot load '%s' because its pending state write failed", path);
         return -1;
     }
-    if (show_message) loading_message_show(lang.muxretro.content_resuming);
+    loading_startup_progress(lang.muxretro.content_resuming, show_message);
     governor_boost_begin("state load");
 
     const uint64_t load_start = SDL_GetPerformanceCounter();

@@ -53,7 +53,7 @@ struct snapshot {
     double load[3], uptime, iowait_pct;
     char device[96], theme[64], network[64];
     char battery[64], thermal[32], freq[32];
-    bool idle, overlay_off, debug;
+    bool idle, debug;
 };
 
 struct app {
@@ -399,7 +399,6 @@ static void read_hardware(struct snapshot *s) {
 
     s->idle = access("/run/muos/is_idle", F_OK) == 0;
     if (s->idle && read_text("/run/muos/is_idle", buf, sizeof(buf)) && !strcmp(buf, "0")) s->idle = false;
-    s->overlay_off = access("/run/muos/overlay.disable", F_OK) == 0;
     s->debug = read_text("/opt/muos/config/system/debug_mode", buf, sizeof(buf)) && buf[0] == '1';
 
     if (read_text("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq", buf, sizeof(buf))) {
@@ -750,8 +749,8 @@ static void render(struct app *a) {
 
     if (a->cols >= 45 && a->rows >= 16) {
         line(
-            &sc, 0, " BAT %s  TEMP %s  %s%s%s", s->battery[0] ? s->battery : "--", s->thermal[0] ? s->thermal : "--",
-            s->idle ? "IDLE " : "", s->overlay_off ? "OVERLAY OFF " : "", s->debug ? "DEBUG" : ""
+            &sc, 0, " BAT %s  TEMP %s  %s%s", s->battery[0] ? s->battery : "--", s->thermal[0] ? s->thermal : "--",
+            s->idle ? "IDLE " : "", s->debug ? "DEBUG" : ""
         );
     }
     if (a->cols >= 60 && a->rows >= 22 && (s->network[0] || s->theme[0])) {

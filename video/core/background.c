@@ -687,10 +687,8 @@ static void write_state(void) {
 }
 
 static int open_output(void) {
-    static const int rates[] = {32000, 44100, 48000};
-    static const int periods[] = {256, 512, 1024, 2048};
     for (int attempt = 0; attempt < 6; attempt++) {
-        if (init_audio_backend_spec(rates[config.video.sample_rate], periods[config.video.audio_period])) break;
+        if (wasabi_audio_open()) break;
         usleep(100000U << attempt);
     }
     SDL_AudioFormat format = 0;

@@ -200,7 +200,11 @@ static const char *plain_fs_src =
     "#else\n"
     "    vec2 uv = v_uv;\n"
     "#endif\n"
+    "#ifdef NATIVE_ORDER\n"
+    "    gl_FragColor = vec4(texture2D(u_tex, uv).rgb, 1.0);\n"
+    "#else\n"
     "    gl_FragColor = vec4(texture2D(u_tex, uv).bgr, 1.0);\n"
+    "#endif\n"
     "}\n";
 
 static const char *shader_vs_src = "attribute vec2 a_pos;\n"
@@ -243,7 +247,7 @@ typedef struct {
     int attempted;
 } plain_program_t;
 
-static plain_program_t plain_programs[2];
+static plain_program_t plain_programs[2][2];
 static int prog_ready = 0;
 
 static GLuint shader_prog = 0;
@@ -1016,12 +1020,15 @@ static GLuint compile_shader(const GLenum type, const char *src) {
     return shader;
 }
 
-static void ensure_program(void) {
-    if (prog_attempted) return;
-    prog_attempted = 1;
+static int ensure_dispatch(void) {
+    if (!gl) gl = gl_dispatch_acquire("Colour", gl_dispatch_colour);
+    return gl != NULL;
+}
 
-    gl = gl_dispatch_acquire("Colour", gl_dispatch_colour);
-    if (!gl) return;
+static int ensure_program(void) {
+    if (prog_attempted) return prog_ready;
+    prog_attempted = 1;
+    if (!ensure_dispatch()) return 0;
 
     const GLuint vs = compile_shader(GL_VERTEX_SHADER, vs_src);
     const GLuint fs = vs ? compile_shader(GL_FRAGMENT_SHADER, fs_src) : 0;
@@ -1029,7 +1036,7 @@ static void ensure_program(void) {
     if (!vs || !fs) {
         if (vs) gl->DeleteShader(vs);
         if (fs) gl->DeleteShader(fs);
-        return;
+        return 0;
     }
 
     prog = gl->CreateProgram();
@@ -1052,7 +1059,7 @@ static void ensure_program(void) {
         LOG_ERROR(mux_module, "Colour: program link failed: %s", log);
         gl->DeleteProgram(prog);
         prog = 0;
-        return;
+        return 0;
     }
 
     a_pos = gl->GetAttribLocation(prog, "a_pos");
@@ -1082,27 +1089,29 @@ static void ensure_program(void) {
     colour_uniform_key_valid = 0;
     prog_ready = 1;
     LOG_INFO(mux_module, "Colour: shader program ready");
+    return 1;
 }
 
-static GLuint compile_plain_shader(const GLenum type, const int area_scale, const char *body) {
-    const char *define = area_scale ? "#define AREA_SCALE\n" : "";
-    const size_t size = strlen(define) + strlen(body) + 1;
+static GLuint compile_plain_shader(const GLenum type, const int area_scale, const int native_order, const char *body) {
+    const char *area = area_scale ? "#define AREA_SCALE\n" : "";
+    const char *order = native_order ? "#define NATIVE_ORDER\n" : "";
+    const size_t size = strlen(area) + strlen(order) + strlen(body) + 1;
     char *src = malloc(size);
     if (!src) return 0;
 
-    snprintf(src, size, "%s%s", define, body);
+    snprintf(src, size, "%s%s%s", area, order, body);
     const GLuint shader = compile_shader(type, src);
     free(src);
     return shader;
 }
 
-static const plain_program_t *plain_program(const int area_scale) {
-    plain_program_t *plain = &plain_programs[area_scale ? 1 : 0];
+static const plain_program_t *plain_program(const int area_scale, const int native_order) {
+    plain_program_t *plain = &plain_programs[area_scale ? 1 : 0][native_order ? 1 : 0];
     if (plain->attempted) return plain->id ? plain : NULL;
     plain->attempted = 1;
 
-    const GLuint vs = compile_plain_shader(GL_VERTEX_SHADER, area_scale, plain_vs_src);
-    const GLuint fs = vs ? compile_plain_shader(GL_FRAGMENT_SHADER, area_scale, plain_fs_src) : 0;
+    const GLuint vs = compile_plain_shader(GL_VERTEX_SHADER, area_scale, native_order, plain_vs_src);
+    const GLuint fs = vs ? compile_plain_shader(GL_FRAGMENT_SHADER, area_scale, native_order, plain_fs_src) : 0;
 
     if (!vs || !fs) {
         if (vs) gl->DeleteShader(vs);
@@ -1774,7 +1783,13 @@ static int draw_gl_pass(
     const enum shader_filter_mode sample_filter
 ) {
     int src_w = 0, src_h = 0;
-    if (!mu_texture_query(src, NULL, NULL, &src_w, &src_h) || src_w <= 0 || src_h <= 0) return 0;
+    Uint32 src_format = SDL_PIXELFORMAT_UNKNOWN;
+    if (!mu_texture_query(src, &src_format, NULL, &src_w, &src_h) || src_w <= 0 || src_h <= 0) return 0;
+
+    const int native_order = src_format == SDL_PIXELFORMAT_RGB565;
+    const plain_program_t *plain =
+        user_prog || colour_adjustment_needed() ? NULL : plain_program(area_scale, native_order);
+    if (!user_prog && !plain && (native_order || !ensure_program())) return 0;
 
     float texw = 1.0f, texh = 1.0f;
     gl->ActiveTexture(GL_TEXTURE0);
@@ -1801,7 +1816,6 @@ static int draw_gl_pass(
 
     gl->Viewport(vp_x, vp_y, vp_w, vp_h);
 
-    const plain_program_t *plain = user_prog || colour_adjustment_needed() ? NULL : plain_program(area_scale);
     const GLint pass_a_pos = user_prog ? sh_a_pos : plain ? plain->pos : a_pos;
     const GLint pass_a_uv = user_prog ? sh_a_uv : plain ? plain->uv : a_uv;
 
@@ -1841,6 +1855,14 @@ static int draw_gl_pass(
     return 1;
 }
 
+static int samples_directly(SDL_Renderer *renderer, SDL_Texture *tex, const SDL_Rect *src_rect, const int area_scale) {
+    if (!area_scale || src_rect || shader_prog || colour_adjustment_needed()) return 0;
+
+    Uint32 format = SDL_PIXELFORMAT_UNKNOWN;
+    return mu_texture_query(tex, &format, NULL, NULL, NULL) && format == SDL_PIXELFORMAT_RGB565
+           && mu_renderer_has_format(renderer, format) && plain_program(1, 1) != NULL;
+}
+
 static int
 area_scale_needed(SDL_Texture *tex, const SDL_Rect *src_rect, const SDL_Rect *dest_rect, const int requested) {
     if (!requested || pass_suppressed || !tex || !dest_rect || dest_rect->w <= 0 || dest_rect->h <= 0) return 0;
@@ -1875,9 +1897,7 @@ static void colour_render_pass_internal(
         return;
     }
 
-    ensure_program();
-
-    if (!prog_ready) {
+    if (!ensure_dispatch()) {
         SDL_RenderTexture(renderer, tex, MU_FRECT(src_rect), MU_FRECT(dest_rect));
         shader_contract_render_operations = 1;
         shader_contract_pixels =
@@ -1894,7 +1914,8 @@ static void colour_render_pass_internal(
     SDL_Texture *prev_target = SDL_GetRenderTarget(renderer);
     SDL_Texture *gl_src = tex;
 
-    if (mux_retro_get_pixel_format() != RETRO_PIXEL_FORMAT_XRGB8888 || src_rect) {
+    if ((mux_retro_get_pixel_format() != RETRO_PIXEL_FORMAT_XRGB8888 || src_rect)
+        && !samples_directly(renderer, tex, src_rect, area_scale)) {
         int source_w = dest_rect->w;
         int source_h = dest_rect->h;
         if (use_shader || area_scale) {
@@ -2036,6 +2057,15 @@ static void colour_render_pass_internal(
     shader_contract_render_operations++;
     shader_contract_pixels += (uint64_t) dest_rect->w * (uint64_t) dest_rect->h;
     perf_end(perf_stage_colour_pass, pass_start);
+}
+
+void colour_prepare(const int area_scale) {
+    if ((!colour_pass_needed() && !area_scale) || !ensure_dispatch()) return;
+
+    ensure_shader_program();
+    const int scaled = area_scale && !shader_prog;
+    const int native_order = scaled && mux_retro_get_pixel_format() != RETRO_PIXEL_FORMAT_XRGB8888;
+    if (colour_adjustment_needed() || !plain_program(scaled, native_order)) ensure_program();
 }
 
 void colour_render_pass(SDL_Renderer *renderer, SDL_Texture *tex, const SDL_Rect *src_rect, const SDL_Rect *dest_rect) {

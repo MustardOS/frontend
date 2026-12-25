@@ -57,6 +57,12 @@ int lab_scheme_export(const char *theme_folder, const char *screen);
 
 int lab_colour_apply(const char *theme_folder, const char *role, const char *value);
 
+int lab_batch_apply(const char *theme_folder, const char *request, const char *screen, const int shared);
+
+int lab_undo_apply(const char *theme_folder);
+
+void lab_undo_clear(const char *theme_folder);
+
 int lab_variant_apply(const char *theme_folder, const char *op, const char *name, const char *source);
 
 int lab_light_apply(const char *theme_folder, const char *side, const char *value);

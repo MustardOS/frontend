@@ -4,6 +4,8 @@ void governor_boost_begin(const char *reason);
 
 void governor_boost_end(void);
 
+void governor_boost_gameplay_start(void);
+
 void governor_boost_gameplay_update(double observed_fps, double target_fps, int force);
 
 void governor_boost_gameplay_pressure(double core_ms, double frame_budget_ms);

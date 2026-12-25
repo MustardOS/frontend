@@ -4049,7 +4049,6 @@ struct mux_lang {
         char ledoff[MAX_BUFFER_SIZE];
         char retrowait[MAX_BUFFER_SIZE];
         char retrocache[MAX_BUFFER_SIZE];
-        char extracores[MAX_BUFFER_SIZE];
         char optimised[MAX_BUFFER_SIZE];
         char activity[MAX_BUFFER_SIZE];
         char verbose[MAX_BUFFER_SIZE];
@@ -4123,7 +4122,6 @@ struct mux_lang {
             char led[MAX_BUFFER_SIZE];
             char retro_wait[MAX_BUFFER_SIZE];
             char retro_cache[MAX_BUFFER_SIZE];
-            char extra_cores[MAX_BUFFER_SIZE];
             char optimised[MAX_BUFFER_SIZE];
             char activity[MAX_BUFFER_SIZE];
             char verbose[MAX_BUFFER_SIZE];

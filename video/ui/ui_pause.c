@@ -777,7 +777,6 @@ static void build_pause_at(const int focus_row) {
     content_switch_active = 0;
     subtitles_active = 0;
     content_switch_free(&content_switch_items);
-    content_switch_load(&content_switch_items, playback_content_uri);
     lv_obj_add_flag(ui_lbl_counter_explore, LV_OBJ_FLAG_HIDDEN);
     hide_bookmark_preview();
     list_frame_reset();
@@ -842,6 +841,7 @@ static void build_content_switch(void) {
     playlist_active = 0;
     information_active = 0;
     content_switch_active = 1;
+    content_switch_load(&content_switch_items, playback_content_uri);
     lv_obj_add_flag(ui_lbl_counter_explore, LV_OBJ_FLAG_HIDDEN);
     hide_bookmark_preview();
     list_frame_reset();

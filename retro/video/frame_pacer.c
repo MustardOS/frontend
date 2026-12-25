@@ -38,6 +38,7 @@
 
 #define FRAME_PACER_VSYNC_PROBE_FRAMES 8
 #define FRAME_PACER_VSYNC_FAST_RATIO   0.90
+#define FRAME_PACER_VSYNC_FAST_PROBES  3
 
 static double work_samples_ns[FRAME_PACER_WORK_HISTORY];
 static int work_count = 0;
@@ -57,6 +58,7 @@ static int measuring = 0;
 static double last_delay_ns = 0.0;
 static double vsync_probe_sum_ns = 0.0;
 static unsigned vsync_probe_count = 0;
+static unsigned vsync_probe_fast = 0;
 static int vsync_pacing_failed = 0;
 static int vblank_fd = -2;
 static int64_t last_vblank_ns = 0;
@@ -64,6 +66,7 @@ static int64_t last_vblank_ns = 0;
 void frame_pacer_reset_vsync_probe(void) {
     vsync_probe_sum_ns = 0.0;
     vsync_probe_count = 0;
+    vsync_probe_fast = 0;
     vsync_pacing_failed = 0;
 }
 
@@ -274,7 +277,8 @@ void frame_pacer_after_present(void) {
             if (vsync_probe_count >= FRAME_PACER_VSYNC_PROBE_FRAMES) {
                 const double observed_ns = vsync_probe_sum_ns / (double) vsync_probe_count;
                 const double target_ns = 1e9 / target_hz;
-                if (observed_ns < target_ns * FRAME_PACER_VSYNC_FAST_RATIO) vsync_pacing_failed = 1;
+                vsync_probe_fast = observed_ns < target_ns * FRAME_PACER_VSYNC_FAST_RATIO ? vsync_probe_fast + 1 : 0;
+                if (vsync_probe_fast >= FRAME_PACER_VSYNC_FAST_PROBES) vsync_pacing_failed = 1;
                 vsync_probe_sum_ns = 0.0;
                 vsync_probe_count = 0;
             }
@@ -330,6 +334,11 @@ void frame_pacer_wait_until(const uint64_t deadline_counter) {
 
     while ((now = SDL_GetPerformanceCounter()) < deadline_counter) {
     }
+}
+
+void frame_pacer_rest_until(const uint64_t deadline_counter) {
+    const uint64_t now = SDL_GetPerformanceCounter();
+    if (now < deadline_counter) sleep_ns_coarse((uint64_t) perf_ns(deadline_counter - now));
 }
 
 float frame_pacer_get_refresh_hz(void) {

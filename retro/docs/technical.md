@@ -24,9 +24,18 @@ flush the video frame, refresh LVGL only when the HUD is dirty, composite and pr
 _after_ presentation.
 
 The gameplay-governor policy monitors both core pressure and effective FPS. Four consecutive frames whose core-time EMA uses at least 75% of the frame budget
-select the performance governor immediately and keep it selected while that pressure continues. Otherwise, two consecutive one-second windows below 99% of the
-core target select it, and eight stable windows restore the governor observed at session start. Fast-forward requests the boost directly, while pause and slow
-motion release it. Save, load and startup boosts use the same nested ownership so none of these paths can restore the governor out of order.
+select the performance governor immediately, as do two consecutive one-second windows below 99% of the core target. After three one-second windows at full speed
+the measured core time decides the lowest clock that leaves headroom, `scaling_min_freq` is raised to it and the session governor returns. Later pressure or
+misses raise that floor one step or more, and it is lowered again only while the next step down is still enough. Full speed is kept when no lower step will do
+and on devices with more than one CPU policy, where eight stable windows end it. Planned rests on still pictures never count as late frames. Fast-forward
+requests the boost directly, while pause and slow motion release it. Save, load and startup boosts use the same nested ownership so none of these paths can
+restore the governor out of order.
+
+When play starts on a device with one CPU policy, `scaling_min_freq` begins at the middle clock step, so the first heavy scene does not arrive while the clock is
+still low. After four quiet two-second windows it goes back to its saved value, or steps down one at a time from any higher step.
+
+Half-rate pacing applies only to cores that drop to half the picture rate by design: Flycast, and PPSSPP with adaptive frame skip. Every other core keeps its own
+rate through a slow scene, so audio and pacing do not switch back and forth.
 
 Hidden frames (fast-forward intermediate frames, audio catch-up and run-ahead replays) skip the video path entirely and report video disabled via
 `RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE`, so cooperating cores skip their own rendering too. When the gameplay HUD is hidden, the compositor also omits LVGL,

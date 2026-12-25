@@ -85,6 +85,18 @@ static uint32_t crt_power_off_start = 0;
 static uint32_t crt_power_on_start = 0;
 static uint32_t crt_degauss_start = 0;
 
+#if !defined(__mips__)
+enum { repeat_quiet_frames = 120, repeat_probe_every = 60, repeat_probe_frames = 3 };
+
+static uint8_t *repeat_buf = NULL;
+static size_t repeat_cap = 0;
+static int repeat_w = 0;
+static int repeat_h = 0;
+static enum retro_pixel_format repeat_format = RETRO_PIXEL_FORMAT_0RGB1555;
+static int repeat_valid = 0;
+static unsigned repeat_changes = 0;
+#endif
+
 static int frame_dirty = 0;
 static int frame_fresh = 0;
 static int frame_skip = 0;
@@ -1095,6 +1107,58 @@ static int upload_1555_tex(const void *pixels, const int width, const int height
     return 1;
 }
 
+#if !defined(__mips__)
+static int repeat_checking(void) {
+    if (repeat_changes < repeat_quiet_frames) return 1;
+    return (repeat_changes - repeat_quiet_frames) % repeat_probe_every >= repeat_probe_every - repeat_probe_frames;
+}
+
+static int frame_repeated(const uint8_t *pixels, const int width, const int height, const size_t pitch) {
+    const size_t row = (size_t) width * raw_frame_bpp;
+    const size_t needed = row * (size_t) height;
+
+    if (!repeat_checking()) {
+        repeat_changes++;
+        repeat_valid = 0;
+        return 0;
+    }
+
+    if (needed > repeat_cap) {
+        free(repeat_buf);
+        repeat_buf = malloc(needed);
+        repeat_cap = repeat_buf ? needed : 0;
+        repeat_valid = 0;
+        if (!repeat_buf) return 0;
+    }
+
+    const int comparable = repeat_valid && frame_tex && tex_w == width && tex_h == height && repeat_w == width
+                           && repeat_h == height && repeat_format == raw_frame_format;
+    int y = 0;
+    if (comparable) {
+        while (y < height && !memcmp(repeat_buf + (size_t) y * row, pixels + (size_t) y * pitch, row))
+            y++;
+        if (y == height) {
+            repeat_changes = 0;
+            return 1;
+        }
+    }
+
+    if (pitch == row) {
+        memcpy(repeat_buf + (size_t) y * row, pixels + (size_t) y * row, (size_t) (height - y) * row);
+    } else {
+        for (; y < height; y++)
+            memcpy(repeat_buf + (size_t) y * row, pixels + (size_t) y * pitch, row);
+    }
+
+    repeat_w = width;
+    repeat_h = height;
+    repeat_format = raw_frame_format;
+    repeat_valid = 1;
+    repeat_changes++;
+    return 0;
+}
+#endif
+
 static void upload_frame_tex(const void *pixels, const int width, const int height, const size_t pitch) {
     if (upload_1555_tex(pixels, width, height, pitch)) return;
 
@@ -1262,6 +1326,11 @@ void video_bridge_shutdown(void) {
     free(previous_rgb565);
     previous_rgb565 = NULL;
     previous_rgb565_valid = 0;
+#else
+    free(repeat_buf);
+    repeat_buf = NULL;
+    repeat_cap = 0;
+    repeat_valid = 0;
 #endif
     display_clear_video_background();
 
@@ -1494,6 +1563,8 @@ void video_bridge_scanout_leave(void) {
 
 #if defined(__mips__)
     previous_rgb565_valid = 0;
+#else
+    repeat_valid = 0;
 #endif
     if (ensure_frame_tex(width, height, sdl_format_for_pixel_format(raw_frame_format)))
         upload_frame_tex(pixels, width, height, pitch);
@@ -1549,6 +1620,9 @@ static void video_refresh_apply(const void *data, const unsigned width, const un
     const unsigned bytes_per_pixel = bpp_for_pixel_format(pixel_format);
     if (pitch > INT_MAX || pitch < (size_t) width * bytes_per_pixel || (pitch > 0 && height > SIZE_MAX / pitch)) return;
     raw_frame_bpp = bytes_per_pixel;
+#if !defined(__mips__)
+    const int fresh_before = frame_fresh;
+#endif
     frame_fresh = 1;
     raw_frame_format = pixel_format;
     raw_frame_pitch = pitch;
@@ -1576,11 +1650,23 @@ static void video_refresh_apply(const void *data, const unsigned width, const un
 
     if (!session_settings.anti_flicker && !cpu_filter_active) {
         raw_frame_valid = 0;
+#if !defined(__mips__)
+        if (frame_repeated(data, frame_w, frame_h, pitch)) {
+            frame_fresh = fresh_before;
+            perf_end(perf_stage_video_upload, upload_start);
+            return;
+        }
+#endif
         if (ensure_frame_tex(frame_w, frame_h, sdl_format_for_pixel_format(pixel_format))) {
 #if defined(__mips__)
             if (pixel_format != RETRO_PIXEL_FORMAT_RGB565 || !upload_changed_rgb565(data, pitch))
-#endif
                 upload_frame_tex(data, tex_w, tex_h, pitch);
+#else
+            if (repeat_valid)
+                upload_frame_tex(repeat_buf, tex_w, tex_h, (size_t) tex_w * raw_frame_bpp);
+            else
+                upload_frame_tex(data, tex_w, tex_h, pitch);
+#endif
             direct_upload_frames++;
         }
         perf_end(perf_stage_video_upload, upload_start);
@@ -1589,6 +1675,8 @@ static void video_refresh_apply(const void *data, const unsigned width, const un
 
 #if defined(__mips__)
     previous_rgb565_valid = 0;
+#else
+    repeat_valid = 0;
 #endif
     const size_t raw_needed = pitch * height;
     if (raw_needed > raw_frame_buf_cap) {

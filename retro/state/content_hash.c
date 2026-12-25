@@ -1,16 +1,18 @@
 #include <limits.h>
 #include <pthread.h>
 #include <sched.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
+#include <zlib.h>
 #include <common/storage/fileio.h>
 #include <common/runtime/init.h>
 #include <common/display/language.h>
 #include <common/runtime/log.h>
 #include <mini/mini.h>
-#include <miniz/miniz.h>
 #include "content_hash.h"
 #include "../cheevo/cheevo.h"
 #include "../core/paths.h"
@@ -18,8 +20,12 @@
 #define HASH_READ_CHUNK 65536
 #define HASH_VALUE_CAP  40
 
+#define HASH_GENTLE_SIZE    (64LL * 1024 * 1024)
+#define HASH_GENTLE_REST_NS 16000000L
+
 static pthread_mutex_t hash_mutex = PTHREAD_MUTEX_INITIALIZER;
 static int hash_running = 0;
+static atomic_int hash_hurry = 0;
 static int hash_ready[content_hash_count] = {0};
 static char hash_result[content_hash_count][HASH_VALUE_CAP] = {{0}};
 static char hash_active_path[PATH_MAX] = "";
@@ -103,11 +109,12 @@ static void publish(const enum content_hash_kind kind, const char *value) {
     pthread_mutex_unlock(&hash_mutex);
 }
 
-static int crc32_file(const char *path, char *out) {
+static int crc32_file(const char *path, const int gentle, char *out) {
     FILE *f = fopen(path, "rb");
     if (!f) return -1;
 
-    mz_ulong crc = MZ_CRC32_INIT;
+    const struct timespec rest = {.tv_nsec = HASH_GENTLE_REST_NS};
+    uLong crc = crc32(0, NULL, 0);
     unsigned char *buf = malloc(HASH_READ_CHUNK);
     if (!buf) {
         fclose(f);
@@ -115,13 +122,15 @@ static int crc32_file(const char *path, char *out) {
     }
 
     size_t n;
-    while ((n = fread(buf, 1, HASH_READ_CHUNK, f)) > 0)
-        crc = mz_crc32(crc, buf, n);
+    while ((n = fread(buf, 1, HASH_READ_CHUNK, f)) > 0) {
+        crc = crc32(crc, buf, (uInt) n);
+        if (gentle && !atomic_load(&hash_hurry)) nanosleep(&rest, NULL);
+    }
 
     free(buf);
     fclose(f);
 
-    snprintf(out, HASH_VALUE_CAP, "%08lX", (unsigned long) crc);
+    snprintf(out, HASH_VALUE_CAP, "%08lX", crc);
     return 0;
 }
 
@@ -141,14 +150,30 @@ static int stat_for_kind(const char *path, struct stat *st) {
     return stat(container, st);
 }
 
-static int compute_value(const enum content_hash_kind kind, const char *path, char *value) {
-    if (kind != content_hash_cheevo) return crc32_file(path, value);
+static int compute_value(const enum content_hash_kind kind, const char *path, const int gentle, char *value) {
+    if (kind != content_hash_cheevo) return crc32_file(path, gentle, value);
 
     char md5[33];
     if (!cheevo_hash_content(path, md5)) return -1;
 
     snprintf(value, HASH_VALUE_CAP, "%s", md5);
     return 0;
+}
+
+static void publish_copy(const enum content_hash_kind from, const enum content_hash_kind to, const char *path) {
+    struct stat st;
+    char value[HASH_VALUE_CAP];
+
+    pthread_mutex_lock(&hash_mutex);
+    snprintf(value, sizeof(value), "%s", hash_result[from]);
+    pthread_mutex_unlock(&hash_mutex);
+
+    char cached[HASH_VALUE_CAP];
+    if (strcmp(value, lang.generic.unknown) != 0 && stat_for_kind(path, &st) == 0
+        && !cache_read(cache_path, to, st.st_size, st.st_mtime, cached))
+        cache_write(cache_path, to, st.st_size, st.st_mtime, value);
+
+    publish(to, value);
 }
 
 static void compute_one(const enum content_hash_kind kind, const char *path) {
@@ -164,7 +189,7 @@ static void compute_one(const enum content_hash_kind kind, const char *path) {
         return;
     }
 
-    if (compute_value(kind, path, value) != 0) {
+    if (compute_value(kind, path, st.st_size > HASH_GENTLE_SIZE, value) != 0) {
         publish(kind, lang.generic.unknown);
         return;
     }
@@ -179,9 +204,12 @@ static void *compute_thread(void *arg) {
     const struct sched_param idle = {0};
     pthread_setschedparam(pthread_self(), SCHED_IDLE, &idle);
 
-    compute_one(content_hash_archive, job->archive_path);
-    compute_one(content_hash_content, job->content_path);
     compute_one(content_hash_cheevo, job->content_path);
+    compute_one(content_hash_archive, job->archive_path);
+    if (strcmp(job->archive_path, job->content_path) == 0)
+        publish_copy(content_hash_archive, content_hash_content, job->content_path);
+    else
+        compute_one(content_hash_content, job->content_path);
 
     pthread_mutex_lock(&hash_mutex);
     hash_running = 0;
@@ -198,7 +226,9 @@ void content_hash_request(const char *archive_path, const char *content_path) {
     const int running = hash_running;
     const int already = hash_ready[content_hash_cheevo] && strcmp(hash_active_path, archive_path) == 0;
     pthread_mutex_unlock(&hash_mutex);
+    if (running) atomic_store(&hash_hurry, 1);
     if (running || already) return;
+    atomic_store(&hash_hurry, 0);
 
     set_cache_path(archive_path);
     snprintf(hash_active_path, sizeof(hash_active_path), "%s", archive_path);
@@ -261,7 +291,7 @@ int content_hash_resolve(
     char value[HASH_VALUE_CAP];
     if (!cache_read(resolve_cache, kind, st.st_size, st.st_mtime, value)) {
         if (compute_limit >= 0 && st.st_size > compute_limit) return 0;
-        if (compute_value(kind, path, value) != 0) return 0;
+        if (compute_value(kind, path, 0, value) != 0) return 0;
 
         cache_write(resolve_cache, kind, st.st_size, st.st_mtime, value);
     }

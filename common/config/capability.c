@@ -3,11 +3,11 @@
 #include <common/config/capability.h>
 
 static const char *const capability_name[cap_count] = {
-    "network",          "bluetooth", "hdmi",         "portmaster",    "theme",     "application",
-    "external",         "retroarch", "device",       "catalogue",     "wallpaper", "background_play",
-    "extra_cores",      "hook",      "chime",        "colour_filter", "shader",    "overlay",
-    "extra_processing", "onscreen",  "notification", "level_bar",     "loading",   "power_effect",
-    "pipewire",         "udev",      "layout",       "colour",
+    "network",  "bluetooth",    "hdmi",          "portmaster", "theme",        "application",
+    "external", "retroarch",    "device",        "catalogue",  "wallpaper",    "background_play",
+    "hook",     "chime",        "colour_filter", "shader",     "overlay",      "extra_processing",
+    "onscreen", "notification", "level_bar",     "loading",    "power_effect", "pipewire",
+    "udev",     "layout",       "colour",
 };
 
 static int capability_state[cap_count];
