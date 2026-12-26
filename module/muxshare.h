@@ -21,7 +21,7 @@
 #include <sys/time.h>
 #include <sys/utsname.h>
 #include <pthread.h>
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 #include <mini/mini.h>
 #include <common/runtime/init.h>
 #include <common/runtime/log.h>
@@ -46,6 +46,7 @@
 #include <common/runtime/debug.h>
 #include <common/platform/display.h>
 #include <common/ui/dialogue.h>
+#include <common/ui/footer.h>
 #include <common/platform/video.h>
 #include <common/runtime/crash.h>
 #include <common/platform/board.h>
@@ -98,13 +99,13 @@ extern int ui_count_static;
 
 extern int theme_down_index;
 
-extern lv_obj_t *overlay_image;
-extern lv_obj_t *kiosk_image;
+extern mux_item_t *overlay_image;
+extern mux_item_t *kiosk_image;
 
-extern lv_group_t *ui_group;
-extern lv_group_t *ui_group_glyph;
-extern lv_group_t *ui_group_panel;
-extern lv_group_t *ui_group_value;
+extern mux_focus_list_t *ui_group;
+extern mux_focus_list_t *ui_group_glyph;
+extern mux_focus_list_t *ui_group_panel;
+extern mux_focus_list_t *ui_group_value;
 
 extern char box_image_previous_path[MAX_BUFFER_SIZE];
 extern char preview_image_previous_path[MAX_BUFFER_SIZE];
@@ -114,7 +115,7 @@ enum passcode_type { pct_boot, pct_config, pct_launch };
 
 int is_ksk(int k);
 
-void set_owned_user_data(lv_obj_t *obj, void *data);
+void set_owned_user_data(mux_item_t *item, void *data);
 
 void hold_call_set(void);
 
@@ -127,14 +128,6 @@ void shuffle_index(int current, int *dir, int *target);
 void adjust_box_art(void);
 
 void set_nav_input_dir(enum nav_direction direction);
-
-void setup_nav(const struct nav_bar *nav_items);
-
-void nav_hide_all(void);
-
-void nav_show_a(int show, const char *text);
-
-void nav_show_lr(int show);
 
 void set_preview_hint(int visible);
 
@@ -150,10 +143,14 @@ int content_menu_held(void);
 
 void header_and_footer_setup(void);
 
+int ask_unsaved(int is_modified, const char *warning, void (*leave)(int save));
+
+void leave_settings(int is_modified, void (*leave)(int save));
+
 void overlay_display(void);
 
 void viewport_refresh(
-    lv_obj_t **ui_viewport_objects, const char *artwork_config, char *catalogue_folder, char *content_name
+    mux_item_t **ui_viewport_objects, const char *artwork_config, char *catalogue_folder, char *content_name
 );
 
 const char *cpu_profile_label(int id);
@@ -170,8 +167,8 @@ char *load_content_retroarch(char *sys_dir, const char *pointer, int force, int 
 
 int32_t get_directory_item_count(const char *base_dir, const char *dir_name, int run_skip);
 
-void update_file_counter(lv_obj_t *counter, int file_count);
-void update_item_counter(lv_obj_t *counter, size_t current, size_t total, int visible);
+void update_file_counter(mux_item_t *counter, int file_count);
+void update_item_counter(mux_item_t *counter, size_t current, size_t total, int visible);
 
 char *get_friendly_folder_name(char *folder_name, int fn_valid, struct json fn_json);
 
@@ -191,11 +188,11 @@ int launch_flag(int mode, int held);
 
 void reset_ui_groups(void);
 
-void add_ui_groups(lv_obj_t **options, lv_obj_t **values, lv_obj_t **glyphs, lv_obj_t **panels, int long_dot);
+void add_ui_groups(mux_item_t **options, mux_item_t **values, mux_item_t **glyphs, mux_item_t **panels, int long_dot);
 
 void adjust_gen_panel(void);
 
-void ui_gen_refresh_task(lv_timer_t *timer __attribute__((unused)));
+void ui_gen_refresh_task(mux_timer_t *timer __attribute__((unused)));
 
 void gen_step_movement(int steps, int direction, int long_dot, int count_offset, int sound);
 
@@ -219,12 +216,13 @@ void resolve_content_name(const char *file_path, char *out, size_t out_size);
 
 void gen_item_from_files(const char *base_path, int file_count, char **file_names);
 
-void adjust_label_value_width(const lv_obj_t *panel, const lv_obj_t *label, lv_obj_t *value);
+void adjust_label_value_width(const mux_item_t *panel, const mux_item_t *label, mux_item_t *value);
 
 void update_label_scroll(void);
 
 void render_image_refresh(
-    const char *image_type, char *h_core_artwork, char *h_file_name, lv_obj_t *ui_viewport_objects[], int *starter_image
+    const char *image_type, char *h_core_artwork, char *h_file_name, mux_item_t *ui_viewport_objects[],
+    int *starter_image
 );
 
 int resolve_save_screenshot(const char *content_path, int scope, char *out, size_t out_size);
@@ -233,7 +231,7 @@ int content_save_image(const char *content_path, int scope, char *out, size_t ou
 
 int box_art_align(void);
 
-void render_save_screenshot(const char *image, lv_obj_t *ui_viewport_objects[], int *starter_image);
+void render_save_screenshot(const char *image, mux_item_t *ui_viewport_objects[], int *starter_image);
 
 void clear_box_image(void);
 
@@ -451,11 +449,11 @@ void resolve_grid_item_images(
 
 #define HIDE_OPTION_ITEM(MODULE, NAME)                                                                                 \
     do {                                                                                                               \
-        if (!lv_obj_has_flag(ui_pnl_##NAME##_##MODULE, MU_OBJ_FLAG_HIDE_FLOAT)) {                                      \
-            lv_obj_add_flag(ui_pnl_##NAME##_##MODULE, MU_OBJ_FLAG_HIDE_FLOAT);                                         \
-            lv_obj_add_flag(ui_lbl_##NAME##_##MODULE, MU_OBJ_FLAG_HIDE_FLOAT);                                         \
-            lv_obj_add_flag(ui_ico_##NAME##_##MODULE, MU_OBJ_FLAG_HIDE_FLOAT);                                         \
-            lv_obj_add_flag(ui_dro_##NAME##_##MODULE, MU_OBJ_FLAG_HIDE_FLOAT);                                         \
+        if (!mux_is_hidden(ui_pnl_##NAME##_##MODULE)) {                                                                \
+            mux_hide(ui_pnl_##NAME##_##MODULE);                                                                        \
+            mux_hide(ui_lbl_##NAME##_##MODULE);                                                                        \
+            mux_hide(ui_ico_##NAME##_##MODULE);                                                                        \
+            mux_hide(ui_dro_##NAME##_##MODULE);                                                                        \
                                                                                                                        \
             ui_count_static--;                                                                                         \
         }                                                                                                              \
@@ -463,11 +461,11 @@ void resolve_grid_item_images(
 
 #define SHOW_OPTION_ITEM(MODULE, NAME)                                                                                 \
     do {                                                                                                               \
-        if (lv_obj_has_flag(ui_pnl_##NAME##_##MODULE, MU_OBJ_FLAG_HIDE_FLOAT)) {                                       \
-            lv_obj_clear_flag(ui_pnl_##NAME##_##MODULE, MU_OBJ_FLAG_HIDE_FLOAT);                                       \
-            lv_obj_clear_flag(ui_lbl_##NAME##_##MODULE, MU_OBJ_FLAG_HIDE_FLOAT);                                       \
-            lv_obj_clear_flag(ui_ico_##NAME##_##MODULE, MU_OBJ_FLAG_HIDE_FLOAT);                                       \
-            lv_obj_clear_flag(ui_dro_##NAME##_##MODULE, MU_OBJ_FLAG_HIDE_FLOAT);                                       \
+        if (mux_is_hidden(ui_pnl_##NAME##_##MODULE)) {                                                                 \
+            mux_show(ui_pnl_##NAME##_##MODULE);                                                                        \
+            mux_show(ui_lbl_##NAME##_##MODULE);                                                                        \
+            mux_show(ui_ico_##NAME##_##MODULE);                                                                        \
+            mux_show(ui_dro_##NAME##_##MODULE);                                                                        \
                                                                                                                        \
             ui_count_static++;                                                                                         \
         }                                                                                                              \
@@ -500,9 +498,9 @@ void resolve_grid_item_images(
 
 #define HIDE_STATIC_ITEM(MODULE, NAME)                                                                                 \
     do {                                                                                                               \
-        lv_obj_add_flag(ui_pnl_##NAME##_##MODULE, MU_OBJ_FLAG_HIDE_FLOAT);                                             \
-        lv_obj_add_flag(ui_lbl_##NAME##_##MODULE, MU_OBJ_FLAG_HIDE_FLOAT);                                             \
-        lv_obj_add_flag(ui_ico_##NAME##_##MODULE, MU_OBJ_FLAG_HIDE_FLOAT);                                             \
+        mux_hide(ui_pnl_##NAME##_##MODULE);                                                                            \
+        mux_hide(ui_lbl_##NAME##_##MODULE);                                                                            \
+        mux_hide(ui_ico_##NAME##_##MODULE);                                                                            \
                                                                                                                        \
         ui_count_static--;                                                                                             \
     } while (0)
@@ -526,16 +524,16 @@ void resolve_grid_item_images(
 
 #define HIDE_VALUE_ITEM(MODULE, NAME)                                                                                  \
     do {                                                                                                               \
-        if (!lv_obj_has_flag(ui_pnl_##NAME##_##MODULE, LV_OBJ_FLAG_HIDDEN)) {                                          \
-            lv_obj_add_flag(ui_lbl_##NAME##_##MODULE, MU_OBJ_FLAG_HIDE_FLOAT);                                         \
-            lv_obj_add_flag(ui_ico_##NAME##_##MODULE, MU_OBJ_FLAG_HIDE_FLOAT);                                         \
-            lv_obj_add_flag(ui_val_##NAME##_##MODULE, MU_OBJ_FLAG_HIDE_FLOAT);                                         \
-            lv_obj_add_flag(ui_pnl_##NAME##_##MODULE, MU_OBJ_FLAG_HIDE_FLOAT);                                         \
+        if (!mux_is_hidden(ui_pnl_##NAME##_##MODULE)) {                                                                \
+            mux_hide(ui_lbl_##NAME##_##MODULE);                                                                        \
+            mux_hide(ui_ico_##NAME##_##MODULE);                                                                        \
+            mux_hide(ui_val_##NAME##_##MODULE);                                                                        \
+            mux_hide(ui_pnl_##NAME##_##MODULE);                                                                        \
                                                                                                                        \
-            lv_group_remove_obj(ui_pnl_##NAME##_##MODULE);                                                             \
-            lv_group_remove_obj(ui_lbl_##NAME##_##MODULE);                                                             \
-            lv_group_remove_obj(ui_ico_##NAME##_##MODULE);                                                             \
-            lv_group_remove_obj(ui_val_##NAME##_##MODULE);                                                             \
+            mux_focus_list_remove(ui_pnl_##NAME##_##MODULE);                                                           \
+            mux_focus_list_remove(ui_lbl_##NAME##_##MODULE);                                                           \
+            mux_focus_list_remove(ui_ico_##NAME##_##MODULE);                                                           \
+            mux_focus_list_remove(ui_val_##NAME##_##MODULE);                                                           \
                                                                                                                        \
             ui_count_static--;                                                                                         \
         }                                                                                                              \
@@ -543,16 +541,16 @@ void resolve_grid_item_images(
 
 #define SHOW_VALUE_ITEM(MODULE, NAME)                                                                                  \
     do {                                                                                                               \
-        if (lv_obj_has_flag(ui_pnl_##NAME##_##MODULE, LV_OBJ_FLAG_HIDDEN)) {                                           \
-            lv_obj_clear_flag(ui_pnl_##NAME##_##MODULE, MU_OBJ_FLAG_HIDE_FLOAT);                                       \
-            lv_obj_clear_flag(ui_lbl_##NAME##_##MODULE, MU_OBJ_FLAG_HIDE_FLOAT);                                       \
-            lv_obj_clear_flag(ui_ico_##NAME##_##MODULE, MU_OBJ_FLAG_HIDE_FLOAT);                                       \
-            lv_obj_clear_flag(ui_val_##NAME##_##MODULE, MU_OBJ_FLAG_HIDE_FLOAT);                                       \
+        if (mux_is_hidden(ui_pnl_##NAME##_##MODULE)) {                                                                 \
+            mux_show(ui_pnl_##NAME##_##MODULE);                                                                        \
+            mux_show(ui_lbl_##NAME##_##MODULE);                                                                        \
+            mux_show(ui_ico_##NAME##_##MODULE);                                                                        \
+            mux_show(ui_val_##NAME##_##MODULE);                                                                        \
                                                                                                                        \
-            lv_group_add_obj(ui_group_panel, ui_pnl_##NAME##_##MODULE);                                                \
-            lv_group_add_obj(ui_group, ui_lbl_##NAME##_##MODULE);                                                      \
-            lv_group_add_obj(ui_group_glyph, ui_ico_##NAME##_##MODULE);                                                \
-            lv_group_add_obj(ui_group_value, ui_val_##NAME##_##MODULE);                                                \
+            mux_focus_list_add(ui_group_panel, ui_pnl_##NAME##_##MODULE);                                              \
+            mux_focus_list_add(ui_group, ui_lbl_##NAME##_##MODULE);                                                    \
+            mux_focus_list_add(ui_group_glyph, ui_ico_##NAME##_##MODULE);                                              \
+            mux_focus_list_add(ui_group_value, ui_val_##NAME##_##MODULE);                                              \
                                                                                                                        \
             ui_count_static++;                                                                                         \
         }                                                                                                              \
@@ -560,7 +558,7 @@ void resolve_grid_item_images(
 
 #define CHECK_AND_SAVE_KSK(MODULE, NAME, FILE, TYPE)                                                                   \
     do {                                                                                                               \
-        int current = lv_dropdown_get_selected(ui_dro_##NAME##_##MODULE);                                              \
+        int current = mux_option_get(ui_dro_##NAME##_##MODULE);                                                        \
         if (current != NAME##_original) {                                                                              \
             is_modified++;                                                                                             \
             if (!write_text_to_file_atomic(CONF_KIOSK_PATH FILE, TYPE, current)) save_failed++;                        \
@@ -569,7 +567,7 @@ void resolve_grid_item_images(
 
 #define CHECK_AND_SAVE_STD(MODULE, NAME, FILE, TYPE, OFFSET)                                                           \
     do {                                                                                                               \
-        int current = lv_dropdown_get_selected(ui_dro_##NAME##_##MODULE);                                              \
+        int current = mux_option_get(ui_dro_##NAME##_##MODULE);                                                        \
         if (current != NAME##_original) {                                                                              \
             is_modified++;                                                                                             \
             if (!write_text_to_file_atomic(CONF_CONFIG_PATH FILE, TYPE, current + OFFSET)) save_failed++;              \
@@ -578,7 +576,7 @@ void resolve_grid_item_images(
 
 #define CHECK_AND_SAVE_DEV(MODULE, NAME, FILE, TYPE, OFFSET)                                                           \
     do {                                                                                                               \
-        int current = lv_dropdown_get_selected(ui_dro_##NAME##_##MODULE);                                              \
+        int current = mux_option_get(ui_dro_##NAME##_##MODULE);                                                        \
         if (current != NAME##_original) {                                                                              \
             is_modified++;                                                                                             \
             if (!write_text_to_file_atomic(CONF_DEVICE_PATH FILE, TYPE, current + OFFSET)) save_failed++;              \
@@ -587,7 +585,7 @@ void resolve_grid_item_images(
 
 #define CHECK_AND_SAVE_DEV_VAL(MODULE, NAME, FILE, TYPE, VALUES)                                                       \
     do {                                                                                                               \
-        int current = lv_dropdown_get_selected(ui_dro_##NAME##_##MODULE);                                              \
+        int current = mux_option_get(ui_dro_##NAME##_##MODULE);                                                        \
         if (current != NAME##_original) {                                                                              \
             is_modified++;                                                                                             \
             if (!write_text_to_file_atomic(CONF_DEVICE_PATH FILE, TYPE, VALUES[current])) save_failed++;               \
@@ -596,7 +594,7 @@ void resolve_grid_item_images(
 
 #define CHECK_AND_SAVE_VAL(MODULE, NAME, FILE, TYPE, VALUES)                                                           \
     do {                                                                                                               \
-        int current = lv_dropdown_get_selected(ui_dro_##NAME##_##MODULE);                                              \
+        int current = mux_option_get(ui_dro_##NAME##_##MODULE);                                                        \
         if (current != NAME##_original) {                                                                              \
             is_modified++;                                                                                             \
             if (!write_text_to_file_atomic(CONF_CONFIG_PATH FILE, TYPE, VALUES[current])) save_failed++;               \
@@ -605,7 +603,7 @@ void resolve_grid_item_images(
 
 #define CHECK_AND_SAVE_MAP(MODULE, NAME, FILE, VALUES, COUNT, DEFAULT)                                                 \
     do {                                                                                                               \
-        int current = lv_dropdown_get_selected(ui_dro_##NAME##_##MODULE);                                              \
+        int current = mux_option_get(ui_dro_##NAME##_##MODULE);                                                        \
         if (current != NAME##_original) {                                                                              \
             int mapped = map_drop_down_to_value(current, VALUES, COUNT, VALUES[DEFAULT]);                              \
             is_modified++;                                                                                             \
@@ -615,7 +613,7 @@ void resolve_grid_item_images(
 
 #define CHECK_AND_SAVE_PCT(MODULE, NAME, FILE, TYPE, VAL_MIN, VAL_MAX)                                                 \
     do {                                                                                                               \
-        int current = lv_dropdown_get_selected(ui_dro_##NAME##_##MODULE);                                              \
+        int current = mux_option_get(ui_dro_##NAME##_##MODULE);                                                        \
         int value = ((VAL_MIN) == (VAL_MAX)) ? (VAL_MIN) : pct_to_int(current, VAL_MIN, VAL_MAX);                      \
         if (value != NAME##_original) {                                                                                \
             is_modified++;                                                                                             \

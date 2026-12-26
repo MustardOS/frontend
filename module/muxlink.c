@@ -9,10 +9,10 @@ enum { ui_count_dynamic = E_SIZE(LINK_ELEMENTS) };
 #define LINK_STATE_FILE RUN_PATH "network/link"
 #define LINK_FIELD_MAX  64
 
-static lv_obj_t *ui_objects[ui_count_dynamic];
-static lv_obj_t *ui_objects_value[ui_count_dynamic];
-static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+static mux_item_t *ui_objects[ui_count_dynamic];
+static mux_item_t *ui_objects_value[ui_count_dynamic];
+static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
 struct link_report {
     char status[LINK_FIELD_MAX];
@@ -97,13 +97,13 @@ static const char *field_or_dash(const char *value) {
     return value[0] && strcmp(value, "-") != 0 ? value : lang.generic.unknown;
 }
 
-static void set_value(lv_obj_t *value, const char *text) {
-    if (strcmp(lv_label_get_text(value), text) == 0) return;
-    lv_label_set_text(value, text);
+static void set_value(mux_item_t *value, const char *text) {
+    if (strcmp(mux_text_get(value), text) == 0) return;
+    mux_text_set(value, text);
 }
 
 static int cable_focused(void) {
-    return cable_row && lv_group_get_focused(ui_group) == ui_lbl_usb_cable_link;
+    return cable_row && mux_get_focused(ui_group) == ui_lbl_usb_cable_link;
 }
 
 static void refresh_nav(void) {
@@ -111,17 +111,11 @@ static void refresh_nav(void) {
     if (focused == cable_nav) return;
     cable_nav = focused;
 
-    nav_show_lr(focused);
+    nav_show(nav_btn_lr, focused);
     if (focused)
-        setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                      {ui_lbl_nav_lr, lang.generic.change, 0},
-                                      {ui_lbl_nav_b_glyph, "", 0},
-                                      {ui_lbl_nav_b, lang.generic.back, 0},
-                                      {NULL, NULL, 0}});
+        setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change}, {nav_btn_b, lang.generic.back}, {0}});
     else
-        setup_nav(
-            (struct nav_bar[]) {{ui_lbl_nav_b_glyph, "", 0}, {ui_lbl_nav_b, lang.generic.back, 0}, {NULL, NULL, 0}}
-        );
+        setup_nav((struct nav_bar[]) {{nav_btn_b, lang.generic.back}, {0}});
 }
 
 static void set_details_visible(const int visible) {
@@ -142,13 +136,13 @@ static void set_details_visible(const int visible) {
     details_visible = visible;
     if (current_item_index >= ui_count_static) {
         current_item_index = 0;
-        lv_group_focus_obj(ui_objects[0]);
-        lv_group_focus_obj(ui_objects_value[0]);
-        lv_group_focus_obj(ui_objects_glyph[0]);
-        lv_group_focus_obj(ui_objects_panel[0]);
+        mux_focus(ui_objects[0]);
+        mux_focus(ui_objects_value[0]);
+        mux_focus(ui_objects_glyph[0]);
+        mux_focus(ui_objects_panel[0]);
     }
 
-    lv_obj_update_layout(ui_pnl_content);
+    mux_layout_now(ui_pnl_content);
     nav_refresh_list_overflow(ui_pnl_content);
     nav_moved = 1;
 }
@@ -238,10 +232,6 @@ static void handle_down_hold(void) {
     refresh_nav();
 }
 
-static void handle_x(void) {
-    orientation_handle_skip();
-}
-
 static void handle_help(void) {
     if (msgbox_active || progress_onscreen != -1 || !ui_count_static || hold_call) return;
 
@@ -250,8 +240,8 @@ static void handle_help(void) {
 }
 
 static void adjust_panels(void) {
-    adjust_panel_priority((lv_obj_t *[]) {ui_pnl_footer, ui_pnl_header, ui_pnl_help, ui_pnl_progress_brightness,
-                                          ui_pnl_progress_volume, ui_pnl_message, NULL});
+    adjust_panel_priority((mux_item_t *[]) {ui_pnl_footer, ui_pnl_header, ui_pnl_help, ui_pnl_progress_brightness,
+                                            ui_pnl_progress_volume, ui_pnl_message, NULL});
 }
 
 static void init_navigation_group(void) {
@@ -261,7 +251,7 @@ static void init_navigation_group(void) {
     if (cable_row)
         INIT_VALUE_ITEM(-1, link, usb_cable, lang.muxlink.usb_cable, "usbcable", "");
     else
-        lv_obj_add_flag(ui_pnl_usb_cable_link, MU_OBJ_FLAG_HIDE_FLOAT);
+        mux_hide(ui_pnl_usb_cable_link);
 
     INIT_VALUE_ITEM(-1, link, status, lang.muxlink.status, "status", "");
     INIT_VALUE_ITEM(-1, link, interface, lang.muxlink.interface, "interface", "");
@@ -270,13 +260,13 @@ static void init_navigation_group(void) {
     INIT_VALUE_ITEM(-1, link, peer_address, lang.muxlink.peer_address, "peeraddress", "");
     INIT_VALUE_ITEM(-1, link, peer_mac, lang.muxlink.peer_mac, "peermac", "");
 
-    lv_obj_set_user_data(ui_lbl_usb_cable_link, "usbcable");
-    lv_obj_set_user_data(ui_lbl_status_link, "status");
-    lv_obj_set_user_data(ui_lbl_interface_link, "interface");
-    lv_obj_set_user_data(ui_lbl_address_link, "address");
-    lv_obj_set_user_data(ui_lbl_mac_link, "mac");
-    lv_obj_set_user_data(ui_lbl_peer_address_link, "peeraddress");
-    lv_obj_set_user_data(ui_lbl_peer_mac_link, "peermac");
+    mux_set_data(ui_lbl_usb_cable_link, "usbcable");
+    mux_set_data(ui_lbl_status_link, "status");
+    mux_set_data(ui_lbl_interface_link, "interface");
+    mux_set_data(ui_lbl_address_link, "address");
+    mux_set_data(ui_lbl_mac_link, "mac");
+    mux_set_data(ui_lbl_peer_address_link, "peeraddress");
+    mux_set_data(ui_lbl_peer_mac_link, "peermac");
 
     reset_ui_groups();
     add_ui_groups(ui_objects, ui_objects_value, ui_objects_glyph, ui_objects_panel, 0);
@@ -298,7 +288,7 @@ static void init_elements(void) {
     overlay_display();
 }
 
-static void ui_refresh_task(lv_timer_t *timer) {
+static void ui_refresh_task(mux_timer_t *timer) {
     ui_gen_refresh_task(timer);
 
     refresh_values();
@@ -316,8 +306,8 @@ int muxlink_main(void) {
     init_muxlink(ui_pnl_content);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -332,7 +322,6 @@ int muxlink_main(void) {
             {
                 [mux_input_a] = toggle_cable,
                 [mux_input_b] = handle_b,
-                [mux_input_x] = handle_x,
                 [mux_input_dpad_left] = toggle_cable,
                 [mux_input_dpad_right] = toggle_cable,
                 [mux_input_dpad_up] = handle_up,

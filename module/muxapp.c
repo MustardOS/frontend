@@ -183,36 +183,36 @@ static int append_mux_app(char ***arr, size_t *count, size_t *cap, const char *n
     return 0;
 }
 
-static void apply_muxapp_glyph(const size_t index, lv_obj_t *glyph) {
+static void apply_muxapp_glyph(const size_t index, mux_item_t *glyph) {
     apply_theme_list_glyph(&theme, glyph, mux_module, items[index].glyph_icon);
 
     const int16_t glyph_hidden =
         !config.visual.list_glyph || (theme.list_default.glyph_alpha == 0 && theme.list_focus.glyph_alpha == 0);
     if (glyph_hidden) return;
-    const void *source = lv_img_get_src(glyph);
+    const void *source = mux_image_get(glyph);
     if (!source || source == &ui_img_blank) apply_app_glyph(items[index].extra_data, items[index].glyph_icon, glyph);
 }
 
 static void gen_app_label(const size_t index) {
-    lv_obj_t *ui_pnl_app = lv_obj_create(ui_pnl_content);
+    mux_item_t *ui_pnl_app = mux_box_new(ui_pnl_content);
     if (!ui_pnl_app) return;
 
     apply_theme_list_panel(ui_pnl_app);
 
-    lv_obj_t *ui_lbl_app_item = lv_label_create(ui_pnl_app);
+    mux_item_t *ui_lbl_app_item = mux_text_new(ui_pnl_app);
     if (ui_lbl_app_item) {
         apply_theme_list_item(&theme, ui_lbl_app_item, items[index].display_name);
-        lv_group_add_obj(ui_group, ui_lbl_app_item);
+        mux_focus_list_add(ui_group, ui_lbl_app_item);
         set_owned_user_data(ui_lbl_app_item, NULL);
     }
 
-    lv_obj_t *ui_lbl_app_item_glyph = lv_img_create(ui_pnl_app);
+    mux_item_t *ui_lbl_app_item_glyph = mux_image_new(ui_pnl_app);
     if (ui_lbl_app_item_glyph) {
         apply_muxapp_glyph(index, ui_lbl_app_item_glyph);
-        lv_group_add_obj(ui_group_glyph, ui_lbl_app_item_glyph);
+        mux_focus_list_add(ui_group_glyph, ui_lbl_app_item_glyph);
     }
 
-    lv_group_add_obj(ui_group_panel, ui_pnl_app);
+    mux_focus_list_add(ui_group_panel, ui_pnl_app);
 
     apply_size_to_content(&theme, ui_pnl_content, ui_lbl_app_item, ui_lbl_app_item_glyph, items[index].display_name);
     apply_text_long_dot(&theme, ui_lbl_app_item);
@@ -384,8 +384,7 @@ clean_up:
         list_win_ungroup_peek((int) item_count);
     }
 
-    if (ui_count_static > 0)
-        theme.grid.enabled ? lv_obj_update_layout(ui_pnl_grid) : lv_obj_update_layout(ui_pnl_content);
+    if (ui_count_static > 0) theme.grid.enabled ? mux_layout_now(ui_pnl_grid) : mux_layout_now(ui_pnl_content);
 }
 
 static int app_has_options(const char *item_name) {
@@ -399,16 +398,14 @@ static void check_focus(void) {
     free(extra_data_dup);
 
     if (!has_options) {
-        lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_x, 0);
     } else {
-        lv_obj_clear_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_x, 1);
     }
 }
 
-static void update_list_item(lv_obj_t *ui_lbl_item, lv_obj_t *ui_lbl_item_glyph, const int index) {
-    lv_label_set_text(ui_lbl_item, items[index].display_name);
+static void update_list_item(mux_item_t *ui_lbl_item, mux_item_t *ui_lbl_item_glyph, const int index) {
+    mux_text_set(ui_lbl_item, items[index].display_name);
 
     apply_muxapp_glyph((size_t) index, ui_lbl_item_glyph);
 
@@ -419,7 +416,7 @@ static void update_list_item(lv_obj_t *ui_lbl_item, lv_obj_t *ui_lbl_item_glyph,
 static void focus_initial(void) {
     list_win_focus_initial(update_list_item);
 
-    lv_label_set_text(ui_lbl_grid_current_item, TRS(items[current_item_index].name));
+    mux_text_set(ui_lbl_grid_current_item, TRS(items[current_item_index].name));
 
     check_focus();
 }
@@ -428,7 +425,7 @@ static void list_nav_move(const int steps, const int direction) {
     if (!ui_count_static) return;
     const list_win_view view = {(int) item_count, grid_mode_enabled, update_list_item, update_grid};
     list_win_step(&view, steps, direction);
-    lv_label_set_text(ui_lbl_grid_current_item, TRS(items[current_item_index].name));
+    mux_text_set(ui_lbl_grid_current_item, TRS(items[current_item_index].name));
 
     nav_moved = 1;
     check_focus();
@@ -527,8 +524,6 @@ static void handle_help(void) {
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
-
     if (msgbox_active || !ui_count_static || hold_call) return;
 
     char *extra_data_dup = strdup(items[current_item_index].extra_data);
@@ -560,28 +555,24 @@ static void handle_x(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 1},
-                                  {ui_lbl_nav_a, lang.generic.launch, 1},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.option, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {
+        {nav_btn_a, lang.generic.launch, 1}, {nav_btn_b, lang.generic.back}, {nav_btn_x, lang.generic.option}, {0}
+    });
 
     check_focus();
     overlay_display();
 }
 
-static void ui_refresh_task(lv_timer_t *timer __attribute__((unused))) {
+static void ui_refresh_task(mux_timer_t *timer __attribute__((unused))) {
     if (nav_moved) {
-        if (lv_group_get_obj_count(ui_group) > 0) {
+        if (mux_focus_list_count(ui_group) > 0) {
             adjust_wallpaper_element(ui_group, 0, wall_application);
         }
         adjust_gen_panel();
 
-        if (overlay_image) lv_obj_move_foreground(overlay_image);
+        if (overlay_image) mux_to_front(overlay_image);
 
-        lv_obj_invalidate(ui_pnl_content);
+        mux_repaint(ui_pnl_content);
         nav_moved = 0;
     }
 }
@@ -594,8 +585,8 @@ int muxapp_main(void) {
 
     init_ui_common_screen(&theme, &device, &lang, lang.muxlaunch.apps);
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     init_fonts();
     create_app_items();

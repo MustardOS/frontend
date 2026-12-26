@@ -2,15 +2,15 @@
 #include "ui_muxtweakadv.h"
 
 #define TWEAKADV(NAME, UDATA)                                                                                          \
-    lv_obj_t *ui_pnl_##NAME##_tweakadv;                                                                                \
-    lv_obj_t *ui_lbl_##NAME##_tweakadv;                                                                                \
-    lv_obj_t *ui_ico_##NAME##_tweakadv;                                                                                \
-    lv_obj_t *ui_dro_##NAME##_tweakadv;
+    mux_item_t *ui_pnl_##NAME##_tweakadv;                                                                              \
+    mux_item_t *ui_lbl_##NAME##_tweakadv;                                                                              \
+    mux_item_t *ui_ico_##NAME##_tweakadv;                                                                              \
+    mux_item_t *ui_dro_##NAME##_tweakadv;
 
 TWEAKADV_ELEMENTS
 #undef TWEAKADV
 
-void init_muxtweakadv(lv_obj_t *ui_pnl_content) {
+void init_muxtweakadv(mux_item_t *ui_pnl_content) {
 #define TWEAKADV(NAME, UDATA) CREATE_OPTION_ITEM(tweakadv, NAME);
     TWEAKADV_ELEMENTS
 #undef TWEAKADV

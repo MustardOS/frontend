@@ -304,8 +304,8 @@ static int save_cover_png(const char *from, const char *to, const int width, con
     const double scale_w = (double) width / source->w;
     const double scale_h = (double) height / source->h;
     const double scale = scale_w > scale_h ? scale_w : scale_h;
-    const int crop_w = LV_MIN(source->w, (int) (width / scale + 0.5));
-    const int crop_h = LV_MIN(source->h, (int) (height / scale + 0.5));
+    const int crop_w = MUX_MIN(source->w, (int) (width / scale + 0.5));
+    const int crop_h = MUX_MIN(source->h, (int) (height / scale + 0.5));
     const SDL_Rect crop = {(source->w - crop_w) / 2, (source->h - crop_h) / 2, crop_w, crop_h};
 
     const int ok = save_png(source, &crop, to, width, height);
@@ -317,9 +317,9 @@ static int save_fit_png(const char *from, const char *to, const int limit) {
     SDL_Surface *source = load_argb(from);
     if (!source) return 0;
 
-    const double scale = (double) limit / LV_MAX(source->w, source->h);
-    const int width = LV_MAX(1, (int) (source->w * scale + 0.5));
-    const int height = LV_MAX(1, (int) (source->h * scale + 0.5));
+    const double scale = (double) limit / MUX_MAX(source->w, source->h);
+    const int width = MUX_MAX(1, (int) (source->w * scale + 0.5));
+    const int height = MUX_MAX(1, (int) (source->h * scale + 0.5));
 
     const int ok = save_png(source, NULL, to, width, height);
     SDL_DestroySurface(source);

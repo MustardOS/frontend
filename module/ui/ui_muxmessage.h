@@ -1,9 +1,9 @@
 #pragma once
 
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 
 void init_muxmessage(void);
 
-extern lv_obj_t *ui_scr_message;
+extern mux_item_t *ui_scr_message;
 
-extern lv_obj_t *ui_bar_progress;
+extern mux_item_t *ui_bar_progress;

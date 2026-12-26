@@ -29,6 +29,12 @@
 #define AUDIO_RESUME_PREFILL_MIN_MS 20
 #define AUDIO_RESUME_PREFILL_MAX_MS 256
 
+#define FLOOR_HOLD_MS         10000
+#define FLOOR_HOLD_MAX_MS     160000
+#define FLOOR_MARGIN_PERIODS  2.0
+#define FLOOR_DRAIN_THRESHOLD 1.15
+#define FLOOR_DRAIN_RATE      0.010
+
 #define DRC_INTEGRAL_DIVISOR 500.0
 #define DRC_FILL_SMOOTHING   0.05
 #define DRC_OUT_FRAMES       1024
@@ -214,6 +220,7 @@ static _Atomic uint32_t underrun_count = 0;
 static _Atomic uint32_t underrun_event_count = 0;
 static _Atomic uint64_t underrun_missing_frames = 0;
 static _Atomic int underrun_active = 0;
+static _Atomic uint32_t ring_trough_frames = UINT32_MAX;
 static uint64_t dropped_frames = 0;
 static uint64_t latency_recovery_frames = 0;
 static uint64_t latency_recovery_count = 0;
@@ -259,6 +266,12 @@ static uint32_t pending_min_latency_ms = 0;
 static int min_latency_pending = 0;
 static uint32_t active_min_latency_ms = 0;
 static uint32_t frontend_latency_floor_ms = 0;
+static uint32_t adaptive_floor_ms = 0;
+static double adaptive_dip_ms = 0.0;
+static double adaptive_level_ms = -1.0;
+static uint32_t adaptive_hold_ms = FLOOR_HOLD_MS;
+static uint32_t adaptive_since_ms = 0;
+static uint32_t adaptive_underrun_events = 0;
 static uint32_t catchup_floor_ms = 0;
 static uint32_t catchup_reserve_ms = 0;
 
@@ -582,6 +595,7 @@ static void SDLCALL audio_callback(void *userdata, Uint8 *stream, const int len)
     }
 
     ring_read_index = read_idx + to_read;
+    if (available - to_read < ring_trough_frames) ring_trough_frames = available - to_read;
     ui_mix(out, requested);
 }
 
@@ -866,6 +880,8 @@ int audio_bridge_open(const double core_sample_rate) {
     underrun_count = 0;
     underrun_event_count = 0;
     underrun_missing_frames = 0;
+    adaptive_underrun_events = 0;
+    ring_trough_frames = UINT32_MAX;
     underrun_active = 0;
     opened_at_ms = SDL_GetTicks();
     fade_in_remaining = 0;
@@ -873,6 +889,7 @@ int audio_bridge_open(const double core_sample_rate) {
 
     drc_bias = 0.0;
     drc_fill_avg = -1.0;
+    adaptive_level_ms = -1.0;
     headroom_queued_avg = -1.0;
     drc_ratio = 1.0;
     drc_limit = 0.0;
@@ -1259,10 +1276,12 @@ void audio_bridge_clear_queued(void) {
 
     if (resampler) SDL_ClearAudioStream(resampler);
     underrun_active = 0;
+    ring_trough_frames = UINT32_MAX;
     last_queued_ms_valid = 0;
 
     drc_bias = 0.0;
     drc_fill_avg = -1.0;
+    adaptive_level_ms = -1.0;
     headroom_queued_avg = -1.0;
     drc_ratio = 1.0;
     drc_limit = 0.0;
@@ -1296,7 +1315,7 @@ static void compute_latency_targets(const uint32_t floor_ms, uint32_t *low_ms, u
     uint32_t low = (uint32_t) (p_ms * low_periods);
     uint32_t high = (uint32_t) (p_ms * high_periods);
 
-    const uint32_t effective_floor = frontend_latency_floor_ms > floor_ms ? frontend_latency_floor_ms : floor_ms;
+    const uint32_t effective_floor = frontend_latency_floor_ms > 0 ? adaptive_floor_ms : floor_ms;
     if (effective_floor > low) {
         const uint32_t spread = high - low;
         low = effective_floor;
@@ -1408,6 +1427,42 @@ void audio_bridge_reset_period_floor(void) {
     period_floor_frames = 0;
 }
 
+static void adapt_latency_floor(const double queued_ms, const uint32_t spread_ms) {
+    adaptive_level_ms = adaptive_level_ms < 0.0
+                            ? queued_ms
+                            : adaptive_level_ms * (1.0 - DRC_FILL_SMOOTHING) + queued_ms * DRC_FILL_SMOOTHING;
+
+    const uint32_t now = (uint32_t) SDL_GetTicks();
+    const uint32_t trough = ring_trough_frames;
+    ring_trough_frames = UINT32_MAX;
+    if (trough == UINT32_MAX) return;
+
+    const double margin_ms = period_ms() * FLOOR_MARGIN_PERIODS;
+    double dip_ms = adaptive_level_ms - (double) trough * 1000.0 / (double) opened_freq;
+
+    const uint32_t events = underrun_event_count;
+    if (events != adaptive_underrun_events) {
+        adaptive_underrun_events = events;
+        dip_ms += margin_ms;
+        if (adaptive_floor_ms < frontend_latency_floor_ms && adaptive_hold_ms < FLOOR_HOLD_MAX_MS)
+            adaptive_hold_ms *= 2;
+    }
+    if (dip_ms > adaptive_dip_ms) adaptive_dip_ms = dip_ms;
+
+    double wanted_ms = adaptive_dip_ms + margin_ms - (double) spread_ms / 2.0;
+    if (wanted_ms < 0.0) wanted_ms = 0.0;
+    if (wanted_ms > (double) frontend_latency_floor_ms) wanted_ms = (double) frontend_latency_floor_ms;
+
+    const uint32_t wanted = (uint32_t) wanted_ms;
+    if (wanted <= adaptive_floor_ms && now - adaptive_since_ms < adaptive_hold_ms) return;
+
+    if (wanted != adaptive_floor_ms)
+        LOG_DEBUG(mux_module, "Audio latency floor changed from %ums to %ums", adaptive_floor_ms, wanted);
+    adaptive_dip_ms = wanted > adaptive_floor_ms ? dip_ms : 0.0;
+    adaptive_floor_ms = wanted;
+    adaptive_since_ms = now;
+}
+
 void audio_bridge_drc_tick(void) {
     period_stability_check();
     if (!audio_dev || audio_muted || device_paused || opened_freq == 0) return;
@@ -1446,6 +1501,8 @@ void audio_bridge_drc_tick(void) {
 
     drc_fill_avg = drc_fill_avg < 0.0 ? fill : drc_fill_avg * (1.0 - DRC_FILL_SMOOTHING) + fill * DRC_FILL_SMOOTHING;
 
+    if (frontend_latency_floor_ms > 0) adapt_latency_floor((double) queued_ms, high - low);
+
     double error = 1.0 - drc_fill_avg;
     if (error > 1.0) error = 1.0;
     if (error < -1.0) error = -1.0;
@@ -1457,6 +1514,11 @@ void audio_bridge_drc_tick(void) {
     double correction = configured_deviation * error + drc_bias;
     if (correction > configured_deviation) correction = configured_deviation;
     if (correction < -configured_deviation) correction = -configured_deviation;
+
+    if (frontend_latency_floor_ms > 0 && drc_fill_avg > FLOOR_DRAIN_THRESHOLD && correction > -FLOOR_DRAIN_RATE) {
+        correction = -FLOOR_DRAIN_RATE;
+        drc_limit = FLOOR_DRAIN_RATE;
+    }
 
     if (pickles_burst_recovery_active) {
         double deficit = low > 0 && queued_ms < low ? (double) (low - queued_ms) / (double) low : 0.0;
@@ -1545,6 +1607,10 @@ void audio_bridge_request_min_latency(const uint32_t ms) {
 
 void audio_bridge_set_latency_floor(const uint32_t ms) {
     frontend_latency_floor_ms = ms > CORE_MIN_LATENCY_CEILING_MS ? CORE_MIN_LATENCY_CEILING_MS : ms;
+    adaptive_floor_ms = frontend_latency_floor_ms;
+    adaptive_hold_ms = FLOOR_HOLD_MS;
+    adaptive_since_ms = (uint32_t) SDL_GetTicks();
+    adaptive_dip_ms = 0.0;
 }
 
 void audio_bridge_set_catchup_floor(const uint32_t floor_ms, const uint32_t reserve_ms) {
@@ -1553,7 +1619,7 @@ void audio_bridge_set_catchup_floor(const uint32_t floor_ms, const uint32_t rese
 }
 
 uint32_t audio_bridge_latency_floor_ms(void) {
-    return frontend_latency_floor_ms;
+    return adaptive_floor_ms;
 }
 
 void audio_bridge_apply_pending_min_latency(void) {
@@ -1569,7 +1635,7 @@ void audio_bridge_apply_pending_min_latency(void) {
     const uint32_t old_active = active_min_latency_ms;
     active_min_latency_ms = requested;
 
-    if (requested > profile_low && requested > old_active) {
+    if (frontend_latency_floor_ms == 0 && requested > profile_low && requested > old_active) {
         char msg[96];
         snprintf(msg, sizeof(msg), "Core requested %ums audio latency", requested);
         pause_menu_show_toast(msg);

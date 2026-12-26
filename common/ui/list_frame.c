@@ -13,22 +13,22 @@ static list_frame frames[LIST_FRAME_MAX];
 static int frame_count = 0;
 static int current = 0;
 
-static lv_obj_t *content = NULL;
+static mux_item_t *content = NULL;
 
-static lv_obj_t **row_panels = NULL;
-static lv_obj_t **row_labels = NULL;
-static lv_obj_t **row_glyphs = NULL;
-static lv_obj_t **row_values = NULL;
+static mux_item_t **row_panels = NULL;
+static mux_item_t **row_labels = NULL;
+static mux_item_t **row_glyphs = NULL;
+static mux_item_t **row_values = NULL;
 static int row_total = 0;
 
 static int suppressed[LIST_FRAME_ROWS_MAX];
 static int inert[LIST_FRAME_ROWS_MAX];
 
-static lv_obj_t *bar = NULL;
-static lv_obj_t *bar_label = NULL;
-static lv_obj_t *bar_glyph = NULL;
-static lv_obj_t *bar_glyph_right = NULL;
-static lv_obj_t *bar_value = NULL;
+static mux_item_t *bar = NULL;
+static mux_item_t *bar_label = NULL;
+static mux_item_t *bar_glyph = NULL;
+static mux_item_t *bar_glyph_right = NULL;
+static mux_item_t *bar_value = NULL;
 static int bar_hidden = 0;
 
 void list_frame_reset(void) {
@@ -58,7 +58,7 @@ static int frame_has_rows(const int index) {
 }
 
 static void show_row(const int i, const int visible) {
-    lv_obj_t *const parts[] = {
+    mux_item_t *const parts[] = {
         row_panels ? row_panels[i] : NULL, row_labels ? row_labels[i] : NULL, row_glyphs ? row_glyphs[i] : NULL,
         row_values ? row_values[i] : NULL
     };
@@ -67,73 +67,73 @@ static void show_row(const int i, const int visible) {
         if (!parts[p]) continue;
 
         if (visible)
-            lv_obj_clear_flag(parts[p], MU_OBJ_FLAG_HIDE_FLOAT);
+            mux_show(parts[p]);
         else
-            lv_obj_add_flag(parts[p], MU_OBJ_FLAG_HIDE_FLOAT);
+            mux_hide(parts[p]);
     }
 }
 
-static lv_obj_t *build_arrow(lv_obj_t *parent, const char *name) {
-    lv_obj_t *img = lv_img_create(parent);
+static mux_item_t *build_arrow(mux_item_t *parent, const char *name) {
+    mux_item_t *img = mux_image_new(parent);
 
     apply_theme_list_glyph(theme_ref, img, "section", name);
 
     return img;
 }
 
-static void bar_focus_cb(lv_event_t *e) {
-    if (!bar_glyph_right || !lv_obj_is_valid(bar_glyph_right)) return;
+static void bar_focus_cb(mux_signal_t *e) {
+    if (!bar_glyph_right || !mux_exists(bar_glyph_right)) return;
 
-    if (lv_event_get_code(e) == LV_EVENT_FOCUSED)
-        lv_obj_add_state(bar_glyph_right, LV_STATE_FOCUSED);
+    if (e->kind == MUX_ON_FOCUS)
+        mux_set_state(bar_glyph_right, MUX_FOCUSED);
     else
-        lv_obj_clear_state(bar_glyph_right, LV_STATE_FOCUSED);
+        mux_clear_state(bar_glyph_right, MUX_FOCUSED);
 }
 
-static void build_bar(lv_obj_t *parent) {
-    bar = lv_obj_create(parent);
+static void build_bar(mux_item_t *parent) {
+    bar = mux_box_new(parent);
 
     apply_theme_list_panel(bar);
 
-    lv_obj_clear_flag(bar, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_flag(bar, LV_OBJ_FLAG_FLAT_3D);
+    mux_clear_trait(bar, MUX_SCROLLS);
+    mux_set_trait(bar, MUX_STAYS_FLAT);
 
     bar_glyph = build_arrow(bar, "left");
-    bar_label = lv_label_create(bar);
+    bar_label = mux_text_new(bar);
 
     apply_theme_list_item(theme_ref, bar_label, "");
 
-    const lv_coord_t inset = theme_ref->list_default.glyph_padding_left + theme_ref->mux.item.height;
+    const mux_px_t inset = theme_ref->list_default.glyph_padding_left + theme_ref->mux.item.height;
 
-    lv_obj_set_width(bar_label, lv_pct(100));
-    lv_obj_set_align(bar_label, LV_ALIGN_CENTER);
-    lv_obj_set_style_pad_left(bar_label, inset, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_right(bar_label, inset, MU_OBJ_MAIN_DEFAULT);
-    lv_label_set_long_mode(bar_label, LV_LABEL_LONG_DOT);
-    lv_obj_set_style_text_align(bar_label, LV_TEXT_ALIGN_CENTER, MU_OBJ_MAIN_DEFAULT);
-    lv_label_set_text(bar_label, "");
+    mux_set_width(bar_label, MUX_PERCENT(100));
+    mux_set_anchor(bar_label, MUX_AT_CENTRE);
+    mux_look_padding_left(bar_label, inset, MUX_BODY);
+    mux_look_padding_right(bar_label, inset, MUX_BODY);
+    mux_text_set_fit(bar_label, MUX_FIT_DOTS);
+    mux_look_text_side(bar_label, MUX_TEXT_CENTRE, MUX_BODY);
+    mux_text_set(bar_label, "");
 
     bar_glyph_right = build_arrow(bar, "right");
-    lv_obj_set_style_align(bar_glyph_right, LV_ALIGN_RIGHT_MID, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_x(bar_glyph_right, -theme_ref->list_default.glyph_padding_left, MU_OBJ_MAIN_DEFAULT);
+    mux_look_anchor(bar_glyph_right, MUX_AT_RIGHT, MUX_BODY);
+    mux_look_x(bar_glyph_right, -theme_ref->list_default.glyph_padding_left, MUX_BODY);
 
-    lv_obj_add_event_cb(bar_glyph, bar_focus_cb, LV_EVENT_FOCUSED, NULL);
-    lv_obj_add_event_cb(bar_glyph, bar_focus_cb, LV_EVENT_DEFOCUSED, NULL);
+    mux_listen(bar_glyph, MUX_ON_FOCUS, bar_focus_cb, NULL);
+    mux_listen(bar_glyph, MUX_ON_LEAVE, bar_focus_cb, NULL);
 
-    bar_value = lv_dropdown_create(bar);
+    bar_value = mux_option_new(bar);
 
-    lv_dropdown_clear_options(bar_value);
-    lv_obj_add_flag(bar_value, LV_OBJ_FLAG_FLOATING);
-    lv_obj_clear_flag(bar_value, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
-    lv_obj_set_size(bar_value, 0, 0);
-    lv_obj_set_style_opa(bar_value, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
+    mux_option_clear(bar_value);
+    mux_set_trait(bar_value, MUX_FLOATS);
+    mux_clear_trait(bar_value, MUX_FOLLOWS_FOCUS);
+    mux_set_size(bar_value, 0, 0);
+    mux_look_alpha(bar_value, MUX_ALPHA_NONE, MUX_BODY);
 
-    lv_obj_move_to_index(bar, 0);
+    mux_set_order(bar, 0);
 }
 
 int list_frame_init(
-    struct theme_config *t, lv_obj_t *parent, const list_frame *list, const int count, lv_obj_t **panels,
-    lv_obj_t **labels, lv_obj_t **glyphs, lv_obj_t **values, const int total_rows
+    struct theme_config *t, mux_item_t *parent, const list_frame *list, const int count, mux_item_t **panels,
+    mux_item_t **labels, mux_item_t **glyphs, mux_item_t **values, const int total_rows
 ) {
     list_frame_reset();
 
@@ -167,14 +167,14 @@ int list_frame_init(
     row_total = total_rows;
 
     for (int i = 0; i < total_rows; i++) {
-        suppressed[i] = panels && panels[i] && lv_obj_has_flag(panels[i], LV_OBJ_FLAG_HIDDEN);
+        suppressed[i] = panels && panels[i] && mux_is_hidden(panels[i]);
         inert[i] = 0;
     }
 
     // Rows are created in whatever order their element lists are declared, which need
     // not be the order they are navigated in, so put the panels into row order
     for (int i = 0; i < total_rows; i++)
-        if (panels && panels[i]) lv_obj_move_to_index(panels[i], i);
+        if (panels && panels[i]) mux_set_order(panels[i], i);
 
     build_bar(parent);
 
@@ -196,16 +196,16 @@ void list_frame_apply(void) {
     ui_count_static = 0;
 
     if (bar && bar_hidden) {
-        lv_obj_add_flag(bar, MU_OBJ_FLAG_HIDE_FLOAT);
+        mux_hide(bar);
     } else if (bar) {
-        lv_obj_clear_flag(bar, MU_OBJ_FLAG_HIDE_FLOAT);
+        mux_show(bar);
     }
 
     if (bar && !bar_hidden) {
-        lv_group_add_obj(ui_group, bar_label);
-        lv_group_add_obj(ui_group_value, bar_value);
-        lv_group_add_obj(ui_group_glyph, bar_glyph);
-        lv_group_add_obj(ui_group_panel, bar);
+        mux_focus_list_add(ui_group, bar_label);
+        mux_focus_list_add(ui_group_value, bar_value);
+        mux_focus_list_add(ui_group_glyph, bar_glyph);
+        mux_focus_list_add(ui_group_panel, bar);
 
         ui_count_static++;
     }
@@ -213,10 +213,10 @@ void list_frame_apply(void) {
     for (int i = f->first; i < f->first + f->count && i < row_total; i++) {
         if (suppressed[i] || inert[i]) continue;
 
-        if (row_labels && row_labels[i]) lv_group_add_obj(ui_group, row_labels[i]);
-        if (row_values && row_values[i]) lv_group_add_obj(ui_group_value, row_values[i]);
-        if (row_glyphs && row_glyphs[i]) lv_group_add_obj(ui_group_glyph, row_glyphs[i]);
-        if (row_panels && row_panels[i]) lv_group_add_obj(ui_group_panel, row_panels[i]);
+        if (row_labels && row_labels[i]) mux_focus_list_add(ui_group, row_labels[i]);
+        if (row_values && row_values[i]) mux_focus_list_add(ui_group_value, row_values[i]);
+        if (row_glyphs && row_glyphs[i]) mux_focus_list_add(ui_group_glyph, row_glyphs[i]);
+        if (row_panels && row_panels[i]) mux_focus_list_add(ui_group_panel, row_panels[i]);
 
         ui_count_static++;
     }
@@ -232,10 +232,10 @@ void list_frame_apply(void) {
 
         char text[MAX_BUFFER_SIZE];
         snprintf(text, sizeof(text), "%s  %d / %d", f->label ? f->label : "", position, shown);
-        lv_label_set_text(bar_label, text);
+        mux_text_set(bar_label, text);
     }
 
-    if (bar) lv_obj_move_to_index(bar, 0);
+    if (bar) mux_set_order(bar, 0);
 
     current_item_index = 0;
 
@@ -243,28 +243,28 @@ void list_frame_apply(void) {
 }
 
 void list_frame_reposition(void) {
-    if (!list_frame_active() || !content || !lv_obj_is_valid(content)) return;
+    if (!list_frame_active() || !content || !mux_exists(content)) return;
 
-    lv_obj_update_layout(content);
+    mux_layout_now(content);
 
     update_scroll_position(
         theme_ref->mux.item.count, theme_ref->mux.item.panel, ui_count_static, current_item_index, content
     );
 
-    set_option_label_scroll_mode(lv_group_get_focused(ui_group));
-    set_option_value_scroll_mode(lv_group_get_focused(ui_group_value));
+    set_option_label_scroll_mode(mux_get_focused(ui_group));
+    set_option_value_scroll_mode(mux_get_focused(ui_group_value));
 
     nav_refresh_list_overflow(content);
 
     nav_moved = 1;
 }
 
-static void refresh_text_geometry(lv_obj_t *obj) {
-    if (!obj || !lv_obj_is_valid(obj)) return;
-    if (!lv_obj_check_type(obj, &lv_label_class) && !lv_obj_check_type(obj, &lv_dropdown_class)) return;
+static void refresh_text_geometry(mux_item_t *item) {
+    if (!item || !mux_exists(item)) return;
+    if (!mux_is_kind(item, &mux_text_kind) && !mux_is_kind(item, &mux_option_kind)) return;
 
-    const lv_font_t *font = lv_obj_get_style_text_font(obj, MU_OBJ_MAIN_DEFAULT);
-    if (font) lv_obj_set_height(obj, lv_font_get_line_height(font));
+    const mux_font_t *font = mux_get_look_font(item, MUX_BODY);
+    if (font) mux_set_height(item, font->height);
 }
 
 void list_frame_refresh_text_geometry(void) {
@@ -276,7 +276,7 @@ void list_frame_refresh_text_geometry(void) {
         if (row_values) refresh_text_geometry(row_values[i]);
     }
 
-    lv_obj_update_layout(content);
+    mux_layout_now(content);
     list_frame_reposition();
 }
 
@@ -308,7 +308,7 @@ static void marker_write(const char *key, const int row) {
     write_text_to_file(path, "w", CHAR, value);
 }
 
-int list_frame_row_of(const lv_obj_t *label) {
+int list_frame_row_of(const mux_item_t *label) {
     if (!label || !row_labels) return -1;
 
     for (int i = 0; i < row_total; i++)
@@ -349,7 +349,7 @@ int list_frame_steps_to_row(const int row) {
     return steps;
 }
 
-void list_frame_remember(const lv_obj_t *label) {
+void list_frame_remember(const mux_item_t *label) {
     if (!list_frame_active() || !label || !row_labels) return;
     if (!config.settings.advanced.remember_section) return;
 

@@ -621,14 +621,14 @@ int main(const int argc, char **argv) {
     init_ui_common_screen(&theme, &device, &lang, lang.muxterm.title);
     init_fonts();
     set_gradient_visible(0);
-    lv_obj_set_style_bg_opa(ui_screen_container, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_screen, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_add_flag(ui_pnl_wall, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_pnl_grid, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_pnl_box, LV_OBJ_FLAG_HIDDEN);
+    mux_look_back_alpha(ui_screen_container, MUX_ALPHA_NONE, MUX_BODY);
+    mux_look_back_alpha(ui_screen, MUX_ALPHA_NONE, MUX_BODY);
+    mux_hide(ui_pnl_wall);
+    mux_hide(ui_pnl_grid);
+    mux_hide(ui_pnl_box);
 
     menu_init(&term_config);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_text_set(ui_lbl_datetime, get_datetime());
     osk_init(ui_screen, term_config.width, term_config.height, cell_height);
     osk_set_repeat(term_config.key_repeat_delay, term_config.key_repeat_rate);
     if (term_config.osk_layout_path[0] && access(term_config.osk_layout_path, R_OK) == 0)
@@ -716,10 +716,10 @@ int main(const int argc, char **argv) {
                 osk_show_nav();
             } else {
                 nav_hide_all();
-                lv_obj_set_align(ui_pnl_footer, LV_ALIGN_BOTTOM_MID);
-                lv_obj_set_style_bg_color(ui_pnl_footer, lv_color_hex(theme.footer.background), MU_OBJ_MAIN_DEFAULT);
-                lv_obj_set_style_bg_opa(ui_pnl_footer, theme.footer.background_alpha, MU_OBJ_MAIN_DEFAULT);
-                lv_obj_add_flag(ui_pnl_footer, LV_OBJ_FLAG_HIDDEN);
+                mux_set_anchor(ui_pnl_footer, MUX_AT_BOTTOM);
+                mux_look_back_colour(ui_pnl_footer, mux_hex(theme.footer.background), MUX_BODY);
+                mux_look_back_alpha(ui_pnl_footer, theme.footer.background_alpha, MUX_BODY);
+                mux_hide(ui_pnl_footer);
             }
         }
 
@@ -782,8 +782,8 @@ int main(const int argc, char **argv) {
         }
 
         const uint64_t present_before_ui = display_present_serial();
-        lv_task_handler();
-        lv_refr_now(NULL);
+        mux_run_timers();
+        mux_draw_now();
         if (redraw_terminal && display_present_serial() == present_before_ui) display_composite_frame();
 
         if (shell_dead) running = 0;

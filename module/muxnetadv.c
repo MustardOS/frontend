@@ -10,11 +10,9 @@ enum { ui_count_dynamic = E_SIZE(NETADV_ELEMENTS) };
 NETADV_ELEMENTS
 #undef NETADV
 
-static mux_dialogue save_dlg;
-
 static int any_netadv_modified(void) {
 #define NETADV(NAME, UDATA)                                                                                            \
-    if ((int) lv_dropdown_get_selected(ui_dro_##NAME##_netadv) != NAME##_original) return 1;
+    if ((int) mux_option_get(ui_dro_##NAME##_netadv) != NAME##_original) return 1;
     NETADV_ELEMENTS
 #undef NETADV
     return 0;
@@ -31,13 +29,13 @@ static void show_help(void) {
 }
 
 static void init_dropdown_settings(void) {
-#define NETADV(NAME, UDATA) NAME##_original = lv_dropdown_get_selected(ui_dro_##NAME##_netadv);
+#define NETADV(NAME, UDATA) NAME##_original = mux_option_get(ui_dro_##NAME##_netadv);
     NETADV_ELEMENTS
 #undef NETADV
 }
 
 static void restore_netadv_options(void) {
-#define NETADV(NAME, UDATA) lv_dropdown_set_selected(ui_dro_##NAME##_netadv, config.settings.network.NAME);
+#define NETADV(NAME, UDATA) mux_option_set(ui_dro_##NAME##_netadv, config.settings.network.NAME);
     NETADV_ELEMENTS
 #undef NETADV
 
@@ -71,10 +69,10 @@ static void save_netadv_options(void) {
 }
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_value[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_value[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
     char *pmf_options[] = {lang.muxnetadv.compatibility, lang.muxnetadv.automatic};
 
@@ -99,111 +97,43 @@ static void init_navigation_group(void) {
 }
 
 static void handle_option_prev(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, -1, swap_axis);
-        return;
-    }
-
     if (msgbox_active) return;
 
-    move_option(lv_group_get_focused(ui_group_value), -1);
+    move_option(mux_get_focused(ui_group_value), -1);
 }
 
 static void handle_option_next(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, +1, swap_axis);
-        return;
-    }
-
     if (msgbox_active) return;
 
-    move_option(lv_group_get_focused(ui_group_value), +1);
+    move_option(mux_get_focused(ui_group_value), +1);
 }
 
 static void handle_a(void) {
-    if (dialogue_active(&save_dlg)) {
-        const mux_unsaved_opt opt = (mux_unsaved_opt) save_dlg.selected;
-        dialogue_dismiss(&save_dlg);
-
-        if (opt == mux_unsaved_save) save_netadv_options();
-
-        write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "netadv");
-
-        mux_input_stop();
-        return;
-    }
-
     if (msgbox_active || hold_call) return;
 
     handle_option_next();
 }
 
-static void handle_x(void) {
-    orientation_handle_skip();
+static void leave(const int save) {
+    if (save) save_netadv_options();
+
+    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "netadv");
+    mux_input_stop();
 }
 
 static void handle_b(void) {
     if (hold_call) return;
-
-    if (dialogue_active(&save_dlg)) {
-        dialogue_mark_cancelled(&save_dlg);
-        dialogue_dismiss(&save_dlg);
-        return;
-    }
 
     if (msgbox_active) {
         handle_msgbox_dismiss();
         return;
     }
 
-    if (dialogue_guard_unsaved(&save_dlg, &theme, any_netadv_modified())) return;
-
-    play_sound(snd_back);
-    save_netadv_options();
-
-    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "netadv");
-
-    mux_input_stop();
-}
-
-static void handle_dpad_up(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, -1, !swap_axis);
-        return;
-    }
-
-    handle_list_nav_up();
-}
-
-static void handle_dpad_down(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, +1, !swap_axis);
-        return;
-    }
-
-    handle_list_nav_down();
-}
-
-static void handle_dpad_up_hold(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad_hold(&save_dlg, &theme, -1, !swap_axis);
-        return;
-    }
-
-    handle_list_nav_up_hold();
-}
-
-static void handle_dpad_down_hold(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad_hold(&save_dlg, &theme, +1, !swap_axis);
-        return;
-    }
-
-    handle_list_nav_down_hold();
+    leave_settings(any_netadv_modified(), leave);
 }
 
 static void handle_help(void) {
-    if (msgbox_active || progress_onscreen != -1 || !ui_count_static || hold_call || dialogue_active(&save_dlg)) return;
+    if (msgbox_active || progress_onscreen != -1 || !ui_count_static || hold_call) return;
 
     play_sound(snd_info_open);
     show_help();
@@ -212,13 +142,9 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change}, {nav_btn_b, lang.generic.back}, {0}});
 
-#define NETADV(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_netadv, UDATA);
+#define NETADV(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_netadv, UDATA);
     NETADV_ELEMENTS
 #undef NETADV
 
@@ -232,8 +158,8 @@ int muxnetadv_main(void) {
     init_ui_common_screen(&theme, &device, &lang, lang.muxconnect.net_adv);
     init_muxnetadv(ui_pnl_content);
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -244,10 +170,6 @@ int muxnetadv_main(void) {
     restore_netadv_options();
     init_dropdown_settings();
 
-    dialogue_init_unsaved(
-        &save_dlg, &theme, ui_screen, lang.generic.unsaved, NULL, lang.generic.save, lang.generic.discard,
-        lang.generic.select, lang.generic.cancel
-    );
     init_timer(ui_gen_refresh_task, NULL);
     gen_step_movement(0, +1, 2, 0, 1);
 
@@ -257,11 +179,10 @@ int muxnetadv_main(void) {
             {
                 [mux_input_a] = handle_a,
                 [mux_input_b] = handle_b,
-                [mux_input_x] = handle_x,
                 [mux_input_dpad_left] = handle_option_prev,
                 [mux_input_dpad_right] = handle_option_next,
-                [mux_input_dpad_up] = handle_dpad_up,
-                [mux_input_dpad_down] = handle_dpad_down,
+                [mux_input_dpad_up] = handle_list_nav_up,
+                [mux_input_dpad_down] = handle_list_nav_down,
                 [mux_input_l1] = handle_list_nav_page_up,
                 [mux_input_r1] = handle_list_nav_page_down,
             },
@@ -272,8 +193,8 @@ int muxnetadv_main(void) {
         .hold_handler = {
             [mux_input_dpad_left] = handle_option_prev,
             [mux_input_dpad_right] = handle_option_next,
-            [mux_input_dpad_up] = handle_dpad_up_hold,
-            [mux_input_dpad_down] = handle_dpad_down_hold,
+            [mux_input_dpad_up] = handle_list_nav_up_hold,
+            [mux_input_dpad_down] = handle_list_nav_down_hold,
             [mux_input_l1] = handle_list_nav_page_up,
             [mux_input_r1] = handle_list_nav_page_down,
         }

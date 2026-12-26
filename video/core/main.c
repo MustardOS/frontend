@@ -46,7 +46,7 @@ static void handle_terminate(const int signal_number) {
     video_player_terminate = 1;
 }
 
-static void watch_terminate(lv_timer_t *timer) {
+static void watch_terminate(mux_timer_t *timer) {
     (void) timer;
     if (!video_player_terminate) return;
     launch_requested = 0;
@@ -377,15 +377,12 @@ static void update_nav(void) {
 
     nav_hide_all();
     setup_nav((struct nav_bar[]) {
-        {ui_lbl_nav_b_glyph, "", 0},
-        {ui_lbl_nav_b, lang.generic.back, 0},
-        {NULL, NULL, 0},
+        {nav_btn_b, lang.generic.back},
+        {0},
     });
-    nav_show_a(ui_count_static > 0, lang.generic.select);
+    nav_show_text(nav_btn_a, ui_count_static > 0 ? lang.generic.select : NULL);
     if (collection_action) {
-        lv_label_set_text(ui_lbl_nav_x, bookmark || collected ? lang.generic.remove : lang.generic.collect);
-        lv_obj_clear_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show_text(nav_btn_x, bookmark || collected ? lang.generic.remove : lang.generic.collect);
     }
 }
 
@@ -408,12 +405,12 @@ static void update_preview(void) {
 
     if (!thumbnail || !thumbnail[0] || !file_exist(thumbnail)) {
         clear_image(ui_img_box);
-        lv_obj_add_flag(ui_pnl_box, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(ui_pnl_box);
         return;
     }
 
-    lv_img_cache_invalidate_src(NULL);
-    lv_obj_clear_flag(ui_pnl_box, LV_OBJ_FLAG_HIDDEN);
+    mux_image_forget(NULL);
+    mux_show(ui_pnl_box);
     static const int divisors[] = {3, 2, 3};
     const int divisor = channel ? 4 : divisors[config.video.thumbnail_size];
     const int multiplier = !channel && config.video.thumbnail_size == 2 ? 2 : 1;
@@ -423,7 +420,7 @@ static void update_preview(void) {
             : (int16_t) ((device.mux.height - theme.header.height - theme.footer.height - 8) * multiplier / divisor);
     const struct image_settings settings = {
         .image_path = (char *) thumbnail,
-        .align = LV_ALIGN_BOTTOM_RIGHT,
+        .align = MUX_AT_BOTTOM_RIGHT,
         .max_width = (int16_t) (device.mux.width * multiplier / divisor),
         .max_height = max_height,
         .pad_right = channel ? 12 : 0,
@@ -435,8 +432,8 @@ static void update_preview(void) {
 static void rebuild_screen(void) {
     free_items(&items, &item_count);
     clear_image(ui_img_box);
-    lv_obj_add_flag(ui_pnl_box, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clean(ui_pnl_content);
+    mux_hide(ui_pnl_box);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
 
     ui_count_static = 0;
@@ -474,8 +471,8 @@ static void rebuild_screen(void) {
         add_standard_row(&items[i]);
     }
 
-    lv_label_set_text(ui_lbl_title, screen_title());
-    lv_label_set_text(ui_lbl_screen_message, ui_count_static ? "" : empty_message());
+    mux_text_set(ui_lbl_title, screen_title());
+    mux_text_set(ui_lbl_screen_message, ui_count_static ? "" : empty_message());
     update_nav();
 
     if (ui_count_static) {
@@ -488,7 +485,7 @@ static void rebuild_screen(void) {
         } else {
             list_nav_next(0);
         }
-        lv_obj_update_layout(ui_pnl_content);
+        mux_layout_now(ui_pnl_content);
     }
     update_preview();
     update_playlist_counter();
@@ -628,7 +625,6 @@ static void handle_b(void) {
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
     if (msgbox_active || hold_call || !ui_count_static || active_screen == screen_home
         || active_screen == screen_playlist)
         return;
@@ -663,7 +659,7 @@ static void handle_help(void) {
     show_info_box(lang.muxmedia.title, lang.muxmedia.overview, 0);
 }
 
-static void ui_refresh_task(lv_timer_t *timer) {
+static void ui_refresh_task(mux_timer_t *timer) {
     ui_gen_refresh_task(timer);
     download_poll();
     logo_download_start();
@@ -726,8 +722,8 @@ static void initialise_ui(void) {
     init_display();
     init_ui_common_screen(&theme, &device, &lang, lang.muxmedia.title);
     init_ui_item_counter(&theme);
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
     init_fonts();
     header_and_footer_setup();
@@ -739,7 +735,7 @@ static void initialise_ui(void) {
 
     signal(SIGTERM, handle_terminate);
     signal(SIGINT, handle_terminate);
-    lv_timer_create(watch_terminate, 100, NULL);
+    mux_timer_new(100, watch_terminate, NULL);
 }
 
 static int playlist_history_selection(const char *path, size_t *selected) {

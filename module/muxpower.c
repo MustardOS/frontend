@@ -4,8 +4,6 @@
 #include <common/saver/type.h>
 #include "ui/ui_muxpower.h"
 
-static mux_dialogue save_dlg;
-
 static mux_dialogue wr_dlg;
 
 static mux_dialogue sleep_dlg;
@@ -28,7 +26,7 @@ POWER_ELEMENTS
 
 static int any_power_modified(void) {
 #define POWER(NAME, UDATA)                                                                                             \
-    if (lv_dropdown_get_selected(ui_dro_##NAME##_power) != NAME##_original) return 1;
+    if (mux_option_get(ui_dro_##NAME##_power) != NAME##_original) return 1;
     POWER_ELEMENTS
 #undef POWER
     return 0;
@@ -72,19 +70,18 @@ static void show_help(void) {
 }
 
 static void init_dropdown_settings(void) {
-#define POWER(NAME, UDATA) NAME##_original = lv_dropdown_get_selected(ui_dro_##NAME##_power);
+#define POWER(NAME, UDATA) NAME##_original = mux_option_get(ui_dro_##NAME##_power);
     POWER_ELEMENTS
 #undef POWER
 
-    battery_original = pct_to_int(lv_dropdown_get_selected(ui_dro_battery_power), 0, 100);
+    battery_original = pct_to_int(mux_option_get(ui_dro_battery_power), 0, 100);
 }
 
 static void set_saver(void) {
-    const uint16_t cnt = lv_dropdown_get_option_cnt(ui_dro_saver_speed_power);
-    if (cnt <= SAVER_SPEED_COUNT)
-        lv_dropdown_add_option(ui_dro_saver_speed_power, lang.generic.ludicrous, LV_DROPDOWN_POS_LAST);
+    const uint16_t cnt = mux_option_get_count(ui_dro_saver_speed_power);
+    if (cnt <= SAVER_SPEED_COUNT) mux_option_add(ui_dro_saver_speed_power, lang.generic.ludicrous);
 
-    lv_dropdown_set_selected(ui_dro_saver_speed_power, SAVER_SPEED_COUNT);
+    mux_option_set(ui_dro_saver_speed_power, SAVER_SPEED_COUNT);
     play_sound(snd_muos);
 
     toast_message("\x54\x68\x65\x79\x27\x76\x65\x20\x67\x6F\x6E\x65\x20\x70\x6C\x61\x69\x64\x2E\x2E\x2E", tst_wait_s);
@@ -94,18 +91,18 @@ static void set_saver(void) {
 
 static int get_selected_saver_type(void) {
     return map_drop_down_to_value(
-        lv_dropdown_get_selected(ui_dro_saver_type_power), saver_type_values, saver_type_count, saver_type_dvd
+        mux_option_get(ui_dro_saver_type_power), saver_type_values, saver_type_count, saver_type_dvd
     );
 }
 
 static int get_selected_saver_speed(void) {
-    const uint16_t selected = lv_dropdown_get_selected(ui_dro_saver_speed_power);
+    const uint16_t selected = mux_option_get(ui_dro_saver_speed_power);
 
     if (selected == SAVER_SPEED_COUNT) return saver_speed_ludicrous;
     return map_drop_down_to_value(selected, saver_speed_values, SAVER_SPEED_COUNT, saver_speed_crawl);
 }
 
-static int is_saver_preview_item(const lv_obj_t *e_focused) {
+static int is_saver_preview_item(const mux_item_t *e_focused) {
     return e_focused == ui_dro_saver_type_power || e_focused == ui_dro_saver_speed_power;
 }
 
@@ -119,13 +116,13 @@ static int saver_speed_enabled(void) {
 }
 
 static int saver_preview_focus_active(void) {
-    const lv_obj_t *focused = lv_group_get_focused(ui_group);
+    const mux_item_t *focused = mux_get_focused(ui_group);
 
     return saver_type_enabled() && (focused == ui_lbl_saver_type_power || focused == ui_lbl_saver_speed_power);
 }
 
 static int saver_options_focus(void) {
-    return saver_speed_enabled() && lv_group_get_focused(ui_group) == ui_lbl_saver_type_power;
+    return saver_speed_enabled() && mux_get_focused(ui_group) == ui_lbl_saver_type_power;
 }
 
 static void open_saver_options(void) {
@@ -136,45 +133,32 @@ static void open_saver_options(void) {
 
 static void check_focus(void) {
     if (saver_speed_enabled()) {
-        lv_obj_clear_flag(ui_pnl_saver_speed_power, MU_OBJ_FLAG_HIDE_FLOAT);
+        mux_show(ui_pnl_saver_speed_power);
     } else {
-        lv_obj_add_flag(ui_pnl_saver_speed_power, MU_OBJ_FLAG_HIDE_FLOAT);
+        mux_hide(ui_pnl_saver_speed_power);
     }
 
-    if (saver_preview_focus_active()) {
-        lv_obj_clear_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
+    nav_show(nav_btn_x, saver_preview_focus_active());
 
-    if (saver_options_focus()) {
-        lv_obj_clear_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
+    nav_show(nav_btn_y, saver_options_focus());
 }
 
 static void restore_power_options(void) {
-    lv_obj_t *ui_dro_idle[2] = {ui_dro_idle_display_power, ui_dro_idle_sleep_power};
+    mux_item_t *ui_dro_idle[2] = {ui_dro_idle_display_power, ui_dro_idle_sleep_power};
     int16_t *config_values[2] = {&config.settings.power.idle.display, &config.settings.power.idle.sleep};
 
     map_drop_down_to_index(ui_dro_shutdown_power, config.settings.power.shutdown, shutdown_values, SHUTDOWN_COUNT, 0);
-    lv_dropdown_set_selected(ui_dro_sleep_mode_power, config.settings.power.sleep_mode);
+    mux_option_set(ui_dro_sleep_mode_power, config.settings.power.sleep_mode);
 
-    lv_dropdown_set_selected(ui_dro_battery_power, int_to_pct(config.settings.power.low_battery, 0, 100));
-    lv_dropdown_set_selected(ui_dro_idle_mute_power, config.settings.power.idle.mute);
-    lv_dropdown_set_selected(ui_dro_gov_idle_power, cpu_profile_from_name(config.settings.power.gov.idle));
-    lv_dropdown_set_selected(ui_dro_gov_default_power, cpu_profile_from_name(config.settings.power.gov.dflt));
+    mux_option_set(ui_dro_battery_power, int_to_pct(config.settings.power.low_battery, 0, 100));
+    mux_option_set(ui_dro_idle_mute_power, config.settings.power.idle.mute);
+    mux_option_set(ui_dro_gov_idle_power, cpu_profile_from_name(config.settings.power.gov.idle));
+    mux_option_set(ui_dro_gov_default_power, cpu_profile_from_name(config.settings.power.gov.dflt));
 
     if (config.settings.power.saver_speed == saver_speed_ludicrous) {
-        const uint16_t cnt = lv_dropdown_get_option_cnt(ui_dro_saver_speed_power); // heh...
-        if (cnt <= SAVER_SPEED_COUNT)
-            lv_dropdown_add_option(ui_dro_saver_speed_power, lang.generic.ludicrous, LV_DROPDOWN_POS_LAST);
-        lv_dropdown_set_selected(ui_dro_saver_speed_power, SAVER_SPEED_COUNT);
+        const uint16_t cnt = mux_option_get_count(ui_dro_saver_speed_power); // heh...
+        if (cnt <= SAVER_SPEED_COUNT) mux_option_add(ui_dro_saver_speed_power, lang.generic.ludicrous);
+        mux_option_set(ui_dro_saver_speed_power, SAVER_SPEED_COUNT);
     } else {
         map_drop_down_to_index(
             ui_dro_saver_speed_power, config.settings.power.saver_speed, saver_speed_values, SAVER_SPEED_COUNT, 0
@@ -195,8 +179,8 @@ static void restore_power_options(void) {
         }
 
         if (is_custom) {
-            lv_dropdown_clear_options(ui_dro_idle[i]);
-            lv_dropdown_add_option(ui_dro_idle[i], lang.generic.user_defined, 0);
+            mux_option_clear(ui_dro_idle[i]);
+            mux_option_insert(ui_dro_idle[i], lang.generic.user_defined, 0);
         } else {
             map_drop_down_to_index(ui_dro_idle[i], *config_values[i], idle_values, IDLE_COUNT + 1, 0);
         }
@@ -216,9 +200,9 @@ static void open_sleep_mode_warning(void) {
 
 static int save_power_options(void) {
     const int idx_idle_display =
-        map_drop_down_to_value(lv_dropdown_get_selected(ui_dro_idle_display_power), idle_values, IDLE_COUNT, 0);
+        map_drop_down_to_value(mux_option_get(ui_dro_idle_display_power), idle_values, IDLE_COUNT, 0);
     const int idx_idle_sleep =
-        map_drop_down_to_value(lv_dropdown_get_selected(ui_dro_idle_sleep_power), idle_values, IDLE_COUNT, 0);
+        map_drop_down_to_value(mux_option_get(ui_dro_idle_sleep_power), idle_values, IDLE_COUNT, 0);
 
     if (idx_idle_display && idx_idle_sleep && idx_idle_display >= idx_idle_sleep) {
         play_sound(snd_error);
@@ -233,65 +217,62 @@ static int save_power_options(void) {
     int save_failed = 0;
 
     const int idx_shutdown =
-        map_drop_down_to_value(lv_dropdown_get_selected(ui_dro_shutdown_power), shutdown_values, SHUTDOWN_COUNT, -2);
+        map_drop_down_to_value(mux_option_get(ui_dro_shutdown_power), shutdown_values, SHUTDOWN_COUNT, -2);
 
-    if (lv_dropdown_get_selected(ui_dro_shutdown_power) != shutdown_original) {
+    if (mux_option_get(ui_dro_shutdown_power) != shutdown_original) {
         is_modified++;
         if (!write_text_to_file_atomic(CONF_CONFIG_PATH "settings/power/shutdown", INT, idx_shutdown)) save_failed++;
     }
 
-    const int sleep_mode_changed = lv_dropdown_get_selected(ui_dro_sleep_mode_power) != sleep_mode_original;
+    const int sleep_mode_changed = mux_option_get(ui_dro_sleep_mode_power) != sleep_mode_original;
     CHECK_AND_SAVE_STD(power, sleep_mode, "settings/power/sleep_mode", INT, 0);
-    const int sleep_mode_warn =
-        sleep_mode_changed && lv_dropdown_get_selected(ui_dro_sleep_mode_power) == SLEEP_MODE_USERSPACE;
+    const int sleep_mode_warn = sleep_mode_changed && mux_option_get(ui_dro_sleep_mode_power) == SLEEP_MODE_USERSPACE;
 
-    const int idx_battery = pct_to_int(lv_dropdown_get_selected(ui_dro_battery_power), 0, 100);
-    if (lv_dropdown_get_selected(ui_dro_battery_power) != battery_original) {
+    const int idx_battery = pct_to_int(mux_option_get(ui_dro_battery_power), 0, 100);
+    if (mux_option_get(ui_dro_battery_power) != battery_original) {
         is_modified++;
         if (!write_text_to_file_atomic(CONF_CONFIG_PATH "settings/power/low_battery", INT, idx_battery)) save_failed++;
     }
 
-    if (lv_dropdown_get_option_cnt(ui_dro_idle_display_power) > 1
-        && lv_dropdown_get_selected(ui_dro_idle_display_power) != idle_display_original) {
+    if (mux_option_get_count(ui_dro_idle_display_power) > 1
+        && mux_option_get(ui_dro_idle_display_power) != idle_display_original) {
         is_modified++;
         if (!write_text_to_file_atomic(CONF_CONFIG_PATH "settings/power/idle_display", INT, idx_idle_display))
             save_failed++;
     }
 
-    if (lv_dropdown_get_option_cnt(ui_dro_idle_sleep_power) > 1
-        && lv_dropdown_get_selected(ui_dro_idle_sleep_power) != idle_sleep_original) {
+    if (mux_option_get_count(ui_dro_idle_sleep_power) > 1
+        && mux_option_get(ui_dro_idle_sleep_power) != idle_sleep_original) {
         is_modified++;
         if (!write_text_to_file_atomic(CONF_CONFIG_PATH "settings/power/idle_sleep", INT, idx_idle_sleep))
             save_failed++;
     }
 
-    if (lv_dropdown_get_option_cnt(ui_dro_idle_mute_power) > 1
-        && lv_dropdown_get_selected(ui_dro_idle_mute_power) != idle_mute_original) {
+    if (mux_option_get_count(ui_dro_idle_mute_power) > 1
+        && mux_option_get(ui_dro_idle_mute_power) != idle_mute_original) {
         is_modified++;
         CHECK_AND_SAVE_STD(power, idle_mute, "settings/power/idle_mute", INT, 0);
     }
 
-    if (lv_dropdown_get_option_cnt(ui_dro_gov_idle_power) > 1
-        && lv_dropdown_get_selected(ui_dro_gov_idle_power) != gov_idle_original) {
+    if (mux_option_get_count(ui_dro_gov_idle_power) > 1 && mux_option_get(ui_dro_gov_idle_power) != gov_idle_original) {
         is_modified++;
         CHECK_AND_SAVE_VAL(power, gov_idle, "settings/power/gov_idle", CHAR, gov_values);
     }
 
-    if (lv_dropdown_get_option_cnt(ui_dro_gov_default_power) > 1
-        && lv_dropdown_get_selected(ui_dro_gov_default_power) != gov_default_original) {
+    if (mux_option_get_count(ui_dro_gov_default_power) > 1
+        && mux_option_get(ui_dro_gov_default_power) != gov_default_original) {
         is_modified++;
         CHECK_AND_SAVE_VAL(power, gov_default, "settings/power/gov_default", CHAR, gov_values);
     }
 
-    if (lv_dropdown_get_option_cnt(ui_dro_saver_speed_power) > 1
-        && lv_dropdown_get_selected(ui_dro_saver_speed_power) != saver_speed_original) {
+    if (mux_option_get_count(ui_dro_saver_speed_power) > 1
+        && mux_option_get(ui_dro_saver_speed_power) != saver_speed_original) {
         int ss_value;
-        if (lv_dropdown_get_selected(ui_dro_saver_speed_power) == SAVER_SPEED_COUNT) {
+        if (mux_option_get(ui_dro_saver_speed_power) == SAVER_SPEED_COUNT) {
             ss_value = saver_speed_ludicrous;
         } else {
             ss_value = map_drop_down_to_value(
-                lv_dropdown_get_selected(ui_dro_saver_speed_power), saver_speed_values, SAVER_SPEED_COUNT,
-                saver_speed_crawl
+                mux_option_get(ui_dro_saver_speed_power), saver_speed_values, SAVER_SPEED_COUNT, saver_speed_crawl
             );
         }
 
@@ -299,10 +280,10 @@ static int save_power_options(void) {
         if (!write_text_to_file_atomic(CONF_CONFIG_PATH "settings/power/saver_speed", INT, ss_value)) save_failed++;
     }
 
-    if (lv_dropdown_get_option_cnt(ui_dro_saver_type_power) > 1
-        && lv_dropdown_get_selected(ui_dro_saver_type_power) != saver_type_original) {
+    if (mux_option_get_count(ui_dro_saver_type_power) > 1
+        && mux_option_get(ui_dro_saver_type_power) != saver_type_original) {
         const int idx_type = map_drop_down_to_value(
-            lv_dropdown_get_selected(ui_dro_saver_type_power), saver_type_values, saver_type_count, saver_type_dvd
+            mux_option_get(ui_dro_saver_type_power), saver_type_values, saver_type_count, saver_type_dvd
         );
         is_modified++;
         if (!write_text_to_file_atomic(CONF_CONFIG_PATH "settings/power/saver_type", INT, idx_type)) save_failed++;
@@ -312,7 +293,7 @@ static int save_power_options(void) {
 
     REPORT_SAVE_FAILURE();
 
-    if (idx_shutdown == -1 && lv_dropdown_get_selected(ui_dro_shutdown_power) != shutdown_original && !save_failed) {
+    if (idx_shutdown == -1 && mux_option_get(ui_dro_shutdown_power) != shutdown_original && !save_failed) {
         sleep_mode_warn_pending = sleep_mode_warn;
         dialogue_init_accept(
             &sleep_dlg, &theme, ui_screen, lang.muxpower.sleep.warn_title, lang.muxpower.sleep.warn_desc,
@@ -349,10 +330,10 @@ static int save_power_options(void) {
 }
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_value[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_value[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
     char *sleep_timer[] = {lang.generic.disabled,     lang.muxpower.sleep.suspend, lang.muxpower.sleep.instant,
                            lang.muxpower.sleep.t10_s, lang.muxpower.sleep.t30_s,   lang.muxpower.sleep.t60_s,
@@ -441,12 +422,7 @@ static void list_nav_next(const int steps) {
 
 static void handle_option_prev(void) {
     if (msgbox_active) return;
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, -1, swap_axis);
-        return;
-    }
-
-    lv_obj_t *e_focused = lv_group_get_focused(ui_group_value);
+    mux_item_t *e_focused = mux_get_focused(ui_group_value);
     move_option(e_focused, -1);
 
     if (e_focused == ui_dro_saver_type_power) check_focus();
@@ -454,12 +430,7 @@ static void handle_option_prev(void) {
 
 static void handle_option_next(void) {
     if (msgbox_active) return;
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, +1, swap_axis);
-        return;
-    }
-
-    lv_obj_t *e_focused = lv_group_get_focused(ui_group_value);
+    mux_item_t *e_focused = mux_get_focused(ui_group_value);
     move_option(e_focused, +1);
 
     if (e_focused == ui_dro_saver_type_power) check_focus();
@@ -499,41 +470,27 @@ static void handle_a(void) {
 
     if (msgbox_active || hold_call) return;
 
-    if (dialogue_active(&save_dlg)) {
-        const mux_unsaved_opt opt = (mux_unsaved_opt) save_dlg.selected;
-        dialogue_dismiss(&save_dlg);
+    handle_option_next();
+}
 
-        if (opt == mux_unsaved_save) {
-            if (!save_power_options()) {
-                if (!dialogue_active(&sleep_dlg) && !dialogue_active(&sleep_mode_dlg)) options_pending = 0;
-                return;
-            }
-        }
-
-        if (options_pending) {
-            options_pending = 0;
-            open_saver_options();
-            return;
-        }
-
-        write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "power");
-        mux_input_stop();
-
+static void leave(const int save) {
+    if (save && !save_power_options()) {
+        if (!dialogue_active(&sleep_dlg) && !dialogue_active(&sleep_mode_dlg)) options_pending = 0;
         return;
     }
 
-    handle_option_next();
+    if (options_pending) {
+        options_pending = 0;
+        open_saver_options();
+        return;
+    }
+
+    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "power");
+    mux_input_stop();
 }
 
 static void handle_b(void) {
     if (hold_call) return;
-
-    if (dialogue_active(&save_dlg)) {
-        options_pending = 0;
-        dialogue_mark_cancelled(&save_dlg);
-        dialogue_dismiss(&save_dlg);
-        return;
-    }
 
     if (dialogue_active(&wr_dlg) || dialogue_active(&sleep_dlg) || dialogue_active(&sleep_mode_dlg)) return;
 
@@ -542,58 +499,14 @@ static void handle_b(void) {
         return;
     }
 
-    if (dialogue_guard_unsaved(&save_dlg, &theme, any_power_modified())) return;
-
-    if (save_power_options()) {
-        play_sound(snd_back);
-        write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "power");
-
-        mux_input_stop();
-    }
-}
-
-static void handle_dpad_up(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, -1, !swap_axis);
-        return;
-    }
-
-    handle_list_nav_up();
-}
-
-static void handle_dpad_down(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, +1, !swap_axis);
-        return;
-    }
-
-    handle_list_nav_down();
-}
-
-static void handle_dpad_up_hold(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad_hold(&save_dlg, &theme, -1, !swap_axis);
-        return;
-    }
-
-    handle_list_nav_up_hold();
-}
-
-static void handle_dpad_down_hold(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad_hold(&save_dlg, &theme, +1, !swap_axis);
-        return;
-    }
-
-    handle_list_nav_down_hold();
+    options_pending = 0;
+    leave_settings(any_power_modified(), leave);
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
+    if (msgbox_active || hold_call) return;
 
-    if (msgbox_active || hold_call || dialogue_active(&save_dlg)) return;
-
-    const lv_obj_t *e_focused = lv_group_get_focused(ui_group_value);
+    const mux_item_t *e_focused = mux_get_focused(ui_group_value);
     if (!is_saver_preview_item(e_focused)) return;
 
     const int type = get_selected_saver_type();
@@ -606,9 +519,9 @@ static void handle_x(void) {
 }
 
 static void handle_y(void) {
-    if (msgbox_active || hold_call || dialogue_active(&save_dlg)) return;
+    if (msgbox_active || hold_call) return;
 
-    if (lv_group_get_focused(ui_group_value) == ui_dro_saver_speed_power) {
+    if (mux_get_focused(ui_group_value) == ui_dro_saver_speed_power) {
         set_saver();
         return;
     }
@@ -618,7 +531,7 @@ static void handle_y(void) {
     play_sound(snd_confirm);
     if (any_power_modified()) {
         options_pending = 1;
-        dialogue_guard_unsaved(&save_dlg, &theme, 1);
+        ask_unsaved(1, NULL, leave);
         return;
     }
 
@@ -626,7 +539,7 @@ static void handle_y(void) {
 }
 
 static void handle_help(void) {
-    if (msgbox_active || progress_onscreen != -1 || !ui_count_static || hold_call || dialogue_active(&save_dlg)) return;
+    if (msgbox_active || progress_onscreen != -1 || !ui_count_static || hold_call) return;
 
     play_sound(snd_info_open);
     show_help();
@@ -635,19 +548,15 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.preview, 0},
-                                  {ui_lbl_nav_y_glyph, "", 0},
-                                  {ui_lbl_nav_y, lang.generic.option, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change},
+                                  {nav_btn_b, lang.generic.back},
+                                  {nav_btn_x, lang.generic.preview},
+                                  {nav_btn_y, lang.generic.option},
+                                  {0}});
 
     check_focus();
 
-#define POWER(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_power, UDATA);
+#define POWER(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_power, UDATA);
     POWER_ELEMENTS
 #undef POWER
 
@@ -662,8 +571,8 @@ int muxpower_main(void) {
     init_muxpower(ui_pnl_content);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -673,18 +582,13 @@ int muxpower_main(void) {
     restore_power_options();
     init_dropdown_settings();
 
-    dialogue_init_unsaved(
-        &save_dlg, &theme, ui_screen, lang.generic.unsaved, NULL, lang.generic.save, lang.generic.discard,
-        lang.generic.select, lang.generic.cancel
-    );
-
     init_timer(ui_gen_refresh_task, NULL);
     list_nav_next(0);
 
     char *returning = file_exist(MUOS_PDI_LOAD) ? read_line_char_from(MUOS_PDI_LOAD, 1) : NULL;
     if (returning && strcmp(returning, "saver") == 0) {
         remove(MUOS_PDI_LOAD);
-        const int row = (int) lv_obj_get_index(ui_pnl_saver_type_power);
+        const int row = (int) mux_get_order(ui_pnl_saver_type_power);
         if (row > 0) {
             gen_step_movement(row, +1, 2, 0, 0);
             check_focus();
@@ -702,8 +606,8 @@ int muxpower_main(void) {
                 [mux_input_y] = handle_y,
                 [mux_input_dpad_left] = handle_option_prev,
                 [mux_input_dpad_right] = handle_option_next,
-                [mux_input_dpad_up] = handle_dpad_up,
-                [mux_input_dpad_down] = handle_dpad_down,
+                [mux_input_dpad_up] = handle_list_nav_up,
+                [mux_input_dpad_down] = handle_list_nav_down,
                 [mux_input_l1] = handle_list_nav_page_up,
                 [mux_input_r1] = handle_list_nav_page_down,
             },
@@ -714,8 +618,8 @@ int muxpower_main(void) {
         .hold_handler = {
             [mux_input_dpad_left] = handle_option_prev,
             [mux_input_dpad_right] = handle_option_next,
-            [mux_input_dpad_up] = handle_dpad_up_hold,
-            [mux_input_dpad_down] = handle_dpad_down_hold,
+            [mux_input_dpad_up] = handle_list_nav_up_hold,
+            [mux_input_dpad_down] = handle_list_nav_down_hold,
             [mux_input_l1] = handle_list_nav_page_up,
             [mux_input_r1] = handle_list_nav_page_down,
         }

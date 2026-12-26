@@ -18,8 +18,7 @@
 
 #define REF_H 480
 
-#define MIN_COLUMNS   2
-#define MAX_COLUMNS   4
+#define NAME_COLUMNS  3
 #define PAGE_PAD_FRAC 0.05f
 
 #define INTRO_HOLD_S 0.5f
@@ -52,78 +51,52 @@
 #define QR_EXTRA_PAD_BOT_PX 5  // Extra padding (px @ REF_H) below QR block
 /* ========================================================================= */
 
-#define COL_TITLE_R 247
-#define COL_TITLE_G 227
-#define COL_TITLE_B 24
-
-#define COL_BODY_R 221
-#define COL_BODY_G 162
-#define COL_BODY_B 0
-
-#define COL_CMD_R 255
-#define COL_CMD_G 0
-#define COL_CMD_B 0
-
-#define COL_ENF_R 255
-#define COL_ENF_G 69
-#define COL_ENF_B 0
-
-#define COL_WIZ_R 237
-#define COL_WIZ_G 105
-#define COL_WIZ_B 0
-
-#define COL_HERO_R 255
-#define COL_HERO_G 221
-#define COL_HERO_B 34
-
-#define COL_KNIGHT_R 237
-#define COL_KNIGHT_G 105
-#define COL_KNIGHT_B 0
-
-#define COL_CON_R 135
-#define COL_CON_G 201
-#define COL_CON_B 124
-
-#define BG_DARKEN_ALPHA 0
+static const SDL_Color col_title = {247, 227, 24, 255};
+static const SDL_Color col_body = {221, 162, 0, 255};
+static const SDL_Color col_commander = {255, 0, 0, 255};
+static const SDL_Color col_enforcer = {255, 69, 0, 255};
+static const SDL_Color col_wizard = {237, 105, 0, 255};
+static const SDL_Color col_hero = {255, 221, 34, 255};
+static const SDL_Color col_knight = {237, 105, 0, 255};
+static const SDL_Color col_contributor = {135, 201, 124, 255};
 
 // clang-format off
-static const char *commanders[] = {
+static const char *const commanders[] = {
     "antikk", "bitter_bizarro", "corey", "xonglebongle"
 };
 
-static const char *enforcers[] = {
-    "acmeplus", "bgelmini", "delibirb77", "duncanyoyo1", "ilfordhp5", "trademarked69"
+static const char *const enforcers[] = {
+    "acmeplus", "bgelmini", "delibirb77", "duncanyoyo1", "ilfordhp5"
 };
 
-static const char *wizards[] = {
-    "aeverdyn", "ajmandourah", "arkun_", "bcat24", ".cebion", "ee1000", "habbening", "irilivibi", "johnnyonflame",
-    "joyrider3774", "kitfox618", "kloptops", "mikhailzrick", "retrogfx_", "shauninman", "shengy.",
-    "siliconexarch", "skorpy", "snowram", "spycat88", "stanley_00", "sundownersport", "thegammasqueeze",
-    ".tokyovigilante", "trngaje", "vagueparade", "xanxic", "xquader"
+static const char *const wizards[] = {
+    "aeverdyn", "ajmandourah", "arkun_", "bcat24", ".cebion", "ee1000", "habbening", "imcokeman", "irilivibi",
+    "johnnyonflame", "joyrider3774", "kitfox618", "kloptops", "mikhailzrick", "retrogfx_", "shauninman",
+    "shengy.", "siliconexarch", "skorpy", "snowram", "spycat88", "stanley_00", "sundownersport",
+    "thegammasqueeze", ".tokyovigilante", "trngaje", "vagueparade", "xanxic", "xquader"
 };
 
-static const char *heroes[] = {
+static const char *const heroes[] = {
     "amildinconvenience.", "amos_06286", "asiaclonk", "bazkart", "brohsnbluffs", "btreecat",
-    "chiefwally_73445", "djwyman", ".dririan", "eddie51a15", "foamygames", "fragilesilver133",
-    "hueykablooey", "hybrid_sith", "intelliaim", "ivar2028", "jimmycrackedcorn_4711", "jmtn070",
-    "julas8799", "kaeltis", "kalamer.", "kentonftw", "kernelkritic", "lip.kim", "lmarcomiranda",
-    "losermatic", "luckyphil", "mach5682", "meanagar", "meowman_", "mfsimba", "milkworlds",
-    "misfitsorbet", "mrwhistles", "msx6011", ".natsgames", ".nikonic", "paletochen", "pastapizzamancer",
-    "pr0j3kt2501", "qpla", "rabite890", "regicyde93", "robbiet480", "romus85", "rosemelody254",
-    "roundpi", "scy0n", "sheeshfr", "snesfan1", "spivvmeister", "sshinyrayquaza", "superzu", "suribii",
-    "techagent", "techyysean", "teggydave", "timecarp", "turner74.", "urgul", "verctexius",
-    "warlordwossman", "western_oni", "x_tremis", "xakontrack", "xraygoggles", ".zerohalo"
+    "chiefwally_73445", ".dririan", "eddie51a15", "foamygames", "fragilesilver133", "hybrid_sith",
+    "intelliaim", "ivar2028", "jimmycrackedcorn_4711", "jmtn070", "julas8799", "kaeltis", "kentonftw",
+    "kernelkritic", "lmarcomiranda", "losermatic", "luckyphil", "matrioshkabrain", "meanagar", "meowman_",
+    "milkworlds", "misfitsorbet", "mrwhistles", "msx6011", ".natsgames", "ownedmumbles", "paletochen",
+    "pastapizzamancer", "pr0j3kt2501", "qpla", "rabite890", "regicyde93", "robbiet480", "romus85",
+    "rosemelody254", "roundpi", "scy0n", "snesfan1", "spivvmeister", "superzu", "suribii", "techyysean",
+    "timecarp", "turner74.", "verctexius", "warlordwossman", "x_tremis", "xakontrack", "xraygoggles",
+    ".zerohalo"
 };
 
-static const char *knights[] = {
-    "admiralthrawn_1", "allepac", "arkholt", "azlekayn", "billynaing", "clempurp9868", "crownlessk",
-    "crusader4hope3222", "digdugnate", "doanchibinhidol", "drisc", "freacky8", "galloc", "hai6266",
-    "jdanteq_18123", "jupyter.", "kevdoy", "kiko_lake", "madyak69", "nuke_67641", "oolongnoon", "rbndr_",
-    "retrogamecorps", "sanelessone", "skyarcher", "smittywerbenjaegermanjensen9250", "stin87",
+static const char *const knights[] = {
+    "admiralthrawn_1", "allepac", "arkholt", "azlekayn", "billynaing", "clempurp9868", "crusader4hope3222",
+    "digdugnate", "drisc", "galloc", "hai6266", "jdanteq_18123", "kevdoy", "kiko_lake", "nuke_67641",
+    "rbndr_", "retrogamecorps", "sanelessone", "skyarcher", "smittywerbenjaegermanjensen9250", "stin87",
     "surge_84306", "thewalruzz", "_wizdude", "zauberpony"
 };
 
-static const char *contributors[] = {
+static const char *const contributors[] = {
+    "0xada.3", "adzpm", "antikk", "bitter_bizarro", "ctanas", "imcokeman", "saitamasahil", "websanya",
     "xonglebongle"
 };
 // clang-format on
@@ -137,26 +110,14 @@ static const char *contributors[] = {
 
 #define LANG_SPECIAL "Special Thanks"
 #define LANG_EVERYONE                                                                                                  \
-    "A heartfelt thanks to the artificers, druids, porters, theme creators, "                                          \
-    "and translators who have helped shape MustardOS. Your dedication, "                                               \
-    "creativity, testing, and care have enriched this project in so many "                                             \
-    "ways, and I am truly grateful for everything you have contributed."
-
-#define LANG_SHOUTS "Shout Out"
-#define LANG_AWESOME                                                                                                   \
-    "I would like to thank one of our MustardOS community members. Here is "                                           \
-    "to Egg for keeping a much needed positive and warm energy within the "                                            \
-    "MustardOS community. Thank you for being someone people can talk to, "                                            \
-    "for greeting new people, and for always sharing good vibes. Your kindness "                                       \
-    "and presence help make this community feel welcoming, friendly, and special."
-
-#define LANG_SUPPORT "My One True Supporter"
-#define LANG_BONGLE                                                                                                    \
-    "To my wonderful wife, Mrs. Bongle, whose endless support, guidance, "                                             \
-    "and patience have been my light throughout this entire adventure. "                                               \
-    "Thank you for believing in me, standing beside me, and helping make "                                             \
-    "this journey possible. You mean everything to me, and I love you more "                                           \
-    "than words could ever express!"
+    "A heartfelt thanks to the testers, artificers, druids, porters, "                                                 \
+    "theme creators and translators who have helped shape MustardOS. Your "                                            \
+    "dedication, creativity and care have enriched this project in so "                                                \
+    "many ways. To Egg, thank you for the warm and positive energy you "                                               \
+    "bring to our community, for greeting new people and for always "                                                  \
+    "sharing good vibes. To Mrs. Bongle, thank you for the support, "                                                  \
+    "guidance and patience that helped make this adventure possible. I am "                                            \
+    "truly grateful to every one of you."
 
 #define LANG_DONATE                                                                                                    \
     "You can support MustardOS by donating or subscribing, which helps "                                               \
@@ -172,34 +133,17 @@ static const char *contributors[] = {
 #define SONG_REBOOT  "Please wait while we reboot..."
 #define SONG_BLESSED "Have a blessed day..."
 
-typedef enum {
-    blk_title_big,
-    blk_title_med,
-    blk_paragraph,
-    blk_names,
-    blk_spacer,
-    blk_qr,
-} block_kind_t;
-
 typedef struct {
-    block_kind_t kind;
     const char *bg_key;
-
-    SDL_Texture *image;
-    int img_w, img_h;
-
-    SDL_Texture **lines;
-    int *line_w;
-    int *line_h;
-    int line_count;
-
-    int spacer_h;
-
-    int height;
+    SDL_Texture *tex;
+    int w, h;
     int y_top;
+    int upright;
 } block_t;
 
 #define MAX_BLOCKS 64
+#define MAX_SLICES 256
+
 static block_t g_blocks[MAX_BLOCKS];
 static int g_block_count = 0;
 
@@ -336,75 +280,15 @@ static inline float get_perspective_alpha(const float sy) {
 
 /* ========================================================================= */
 
-static SDL_Texture *load_image_scaled(const char *path, const int target_w, int *out_w, int *out_h) {
-    SDL_Surface *surf = IMG_Load(path);
-    if (!surf) return NULL;
-
-    SDL_Surface *scaled = surf;
-    if (target_w > 0 && surf->w != target_w) {
-        const float r = (float) target_w / (float) surf->w;
-        const int new_h = (int) lroundf((float) surf->h * r);
-        scaled = SDL_CreateSurface(target_w, new_h, SDL_PIXELFORMAT_RGBA32);
-        if (scaled) {
-            SDL_BlitSurfaceScaled(surf, NULL, scaled, NULL, SDL_SCALEMODE_NEAREST);
-        } else {
-            scaled = surf;
-        }
-    }
-
-    SDL_Texture *t = SDL_CreateTextureFromSurface(g_renderer, scaled);
-    *out_w = scaled->w;
-    *out_h = scaled->h;
-
-    if (scaled != surf) SDL_DestroySurface(scaled);
-    SDL_DestroySurface(surf);
-    return t;
-}
-
-static int random_u32(uint32_t *out) {
-    FILE *f = fopen("/dev/urandom", "rb");
-    if (!f) return 0;
-
-    uint32_t v = 0;
-    const size_t n = fread(&v, 1, sizeof(v), f);
-    const int saved_errno = ferror(f) ? errno : 0;
-
-    fclose(f);
-
-    if (n != sizeof(v)) {
-        errno = saved_errno;
-        return 0;
-    }
-
-    *out = v;
-    return 1;
-}
-
-static int random_index(const int count) {
-    if (count <= 1) return 0;
-
-    const uint32_t limit = UINT32_MAX - UINT32_MAX % (uint32_t) count;
-    uint32_t v = 0;
-
-    do {
-        if (!random_u32(&v)) return 0;
-    } while (v >= limit);
-
-    return (int) (v % (uint32_t) count);
-}
-
-static char *pick_random_quote_excluding(const char *exclude) {
+static char *pick_random_quote(const char *exclude) {
     message_set set;
     if (!message_load(MESSAGE_FILE, &set)) return NULL;
 
-    char *result = strdup(set.lines[message_index(&set, random_index(set.count), exclude)]);
+    const int pick = (int) (SDL_GetPerformanceCounter() % (Uint64) set.count);
+    char *result = strdup(set.lines[message_index(&set, pick, exclude)]);
     message_free(&set);
 
     return result;
-}
-
-static char *pick_random_quote(void) {
-    return pick_random_quote_excluding(NULL);
 }
 
 static SDL_Surface *bg_decode(const char *key, const int target_h) {
@@ -636,330 +520,111 @@ static void render_backgrounds(const float dt) {
     }
 }
 
-static int g_text_shadow_offset = 1;
-
-static void recompute_text_shadow_offset(void) {
+static int shadow_offset(void) {
     const int v = sx(1);
-    g_text_shadow_offset = v < 1 ? 1 : v;
+    return v < 1 ? 1 : v;
 }
 
-static int text_shadow_offset(void) {
-    return g_text_shadow_offset;
+static int page_width(void) {
+    return g_screen_w - 2 * (int) ((float) g_screen_w * PAGE_PAD_FRAC);
 }
 
-static SDL_Surface *render_text_surface(TTF_Font *font, const char *text, const SDL_Color col) {
-    return sdl_render_text_surface(font, text, col, text_shadow_offset());
-}
-
-static SDL_Texture *render_text(TTF_Font *font, const char *text, const SDL_Color col, int *out_w, int *out_h) {
-    return sdl_render_text(g_renderer, font, text, col, text_shadow_offset(), out_w, out_h);
-}
-
-static SDL_Texture *
-render_text_wrapped(TTF_Font *font, const char *text, const SDL_Color col, const int wrap_w, int *out_w, int *out_h) {
-    return sdl_render_text_wrapped(g_renderer, font, text, col, wrap_w, text_shadow_offset(), out_w, out_h);
-}
-
-static block_t *new_block(const block_kind_t kind, const char *bg_key) {
+static block_t *add_block(SDL_Texture *tex, const int w, const int h, const char *bg_key) {
     if (g_block_count >= MAX_BLOCKS) {
         fprintf(stderr, "%s: too many blocks\n", mux_module);
         exit(1);
     }
 
     block_t *b = &g_blocks[g_block_count++];
-    memset(b, 0, sizeof(*b));
-
-    b->kind = kind;
-    b->bg_key = bg_key;
+    *b = (block_t) {.bg_key = bg_key, .tex = tex, .w = w, .h = h};
 
     return b;
 }
 
-static int block_install_single(block_t *b, SDL_Texture *tex, const int w, const int h) {
-    SDL_Texture **arr = malloc(sizeof(SDL_Texture *));
-    int *aw = malloc(sizeof(int));
-    int *ah = malloc(sizeof(int));
+static void add_spacer(const int px, const char *bg_key) {
+    add_block(NULL, 0, px, bg_key);
+}
 
-    if (!arr || !aw || !ah) {
-        free(arr);
-        free(aw);
-        free(ah);
-        return 0;
+static block_t *add_image(const char *name, const int box_w, const int box_h, const char *bg_key) {
+    char path[512];
+    snprintf(path, sizeof(path), "%s/%s.png", MEDIA_DIR, name);
+
+    SDL_Surface *surf = IMG_Load(path);
+    if (!surf) return NULL;
+
+    const float fit = fminf((float) box_w / (float) surf->w, (float) box_h / (float) surf->h);
+    const int w = (int) lroundf((float) surf->w * fit);
+    const int h = (int) lroundf((float) surf->h * fit);
+
+    SDL_Texture *tex = SDL_CreateTextureFromSurface(g_renderer, surf);
+    SDL_DestroySurface(surf);
+
+    return tex ? add_block(tex, w, h, bg_key) : NULL;
+}
+
+static void add_text(TTF_Font *font, const char *text, const SDL_Color col, const char *bg_key) {
+    int w = 0, h = 0;
+    SDL_Texture *tex = sdl_render_text_wrapped(g_renderer, font, text, col, page_width(), shadow_offset(), &w, &h);
+    if (tex) add_block(tex, w, h, bg_key);
+}
+
+static int columns_that_fit(SDL_Surface **cells, const int count, const int width) {
+    for (int columns = NAME_COLUMNS; columns > 1; --columns) {
+        const int limit = width / columns - sx(10);
+        int fitted = 0;
+
+        while (fitted < columns && fitted < count && (!cells[fitted] || cells[fitted]->w <= limit))
+            fitted++;
+
+        if (fitted == columns || fitted == count) return columns;
     }
-
-    arr[0] = tex;
-    aw[0] = w;
-    ah[0] = h;
-
-    b->lines = arr;
-    b->line_w = aw;
-    b->line_h = ah;
-    b->line_count = 1;
-    b->height = h;
 
     return 1;
 }
 
-static void block_free_lines(block_t *b) {
-    for (int i = 0; i < b->line_count; ++i) {
-        if (b->lines[i]) SDL_DestroyTexture(b->lines[i]);
-    }
+static void add_names(const char *const *names, const int count, const SDL_Color col, const char *bg_key) {
+    SDL_Surface **cells = calloc((size_t) count, sizeof(*cells));
+    if (!cells) return;
 
-    free(b->lines);
-    free(b->line_w);
-    free(b->line_h);
+    for (int i = 0; i < count; ++i)
+        cells[i] = sdl_render_text_surface(g_font_sml, names[i], col, shadow_offset());
 
-    b->lines = NULL;
-    b->line_w = NULL;
-    b->line_h = NULL;
-    b->line_count = 0;
-    b->height = 0;
-}
+    const int width = page_width();
+    const int line_h = TTF_GetFontHeight(g_font_sml) + sx(6) + shadow_offset();
 
-static char *format_quote_text(const char *quote) {
-    if (!quote || !*quote) return NULL;
+    int rows = 0;
+    for (int i = 0; i < count; i += columns_that_fit(cells + i, count - i, width))
+        rows++;
 
-    const size_t len = strlen(quote) + 16;
-    char *text = malloc(len);
-    if (!text) return NULL;
+    SDL_Surface *grid = SDL_CreateSurface(width, rows * line_h, SDL_PIXELFORMAT_RGBA32);
 
-    snprintf(text, len, "\u201C%s\u201D", quote);
-    return text;
-}
+    for (int first = 0, y = 0; grid && first < count; y += line_h) {
+        const int columns = columns_that_fit(cells + first, count - first, width);
+        const int used = count - first < columns ? count - first : columns;
+        const int cell_w = width / columns;
+        const int left = (width - used * cell_w) / 2;
 
-static void add_spacer(const int px, const char *bg_key) {
-    block_t *b = new_block(blk_spacer, bg_key);
-    b->spacer_h = px;
-    b->height = px;
-}
+        for (int i = 0; i < used; ++i) {
+            SDL_Surface *cell = cells[first + i];
+            if (!cell) continue;
 
-static void add_kofi_qr(void) {
-    char path[512];
-    snprintf(path, sizeof(path), "%s/kofi_qr.png", MEDIA_DIR);
+            const int w = cell->w < cell_w ? cell->w : cell_w;
+            const int h = cell->h * w / cell->w;
+            SDL_Rect dst = {left + i * cell_w + (cell_w - w) / 2, y + (line_h - h) / 2, w, h};
 
-    const int target_w = (int) ((float) g_screen_h * 0.42f);
-    int w = 0, h = 0;
-    SDL_Texture *t = load_image_scaled(path, target_w, &w, &h);
-    if (!t) return;
-
-    block_t *b = new_block(blk_qr, "kofi");
-    b->image = t;
-    b->img_w = w;
-    b->img_h = h;
-    b->height = h;
-}
-
-static void add_logo(void) {
-    char path[512];
-    snprintf(path, sizeof(path), "%s/logo.png", MEDIA_DIR);
-
-    SDL_Surface *tmp = IMG_Load(path);
-    if (!tmp) return;
-    const int natural_w = tmp->w;
-    const int natural_h = tmp->h;
-    SDL_DestroySurface(tmp);
-
-    int target_h = (int) ((float) g_screen_h * 0.30f);
-    const float aspect = natural_h > 0 ? (float) natural_w / (float) natural_h : 1.0f;
-    int target_w = (int) lroundf((float) target_h * aspect);
-
-    const int page_pad = (int) ((float) g_screen_w * PAGE_PAD_FRAC);
-    const int max_w = g_screen_w - 2 * page_pad;
-    if (target_w > max_w) {
-        target_w = max_w;
-        target_h = (int) lroundf((float) target_w / aspect);
-    }
-
-    int w = 0, h = 0;
-    SDL_Texture *t = load_image_scaled(path, target_w, &w, &h);
-    if (!t) return;
-
-    block_t *b = new_block(blk_qr, "intro");
-    b->image = t;
-    b->img_w = w;
-    b->img_h = h;
-    b->height = h;
-}
-
-static void add_title(TTF_Font *font, const char *text, const SDL_Color col, const char *bg_key) {
-    int w = 0, h = 0;
-    SDL_Texture *t = render_text(font, text, col, &w, &h);
-    if (!t) return;
-
-    const int page_pad = (int) ((float) g_screen_w * PAGE_PAD_FRAC);
-    const int max_w = g_screen_w - 2 * page_pad;
-    if (w > max_w) {
-        SDL_DestroyTexture(t);
-        t = render_text_wrapped(font, text, col, max_w, &w, &h);
-        if (!t) return;
-    }
-
-    block_t *b = new_block(font == g_font_huge ? blk_title_big : blk_title_med, bg_key);
-    if (!block_install_single(b, t, w, h)) {
-        SDL_DestroyTexture(t);
-        --g_block_count;
-    }
-}
-
-static block_t *add_paragraph(const char *text, const SDL_Color col, const char *bg_key) {
-    const int page_pad = (int) ((float) g_screen_w * PAGE_PAD_FRAC);
-    const int wrap = g_screen_w - 2 * page_pad;
-    int w = 0, h = 0;
-    SDL_Texture *t = render_text_wrapped(g_font_med, text, col, wrap, &w, &h);
-    if (!t) return NULL;
-
-    block_t *b = new_block(blk_paragraph, bg_key);
-    if (!block_install_single(b, t, w, h)) {
-        SDL_DestroyTexture(t);
-        --g_block_count;
-        return NULL;
-    }
-
-    return b;
-}
-
-#define ADD_NAMES(arr, col, key, top_cols)                                                                             \
-    add_names_impl((arr), (int) (sizeof(arr) / sizeof((arr)[0])), (col), (key), (top_cols))
-
-static void add_names_impl(const char **names, const int n, const SDL_Color col, const char *bg_key, const int t_cols) {
-    int *widths = NULL;
-    int *tier = NULL;
-    SDL_Surface *full = NULL;
-
-    if (n < 1) return;
-
-    widths = malloc(sizeof(*widths) * (size_t) n);
-    tier = malloc(sizeof(*tier) * (size_t) n);
-    if (!widths || !tier) goto cleanup;
-
-    int total_name_w = 0;
-    for (int i = 0; i < n; ++i) {
-        int tw = 0, th = 0;
-        TTF_GetStringSize(g_font_sml, names[i], 0, &tw, &th);
-        widths[i] = tw;
-        total_name_w += tw;
-    }
-    const int avg_name_w = total_name_w / n;
-
-    const int page_pad = (int) ((float) g_screen_w * PAGE_PAD_FRAC);
-    const int avail = g_screen_w - 2 * page_pad;
-    if (avail < 1) goto cleanup;
-
-    const int cell_inset = sx(10);
-    int line_h = TTF_GetFontHeight(g_font_sml) + sx(6) + text_shadow_offset();
-    if (line_h < 1) line_h = 1;
-
-    int top_cols;
-    if (t_cols > 0) {
-        top_cols = t_cols;
-    } else {
-        top_cols = avail / (avg_name_w + cell_inset);
-        if (top_cols > MAX_COLUMNS) top_cols = MAX_COLUMNS;
-    }
-    if (top_cols < MIN_COLUMNS) top_cols = MIN_COLUMNS;
-
-    for (int i = 0; i < n; ++i)
-        tier[i] = 1;
-
-    for (int i = 0; i < n; ++i) {
-        for (int c = top_cols; c >= 1; --c) {
-            const int budget = avail / c - cell_inset;
-            if (budget > 0 && widths[i] <= budget) {
-                tier[i] = c;
-                break;
-            }
+            SDL_BlitSurfaceScaled(cell, NULL, grid, &dst, SDL_SCALEMODE_NEAREST);
         }
+
+        first += columns;
     }
 
-    int total_rows = 0;
-    for (int c = top_cols; c >= 1; --c) {
-        int count = 0;
-        for (int i = 0; i < n; ++i)
-            if (tier[i] == c) count++;
+    SDL_Texture *tex = grid ? SDL_CreateTextureFromSurface(g_renderer, grid) : NULL;
+    if (tex) add_block(tex, grid->w, grid->h, bg_key);
 
-        total_rows += (count + c - 1) / c;
-    }
-
-    if (total_rows == 0) goto cleanup;
-
-    const int total_h = total_rows * line_h;
-
-    full = SDL_CreateSurface(avail, total_h, SDL_PIXELFORMAT_RGBA32);
-    if (!full) goto cleanup;
-
-    SDL_FillSurfaceRect(full, NULL, SDL_MapSurfaceRGBA(full, 0, 0, 0, 0));
-
-    int cursor_y = 0;
-
-    for (int c = top_cols; c >= 1; --c) {
-        const int cell_w = avail / c;
-        int placed = 0;
-
-        for (int i = 0; i < n; ++i) {
-            if (tier[i] != c) continue;
-
-            if (placed % c == 0) {
-                int remaining = 0;
-                for (int j = i; j < n; ++j)
-                    if (tier[j] == c) remaining++;
-
-                const int cells_in_row = remaining < c ? remaining : c;
-                const int row_x_offset = (avail - cells_in_row * cell_w) / 2;
-
-                for (int r = 0, k = i; r < cells_in_row && k < n; ++k) {
-                    if (tier[k] != c) continue;
-
-                    SDL_Surface *ns = render_text_surface(g_font_sml, names[k], col);
-                    if (ns) {
-                        SDL_Rect dst;
-                        dst.y = cursor_y + (line_h - ns->h) / 2;
-                        dst.h = ns->h;
-
-                        if (ns->w <= cell_w) {
-                            dst.x = row_x_offset + r * cell_w + (cell_w - ns->w) / 2;
-                            dst.w = ns->w;
-
-                            SDL_SetSurfaceBlendMode(ns, SDL_BLENDMODE_BLEND);
-                            SDL_BlitSurface(ns, NULL, full, &dst);
-                        } else {
-                            const float shrink = (float) avail / (float) ns->w;
-                            const int th = (int) lroundf((float) ns->h * shrink);
-
-                            dst.x = 0;
-                            dst.y = cursor_y + (line_h - th) / 2;
-                            dst.w = avail;
-                            dst.h = th;
-
-                            SDL_SetSurfaceBlendMode(ns, SDL_BLENDMODE_BLEND);
-                            SDL_BlitSurfaceScaled(ns, NULL, full, &dst, SDL_SCALEMODE_NEAREST);
-                        }
-
-                        SDL_DestroySurface(ns);
-                    }
-
-                    r++;
-                }
-
-                cursor_y += line_h;
-            }
-
-            placed++;
-        }
-    }
-
-    SDL_Texture *tex = SDL_CreateTextureFromSurface(g_renderer, full);
-    if (!tex) goto cleanup;
-
-    block_t *b = new_block(blk_names, bg_key);
-    if (!block_install_single(b, tex, avail, total_h)) {
-        SDL_DestroyTexture(tex);
-        --g_block_count;
-    }
-
-cleanup:
-    if (full) SDL_DestroySurface(full);
-    free(widths);
-    free(tier);
+    SDL_DestroySurface(grid);
+    for (int i = 0; i < count; ++i)
+        SDL_DestroySurface(cells[i]);
+    free(cells);
 }
 
 static void relayout_reel(void) {
@@ -967,177 +632,103 @@ static void relayout_reel(void) {
 
     for (int i = 0; i < g_block_count; ++i) {
         g_blocks[i].y_top = y;
-        y += g_blocks[i].height;
+        y += g_blocks[i].h;
     }
 
     g_reel_height = y;
 }
 
-static int replace_quote_block(block_t *b, const char *quote) {
-    if (!quote || !*quote) return 0;
-
-    char *text = format_quote_text(quote);
-    if (!text) return 0;
-
-    const SDL_Color c_title = {COL_TITLE_R, COL_TITLE_G, COL_TITLE_B, 255};
-
-    const int page_pad = (int) ((float) g_screen_w * PAGE_PAD_FRAC);
-    const int wrap = g_screen_w - 2 * page_pad;
-    int w = 0, h = 0;
-
-    SDL_Texture *t = render_text_wrapped(g_font_med, text, c_title, wrap, &w, &h);
-    free(text);
-
-    if (!t) return 0;
-
-    block_free_lines(b);
-
-    if (!block_install_single(b, t, w, h)) {
-        SDL_DestroyTexture(t);
-        return 0;
-    }
-
-    return 1;
-}
-
-static void refresh_quote_block(void) {
-    if (!g_quote_block) return;
-
-    char *quote = pick_random_quote_excluding(g_quote_raw);
+static void refresh_quote(void) {
+    char *quote = pick_random_quote(g_quote_raw);
     if (!quote) return;
 
-    if (replace_quote_block(g_quote_block, quote)) {
-        free(g_quote_raw);
-        g_quote_raw = quote;
-        relayout_reel();
+    char *text = NULL;
+    if (asprintf(&text, "\u201C%s\u201D", quote) < 0) text = NULL;
+
+    int w = 0, h = 0;
+    SDL_Texture *tex =
+        sdl_render_text_wrapped(g_renderer, g_font_med, text, col_title, page_width(), shadow_offset(), &w, &h);
+    free(text);
+
+    if (!tex) {
+        free(quote);
         return;
     }
 
-    free(quote);
+    if (g_quote_block->tex) SDL_DestroyTexture(g_quote_block->tex);
+    g_quote_block->tex = tex;
+    g_quote_block->w = w;
+    g_quote_block->h = h;
+
+    free(g_quote_raw);
+    g_quote_raw = quote;
 }
 
-static void build_reel(void) {
-    const SDL_Color c_title = {COL_TITLE_R, COL_TITLE_G, COL_TITLE_B, 255};
-    const SDL_Color c_body = {COL_BODY_R, COL_BODY_G, COL_BODY_B, 255};
-    const SDL_Color c_cmd = {COL_CMD_R, COL_CMD_G, COL_CMD_B, 255};
-    const SDL_Color c_enf = {COL_ENF_R, COL_ENF_G, COL_ENF_B, 255};
-    const SDL_Color c_wiz = {COL_WIZ_R, COL_WIZ_G, COL_WIZ_B, 255};
-    const SDL_Color c_hero = {COL_HERO_R, COL_HERO_G, COL_HERO_B, 255};
-    const SDL_Color c_knt = {COL_KNIGHT_R, COL_KNIGHT_G, COL_KNIGHT_B, 255};
-    const SDL_Color c_con = {COL_CON_R, COL_CON_G, COL_CON_B, 255};
+static void add_section(const char *title, const SDL_Color col, const char *bg_key) {
+    add_text(g_font_big, title, col, bg_key);
+    add_spacer(sx(18), bg_key);
+}
 
+#define ADD_NAMES(title, names, col, bg_key, gap)                                                                      \
+    do {                                                                                                               \
+        add_section((title), (col), (bg_key));                                                                         \
+        add_names((names), (int) A_SIZE(names), (col), (bg_key));                                                      \
+        add_spacer((gap), (bg_key));                                                                                   \
+    } while (0)
+
+static void build_reel(void) {
     const int big_gap = sx(70);
     const int sec_gap = sx(44);
     const int sml_gap = sx(18);
 
-    const int wrap_head = sx(50);
-    const int wrap_tail = sx(60);
-
-    add_spacer(wrap_head, "intro");
-
-    add_logo();
+    add_spacer(sx(50), "intro");
+    add_image("logo", page_width(), (int) ((float) g_screen_h * 0.30f), "intro");
     add_spacer(sec_gap, "intro");
-    add_title(g_font_huge, LANG_THANKS, c_title, "intro");
+    add_text(g_font_huge, LANG_THANKS, col_title, "intro");
     add_spacer(sml_gap, "intro");
-    add_paragraph(LANG_MESSAGE, c_body, "intro");
+    add_text(g_font_med, LANG_MESSAGE, col_body, "intro");
     add_spacer(big_gap, "intro");
 
-    add_title(g_font_big, "Commanders", c_cmd, "commanders");
-    add_spacer(sml_gap, "commanders");
-    ADD_NAMES(commanders, c_cmd, "commanders", 3);
-    add_spacer(sec_gap, "commanders");
+    ADD_NAMES("Commanders", commanders, col_commander, "commanders", sec_gap);
+    ADD_NAMES("Enforcers", enforcers, col_enforcer, "commanders", big_gap);
+    ADD_NAMES("Wizards", wizards, col_wizard, "wizards", big_gap);
+    ADD_NAMES("Heroes", heroes, col_hero, "heroes", big_gap);
+    ADD_NAMES("Knights", knights, col_knight, "knights", big_gap);
 
-    add_title(g_font_big, "Enforcers", c_enf, "commanders");
-    add_spacer(sml_gap, "commanders");
-    ADD_NAMES(enforcers, c_enf, "commanders", 3);
-    add_spacer(big_gap, "commanders");
-
-    add_title(g_font_big, "Wizards", c_wiz, "wizards");
-    add_spacer(sml_gap, "wizards");
-    ADD_NAMES(wizards, c_wiz, "wizards", 3);
-    add_spacer(big_gap, "wizards");
-
-    add_title(g_font_big, "Heroes", c_hero, "heroes");
-    add_spacer(sml_gap, "heroes");
-    ADD_NAMES(heroes, c_hero, "heroes", 3);
-    add_spacer(big_gap, "heroes");
-
-    add_title(g_font_big, "Knights", c_knt, "knights");
-    add_spacer(sml_gap, "knights");
-    ADD_NAMES(knights, c_knt, "knights", 3);
-    add_spacer(big_gap, "knights");
-
-    char ctitle[128];
-    char ver[64] = "MustardOS";
-    snprintf(ver, sizeof(ver), "%.63s", config.system.version);
-
-    for (char *p = ver; *p; ++p)
+    char title[128];
+    snprintf(title, sizeof(title), "%.63s Contributors", config.system.version);
+    for (char *p = title; *p; ++p)
         if (*p == '_') *p = ' ';
-    snprintf(ctitle, sizeof(ctitle), "%s Contributors", ver);
 
-    add_title(g_font_big, ctitle, c_con, "contributors");
-    add_spacer(sml_gap, "contributors");
-    ADD_NAMES(contributors, c_con, "contributors", 3);
-    add_spacer(big_gap, "contributors");
+    ADD_NAMES(title, contributors, col_contributor, "contributors", big_gap);
 
-    add_title(g_font_big, LANG_SPECIAL, c_con, "special");
-    add_spacer(sml_gap, "special");
-    add_paragraph(LANG_EVERYONE, c_con, "special");
-    add_spacer(sec_gap, "special");
-
-    add_title(g_font_big, LANG_SHOUTS, c_con, "special");
-    add_spacer(sml_gap, "special");
-    add_paragraph(LANG_AWESOME, c_con, "special");
-    add_spacer(sec_gap, "special");
-
-    add_title(g_font_big, LANG_SUPPORT, c_con, "special");
-    add_spacer(sml_gap, "special");
-    add_paragraph(LANG_BONGLE, c_con, "special");
+    add_section(LANG_SPECIAL, col_contributor, "special");
+    add_text(g_font_med, LANG_EVERYONE, col_contributor, "special");
     add_spacer(big_gap, "special");
 
-    add_title(g_font_huge, LANG_THANKS, c_title, "kofi");
+    add_text(g_font_huge, LANG_THANKS, col_title, "kofi");
     add_spacer(sml_gap, "kofi");
-    add_paragraph(LANG_DONATE, c_body, "kofi");
+    add_text(g_font_med, LANG_DONATE, col_body, "kofi");
     add_spacer(sec_gap, "kofi");
-    add_paragraph(LANG_QRCODE, c_body, "kofi");
+    add_text(g_font_med, LANG_QRCODE, col_body, "kofi");
     add_spacer(sml_gap + sx(QR_EXTRA_PAD_TOP_PX), "kofi");
-    add_kofi_qr();
+
+    const int qr_size = (int) ((float) g_screen_h * 0.42f);
+    block_t *qr = add_image("kofi_qr", qr_size, qr_size, "kofi");
+    if (qr) qr->upright = QR_KEEP_SQUARE;
     add_spacer(big_gap + sx(QR_EXTRA_PAD_BOT_PX), "kofi");
 
-    add_title(g_font_big, SONG_TITLE, c_title, "music");
-    add_spacer(sml_gap, "music");
-
-    char buf[256];
-    snprintf(buf, sizeof(buf), "Track \u2014 %s", SONG_TRACK);
-    add_paragraph(buf, c_body, "music");
-
-    snprintf(buf, sizeof(buf), "Artist \u2014 %s", SONG_ARTIST);
-    add_paragraph(buf, c_body, "music");
-
+    add_section(SONG_TITLE, col_title, "music");
+    add_text(g_font_med, "Track \u2014 " SONG_TRACK, col_body, "music");
+    add_text(g_font_med, "Artist \u2014 " SONG_ARTIST, col_body, "music");
     add_spacer(sec_gap, "music");
+    add_text(g_font_big, config.boot.factory_reset ? SONG_REBOOT : SONG_BLESSED, col_title, "music");
+    add_spacer(big_gap, "music");
 
-    const char *signoff = config.boot.factory_reset ? SONG_REBOOT : SONG_BLESSED;
-    add_title(g_font_big, signoff, c_title, "music");
+    g_quote_block = add_block(NULL, 0, 0, "music");
+    refresh_quote();
+    add_spacer(sx(60), "music");
 
-    char *quote = pick_random_quote();
-    if (quote) {
-        add_spacer(big_gap, "music");
-
-        char *qbuf = format_quote_text(quote);
-        if (qbuf) {
-            g_quote_block = add_paragraph(qbuf, c_title, "music");
-            free(qbuf);
-        }
-
-        if (g_quote_block) {
-            free(g_quote_raw);
-            g_quote_raw = quote;
-        } else {
-            free(quote);
-        }
-    }
-
-    add_spacer(wrap_tail, "music");
     relayout_reel();
 }
 
@@ -1145,145 +736,101 @@ static void build_reel(void) {
 /* PERSPECTIVE-AWARE TEXTURE RENDERING                                       */
 /* ========================================================================= */
 
-static void render_texture_perspective(
-    SDL_Texture *tex, const int tex_w, const int tex_h, const float world_y_top, const float scroll_top,
-    const int preserve_square
-) {
-    if (!tex || tex_w <= 0 || tex_h <= 0) return;
+static void render_upright(const block_t *b, const float wy) {
+    const float mid = world_to_screen_y(wy + (float) b->h * 0.5f);
+    const float scale = get_perspective_scale(mid);
+    const float w = (float) b->w * scale;
+    const float h = (float) b->h * scale;
+    const SDL_FRect dst = {((float) g_screen_w - w) * 0.5f, mid - h * 0.5f, w, h};
 
-    if (preserve_square) {
-        /* Render un-skewed 1:1 square centered at perspective projection point */
-        const float wy_mid = world_y_top + (float) tex_h * 0.5f;
-        const float sy_mid = world_to_screen_y(wy_mid - scroll_top);
+    const float top_fade = (float) g_screen_h * PERSPECTIVE_FADE_TOP_FRAC;
+    const float bot_fade = (float) g_screen_h * PERSPECTIVE_FADE_BOT_FRAC;
 
-        const float s = get_perspective_scale(sy_mid);
-        const float dw = (float) tex_w * s;
-        const float dh = (float) tex_h * s;
+    float a = fminf((dst.y + h) / fmaxf(top_fade, 1.0f), ((float) g_screen_h - dst.y) / fmaxf(bot_fade, 1.0f));
+    if (a <= 0.0f) return;
+    if (a > 1.0f) a = 1.0f;
 
-        SDL_FRect dst;
-        dst.x = ((float) g_screen_w - dw) * 0.5f;
-        dst.y = sy_mid - dh * 0.5f;
-        dst.w = dw;
-        dst.h = dh;
+    SDL_SetTextureAlphaMod(b->tex, (Uint8) lroundf(a * 255.0f));
+    SDL_RenderTexture(g_renderer, b->tex, NULL, &dst);
+}
 
-        /* Cull if completely off-screen */
-        if (dst.y + dst.h < 0.0f || dst.y > (float) g_screen_h) return;
+static void render_projected(const block_t *b, const float wy, const float view_h) {
+    static SDL_Vertex verts[(MAX_SLICES + 1) * 2];
+    static int indices[MAX_SLICES * 6];
 
-        /* Calculate alpha based on visible edges entering/exiting the screen */
-        const float H = (float) g_screen_h;
-        const float top_fade = H * PERSPECTIVE_FADE_TOP_FRAC;
-        const float bot_fade = H * PERSPECTIVE_FADE_BOT_FRAC;
-
-        float a = 1.0f;
-        if (dst.y + dst.h < top_fade) {
-            a = (top_fade > 0.0001f) ? ((dst.y + dst.h) / top_fade) : 0.0f;
-        } else if (dst.y > H - bot_fade) {
-            a = (bot_fade > 0.0001f) ? ((H - dst.y) / bot_fade) : 0.0f;
+    if (!indices[1]) {
+        for (int i = 0; i < MAX_SLICES; ++i) {
+            const int v = i * 2;
+            const int quad[6] = {v, v + 1, v + 2, v + 1, v + 3, v + 2};
+            memcpy(&indices[i * 6], quad, sizeof(quad));
         }
-
-        if (a < 0.0f) a = 0.0f;
-        if (a > 1.0f) a = 1.0f;
-
-        SDL_SetTextureAlphaMod(tex, (Uint8) lroundf(a * 255.0f));
-        SDL_RenderTexture(g_renderer, tex, NULL, &dst);
-        return;
     }
 
-    /* Strip slice perspective rasterization */
-    const int slice_step = PERSPECTIVE_SLICE_H > 0 ? PERSPECTIVE_SLICE_H : 2;
+    const float centre = (float) g_screen_w * 0.5f;
+    const int end = (int) fminf((float) b->h, ceilf(view_h - wy));
+    int y = wy < 0.0f ? (int) -wy : 0;
+    y -= y % PERSPECTIVE_SLICE_H;
 
-    for (int v = 0; v < tex_h; v += slice_step) {
-        int v_next = v + slice_step;
-        if (v_next > tex_h) v_next = tex_h;
+    while (y < end) {
+        int slices = 0;
 
-        const float strip_wy0 = world_y_top + (float) v;
-        const float strip_wy1 = world_y_top + (float) v_next;
+        for (;;) {
+            const float sy = world_to_screen_y(wy + (float) y);
+            const float half = (float) b->w * get_perspective_scale(sy) * 0.5f;
+            const float v = (float) y / (float) b->h;
+            const SDL_Color tint = {255, 255, 255, (Uint8) lroundf(get_perspective_alpha(sy) * 255.0f)};
 
-        const float sy0 = world_to_screen_y(strip_wy0 - scroll_top);
-        const float sy1 = world_to_screen_y(strip_wy1 - scroll_top);
+            SDL_Vertex *row = &verts[slices * 2];
+            row[0].position = (SDL_FPoint) {centre - half, sy};
+            row[1].position = (SDL_FPoint) {centre + half, sy};
+            row[0].tex_coord = (SDL_FPoint) {0.0f, v};
+            row[1].tex_coord = (SDL_FPoint) {1.0f, v};
+            row[0].color = row[1].color = mu_vertex_colour(tint);
 
-        if (sy1 < -1.0f || sy0 > (float) g_screen_h + 1.0f) continue;
+            if (y >= end || slices == MAX_SLICES) break;
 
-        const float mid_y = (sy0 + sy1) * 0.5f;
-        const float scale = get_perspective_scale(mid_y);
-        const float sw = (float) tex_w * scale;
-        const float sh = (sy1 - sy0) + 0.35f; // Subpixel seam bridge
+            y += PERSPECTIVE_SLICE_H;
+            if (y > end) y = end;
+            slices++;
+        }
 
-        SDL_Rect src;
-        src.x = 0;
-        src.y = v;
-        src.w = tex_w;
-        src.h = v_next - v;
-
-        SDL_FRect dst;
-        dst.x = ((float) g_screen_w - sw) * 0.5f;
-        dst.y = sy0;
-        dst.w = sw;
-        dst.h = sh;
-
-        const float a = get_perspective_alpha(mid_y);
-        SDL_SetTextureAlphaMod(tex, (Uint8) lroundf(a * 255.0f));
-        SDL_RenderTexture(g_renderer, tex, MU_FRECT(&src), &dst);
+        SDL_RenderGeometry(g_renderer, b->tex, verts, (slices + 1) * 2, indices, slices * 6);
     }
 }
 
-static void render_block_perspective(const block_t *b, const float world_y_top, const float scroll_top) {
-    switch (b->kind) {
-        case blk_qr: {
-            if (b->image) {
-                const int keep_sq = (QR_KEEP_SQUARE && (b->bg_key && strcmp(b->bg_key, "kofi") == 0));
-                render_texture_perspective(b->image, b->img_w, b->img_h, world_y_top, scroll_top, keep_sq);
-            }
-            break;
-        }
-        case blk_spacer:
-            break;
-        default: {
-            float y = world_y_top;
-            for (int i = 0; i < b->line_count; ++i) {
-                if (b->lines[i]) {
-                    render_texture_perspective(b->lines[i], b->line_w[i], b->line_h[i], y, scroll_top, 0);
-                }
-                y += (float) b->line_h[i];
-            }
-            break;
-        }
-    }
-}
-
-static void render_reel_pass(const float top, const float bottom, const int reel_offset, const char **want_bg) {
-    const float centre_world = top + screen_to_world_y((float) g_screen_h * 0.5f);
+static void render_reel_pass(const float top, const float view_h, const int reel_offset, const char **want_bg) {
+    const float centre = screen_to_world_y((float) g_screen_h * 0.5f);
 
     for (int i = 0; i < g_block_count; ++i) {
         const block_t *b = &g_blocks[i];
-        const float by = (float) (b->y_top + reel_offset);
-        const float bh = (float) b->height;
-        if (by + bh < top) continue;
-        if (by > bottom) break;
+        const float wy = (float) (b->y_top + reel_offset) - top;
+        const float wy_end = wy + (float) b->h;
+        if (wy_end < 0.0f) continue;
+        if (wy > view_h) break;
 
-        render_block_perspective(b, by, top);
+        if (b->tex && b->upright) {
+            render_upright(b, wy);
+        } else if (b->tex) {
+            render_projected(b, wy, view_h);
+        }
 
-        if (!*want_bg && by <= centre_world && by + bh >= centre_world) *want_bg = b->bg_key;
+        if (!*want_bg && wy <= centre && wy_end >= centre) *want_bg = b->bg_key;
     }
 }
 
 static void render_reel(void) {
     const float top = g_scroll_y;
-    const float bottom = top + screen_to_world_y((float) g_screen_h);
+    const float view_h = screen_to_world_y((float) g_screen_h);
 
     const char *want_bg = NULL;
 
-    render_reel_pass(top, bottom, 0, &want_bg);
-
-    if (!config.boot.factory_reset) {
-        render_reel_pass(top, bottom, g_reel_height, &want_bg);
-        if (g_first_pass_done) render_reel_pass(top, bottom, -g_reel_height, &want_bg);
-    }
+    render_reel_pass(top, view_h, 0, &want_bg);
+    if (!config.boot.factory_reset) render_reel_pass(top, view_h, g_reel_height, &want_bg);
 
     if (!want_bg) {
         for (int i = 0; i < g_block_count; ++i) {
             const block_t *b = &g_blocks[i];
-            if ((float) (b->y_top + b->height) >= top) {
+            if ((float) (b->y_top + b->h) >= top) {
                 want_bg = b->bg_key;
                 break;
             }
@@ -1307,6 +854,8 @@ static void try_start_music(void) {
     if (g_music) {
         mux_music_volume(MUX_MIX_MAX_VOLUME * 3 / 4);
         mux_music_fade_in(g_music, -1, (int) (MUSIC_FADE_IN_S * 1000));
+    } else {
+        LOG_WARN(mux_module, "Credits music could not be loaded: %s", SDL_GetError());
     }
 }
 
@@ -1366,6 +915,7 @@ static void init_sdl(void) {
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD)) sdl_text_die("SDL_Init");
     if (!TTF_Init()) sdl_text_die("TTF_Init");
 
+    mux_mix_init();
     if (!mux_mix_open(44100, SDL_AUDIO_S16, 2, 1024)) {
         LOG_WARN(mux_module, "Audio open failed: %s", SDL_GetError());
         g_audio_open = 0;
@@ -1385,8 +935,6 @@ static void init_sdl(void) {
 
     SDL_GetCurrentRenderOutputSize(g_renderer, &g_screen_w, &g_screen_h);
     g_scale = (float) g_screen_h / (float) REF_H;
-
-    recompute_text_shadow_offset();
 
     SDL_SetRenderDrawBlendMode(g_renderer, SDL_BLENDMODE_BLEND);
     SDL_HideCursor();
@@ -1458,12 +1006,11 @@ static void main_loop(void) {
             } else {
                 g_scroll_y += scroll_speed * dt;
                 if (g_scroll_y >= (float) g_reel_height) {
-                    const float previous_reel_height = (float) g_reel_height;
-
-                    g_scroll_y -= previous_reel_height;
+                    g_scroll_y -= (float) g_reel_height;
                     g_first_pass_done = 1;
 
-                    refresh_quote_block();
+                    refresh_quote();
+                    relayout_reel();
                 }
             }
 
@@ -1479,14 +1026,7 @@ static void main_loop(void) {
 
 static void cleanup(void) {
     for (int i = 0; i < g_block_count; ++i) {
-        const block_t *b = &g_blocks[i];
-        if (b->image) SDL_DestroyTexture(b->image);
-        for (int j = 0; j < b->line_count; ++j) {
-            if (b->lines[j]) SDL_DestroyTexture(b->lines[j]);
-        }
-        free(b->lines);
-        free(b->line_w);
-        free(b->line_h);
+        if (g_blocks[i].tex) SDL_DestroyTexture(g_blocks[i].tex);
     }
 
     g_block_count = 0;

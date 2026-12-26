@@ -10,7 +10,9 @@ struct json theme_json_module(struct json root, const char *module, const char *
 
 struct json theme_json_lookup(struct json scheme, const char *section, const char *key);
 
-int theme_json_index_group(struct json scheme, const char *section);
+void theme_json_index(struct json scheme);
+
+int theme_json_index_group(const char *section);
 
 struct json theme_json_index_lookup(const char *section, const char *key);
 

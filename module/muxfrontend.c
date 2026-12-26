@@ -90,19 +90,19 @@ static void cleanup_screen(void) {
     if (screen_clean) return;
     screen_clean = 1;
 
-    SAFE_DELETE(toast_timer, lv_timer_del);
-    SAFE_DELETE(counter_timer, lv_timer_del);
-    SAFE_DELETE(key_entry, lv_obj_del);
-    SAFE_DELETE(num_entry, lv_obj_del);
+    SAFE_DELETE(toast_timer, mux_timer_stop);
+    SAFE_DELETE(counter_timer, mux_timer_stop);
+    SAFE_DELETE(key_entry, mux_remove);
+    SAFE_DELETE(num_entry, mux_remove);
 
     if (!ui_screen_container) return;
 
     timer_suspend_all();
     ui_screen_teardown();
 
-    lv_disp_load_scr(ui_screen_temp);
+    mux_show_screen(ui_screen_temp);
 
-    if (lv_obj_is_valid(ui_screen_container)) lv_obj_del(ui_screen_container);
+    if (mux_exists(ui_screen_container)) mux_remove(ui_screen_container);
     ui_screen_container = NULL;
 
     current_item_index = 0;
@@ -113,9 +113,7 @@ static void cleanup_screen(void) {
     ui_count_static = 0;
     grid_mode_enabled = 0;
 
-    if (video_wallpaper_active()) {
-        video_wallpaper_stop();
-    }
+    video_wallpaper_rest();
     RESET_PATH(current_wall);
     RESET_PATH(box_image_previous_path);
     RESET_PATH(preview_image_previous_path);
@@ -124,6 +122,7 @@ static void cleanup_screen(void) {
 static void cleanup_all(void) {
     timer_destroy_all();
     cleanup_screen();
+    video_wallpaper_forget();
     fade_reset();
 
     if (preserve_exit_frame) {
@@ -135,7 +134,7 @@ static void cleanup_all(void) {
     sdl_cleanup_exit();
 }
 
-static void quit_watchdog(lv_timer_t *timer __attribute__((unused))) {
+static void quit_watchdog(mux_timer_t *timer __attribute__((unused))) {
 
     if (shutting_down) return;
     inotify_check(ino_proc);
@@ -866,7 +865,7 @@ int main(void) {
     inotify_init();
     battery_init();
 
-    lv_timer_create(quit_watchdog, 250, NULL);
+    mux_timer_new(250, quit_watchdog, NULL);
 
     reset_alert();
 
@@ -910,7 +909,7 @@ int main(void) {
         if (first_boot) {
             first_boot = 0;
             display_set_composite_suppressed(1);
-            lv_task_handler();
+            mux_run_timers();
             display_set_composite_suppressed(0);
         }
 
@@ -921,7 +920,7 @@ int main(void) {
         process_action(MUOS_ASS_LOAD, "assign");
         process_action(MUOS_GOV_LOAD, "governor");
 
-        screen_switch_start = lv_tick_get();
+        screen_switch_start = mux_clock();
         module_refresh();
 
         last_action[0] = '\0';
@@ -951,6 +950,7 @@ int main(void) {
             set_nav_volume(read_line_int_from(CONF_CONFIG_PATH "settings/general/soundvol", 1));
             set_bgm_volume(read_line_int_from(CONF_CONFIG_PATH "settings/general/bgmvol", 1));
 
+            image_caches_reset();
             theme_live_reload = 0;
             theme_live_target[0] = '\0';
             refresh_config = 1;

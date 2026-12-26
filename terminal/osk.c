@@ -124,8 +124,8 @@ static int osk_screen_w = 0;
 static int osk_screen_h = 0;
 static int g_cell_h = 16;
 
-static lv_obj_t *osk_panel = NULL;
-static lv_obj_t *osk_matrix = NULL;
+static mux_item_t *osk_panel = NULL;
+static mux_item_t *osk_matrix = NULL;
 static const char *osk_map[OSK_MAP_MAX];
 
 static int osk_hold_active = 0;
@@ -145,16 +145,11 @@ static int osk_at_top(void) {
 static void position_osk_and_nav(void) {
     const int at_top = osk_at_top();
     const int transparent = osk_state == OSK_STATE_BOTTOM_TRANS || osk_state == OSK_STATE_TOP_TRANS;
-    const lv_opa_t scale = transparent ? LV_OPA_60 : LV_OPA_COVER;
-    lv_obj_set_align(ui_pnl_footer, at_top ? LV_ALIGN_TOP_MID : LV_ALIGN_BOTTOM_MID);
-    lv_obj_set_style_bg_color(ui_pnl_footer, lv_color_hex(theme.osk.background), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(
-        ui_pnl_footer, (lv_opa_t) (theme.osk.background_alpha * scale / LV_OPA_COVER), MU_OBJ_MAIN_DEFAULT
-    );
-    lv_obj_align(
-        osk_panel, at_top ? LV_ALIGN_TOP_MID : LV_ALIGN_BOTTOM_MID, 0,
-        at_top ? theme.footer.height : -theme.footer.height
-    );
+    const mux_alpha_t scale = transparent ? MUX_ALPHA(60) : MUX_ALPHA_FULL;
+    mux_set_anchor(ui_pnl_footer, at_top ? MUX_AT_TOP : MUX_AT_BOTTOM);
+    mux_look_back_colour(ui_pnl_footer, mux_hex(theme.osk.background), MUX_BODY);
+    mux_look_back_alpha(ui_pnl_footer, (mux_alpha_t) (theme.osk.background_alpha * scale / MUX_ALPHA_FULL), MUX_BODY);
+    mux_place(osk_panel, at_top ? MUX_AT_TOP : MUX_AT_BOTTOM, 0, at_top ? theme.footer.height : -theme.footer.height);
 }
 
 static void pty_write(int fd, const char *data, int len) {
@@ -201,22 +196,17 @@ static void apply_opacity(void) {
     if (!osk_panel) return;
 
     const int transparent = osk_state == OSK_STATE_BOTTOM_TRANS || osk_state == OSK_STATE_TOP_TRANS;
-    const lv_opa_t scale = transparent ? LV_OPA_60 : LV_OPA_COVER;
+    const mux_alpha_t scale = transparent ? MUX_ALPHA(60) : MUX_ALPHA_FULL;
 
-    lv_obj_set_style_bg_opa(
-        osk_matrix, (lv_opa_t) (theme.osk.background_alpha * scale / LV_OPA_COVER), MU_OBJ_MAIN_DEFAULT
+    mux_look_back_alpha(osk_matrix, (mux_alpha_t) (theme.osk.background_alpha * scale / MUX_ALPHA_FULL), MUX_BODY);
+    mux_look_back_alpha(
+        osk_matrix, (mux_alpha_t) (theme.osk.item.background_alpha * scale / MUX_ALPHA_FULL), MUX_CELLS
     );
-    lv_obj_set_style_bg_opa(
-        osk_matrix, (lv_opa_t) (theme.osk.item.background_alpha * scale / LV_OPA_COVER),
-        LV_PART_ITEMS | LV_STATE_DEFAULT
+    mux_look_back_alpha(
+        osk_matrix, (mux_alpha_t) (theme.osk.item.background_focus_alpha * scale / MUX_ALPHA_FULL),
+        MUX_CELLS | MUX_CHECKED
     );
-    lv_obj_set_style_bg_opa(
-        osk_matrix, (lv_opa_t) (theme.osk.item.background_focus_alpha * scale / LV_OPA_COVER),
-        LV_PART_ITEMS | LV_STATE_CHECKED
-    );
-    lv_obj_set_style_bg_opa(
-        osk_panel, (lv_opa_t) (theme.osk.background_alpha * scale / LV_OPA_COVER), MU_OBJ_MAIN_DEFAULT
-    );
+    mux_look_back_alpha(osk_panel, (mux_alpha_t) (theme.osk.background_alpha * scale / MUX_ALPHA_FULL), MUX_BODY);
 }
 
 static void rebuild_matrix(void) {
@@ -234,41 +224,37 @@ static void rebuild_matrix(void) {
     }
     osk_map[map_index] = NULL;
 
-    lv_btnmatrix_set_map(osk_matrix, osk_map);
+    mux_keys_set(osk_matrix, osk_map);
 
     button_index = 0;
     for (int row = 0; row < OSK_ROWS; row++) {
         const int length = row_len(osk_layer, row);
         for (int col = 0; col < length; col++) {
-            lv_btnmatrix_set_btn_width(
-                osk_matrix, (uint16_t) button_index++, (uint8_t) osk_layers[osk_layer][row][col].width
-            );
+            mux_keys_set_width(osk_matrix, (uint16_t) button_index++, (uint8_t) osk_layers[osk_layer][row][col].width);
         }
     }
 
-    lv_btnmatrix_set_selected_btn(osk_matrix, (uint16_t) selected_button());
-    lv_btnmatrix_clear_btn_ctrl_all(osk_matrix, LV_BTNMATRIX_CTRL_CHECKED);
-    lv_btnmatrix_set_btn_ctrl(osk_matrix, (uint16_t) selected_button(), LV_BTNMATRIX_CTRL_CHECKED);
+    mux_keys_set_picked(osk_matrix, (uint16_t) selected_button());
 }
 
 void osk_refresh(void) {
     if (!osk_panel) return;
 
     if (!osk_visible) {
-        lv_obj_add_flag(osk_panel, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(osk_panel);
         return;
     }
 
-    lv_obj_clear_flag(osk_panel, LV_OBJ_FLAG_HIDDEN);
+    mux_show(osk_panel);
 
     position_osk_and_nav();
 
     rebuild_matrix();
     apply_opacity();
-    lv_obj_invalidate(osk_panel);
+    mux_repaint(osk_panel);
 }
 
-void osk_init(lv_obj_t *parent, int screen_w, int screen_h, int cell_h) {
+void osk_init(mux_item_t *parent, int screen_w, int screen_h, int cell_h) {
     build_layer(layer_lower_rows, layer_lower);
     build_layer(layer_upper_rows, layer_upper);
     build_layer(layer_ctrl_rows, layer_ctrl);
@@ -290,28 +276,28 @@ void osk_init(lv_obj_t *parent, int screen_w, int screen_h, int cell_h) {
     if (osk_height < cell_h * 8) osk_height = cell_h * 8;
     if (osk_height > screen_h) osk_height = screen_h;
 
-    osk_panel = lv_obj_create(parent);
-    lv_obj_set_size(osk_panel, screen_w, osk_height);
-    lv_obj_clear_flag(osk_panel, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_pad_all(osk_panel, 6, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_row(osk_panel, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(osk_panel, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_radius(osk_panel, theme.osk.radius, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_color(osk_panel, lv_color_hex(theme.osk.background), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_flex_flow(osk_panel, LV_FLEX_FLOW_COLUMN);
+    osk_panel = mux_box_new(parent);
+    mux_set_size(osk_panel, screen_w, osk_height);
+    mux_clear_trait(osk_panel, MUX_SCROLLS);
+    mux_look_padding(osk_panel, 6, MUX_BODY);
+    mux_look_row_gap(osk_panel, 5, MUX_BODY);
+    mux_look_border_width(osk_panel, 0, MUX_BODY);
+    mux_look_corner(osk_panel, theme.osk.radius, MUX_BODY);
+    mux_look_back_colour(osk_panel, mux_hex(theme.osk.background), MUX_BODY);
+    mux_set_flow(osk_panel, MUX_FLOW_DOWN);
 
-    osk_matrix = lv_btnmatrix_create(osk_panel);
-    lv_obj_set_width(osk_matrix, LV_PCT(100));
-    lv_obj_set_flex_grow(osk_matrix, 1);
+    osk_matrix = mux_keys_new(osk_panel);
+    mux_set_width(osk_matrix, MUX_PERCENT(100));
+    mux_set_grow(osk_matrix, 1);
     apply_osk_theme(osk_matrix);
-    lv_shadow_zone_register(
-        osk_matrix, lv_color_hex(theme.osk.item.shadow_colour), (lv_opa_t) theme.osk.item.shadow_alpha,
+    mux_shadow_zone_add(
+        osk_matrix, mux_hex(theme.osk.item.shadow_colour), (mux_alpha_t) theme.osk.item.shadow_alpha,
         (int8_t) theme.osk.item.shadow_x_offset, (int8_t) theme.osk.item.shadow_y_offset,
-        lv_color_hex(theme.osk.item.shadow_colour_focus), (lv_opa_t) theme.osk.item.shadow_alpha_focus,
+        mux_hex(theme.osk.item.shadow_colour_focus), (mux_alpha_t) theme.osk.item.shadow_alpha_focus,
         (int8_t) theme.osk.item.shadow_x_offset_focus, (int8_t) theme.osk.item.shadow_y_offset_focus
     );
-    lv_obj_set_style_pad_all(osk_matrix, 4, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_gap(osk_matrix, 4, MU_OBJ_MAIN_DEFAULT);
+    mux_look_padding(osk_matrix, 4, MUX_BODY);
+    mux_look_gap(osk_matrix, 4, MUX_BODY);
 
     load_font_section(FONT_PANEL_DIR, osk_panel);
     osk_refresh();
@@ -320,17 +306,13 @@ void osk_init(lv_obj_t *parent, int screen_w, int screen_h, int cell_h) {
 void osk_show_nav(void) {
     nav_hide_all();
     position_osk_and_nav();
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.backspace, 0},
-                                  {ui_lbl_nav_y_glyph, "", 0},
-                                  {ui_lbl_nav_y, lang.generic.space, 0},
-                                  {ui_lbl_nav_start_glyph, "", 0},
-                                  {ui_lbl_nav_start, lang.muxterm.enter, 0},
-                                  {NULL, NULL, 0}});
-    lv_obj_clear_flag(ui_pnl_footer, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_move_foreground(ui_pnl_footer);
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select},
+                                  {nav_btn_b, lang.generic.backspace},
+                                  {nav_btn_y, lang.generic.space},
+                                  {nav_btn_start, lang.muxterm.enter},
+                                  {0}});
+    mux_show(ui_pnl_footer);
+    mux_to_front(ui_pnl_footer);
 }
 
 void osk_update_metrics(int screen_w, int cell_h) {
@@ -339,7 +321,7 @@ void osk_update_metrics(int screen_w, int cell_h) {
     osk_height = osk_screen_h * 48 / 100;
     if (osk_height < cell_h * 8) osk_height = cell_h * 8;
     if (osk_height > osk_screen_h) osk_height = osk_screen_h;
-    if (osk_panel) lv_obj_set_size(osk_panel, osk_screen_w, osk_height);
+    if (osk_panel) mux_set_size(osk_panel, osk_screen_w, osk_height);
     osk_refresh();
 }
 

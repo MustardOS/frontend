@@ -24,7 +24,7 @@ static void show_help(void) {
         || items[current_item_index].content_type == content_type_menu)
         return;
 
-    char *picker_name = lv_label_get_text(lv_group_get_focused(ui_group));
+    char *picker_name = mux_text_get(mux_get_focused(ui_group));
     char picker_archive[MAX_BUFFER_SIZE];
 
     snprintf(picker_archive, sizeof(picker_archive), "%s/%s.%s", sys_dir, picker_name, picker_extension);
@@ -38,7 +38,7 @@ static void show_help(void) {
         snprintf(credits, sizeof(credits), "%s", lang.muxpicker.none.credit);
     }
 
-    show_info_box(TRS(lv_label_get_text(lv_group_get_focused(ui_group))), TRS(credits), 0);
+    show_info_box(TRS(mux_text_get(mux_get_focused(ui_group))), TRS(credits), 0);
 }
 
 static void create_picker_items(void) {
@@ -74,13 +74,13 @@ static void create_picker_items(void) {
 
     const size_t limit = theme.mux.item.count;
     for (size_t i = 0; i < item_count && i < limit + (size_t) list_win_peek_rows((int) item_count); i++) {
-        lv_obj_t *ui_pnl_picker = lv_obj_create(ui_pnl_content);
+        mux_item_t *ui_pnl_picker = mux_box_new(ui_pnl_content);
         apply_theme_list_panel(ui_pnl_picker);
 
-        lv_obj_t *ui_lbl_picker_item = lv_label_create(ui_pnl_picker);
+        mux_item_t *ui_lbl_picker_item = mux_text_new(ui_pnl_picker);
         apply_theme_list_item(&theme, ui_lbl_picker_item, items[i].display_name);
 
-        lv_obj_t *ui_lbl_picker_item_glyph = lv_img_create(ui_pnl_picker);
+        mux_item_t *ui_lbl_picker_item_glyph = mux_image_new(ui_pnl_picker);
         apply_theme_list_glyph(
             &theme, ui_lbl_picker_item_glyph, mux_module,
             items[i].content_type == content_type_menu     ? "download"
@@ -88,9 +88,9 @@ static void create_picker_items(void) {
                                                            : get_last_subdir(picker_type, '/', 1)
         );
 
-        lv_group_add_obj(ui_group, ui_lbl_picker_item);
-        lv_group_add_obj(ui_group_glyph, ui_lbl_picker_item_glyph);
-        lv_group_add_obj(ui_group_panel, ui_pnl_picker);
+        mux_focus_list_add(ui_group, ui_lbl_picker_item);
+        mux_focus_list_add(ui_group_glyph, ui_lbl_picker_item_glyph);
+        mux_focus_list_add(ui_group_panel, ui_pnl_picker);
 
         apply_size_to_content(
             &theme, ui_pnl_content, ui_lbl_picker_item, ui_lbl_picker_item_glyph, items[i].display_name
@@ -99,11 +99,11 @@ static void create_picker_items(void) {
     }
     list_win_ungroup_peek((int) item_count);
 
-    if (ui_count_static > 0) lv_obj_update_layout(ui_pnl_content);
+    if (ui_count_static > 0) mux_layout_now(ui_pnl_content);
 }
 
-static void update_list_item(lv_obj_t *ui_lbl_item, lv_obj_t *ui_lbl_item_glyph, const int index) {
-    lv_label_set_text(ui_lbl_item, items[index].display_name);
+static void update_list_item(mux_item_t *ui_lbl_item, mux_item_t *ui_lbl_item_glyph, const int index) {
+    mux_text_set(ui_lbl_item, items[index].display_name);
 
     apply_theme_list_glyph(
         &theme, ui_lbl_item_glyph, mux_module,
@@ -130,7 +130,7 @@ static void do_remove(void) {
     }
 
     char zip_path[PATH_MAX];
-    const char *label = lv_label_get_text(lv_group_get_focused(ui_group));
+    const char *label = mux_text_get(mux_get_focused(ui_group));
     snprintf(zip_path, sizeof(zip_path), "%s/%s.%s", sys_dir, label, picker_extension);
 
     if (!file_exist(zip_path)) {
@@ -191,7 +191,7 @@ static void handle_a(void) {
             picker_script, sizeof(picker_script), OPT_PATH "script/package/%s.sh", get_last_subdir(picker_type, '/', 1)
         );
 
-        char *selected_item = lv_label_get_text(lv_group_get_focused(ui_group));
+        char *selected_item = mux_text_get(mux_get_focused(ui_group));
 
         char relative_zip_path[PATH_MAX];
         if (strcasecmp(base_dir, sys_dir) == 0) {
@@ -248,8 +248,6 @@ static void start_remove(void) {
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
-
     if (msgbox_active || dialogue_active(&remove_dlg) || !remove_allowed()) return;
 
     start_remove();
@@ -372,35 +370,30 @@ static void handle_help(void) {
 }
 
 static void init_elements(void) {
-    lv_obj_set_align(ui_img_box, LV_ALIGN_BOTTOM_RIGHT);
+    mux_set_anchor(ui_img_box, MUX_AT_BOTTOM_RIGHT);
 
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 1},
-                                  {ui_lbl_nav_a, lang.generic.select, 1},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_y_glyph, "", 0},
-                                  {ui_lbl_nav_y, lang.generic.save, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.remove, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select, 1},
+                                  {nav_btn_b, lang.generic.back},
+                                  {nav_btn_y, lang.generic.save},
+                                  {nav_btn_x, lang.generic.remove},
+                                  {0}});
 
     if (!ui_count_static) {
-        lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_x, 0);
     }
 
     overlay_display();
 }
 
-static void ui_refresh_task(lv_timer_t *timer __attribute__((unused))) {
+static void ui_refresh_task(mux_timer_t *timer __attribute__((unused))) {
     task_progress_tick();
 
     if (ui_count_static > 0 && nav_moved) {
         adjust_gen_panel();
 
-        lv_obj_invalidate(ui_pnl_box);
+        mux_repaint(ui_pnl_box);
         nav_moved = 0;
     }
 }
@@ -432,8 +425,8 @@ int muxpicker_main(char *type, char *ex_dir) {
 
     init_ui_common_screen(&theme, &device, &lang, picker_title);
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -460,8 +453,7 @@ int muxpicker_main(char *type, char *ex_dir) {
             list_win_focus_initial(update_list_item);
         }
     } else {
-        lv_obj_add_flag(ui_lbl_nav_a, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_a_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_a, 0);
 
         const char *message_text = lang.muxpicker.none.custom;
         const char *message_hint = lang.muxpicker.none.custom_hint;

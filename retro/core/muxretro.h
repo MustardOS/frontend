@@ -361,8 +361,6 @@ void pause_menu_rebuild(void);
 
 void pause_menu_show_nav_hints(void);
 
-void pause_menu_fix_nav_order(void);
-
 void pause_menu_sync_input_mask(void);
 
 void settings_menu_reopen_core_options(void);

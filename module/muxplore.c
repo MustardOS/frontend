@@ -11,7 +11,7 @@
 #define LARGE_CONTENT_LOAD 512
 #define GROUP_CONTENT_GO   "/tmp/group_go"
 
-static lv_obj_t *ui_viewport_objects[7];
+static mux_item_t *ui_viewport_objects[7];
 
 static char prev_dir[PATH_MAX];
 static char focus_after_load[PATH_MAX];
@@ -243,7 +243,7 @@ static void add_directory_and_file_names(
     const char *base_dir, char ***dir_names, char ***dir_paths, char ***file_names, char ***file_paths
 ) {
     free(union_dir_item_count);
-    const int count_limit = config.visual.folder_item_count ? INT_MAX : LARGE_CONTENT_LOAD;
+    const int count_limit = config.visual.folder_item_count ? INT_MAX : 1;
     union_collect_limited(
         base_dir, dir_names, dir_paths, &dir_count, file_names, file_paths, &file_count, &union_dir_item_count,
         count_limit
@@ -493,9 +493,7 @@ static int lone_folder(const char *root, char *out, const size_t out_size) {
     int dirs = 0;
     int files = 0;
 
-    union_collect_limited(
-        root, &dir_names, &dir_paths, &dirs, &file_names, &file_paths, &files, &item_counts, LARGE_CONTENT_LOAD
-    );
+    union_collect_limited(root, &dir_names, &dir_paths, &dirs, &file_names, &file_paths, &files, &item_counts, 1);
 
     int found = files > 0 ? 2 : 0;
     for (int i = 0; i < dirs && found < 2; i++) {
@@ -712,7 +710,7 @@ static void create_content_items(void) {
         }
     }
 
-    if (ui_count_static > 0) lv_obj_update_layout(ui_pnl_content);
+    if (ui_count_static > 0) mux_layout_now(ui_pnl_content);
 
     free(file_names);
     free(file_paths);
@@ -761,7 +759,7 @@ static int folder_note(const char *name) {
     return 1;
 }
 
-static void update_list_item(lv_obj_t *ui_lbl_item, lv_obj_t *ui_lbl_item_glyph, const int index) {
+static void update_list_item(mux_item_t *ui_lbl_item, mux_item_t *ui_lbl_item_glyph, const int index) {
     rich_text_label_set(ui_lbl_item, items[index].display_name);
 
     char glyph_image_embed[MAX_BUFFER_SIZE];
@@ -782,20 +780,20 @@ static void update_list_items(const int start_index) {
     if (count > max) count = max;
 
     for (int index = 0; index < count; ++index) {
-        const lv_obj_t *panel_item = lv_obj_get_child(ui_pnl_content, index);
-        update_list_item(lv_obj_get_child(panel_item, 0), lv_obj_get_child(panel_item, 1), start_index + index);
+        const mux_item_t *panel_item = mux_get_child(ui_pnl_content, index);
+        update_list_item(mux_get_child(panel_item, 0), mux_get_child(panel_item, 1), start_index + index);
     }
 }
 
 static void focus_group(const int index) {
     if (index < 0 || index >= theme.mux.item.count) return;
-    lv_obj_t *panel = lv_obj_get_child(ui_pnl_content, index);
+    mux_item_t *panel = mux_get_child(ui_pnl_content, index);
 
     if (!panel) return;
 
-    lv_group_focus_obj(panel);
-    lv_group_focus_obj(lv_obj_get_child(panel, 0));
-    lv_group_focus_obj(lv_obj_get_child(panel, 1));
+    mux_focus(panel);
+    mux_focus(mux_get_child(panel, 0));
+    mux_focus(mux_get_child(panel, 1));
 }
 
 static void focus_grid_index(const int index) {
@@ -809,21 +807,21 @@ static void focus_grid_index(const int index) {
         update_grid_items(0);
 
         // This is such a bullshit workaround...
-        const uint32_t grid_item_count = lv_obj_get_child_cnt(ui_pnl_grid);
+        const uint32_t grid_item_count = mux_get_child_count(ui_pnl_grid);
         for (int i = 0; i < grid_item_count; i++) {
-            lv_obj_t *panel = lv_obj_get_child(ui_pnl_grid, i);
+            mux_item_t *panel = mux_get_child(ui_pnl_grid, i);
             if (!panel) continue;
 
-            const int panel_map = IFU(lv_obj_get_user_data(panel));
+            const int panel_map = IFU(mux_get_data(panel));
             if (panel_map == current_item_index) {
-                lv_group_focus_obj(panel);
-                lv_obj_invalidate(panel);
+                mux_focus(panel);
+                mux_repaint(panel);
                 break;
             }
         }
     }
 
-    lv_label_set_text(ui_lbl_grid_current_item, items[current_item_index].display_name);
+    mux_text_set(ui_lbl_grid_current_item, items[current_item_index].display_name);
     if (config.visual.box_art_hide && config.visual.box_art < 4) image_refresh("box");
 
     nav_moved = 1;
@@ -879,7 +877,7 @@ static void list_nav_move(const int steps, const int direction) {
     if (!ui_count_static) return;
     const list_win_view view = {(int) item_count, grid_mode_enabled, update_list_item, update_grid};
     list_win_step(&view, steps, direction);
-    lv_label_set_text(ui_lbl_grid_current_item, items[current_item_index].display_name);
+    mux_text_set(ui_lbl_grid_current_item, items[current_item_index].display_name);
 
     video_preview_cancel();
 
@@ -1000,6 +998,11 @@ static int saved_index(void) {
     return content_strip_saved_index(current_item_index);
 }
 
+static int folder_is_large(const content_item *folder) {
+    if (folder->folder_item_count >= LARGE_CONTENT_LOAD) return 1;
+    return !config.visual.folder_item_count && union_folder_holds(folder->extra_data, LARGE_CONTENT_LOAD);
+}
+
 static void open_strip_folder(void) {
     const content_item *folder = content_strip_selected();
     if (folder_note(folder->name)) return;
@@ -1007,7 +1010,7 @@ static void open_strip_folder(void) {
     char folder_path[PATH_MAX];
     snprintf(folder_path, sizeof(folder_path), "%s", folder->extra_data);
 
-    if (folder->folder_item_count >= LARGE_CONTENT_LOAD) toast_message(lang.generic.loading, tst_wait_f);
+    if (folder_is_large(folder)) toast_message(lang.generic.loading, tst_wait_f);
 
     play_sound(snd_confirm);
     fwd_hist_set(sys_dir, saved_index());
@@ -1048,7 +1051,7 @@ static void process_load(const int from_start) {
         char folder_path[PATH_MAX];
         snprintf(folder_path, sizeof(folder_path), "%s", items[current_item_index].extra_data);
 
-        if (items[current_item_index].folder_item_count >= LARGE_CONTENT_LOAD) {
+        if (folder_is_large(&items[current_item_index])) {
             toast_message(lang.generic.loading, tst_wait_f);
         }
 
@@ -1127,10 +1130,10 @@ static void explore_relayout(void) {
     init_item_style(&theme);
     init_glyph_style(&theme);
 
-    lv_obj_set_height(ui_pnl_content, theme.misc.content.height);
-    lv_obj_set_y(ui_pnl_content, theme.header.height + 2 + theme.misc.content.padding_top);
-    lv_obj_set_style_pad_row(ui_pnl_content, theme.mux.item.spacing, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_add_flag(ui_pnl_grid_current_item, MU_OBJ_FLAG_HIDE_FLOAT);
+    mux_set_height(ui_pnl_content, theme.misc.content.height);
+    mux_set_y(ui_pnl_content, theme.header.height + 2 + theme.misc.content.padding_top);
+    mux_look_row_gap(ui_pnl_content, theme.mux.item.spacing, MUX_BODY);
+    mux_hide(ui_pnl_grid_current_item);
 
     content_strip_begin();
 }
@@ -1138,11 +1141,11 @@ static void explore_relayout(void) {
 static void explore_recolour(void) {
     apply_screen_colours();
 
-    lv_obj_t *counter = ui_lbl_counter_explore;
-    lv_obj_set_style_text_color(counter, lv_color_hex(theme.counter.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_color(counter, lv_color_hex(theme.counter.background), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(counter, theme.counter.background_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(counter, lv_color_hex(theme.counter.border_colour), MU_OBJ_MAIN_DEFAULT);
+    mux_item_t *counter = ui_lbl_counter_explore;
+    mux_look_text_colour(counter, mux_hex(theme.counter.text), MUX_BODY);
+    mux_look_back_colour(counter, mux_hex(theme.counter.background), MUX_BODY);
+    mux_look_back_alpha(counter, theme.counter.background_alpha, MUX_BODY);
+    mux_look_border_colour(counter, mux_hex(theme.counter.border_colour), MUX_BODY);
 }
 
 static void handle_a(void) {
@@ -1252,8 +1255,6 @@ static void handle_b(void) {
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
-
     if (msgbox_active || !ui_count_static || hold_call || video_preview_active() || content_strip_active()) return;
 
     if (items[current_item_index].content_type == content_type_menu) {
@@ -1603,30 +1604,25 @@ static void handle_nav_key_released(void) {
 }
 
 static void adjust_panels(void) {
-    adjust_panel_priority((lv_obj_t *[]) {ui_pnl_footer, ui_pnl_header, ui_lbl_counter_explore, ui_pnl_help,
-                                          ui_pnl_progress_brightness, ui_pnl_progress_volume, ui_pnl_message, NULL});
-    if (config.visual.box_art == 3) lv_obj_move_foreground(ui_pnl_box);
+    adjust_panel_priority((mux_item_t *[]) {ui_pnl_footer, ui_pnl_header, ui_lbl_counter_explore, ui_pnl_help,
+                                            ui_pnl_progress_brightness, ui_pnl_progress_volume, ui_pnl_message, NULL});
+    if (config.visual.box_art == 3) mux_to_front(ui_pnl_box);
 }
 
 static void init_elements(void) {
-    lv_obj_set_align(ui_img_box, box_art_align());
-    lv_obj_set_align(ui_viewport_objects[0], box_art_align());
+    mux_set_anchor(ui_img_box, box_art_align());
+    mux_set_anchor(ui_viewport_objects[0], box_art_align());
 
     adjust_box_art();
     adjust_panels();
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 1},
-                                  {ui_lbl_nav_a, lang.generic.open, 1},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.option, 0},
-                                  {ui_lbl_nav_y_glyph, "", 1},
-                                  {ui_lbl_nav_y, lang.generic.collect, 1},
-                                  {ui_lbl_nav_menu_glyph, "", 0},
-                                  {ui_lbl_nav_menu, lang.generic.actions, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.open, 1},
+                                  {nav_btn_b, lang.generic.back},
+                                  {nav_btn_x, lang.generic.option},
+                                  {nav_btn_y, lang.generic.collect, 1},
+                                  {nav_btn_menu, lang.generic.actions},
+                                  {0}});
 
     update_header_extras(&theme, NULL, order_is_default() ? NULL : order_method_glyph(order_active));
 
@@ -1637,32 +1633,18 @@ static void refresh_nav_items(void) {
     if (!ui_count_static) return;
 
     const int strip = content_strip_active();
-    lv_obj_t *option_nav[] = {ui_lbl_nav_x_glyph, ui_lbl_nav_x};
-    for (size_t i = 0; i < A_SIZE(option_nav); i++) {
-        if (strip) {
-            lv_obj_add_flag(option_nav[i], MU_OBJ_FLAG_HIDE_FLOAT);
-        } else {
-            lv_obj_clear_flag(option_nav[i], MU_OBJ_FLAG_HIDE_FLOAT);
-        }
-    }
-
-    if (strip || items[current_item_index].content_type != content_type_item) {
-        lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_clear_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
+    nav_show(nav_btn_x, !strip);
+    nav_show(nav_btn_y, !strip && items[current_item_index].content_type == content_type_item);
 }
 
-static void ui_refresh_task(lv_timer_t *timer __attribute__((unused))) {
+static void ui_refresh_task(mux_timer_t *timer __attribute__((unused))) {
     if (nav_moved) {
         starter_image = adjust_wallpaper_element(ui_group, starter_image, wall_general);
         adjust_panels();
 
         if (ui_count_static > 0) {
-            lv_obj_t *e_focused = lv_group_get_focused(ui_group);
-            const char *content_label = e_focused ? lv_obj_get_user_data(e_focused) : NULL;
+            mux_item_t *e_focused = mux_get_focused(ui_group);
+            const char *content_label = e_focused ? mux_get_data(e_focused) : NULL;
 
             if (content_label) {
                 snprintf(current_content_label, sizeof(current_content_label), "%s", content_label);
@@ -1673,12 +1655,12 @@ static void ui_refresh_task(lv_timer_t *timer __attribute__((unused))) {
             current_content_label[0] = '\0';
         }
 
-        if (!toast_timer && !lv_obj_has_flag(ui_pnl_message, LV_OBJ_FLAG_HIDDEN)) {
-            lv_obj_add_flag(ui_pnl_message, LV_OBJ_FLAG_HIDDEN);
+        if (!toast_timer && !mux_is_hidden(ui_pnl_message)) {
+            mux_hide(ui_pnl_message);
         }
 
         update_file_counter(ui_lbl_counter_explore, file_count);
-        if (overlay_image) lv_obj_move_foreground(overlay_image);
+        if (overlay_image) mux_to_front(overlay_image);
 
         refresh_nav_items();
 
@@ -1721,12 +1703,12 @@ static void navigate_to_dir(const char *new_dir, const int restore_index) {
     reset_ui_groups();
 
     if (grid_mode_enabled) {
-        lv_obj_clean(ui_pnl_grid);
-        lv_obj_add_flag(ui_pnl_grid_current_item, MU_OBJ_FLAG_HIDE_FLOAT);
+        mux_remove_children(ui_pnl_grid);
+        mux_hide(ui_pnl_grid_current_item);
         grid_mode_enabled = 0;
     }
 
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     snprintf(sys_dir, sizeof(sys_dir), "%s", dest);
     const int changed = folder_custom_load(sys_dir);
     if (changed) explore_relayout();
@@ -1767,38 +1749,35 @@ static void navigate_to_dir(const char *new_dir, const int restore_index) {
     const int collect_vis = ui_count_static > 0 && items[current_item_index].content_type == content_type_item;
 
     if (nav_vis) {
-        lv_obj_add_flag(ui_lbl_screen_message, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(ui_lbl_screen_message);
         empty_state_hide();
 
         focus_initial();
         content_strip_sync();
         first_open = 0;
 
-        set_label_long_mode(&theme, lv_group_get_focused(ui_group), config.visual.name_scroll);
+        set_label_long_mode(&theme, mux_get_focused(ui_group), config.visual.name_scroll);
 
         nav_moved = 1;
     } else {
         empty_state_show(lang.muxplore.none, lang.muxplore.none_hint);
-        lv_obj_clear_flag(ui_lbl_screen_message, LV_OBJ_FLAG_HIDDEN);
+        mux_show(ui_lbl_screen_message);
 
         current_content_label[0] = '\0';
-        lv_obj_add_flag(ui_pnl_grid_current_item, MU_OBJ_FLAG_HIDE_FLOAT);
+        mux_hide(ui_pnl_grid_current_item);
 
         clear_box_image();
 
         nav_moved = 0;
     }
 
-    const struct nav_flag nav_e[] = {{ui_lbl_nav_a, nav_vis},     {ui_lbl_nav_a_glyph, nav_vis},
-                                     {ui_lbl_nav_x, nav_vis},     {ui_lbl_nav_x_glyph, nav_vis},
-                                     {ui_lbl_nav_y, collect_vis}, {ui_lbl_nav_y_glyph, collect_vis},
-                                     {ui_lbl_nav_menu, 1},        {ui_lbl_nav_menu_glyph, 1}};
-
-    set_nav_flags(nav_e, A_SIZE(nav_e));
+    nav_show(nav_btn_a, nav_vis);
+    nav_show(nav_btn_x, nav_vis);
+    nav_show(nav_btn_y, collect_vis);
+    nav_show(nav_btn_menu, 1);
 
     if (is_ksk(kiosk.launch.collection) || is_ksk(kiosk.collect.add_con)) {
-        lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_y, 0);
     }
 
     update_file_counter(ui_lbl_counter_explore, file_count);
@@ -1846,16 +1825,16 @@ int muxplore_main(const int index, char *dir) {
     init_ui_item_counter(&theme);
     content_strip_begin();
 
-    ui_viewport_objects[0] = lv_obj_create(ui_pnl_box);
-    ui_viewport_objects[1] = lv_img_create(ui_viewport_objects[0]);
-    ui_viewport_objects[2] = lv_img_create(ui_viewport_objects[0]);
-    ui_viewport_objects[3] = lv_img_create(ui_viewport_objects[0]);
-    ui_viewport_objects[4] = lv_img_create(ui_viewport_objects[0]);
-    ui_viewport_objects[5] = lv_img_create(ui_viewport_objects[0]);
-    ui_viewport_objects[6] = lv_img_create(ui_viewport_objects[0]);
+    ui_viewport_objects[0] = mux_box_new(ui_pnl_box);
+    ui_viewport_objects[1] = mux_image_new(ui_viewport_objects[0]);
+    ui_viewport_objects[2] = mux_image_new(ui_viewport_objects[0]);
+    ui_viewport_objects[3] = mux_image_new(ui_viewport_objects[0]);
+    ui_viewport_objects[4] = mux_image_new(ui_viewport_objects[0]);
+    ui_viewport_objects[5] = mux_image_new(ui_viewport_objects[0]);
+    ui_viewport_objects[6] = mux_image_new(ui_viewport_objects[0]);
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     init_fonts();
 
@@ -1889,24 +1868,21 @@ int muxplore_main(const int index, char *dir) {
         collect_vis = items[current_item_index].content_type == content_type_item;
     } else {
         empty_state_show(lang.muxplore.none, lang.muxplore.none_hint);
-        lv_obj_clear_flag(ui_lbl_screen_message, LV_OBJ_FLAG_HIDDEN);
+        mux_show(ui_lbl_screen_message);
 
         clear_box_image();
     }
 
     load_wallpaper(ui_screen, ui_group, ui_img_wall, wall_general);
 
-    const struct nav_flag nav_e[] = {{ui_lbl_nav_a, nav_vis},     {ui_lbl_nav_a_glyph, nav_vis},
-                                     {ui_lbl_nav_x, nav_vis},     {ui_lbl_nav_x_glyph, nav_vis},
-                                     {ui_lbl_nav_y, collect_vis}, {ui_lbl_nav_y_glyph, collect_vis},
-                                     {ui_lbl_nav_menu, 1},        {ui_lbl_nav_menu_glyph, 1}};
-
-    set_nav_flags(nav_e, A_SIZE(nav_e));
+    nav_show(nav_btn_a, nav_vis);
+    nav_show(nav_btn_x, nav_vis);
+    nav_show(nav_btn_y, collect_vis);
+    nav_show(nav_btn_menu, 1);
     adjust_panels();
 
     if (is_ksk(kiosk.launch.collection) || is_ksk(kiosk.collect.add_con)) {
-        lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_y, 0);
     }
 
     update_file_counter(ui_lbl_counter_explore, file_count);
@@ -1918,7 +1894,7 @@ int muxplore_main(const int index, char *dir) {
     init_timer(ui_refresh_task, NULL);
     transition_box_art_init(image_refresh_transition);
 
-    if (ui_count_static > 0) set_label_long_mode(&theme, lv_group_get_focused(ui_group), config.visual.name_scroll);
+    if (ui_count_static > 0) set_label_long_mode(&theme, mux_get_focused(ui_group), config.visual.name_scroll);
 
     mux_input_options input_opts = {
         .swap_axis = theme.misc.navigation_type == 1

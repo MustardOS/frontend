@@ -6,7 +6,7 @@
 #include <common/runtime/log.h>
 
 static struct theme_config *theme_ref = NULL;
-static lv_obj_t *parent_ref = NULL;
+static mux_item_t *parent_ref = NULL;
 
 static mux_dialogue dlg;
 static int active = 0;
@@ -15,7 +15,7 @@ static char prompt_id[TASK_FIELD_MAX];
 static char options[TASK_PROMPT_MAX_OPTIONS][TASK_FIELD_MAX];
 static int option_count = 0;
 
-void task_prompt_init(struct theme_config *t, lv_obj_t *parent) {
+void task_prompt_init(struct theme_config *t, mux_item_t *parent) {
     theme_ref = t;
     parent_ref = parent;
 
@@ -78,8 +78,8 @@ int task_prompt_show(const task_event *prompt) {
     snprintf(prompt_id, sizeof(prompt_id), "%s", prompt->id);
 
     if (dlg.panel) {
-        if (dlg.dim && lv_obj_is_valid(dlg.dim)) lv_obj_del(dlg.dim);
-        if (lv_obj_is_valid(dlg.panel)) lv_obj_del(dlg.panel);
+        if (dlg.dim && mux_exists(dlg.dim)) mux_remove(dlg.dim);
+        if (mux_exists(dlg.panel)) mux_remove(dlg.panel);
 
         memset(&dlg, 0, sizeof(dlg));
     }
@@ -103,8 +103,8 @@ int task_prompt_show(const task_event *prompt) {
     );
 
     dialogue_show(&dlg);
-    lv_obj_move_foreground(dlg.dim);
-    lv_obj_move_foreground(dlg.panel);
+    mux_to_front(dlg.dim);
+    mux_to_front(dlg.panel);
 
     dlg.selected = safe_default(prompt->fallback);
     dialogue_refresh(&dlg, theme_ref);

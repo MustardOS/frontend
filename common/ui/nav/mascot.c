@@ -14,8 +14,8 @@
 
 #define MASCOT_FRAMES 32
 
-static lv_obj_t *mascot = NULL;
-static lv_timer_t *frame_timer = NULL;
+static mux_item_t *mascot = NULL;
+static mux_timer_t *frame_timer = NULL;
 static char frame_paths[MASCOT_FRAMES][MAX_BUFFER_SIZE];
 static int frame_count = 0;
 static int frame_index = 0;
@@ -27,7 +27,7 @@ static int walking = -1;
 static int sprite_w = 0;
 static int sprite_h = 0;
 
-static lv_img_dsc_t pointer_dsc;
+static mux_bitmap_t pointer_bitmap;
 static uint8_t *pointer_pixels = NULL;
 
 static int layout_number(const char *key, const int index) {
@@ -78,7 +78,7 @@ static int find_frame(const char *element, char *embed) {
         return 0;
     }
 
-    snprintf(embed, MAX_BUFFER_SIZE, "M:%s", path);
+    snprintf(embed, MAX_BUFFER_SIZE, "%s", path);
     return 1;
 }
 
@@ -97,8 +97,8 @@ int mascot_sprite_height(void) {
     char path[MAX_BUFFER_SIZE];
     if (!find_frame("mascot/1", path) && !find_frame("mascot", path)) return 0;
 
-    lv_img_header_t header;
-    return lv_img_decoder_get_info(path, &header) == LV_RES_OK ? header.h : 0;
+    mux_image_info_t header;
+    return mux_image_probe(path, &header) ? header.height : 0;
 }
 
 static void load_frames(void) {
@@ -109,7 +109,7 @@ static void load_frames(void) {
     walk_count[1] = load_set("walk_right", walk_paths[1]);
 }
 
-static const lv_img_dsc_t *pointer_image(const int size) {
+static const mux_bitmap_t *pointer_image(const int size) {
     const int w = size, h = size * 3 / 4;
     free(pointer_pixels);
     pointer_pixels = calloc((size_t) w * h, 4);
@@ -127,18 +127,17 @@ static const lv_img_dsc_t *pointer_image(const int size) {
         }
     }
 
-    pointer_dsc.header.always_zero = 0;
-    pointer_dsc.header.cf = LV_IMG_CF_TRUE_COLOR_ALPHA;
-    pointer_dsc.header.w = (uint32_t) w;
-    pointer_dsc.header.h = (uint32_t) h;
-    pointer_dsc.data_size = (uint32_t) (w * h * 4);
-    pointer_dsc.data = pointer_pixels;
-    return &pointer_dsc;
+    pointer_bitmap.info.format = MUX_PIXELS_ALPHA;
+    pointer_bitmap.info.width = (uint32_t) w;
+    pointer_bitmap.info.height = (uint32_t) h;
+    pointer_bitmap.size = (uint32_t) (w * h * 4);
+    pointer_bitmap.data = pointer_pixels;
+    return &pointer_bitmap;
 }
 
-static void frame_step(lv_timer_t *timer) {
-    if (!mascot || !lv_obj_is_valid(mascot)) {
-        lv_timer_del(timer);
+static void frame_step(mux_timer_t *timer) {
+    if (!mascot || !mux_exists(mascot)) {
+        mux_timer_stop(timer);
         frame_timer = NULL;
         mascot = NULL;
         return;
@@ -146,17 +145,17 @@ static void frame_step(lv_timer_t *timer) {
 
     if (walking >= 0 && walk_count[walking]) {
         frame_index = (frame_index + 1) % walk_count[walking];
-        lv_img_set_src(mascot, walk_paths[walking][frame_index]);
+        mux_image_set(mascot, walk_paths[walking][frame_index]);
         return;
     }
     if (frame_count < 2) return;
 
     frame_index = (frame_index + 1) % frame_count;
-    lv_img_set_src(mascot, frame_paths[frame_index]);
+    mux_image_set(mascot, frame_paths[frame_index]);
 }
 
 static void bob_exec(void *var, const int32_t v) {
-    lv_obj_set_style_translate_y(var, (lv_coord_t) v, MU_OBJ_MAIN_DEFAULT);
+    mux_look_shift_y(var, (mux_px_t) v, MUX_BODY);
 }
 
 static void start_bob(const int size) {
@@ -167,139 +166,136 @@ static void start_bob(const int size) {
     const int speed = set ? json_int(json_array_get(bounce, 1)) : 420;
     if (height <= 0 || speed <= 0) return;
 
-    lv_anim_t anim;
-    lv_anim_init(&anim);
-    lv_anim_set_var(&anim, mascot);
-    lv_anim_set_exec_cb(&anim, bob_exec);
-    lv_anim_set_values(&anim, 0, -height);
-    lv_anim_set_time(&anim, (uint32_t) speed);
-    lv_anim_set_playback_time(&anim, (uint32_t) speed);
-    lv_anim_set_repeat_count(&anim, LV_ANIM_REPEAT_INFINITE);
-    lv_anim_set_path_cb(&anim, lv_anim_path_ease_in_out);
-    lv_anim_start(&anim);
+    mux_motion_start(&(mux_motion_t) {.target = mascot,
+                                      .apply = bob_exec,
+                                      .to = -height,
+                                      .time = (uint32_t) speed,
+                                      .back_time = (uint32_t) speed,
+                                      .times = MUX_FOREVER,
+                                      .curve = mux_curve_in_out});
 }
 
-static void create(lv_obj_t *screen, const int size) {
+static void create(mux_item_t *screen, const int size) {
     sprite_w = sprite_h = 0;
-    mascot = lv_img_create(screen);
-    lv_obj_add_flag(mascot, LV_OBJ_FLAG_FLOATING);
-    lv_obj_clear_flag(mascot, LV_OBJ_FLAG_CLICKABLE);
+    mascot = mux_image_new(screen);
+    mux_set_trait(mascot, MUX_FLOATS);
     load_frames();
     frame_index = 0;
 
     if (frame_count) {
-        lv_img_header_t header;
-        lv_img_set_src(mascot, frame_paths[0]);
-        if (lv_img_decoder_get_info(frame_paths[0], &header) == LV_RES_OK && header.w && header.h) {
-            sprite_w = (int) header.w * mascot_scale() / 100;
-            sprite_h = (int) header.h * mascot_scale() / 100;
+        mux_image_info_t header;
+        mux_image_set(mascot, frame_paths[0]);
+        if (mux_image_probe(frame_paths[0], &header) && header.width && header.height) {
+            sprite_w = (int) header.width * mascot_scale() / 100;
+            sprite_h = (int) header.height * mascot_scale() / 100;
         }
-        lv_img_set_antialias(mascot, false);
-        lv_img_set_pivot(mascot, 0, 0);
-        lv_img_set_zoom(mascot, (uint16_t) (LV_IMG_ZOOM_NONE * mascot_scale() / 100));
-        frame_timer = lv_timer_create(frame_step, 120, NULL);
+        mux_image_set_pivot(mascot, 0, 0);
+        mux_image_set_zoom(mascot, (uint16_t) (MUX_FULL_SIZE * mascot_scale() / 100));
+        frame_timer = mux_timer_new(120, frame_step, NULL);
     } else {
-        lv_img_set_src(mascot, pointer_image(size));
-        lv_obj_set_style_transform_pivot_x(mascot, size / 2, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_transform_pivot_y(mascot, size * 3 / 8, MU_OBJ_MAIN_DEFAULT);
+        mux_image_set(mascot, pointer_image(size));
+        mux_look_pivot_x(mascot, size / 2, MUX_BODY);
+        mux_look_pivot_y(mascot, size * 3 / 8, MUX_BODY);
     }
 
     start_bob(size);
 }
 
 static void move_exec_x(void *var, const int32_t v) {
-    lv_obj_set_x(var, (lv_coord_t) v);
+    mux_set_x(var, (mux_px_t) v);
 }
 
 static void move_exec_y(void *var, const int32_t v) {
-    lv_obj_set_y(var, (lv_coord_t) v);
+    mux_set_y(var, (mux_px_t) v);
 }
 
-static void walk_done(lv_anim_t *anim) {
-    LV_UNUSED(anim);
+static void walk_done(mux_motion_t *anim) {
+    (void) anim;
     walking = -1;
     frame_index = 0;
-    if (mascot && lv_obj_is_valid(mascot) && frame_count) lv_img_set_src(mascot, frame_paths[0]);
+    if (mascot && mux_exists(mascot) && frame_count) mux_image_set(mascot, frame_paths[0]);
 }
 
-static void move_to(const lv_coord_t x, const lv_coord_t y, const int animate) {
-    lv_anim_del(mascot, move_exec_x);
-    lv_anim_del(mascot, move_exec_y);
+static void move_to(const mux_px_t x, const mux_px_t y, const int animate) {
+    mux_motion_stop(mascot, move_exec_x);
+    mux_motion_stop(mascot, move_exec_y);
     if (!animate) {
-        lv_obj_set_pos(mascot, x, y);
+        mux_set_position(mascot, x, y);
         return;
     }
 
-    const lv_coord_t from[] = {lv_obj_get_x(mascot), lv_obj_get_y(mascot)};
+    const mux_px_t from[] = {mux_get_x(mascot), mux_get_y(mascot)};
     if (x != from[0]) {
         walking = x < from[0] ? 0 : 1;
         frame_index = 0;
     }
-    const lv_coord_t to[] = {x, y};
-    const lv_anim_exec_xcb_t exec[] = {move_exec_x, move_exec_y};
+    const mux_px_t to[] = {x, y};
+    const mux_motion_fn exec[] = {move_exec_x, move_exec_y};
     for (int axis = 0; axis < 2; axis++) {
-        lv_anim_t anim;
-        lv_anim_init(&anim);
-        lv_anim_set_var(&anim, mascot);
-        lv_anim_set_exec_cb(&anim, exec[axis]);
-        lv_anim_set_values(&anim, from[axis], to[axis]);
-        lv_anim_set_time(&anim, (uint32_t) (theme.grid.animation_time > 0 ? theme.grid.animation_time : 300));
-        lv_anim_set_path_cb(&anim, lv_anim_path_ease_in_out);
-        if (axis == 0) lv_anim_set_ready_cb(&anim, walk_done);
-        lv_anim_start(&anim);
+        mux_motion_t anim = {
+            .target = mascot,
+            .apply = exec[axis],
+            .from = from[axis],
+            .to = to[axis],
+            .time = (uint32_t) (theme.grid.animation_time > 0 ? theme.grid.animation_time : 300),
+            .curve = mux_curve_in_out
+        };
+        if (axis == 0) anim.done = walk_done;
+        mux_motion_start(&anim);
     }
 }
 
 void mascot_remove(void) {
-    if (frame_timer) lv_timer_del(frame_timer);
+    if (frame_timer) mux_timer_stop(frame_timer);
     frame_timer = NULL;
-    if (mascot && lv_obj_is_valid(mascot)) lv_obj_del(mascot);
+    if (mascot && mux_exists(mascot)) mux_remove(mascot);
     mascot = NULL;
 }
 
-void mascot_follow(lv_obj_t *screen, lv_obj_t *target) {
+void mascot_follow(mux_item_t *screen, mux_item_t *target) {
     const int size = mascot_size();
     if (size <= 0 || !target) {
         mascot_remove();
         return;
     }
 
-    const int created = !mascot || !lv_obj_is_valid(mascot) || lv_obj_get_screen(mascot) != screen;
+    const int created = !mascot || !mux_exists(mascot) || mux_get_root(mascot) != screen;
     if (created) {
         mascot_remove();
         create(screen, size);
     }
     if (!created) {
-        lv_anim_del(mascot, bob_exec);
-        lv_obj_set_style_translate_y(mascot, 0, MU_OBJ_MAIN_DEFAULT);
+        mux_motion_stop(mascot, bob_exec);
+        mux_look_shift_y(mascot, 0, MUX_BODY);
         start_bob(size);
     }
 
-    if (ui_pnl_grid) lv_obj_move_to_index(mascot, lv_obj_get_index(ui_pnl_grid) + 1);
+    if (ui_pnl_grid) mux_set_order(mascot, mux_get_order(ui_pnl_grid) + 1);
 
-    lv_obj_update_layout(target);
-    lv_area_t area;
-    lv_obj_get_coords(target, &area);
-    const int centre_x = (area.x1 + area.x2) / 2;
-    const int centre_y = (area.y1 + area.y2) / 2;
+    mux_layout_now(target);
+    mux_rect_t area;
+    mux_get_rect(target, &area);
+    const int centre_x = (area.left + area.right) / 2;
+    const int centre_y = (area.top + area.bottom) / 2;
     const int side = layout_side();
-    below = side ? side == 2 : centre_y < lv_obj_get_height(screen) / 2;
+    below = side ? side == 2 : centre_y < mux_get_height(screen) / 2;
 
     if (!frame_count) {
-        lv_obj_set_style_transform_angle(mascot, below ? 0 : 1800, MU_OBJ_MAIN_DEFAULT);
+        mux_look_turn(mascot, below ? 0 : 1800, MUX_BODY);
     }
 
     const int gap = size / 8;
-    const int item = (int) IFU(lv_obj_get_user_data(target));
+    const int item = (int) IFU(mux_get_data(target));
     const char *name = item >= 0 && (size_t) item < item_count ? items[item].glyph_icon : NULL;
     const int sprite = frame_count && sprite_w && !mascot_has_offset();
     const int width = sprite ? sprite_w : size;
     const int height = sprite ? sprite_h : frame_count ? size : size * 3 / 4;
     const int perched = sprite && side;
-    const int top = below ? area.y2 + (perched ? -height / 4 : gap) : area.y1 - height + (perched ? height / 4 : -gap);
+    const int top =
+        below ? area.bottom + (perched ? -height / 4 : gap) : area.top - height + (perched ? height / 4 : -gap);
     const int nudge_x = layout_number("mascot_nudge", 0);
     const int nudge_y = layout_number("mascot_nudge", 1);
-    const lv_coord_t x = (lv_coord_t) (centre_x - width / 2 + mascot_offset(name, 0) + nudge_x);
-    const lv_coord_t y = (lv_coord_t) (top + mascot_offset(name, 1) + nudge_y);
+    const mux_px_t x = (mux_px_t) (centre_x - width / 2 + mascot_offset(name, 0) + nudge_x);
+    const mux_px_t y = (mux_px_t) (top + mascot_offset(name, 1) + nudge_y);
     move_to(x, y, !created);
 }

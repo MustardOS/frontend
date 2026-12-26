@@ -368,36 +368,15 @@
       ]
     },
     {
-      "key": "settings/advanced/double_buffer",
-      "group": "advanced",
-      "type": "int",
-      "default": "0",
-      "min": 0,
-      "max": 1,
-      "label": "Double Buffering",
-      "module": "muxtweakadv",
-      "help": "Draws to a second full screen buffer instead of working with one.\n\nThis uses noticeably more memory and exists for comparing how things render, not for everyday use.\n\nLeave it off unless you are chasing a display fault. Takes effect on the next launch.",
-      "options": [
-        {
-          "value": "0",
-          "label": "Disabled"
-        },
-        {
-          "value": "1",
-          "label": "Enabled"
-        }
-      ]
-    },
-    {
       "key": "settings/advanced/dpad_swap",
       "group": "advanced",
       "type": "int",
       "default": "1",
       "min": 0,
       "max": 1,
-      "label": "DPAD Swap Function",
+      "label": "D-pad Swap Function",
       "module": "muxtweakadv",
-      "help": "Lets the power button switch the DPAD between behaving normally and standing in for the sticks.\n\nHandy for content that only reads one or the other. Leave it off if you would rather the power button did nothing else.",
+      "help": "Lets the power button switch the D-pad between behaving normally and standing in for the sticks.\n\nHandy for content that only reads one or the other. Leave it off if you would rather the power button did nothing else.",
       "options": [
         {
           "value": "0",
@@ -1173,11 +1152,11 @@
       "max": 6,
       "label": "Menu Navigation",
       "module": "muxtweakadv",
-      "help": "Which controls move you around the menus, the DPAD, the sticks, or both together.\n\nSet it to whichever you find yourself reaching for. On devices without sticks there is nothing here to change.",
+      "help": "Which controls move you around the menus, the D-pad, the sticks, or both together.\n\nSet it to whichever you find yourself reaching for. On devices without sticks there is nothing here to change.",
       "options": [
         {
           "value": "0",
-          "label": "DPAD Only"
+          "label": "D-pad Only"
         },
         {
           "value": "1",
@@ -1189,15 +1168,15 @@
         },
         {
           "value": "3",
-          "label": "DPAD + L Stick"
+          "label": "D-pad + L Stick"
         },
         {
           "value": "4",
-          "label": "DPAD + R Stick"
+          "label": "D-pad + R Stick"
         },
         {
           "value": "5",
-          "label": "DPAD + L/R Stick"
+          "label": "D-pad + L/R Stick"
         },
         {
           "value": "6",
@@ -6397,7 +6376,7 @@
       "type": "text",
       "default": "",
       "label": "Directory",
-      "help": "Choose which font directory to browse. This is available for language and custom fonts organised into folders."
+      "help": "Choose which font folder to browse. This is available for language and custom fonts organised into folders."
     },
     {
       "key": "settings/font/face",
@@ -6983,7 +6962,7 @@
         }
       ],
       "open": 1,
-      "help": "Set the font size for grid panel labels (0 uses the device default, only applies in grid mode)"
+      "help": "Set the font size for grid panel labels (0 uses the device default, only applies in grid mode)."
     },
     {
       "key": "settings/font/scale",
@@ -8552,7 +8531,7 @@
       "type": "text",
       "default": "English",
       "label": "Language",
-      "help": "Select your preferred language\n\nTranslations supported by Weblate"
+      "help": "Select your preferred language.\n\nTranslations supported by Weblate."
     },
     {
       "key": "settings/general/sound",
@@ -12127,9 +12106,9 @@
       "default": "0",
       "min": 0,
       "max": 5,
-      "label": "DPAD Swap Hotkey",
+      "label": "D-pad Swap Hotkey",
       "module": "muxtweakgen",
-      "help": "Which button combination switches the DPAD between behaving normally and standing in for the sticks.",
+      "help": "Which button combination switches the D-pad between behaving normally and standing in for the sticks.",
       "options": [
         {
           "value": "0",
@@ -12931,7 +12910,7 @@
           "label": "Blank"
         }
       ],
-      "help": "The screensaver shown once the screen has dimmed, or none at all.\n\nThis follows the Idle Display Timeout, so with that turned off you will never see one."
+      "help": "The screensaver shown once the screen has dimmed, or none at all.\n\nThis follows the Idle Input Display Timeout, so with that turned off you will never see one."
     },
     {
       "key": "settings/power/shutdown",
@@ -14675,7 +14654,7 @@
           "label": "64"
         }
       ],
-      "help": "Override the number of visible list items (0 uses the theme default)"
+      "help": "Override the number of visible list items (0 uses the theme default)."
     },
     {
       "key": "settings/theme/footer_height",
@@ -14686,7 +14665,6 @@
       "max": 64,
       "label": "Footer Height",
       "module": "muxcustom",
-      "help": "Override the theme footer bar height in pixels (Default uses the theme value)",
       "options": [
         {
           "value": "-1",
@@ -15036,7 +15014,7 @@
           "label": "128"
         }
       ],
-      "help": "Override the footer glyph render size in pixels (Default uses the theme value, Auto fits to item height, Native uses the actual size)"
+      "help": "Override the footer glyph render size in pixels (Default uses the theme value, Auto fits to item height, Native uses the actual size)."
     },
     {
       "key": "settings/theme/glyph_size_grid",
@@ -15120,7 +15098,7 @@
           "label": "128"
         }
       ],
-      "help": "Override the grid glyph render size in pixels (Default uses the theme value, Auto fits to the cell, Native uses the actual size)"
+      "help": "Override the grid glyph render size in pixels (Default uses the theme value, Auto fits to the cell, Native uses the actual size)."
     },
     {
       "key": "settings/theme/glyph_size_header",
@@ -15204,7 +15182,7 @@
           "label": "128"
         }
       ],
-      "help": "Override the header glyph render size in pixels (Default uses the theme value, Auto fits to header height, Native uses the actual size)"
+      "help": "Override the header glyph render size in pixels (Default uses the theme value, Auto fits to header height, Native uses the actual size)."
     },
     {
       "key": "settings/theme/glyph_size_list",
@@ -15288,7 +15266,7 @@
           "label": "128"
         }
       ],
-      "help": "Override the list glyph render size in pixels (Default uses the theme value, Auto fits to item height, Native uses the actual size)"
+      "help": "Override the list glyph render size in pixels (Default uses the theme value, Auto fits to item height, Native uses the actual size)."
     },
     {
       "key": "settings/theme/header_height",
@@ -15299,7 +15277,6 @@
       "max": 64,
       "label": "Header Height",
       "module": "muxcustom",
-      "help": "Override the theme header bar height in pixels (Default uses the theme value)",
       "options": [
         {
           "value": "-1",
@@ -15945,7 +15922,7 @@
           "label": "100%"
         }
       ],
-      "help": "Override the maximum width of the left side option label as a percentage of content width (Default uses the theme value)"
+      "help": "Override the maximum width of the left side option label as a percentage of content width (Default uses the theme value)."
     },
     {
       "key": "settings/theme/menu_label",
@@ -16262,7 +16239,6 @@
       "max": 9,
       "label": "Box Art Alignment",
       "module": "muxcustom",
-      "help": "Where the artwork sits on the screen.\n\nWorth pairing with whichever side your theme leaves free.",
       "options": [
         {
           "value": "1",
@@ -16331,7 +16307,6 @@
       "max": 100,
       "label": "Box Art Padding",
       "module": "muxcustom",
-      "help": "Breathing room around the artwork on all sides, as a percentage.\n\nIf the steps feel too coarse or too gentle, Box Art Padding Divisor in Advanced changes what each percent is worth.",
       "options": [
         {
           "value": "0",
@@ -16748,7 +16723,6 @@
       "max": 1,
       "label": "Box Art Placeholder",
       "module": "muxcustom",
-      "help": "Shows the theme's stand in image when an item has no artwork of its own.\n\nTurn it off if you would rather have empty space than a placeholder.",
       "options": [
         {
           "value": "0",
@@ -16769,7 +16743,6 @@
       "max": 100,
       "label": "Box Art Scale",
       "module": "muxcustom",
-      "help": "How much of the space available the artwork fills, as a percentage.\n\nLower it if the artwork is crowding out the list.",
       "options": [
         {
           "value": "0",
@@ -17186,7 +17159,6 @@
       "max": 13,
       "label": "Box Art Transition",
       "module": "muxcustom",
-      "help": "How the artwork arrives as you move through the list, whether that is a fade, a slide, or nothing at all.",
       "options": [
         {
           "value": "0",
@@ -17347,7 +17319,7 @@
       "max": 1,
       "label": "Menu Counter File",
       "module": "muxcustom",
-      "help": "Toggle the visibility of currently selected file along with total in Explore",
+      "help": "Toggle the visibility of currently selected file along with total in Explore.",
       "options": [
         {
           "value": "0",
@@ -17368,7 +17340,7 @@
       "max": 1,
       "label": "Menu Counter Folder",
       "module": "muxcustom",
-      "help": "Toggle the visibility of currently selected folder along with total in Explore",
+      "help": "Toggle the visibility of currently selected folder along with total in Explore.",
       "options": [
         {
           "value": "0",
@@ -17389,7 +17361,7 @@
       "max": 1,
       "label": "Dash to Colon",
       "module": "muxcustom",
-      "help": "Show a colon instead of a dash in content names, which often reads a little cleaner",
+      "help": "Show a colon instead of a dash in content names, which often reads a little cleaner.",
       "options": [
         {
           "value": "0",
@@ -17410,7 +17382,7 @@
       "max": 13,
       "label": "Element Transition",
       "module": "muxcustom",
-      "help": "Select the animation used when dialogues, toast messages and help boxes appear",
+      "help": "Select the animation used when dialogues, toast messages and help boxes appear.",
       "options": [
         {
           "value": "0",
@@ -17542,7 +17514,7 @@
       "max": 1,
       "label": "Friendly Folder Names",
       "module": "muxcustom",
-      "help": "Replaces the label of shortened content folders to more appropriately named labels",
+      "help": "Replaces the label of shortened content folders to more appropriately named labels.",
       "options": [
         {
           "value": "0",
@@ -17584,7 +17556,7 @@
       "max": 4,
       "label": "Group Content Items",
       "module": "muxcustom",
-      "help": "Gather content into folders by starting letter, either one letter each or several letters together, with numbers kept separate",
+      "help": "Gather content into folders by starting letter, either one letter each or several letters together, with numbers kept separate.",
       "options": [
         {
           "value": "0",
@@ -17638,7 +17610,7 @@
       "max": 1,
       "label": "Show Hidden Content",
       "module": "muxcustom",
-      "help": "Toggle hidden content displayed in Explore - Place a '.' or '_' character at the start of a file or folder name to hide it",
+      "help": "Toggle hidden content displayed in Explore - Place a '.' or '_' character at the start of a file or folder name to hide it.",
       "options": [
         {
           "value": "0",
@@ -17696,7 +17668,7 @@
       "max": 3,
       "label": "Label Scroll Speed",
       "module": "muxcustom",
-      "help": "Controls the scroll speed for labels - Disabled turns off all scrolling, Slow and Fast adjust the animation speed with proportional pause durations",
+      "help": "Controls the scroll speed for labels - Disabled turns off all scrolling, Slow and Fast adjust the animation speed with proportional pause durations.",
       "options": [
         {
           "value": "0",
@@ -17725,7 +17697,6 @@
       "max": 3,
       "label": "Save State Launch",
       "module": "muxcustom",
-      "help": "Whether pressing A picks up from your last save state, or whether holding A is what does that.\n\nSet it to whichever you find yourself doing more often.",
       "options": [
         {
           "value": "0",
@@ -17819,7 +17790,7 @@
       "max": 1,
       "label": "List Glyph",
       "module": "muxcustom",
-      "help": "Toggle icon glyphs for menu and content list items - does not affect header, footer, grid or carousel glyphs",
+      "help": "Toggle icon glyphs for menu and content list items - does not affect header, footer, grid or carousel glyphs.",
       "options": [
         {
           "value": "0",
@@ -17840,7 +17811,7 @@
       "max": 1,
       "label": "Mixed Folder Content",
       "module": "muxcustom",
-      "help": "If enabled folders within Explore will be mixed in with other content alphabetically",
+      "help": "If enabled folders within Explore will be mixed in with other content alphabetically.",
       "options": [
         {
           "value": "0",
@@ -17861,7 +17832,7 @@
       "max": 3,
       "label": "Remove Bracketed Text",
       "module": "muxcustom",
-      "help": "Remove extra information from content labels - This does NOT rename your files it only changes how it is displayed",
+      "help": "Remove extra information from content labels - This does NOT rename your files it only changes how it is displayed.",
       "options": [
         {
           "value": "0",
@@ -17890,7 +17861,7 @@
       "max": 2,
       "label": "Label Scroll Style",
       "module": "muxcustom",
-      "help": "Controls how labels scroll when they exceed half the display width - Disabled stops all scrolling, Continuous loops indefinitely, Bounce scrolls to the end then returns",
+      "help": "Controls how labels scroll when they exceed half the display width - Disabled stops all scrolling, Continuous loops indefinitely, Bounce scrolls to the end then returns.",
       "options": [
         {
           "value": "0",
@@ -18455,7 +18426,7 @@
       "max": 1,
       "label": "Shoulder Button Skip",
       "module": "muxcustom",
-      "help": "Choose whether the shoulder buttons move a page at a time or jump to the next starting letter\n\nLetter jumping needs an alphabetical sort order, so any other sort falls back to moving a page at a time",
+      "help": "Choose whether the shoulder buttons move a page at a time or jump to the next starting letter.\n\nLetter jumping needs an alphabetical sort order, so any other sort falls back to moving a page at a time.",
       "options": [
         {
           "value": "0",
@@ -18506,7 +18477,7 @@
           "label": "Enabled"
         }
       ],
-      "help": "Show or hide Pickles content start-up and RetroAchievements connection messages"
+      "help": "Show or hide Pickles content start-up and RetroAchievements connection messages."
     },
     {
       "key": "visual/power_off",
@@ -18570,7 +18541,6 @@
       "max": 3,
       "label": "Save Screenshot",
       "module": "muxcustom",
-      "help": "Shows your most recent save picture in place of the box art for anything played through Pickles.\n\nItems you have not saved yet keep their usual artwork.",
       "options": [
         {
           "value": "0",
@@ -18599,7 +18569,7 @@
       "max": 5,
       "label": "Selection Intensity",
       "module": "muxcustom",
-      "help": "Controls the intensity of the selection animation when navigating between list and grid items",
+      "help": "Controls the intensity of the selection animation when navigating between list and grid items.",
       "options": [
         {
           "value": "0",
@@ -18636,7 +18606,7 @@
       "max": 4,
       "label": "Selection Direction",
       "module": "muxcustom",
-      "help": "Controls the style of the selection animation applied when navigating between list and grid items",
+      "help": "Controls the style of the selection animation applied when navigating between list and grid items.",
       "options": [
         {
           "value": "0",
@@ -18690,7 +18660,6 @@
       "max": 1,
       "label": "Shuffle Function",
       "module": "muxcustom",
-      "help": "Lets R2 throw you at a random item in the current list.\n\nHandy when you cannot decide what to play.",
       "options": [
         {
           "value": "0",
@@ -18774,7 +18743,7 @@
       "max": 1,
       "label": "Move Leading The",
       "module": "muxcustom",
-      "help": "Move a trailing 'The' back to the front of a name, so 'Batman and Robin, The' reads as 'The Batman and Robin'",
+      "help": "Move a trailing 'The' back to the front of a name, so 'Batman and Robin, The' reads as 'The Batman and Robin'.",
       "options": [
         {
           "value": "0",
@@ -18795,7 +18764,7 @@
       "max": 1,
       "label": "Title Include Root Drive",
       "module": "muxcustom",
-      "help": "Changes the top title label in Explore to show current storage device along with folder name",
+      "help": "Changes the top title label in Explore to show current storage device along with folder name.",
       "options": [
         {
           "value": "0",

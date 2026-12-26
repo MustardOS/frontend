@@ -10,10 +10,10 @@ enum { ui_count_dynamic = E_SIZE(APPCON_ELEMENTS) };
 static char app_name[MAX_BUFFER_SIZE];
 static char app_dir[MAX_BUFFER_SIZE];
 
-static lv_obj_t *ui_objects[ui_count_dynamic];
-static lv_obj_t *ui_objects_panel[ui_count_dynamic];
-static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-static lv_obj_t *ui_objects_value[ui_count_dynamic];
+static mux_item_t *ui_objects[ui_count_dynamic];
+static mux_item_t *ui_objects_panel[ui_count_dynamic];
+static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+static mux_item_t *ui_objects_value[ui_count_dynamic];
 
 static int group_index = 0;
 
@@ -32,37 +32,37 @@ static void show_help(void) {
 static void add_static_item(
     const int index, const char *item_label, const char *item_value, const char *glyph_name, const int add_bottom_border
 ) {
-    lv_obj_t *ui_pnl_info_item = lv_obj_create(ui_pnl_content);
+    mux_item_t *ui_pnl_info_item = mux_box_new(ui_pnl_content);
     apply_theme_list_panel(ui_pnl_info_item);
 
-    lv_obj_t *ui_lbl_info_item = lv_label_create(ui_pnl_info_item);
+    mux_item_t *ui_lbl_info_item = mux_text_new(ui_pnl_info_item);
     apply_theme_option_item_label(&theme, ui_lbl_info_item, item_label, 1);
 
-    lv_obj_t *ui_ico_info_item = lv_img_create(ui_pnl_info_item);
+    mux_item_t *ui_ico_info_item = mux_image_new(ui_pnl_info_item);
     apply_theme_list_glyph(&theme, ui_ico_info_item, mux_module, glyph_name);
 
-    lv_obj_t *ui_lbl_info_item_value = lv_label_create(ui_pnl_info_item);
+    mux_item_t *ui_lbl_info_item_value = mux_text_new(ui_pnl_info_item);
     apply_theme_list_value(&theme, ui_lbl_info_item_value, item_value);
 
     if (add_bottom_border) {
-        lv_obj_set_height(ui_pnl_info_item, 1);
-        lv_obj_set_style_border_width(ui_pnl_info_item, 1, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_border_color(ui_pnl_info_item, lv_color_hex(theme.list_default.text), MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_border_opa(ui_pnl_info_item, theme.list_default.text_alpha, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_border_side(ui_pnl_info_item, LV_BORDER_SIDE_BOTTOM, MU_OBJ_MAIN_DEFAULT);
+        mux_set_height(ui_pnl_info_item, 1);
+        mux_look_border_width(ui_pnl_info_item, 1, MUX_BODY);
+        mux_look_border_colour(ui_pnl_info_item, mux_hex(theme.list_default.text), MUX_BODY);
+        mux_look_border_alpha(ui_pnl_info_item, theme.list_default.text_alpha, MUX_BODY);
+        mux_look_border_edges(ui_pnl_info_item, MUX_EDGE_BOTTOM, MUX_BODY);
     } else if (theme.mux.item.count < ui_count_dynamic) {
         ui_objects_panel[group_index] = ui_pnl_info_item;
         ui_objects[group_index] = ui_lbl_info_item;
-        lv_obj_set_user_data(ui_lbl_info_item, "info_item");
+        mux_set_data(ui_lbl_info_item, "info_item");
         ui_objects_glyph[group_index] = ui_ico_info_item;
         ui_objects_value[group_index] = ui_lbl_info_item_value;
         group_index++;
     }
 
-    lv_obj_move_to_index(ui_pnl_info_item, index);
+    mux_set_order(ui_pnl_info_item, index);
 }
 
-static void add_info_item_type(lv_obj_t *ui_lbl_item_value, const char *get_file, const char *opt_type) {
+static void add_info_item_type(mux_item_t *ui_lbl_item_value, const char *get_file, const char *opt_type) {
     const char *value = get_file;
 
     const int is_gov = strcmp(opt_type, "gov") == 0;
@@ -127,8 +127,8 @@ static void handle_a(void) {
         {"control", &kiosk.content.control},
     };
 
-    lv_obj_t *focused = lv_group_get_focused(ui_group);
-    const char *key = focused ? lv_obj_get_user_data(focused) : NULL;
+    mux_item_t *focused = mux_get_focused(ui_group);
+    const char *key = focused ? mux_get_data(focused) : NULL;
     if (!key) return;
 
     const menu_entry *entry = NULL;
@@ -147,10 +147,6 @@ static void handle_a(void) {
     load_mux(entry->mux_name);
 
     mux_input_stop();
-}
-
-static void handle_x(void) {
-    orientation_handle_skip();
 }
 
 static void handle_b(void) {
@@ -179,13 +175,9 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {0}});
 
-#define APPCON(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_appcon, UDATA);
+#define APPCON(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_appcon, UDATA);
     APPCON_ELEMENTS
 #undef APPCON
 
@@ -209,8 +201,8 @@ void muxappcon_main(const int auto_assign, const char *name, const char *dir, co
     init_muxappcon(ui_pnl_content);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -225,7 +217,6 @@ void muxappcon_main(const int auto_assign, const char *name, const char *dir, co
             {
                 [mux_input_a] = handle_a,
                 [mux_input_b] = handle_b,
-                [mux_input_x] = handle_x,
                 [mux_input_dpad_up] = handle_list_nav_up,
                 [mux_input_dpad_down] = handle_list_nav_down,
                 [mux_input_l1] = handle_list_nav_page_up,

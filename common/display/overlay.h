@@ -1,8 +1,8 @@
 #pragma once
 
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 
-int load_overlay_set(lv_obj_t *overlay_element, int include_theme);
+int load_overlay_set(mux_item_t *overlay_element, int include_theme);
 
 int overlay_pattern_count(void);
 

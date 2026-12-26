@@ -100,18 +100,18 @@ static void create_language_items(void) {
     for (size_t i = 0; i < item_count; i++) {
         ui_count_static++;
 
-        lv_obj_t *ui_pnl_language = lv_obj_create(ui_pnl_content);
+        mux_item_t *ui_pnl_language = mux_box_new(ui_pnl_content);
         apply_theme_list_panel(ui_pnl_language);
 
-        lv_obj_t *ui_lbl_language_item = lv_label_create(ui_pnl_language);
+        mux_item_t *ui_lbl_language_item = mux_text_new(ui_pnl_language);
         apply_theme_list_item(&theme, ui_lbl_language_item, items[i].display_name);
 
-        lv_obj_t *ui_lbl_language_glyph = lv_img_create(ui_pnl_language);
+        mux_item_t *ui_lbl_language_glyph = mux_image_new(ui_pnl_language);
         apply_theme_list_glyph(&theme, ui_lbl_language_glyph, mux_module, "language");
 
-        lv_group_add_obj(ui_group, ui_lbl_language_item);
-        lv_group_add_obj(ui_group_glyph, ui_lbl_language_glyph);
-        lv_group_add_obj(ui_group_panel, ui_pnl_language);
+        mux_focus_list_add(ui_group, ui_lbl_language_item);
+        mux_focus_list_add(ui_group_glyph, ui_lbl_language_glyph);
+        mux_focus_list_add(ui_group_panel, ui_pnl_language);
 
         apply_size_to_content(&theme, ui_pnl_content, ui_lbl_language_item, ui_lbl_language_glyph, items[i].name);
         apply_text_long_dot(&theme, ui_lbl_language_item);
@@ -203,8 +203,6 @@ static void handle_b(void) {
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
-
     if (download_in_progress || msgbox_active || hold_call || !device.board.has_network) return;
 
     if (is_network_connected()) {
@@ -223,7 +221,7 @@ static void handle_help(void) {
     show_help();
 }
 
-static void ui_refresh_task(lv_timer_t *timer __attribute__((unused))) {
+static void ui_refresh_task(mux_timer_t *timer __attribute__((unused))) {
     download_poll();
     task_progress_tick();
 }
@@ -231,16 +229,10 @@ static void ui_refresh_task(lv_timer_t *timer __attribute__((unused))) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 1},
-                                  {ui_lbl_nav_a, lang.generic.select, 1},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select, 1}, {nav_btn_b, lang.generic.back}, {0}});
 
     if (device.board.has_network) {
-        setup_nav(
-            (struct nav_bar[]) {{ui_lbl_nav_x_glyph, "", 0}, {ui_lbl_nav_x, lang.generic.refresh, 0}, {NULL, NULL, 0}}
-        );
+        setup_nav((struct nav_bar[]) {{nav_btn_x, lang.generic.refresh}, {0}});
     }
 
     overlay_display();
@@ -252,8 +244,8 @@ int muxlanguage_main(void) {
 
     init_ui_common_screen(&theme, &device, &lang, lang.muxtweakgen.language);
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -263,9 +255,9 @@ int muxlanguage_main(void) {
 
     if (ui_count_static > 0) {
         list_nav_next(current_language_index());
-        lv_obj_update_layout(ui_pnl_content);
+        mux_layout_now(ui_pnl_content);
     } else if (!ui_count_static) {
-        lv_label_set_text(ui_lbl_screen_message, lang.muxlanguage.none);
+        mux_text_set(ui_lbl_screen_message, lang.muxlanguage.none);
     }
 
     task_progress_init(&theme, ui_screen);

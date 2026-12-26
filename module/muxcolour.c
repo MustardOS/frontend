@@ -2,6 +2,7 @@
 #include "muxshare.h"
 #include <common/config/capability.h>
 #include "ui/ui_muxcolour.h"
+#include <common/ui/orientation.h>
 #include <common/display/colour_scheme.h>
 #include <common/ui/list_frame.h>
 #include <common/ui/osk.h>
@@ -91,10 +92,10 @@ typedef struct {
 
 static role_state roles[colour_role_count];
 
-static lv_obj_t *ui_objects[ui_count_dynamic];
-static lv_obj_t *ui_objects_value[ui_count_dynamic];
-static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+static mux_item_t *ui_objects[ui_count_dynamic];
+static mux_item_t *ui_objects_value[ui_count_dynamic];
+static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
 static colour_scheme schemes[SCHEME_MAX];
 static int scheme_count;
@@ -106,16 +107,13 @@ static const int palette_roles[] = {
 };
 enum { palette_size = A_SIZE(palette_roles) };
 static uint32_t palettes[SCHEME_MAX][palette_size];
-static lv_obj_t *ui_palette[SCHEME_MAX];
+static mux_item_t *ui_palette[SCHEME_MAX];
 
-static lv_obj_t *ui_pnl_entry_colour;
-static lv_obj_t *ui_txt_entry_colour;
+static mux_item_t *ui_pnl_entry_colour;
+static mux_item_t *ui_txt_entry_colour;
 
-static mux_dialogue save_dlg;
-static mux_dialogue warn_dlg;
 static mux_dialogue delete_dlg;
 static mux_dialogue reset_dlg;
-static mux_dialogue *save_prompt = &save_dlg;
 static int hold_streak = 0;
 static unsigned int unreadable = 0;
 
@@ -125,7 +123,7 @@ static int field_of(const char *udata) {
     return -1;
 }
 
-static lv_obj_t *field_value(const int role, const int field) {
+static mux_item_t *field_value(const int role, const int field) {
     return ui_objects_value[roles[role].first_row + field];
 }
 
@@ -151,7 +149,6 @@ static void init_rows(void) {
     scheme_count = 0;
     pending_scheme = -1;
     scheme_folder[0] = '\0';
-    save_prompt = &save_dlg;
     hold_streak = 0;
 
     int role = -1;
@@ -382,33 +379,33 @@ static int colour_light(const uint32_t colour) {
 }
 
 static void style_value(
-    lv_obj_t *value, const uint32_t fill, const uint32_t end, const int main_stop, const int grad_stop,
+    mux_item_t *value, const uint32_t fill, const uint32_t end, const int main_stop, const int grad_stop,
     const uint32_t text
 ) {
-    const lv_style_selector_t states[] = {MU_OBJ_MAIN_DEFAULT, MU_OBJ_MAIN_FOCUS};
+    const mux_where_t states[] = {MUX_BODY, MUX_BODY | MUX_FOCUSED};
 
-    lv_obj_add_flag(value, LV_OBJ_FLAG_USER_1);
+    mux_set_trait(value, MUX_SHADOWLESS);
     for (size_t s = 0; s < A_SIZE(states); s++) {
-        lv_obj_set_style_bg_color(value, lv_color_hex(fill), states[s]);
-        lv_obj_set_style_bg_grad_color(value, lv_color_hex(end), states[s]);
-        lv_obj_set_style_bg_grad_dir(value, LV_GRAD_DIR_HOR, states[s]);
-        lv_obj_set_style_bg_main_stop(value, (lv_coord_t) main_stop, states[s]);
-        lv_obj_set_style_bg_grad_stop(value, (lv_coord_t) grad_stop, states[s]);
-        lv_obj_set_style_bg_opa(value, LV_OPA_COVER, states[s]);
-        lv_obj_set_style_radius(value, 4, states[s]);
-        lv_obj_set_style_text_color(value, lv_color_hex(text), states[s]);
+        mux_look_back_colour(value, mux_hex(fill), states[s]);
+        mux_look_back_blend(value, mux_hex(end), states[s]);
+        mux_look_back_blend_way(value, MUX_BLEND_ACROSS, states[s]);
+        mux_look_back_blend_from(value, (mux_px_t) main_stop, states[s]);
+        mux_look_back_blend_to(value, (mux_px_t) grad_stop, states[s]);
+        mux_look_back_alpha(value, MUX_ALPHA_FULL, states[s]);
+        mux_look_corner(value, 4, states[s]);
+        mux_look_text_colour(value, mux_hex(text), states[s]);
     }
 }
 
-static void style_clear(lv_obj_t *value) {
-    lv_obj_clear_flag(value, LV_OBJ_FLAG_USER_1);
-    lv_obj_set_style_bg_opa(value, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(value, LV_OPA_TRANSP, MU_OBJ_MAIN_FOCUS);
-    lv_obj_set_style_text_color(value, lv_color_hex(theme.list_default.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_color(value, lv_color_hex(theme.list_focus.text), MU_OBJ_MAIN_FOCUS);
+static void style_clear(mux_item_t *value) {
+    mux_clear_trait(value, MUX_SHADOWLESS);
+    mux_look_back_alpha(value, MUX_ALPHA_NONE, MUX_BODY);
+    mux_look_back_alpha(value, MUX_ALPHA_NONE, MUX_BODY | MUX_FOCUSED);
+    mux_look_text_colour(value, mux_hex(theme.list_default.text), MUX_BODY);
+    mux_look_text_colour(value, mux_hex(theme.list_focus.text), MUX_BODY | MUX_FOCUSED);
 }
 
-static void style_bar(lv_obj_t *value, const uint32_t fill, const int stop) {
+static void style_bar(mux_item_t *value, const uint32_t fill, const int stop) {
     style_value(value, fill, BAR_TRACK, stop, stop, readable_text_colour(stop > 200 ? fill : BAR_TRACK));
 }
 
@@ -429,12 +426,12 @@ static void refresh_values(void) {
             const uint32_t colour = roles[r].colours[slot];
             const int channels[] = {(int) (colour >> 16 & 0xFF), (int) (colour >> 8 & 0xFF), (int) (colour & 0xFF)};
             for (int c = 0; c < 3; c++) {
-                lv_dropdown_set_selected(field_value(r, base + c), (uint16_t) channels[c]);
+                mux_option_set(field_value(r, base + c), (uint16_t) channels[c]);
                 style_bar(field_value(r, base + c), channel_fills[c], channels[c] * 255 / CHANNEL_MAX);
             }
 
             const int light = colour_light(colour);
-            lv_dropdown_set_selected(field_value(r, base + 3), (uint16_t) light);
+            mux_option_set(field_value(r, base + 3), (uint16_t) light);
             style_bar(field_value(r, base + 3), colour, light * 255 / LIGHT_MAX);
         }
     }
@@ -522,36 +519,26 @@ static int scheme_savable(void) {
     return list_frame_current() == 0 && (!scheme_folder[0] || scheme_folder_user());
 }
 
-static void show_nav(lv_obj_t *glyph, lv_obj_t *label, const int visible) {
-    lv_obj_t *parts[] = {glyph, label};
-
-    for (size_t i = 0; i < A_SIZE(parts); i++) {
-        if (visible) {
-            lv_obj_clear_flag(parts[i], MU_OBJ_FLAG_HIDE_FLOAT);
-        } else {
-            lv_obj_add_flag(parts[i], MU_OBJ_FLAG_HIDE_FLOAT);
-        }
-    }
-}
-
 static void update_nav(void) {
     const int presets = list_frame_current() == 0;
     const int on_row = !list_frame_focused();
     const int scheme = presets ? focused_scheme() : -1;
     const int removable = scheme >= 0 && schemes[scheme].user && !schemes[scheme].folder;
 
-    show_nav(ui_lbl_nav_a_glyph, ui_lbl_nav_a, presets && on_row);
-    show_nav(ui_lbl_nav_lr_glyph, ui_lbl_nav_lr, !presets || !on_row);
-    show_nav(ui_lbl_nav_x_glyph, ui_lbl_nav_x, !presets || removable);
-    show_nav(ui_lbl_nav_y_glyph, ui_lbl_nav_y, scheme_savable());
-    lv_label_set_text(ui_lbl_nav_a, scheme >= 0 && schemes[scheme].folder ? lang.generic.open : lang.generic.select);
-    lv_label_set_text(ui_lbl_nav_x, presets ? lang.generic.remove : lang.generic.reset);
+    nav_show_text(
+        nav_btn_a, !presets || !on_row                     ? NULL
+                   : scheme >= 0 && schemes[scheme].folder ? lang.generic.open
+                                                           : lang.generic.select
+    );
+    nav_show(nav_btn_lr, !presets || !on_row);
+    nav_show_text(nav_btn_x, !presets ? lang.generic.reset : removable ? lang.generic.remove : NULL);
+    nav_show(nav_btn_y, scheme_savable());
 }
 
 static void check_focus(void) {
     list_frame_reposition();
     update_nav();
-    footer_nav_check_scroll();
+    footer_check_scroll();
 }
 
 static void list_nav_move(const int steps, const int direction) {
@@ -573,7 +560,7 @@ static void set_mode(const int role, const int mode) {
     const int focused_row = list_frame_current_row();
 
     roles[role].mode = mode;
-    lv_dropdown_set_selected(field_value(role, field_mode), (uint16_t) mode_index(role));
+    mux_option_set(field_value(role, field_mode), (uint16_t) mode_index(role));
 
     if (uses_colour(role) && !roles[role].has_custom) {
         roles[role].colours[0] = previous;
@@ -597,7 +584,7 @@ static void roles_changed(void) {
     const int focused_row = list_frame_current_row();
 
     for (int r = 0; r < colour_role_count; r++)
-        lv_dropdown_set_selected(field_value(r, field_mode), (uint16_t) mode_index(r));
+        mux_option_set(field_value(r, field_mode), (uint16_t) mode_index(r));
 
     apply_visibility();
     list_frame_apply();
@@ -629,26 +616,26 @@ static int palette_read(const int index) {
     return 1;
 }
 
-static void palette_draw(lv_event_t *event) {
-    const lv_obj_t *palette = lv_event_get_target(event);
-    const uint32_t *colours = lv_event_get_user_data(event);
-    const lv_coord_t box = lv_obj_get_height(palette);
-    const lv_coord_t step = lv_obj_get_width(palette) / palette_size;
+static void palette_draw(mux_signal_t *event) {
+    const mux_item_t *palette = event->item;
+    const uint32_t *colours = event->data;
+    const mux_px_t box = mux_get_height(palette);
+    const mux_px_t step = mux_get_width(palette) / palette_size;
 
-    lv_draw_rect_dsc_t style;
-    lv_draw_rect_dsc_init(&style);
-    style.radius = 4;
+    mux_box_look_t style;
+    mux_box_look_init(&style);
+    style.corner = 4;
     style.border_width = 1;
-    style.border_opa = LV_OPA_50;
+    style.border_alpha = MUX_ALPHA(50);
 
     for (int i = 0; i < palette_size; i++) {
-        style.bg_color = lv_color_hex(colours[i]);
-        style.border_color = lv_color_hex(readable_text_colour(colours[i]));
+        style.back_colour = mux_hex(colours[i]);
+        style.border_colour = mux_hex(readable_text_colour(colours[i]));
 
-        lv_area_t area = palette->coords;
-        area.x1 = (lv_coord_t) (area.x1 + i * step + step - box);
-        area.x2 = (lv_coord_t) (area.x1 + box - 1);
-        lv_draw_rect(lv_event_get_draw_ctx(event), &style, &area);
+        mux_rect_t area = palette->rect;
+        area.left = (mux_px_t) (area.left + i * step + step - box);
+        area.right = (mux_px_t) (area.left + box - 1);
+        mux_draw_box(mux_signal_painter(event), &style, &area);
     }
 }
 
@@ -656,27 +643,27 @@ static void palette_show(const int index, const int visible) {
     const int row = preset_first_scheme + index;
 
     if (!visible) {
-        if (ui_palette[index]) lv_obj_add_flag(ui_palette[index], LV_OBJ_FLAG_HIDDEN);
+        if (ui_palette[index]) mux_hide(ui_palette[index]);
         return;
     }
 
     if (!ui_palette[index]) {
-        const lv_font_t *font = lv_obj_get_style_text_font(ui_objects[row], LV_PART_MAIN);
-        const lv_coord_t box = (lv_coord_t) (lv_font_get_line_height(font) * 3 / 4);
-        const lv_coord_t width = (lv_coord_t) (box * palette_size * 5 / 4);
+        const mux_font_t *font = mux_get_look_font(ui_objects[row], MUX_BODY);
+        const mux_px_t box = (mux_px_t) (font->height * 3 / 4);
+        const mux_px_t width = (mux_px_t) (box * palette_size * 5 / 4);
 
-        lv_obj_t *palette = lv_obj_create(ui_objects_panel[row]);
-        lv_obj_remove_style_all(palette);
-        lv_obj_clear_flag(palette, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_add_flag(palette, LV_OBJ_FLAG_IGNORE_LAYOUT);
-        lv_obj_set_size(palette, width, box);
-        lv_obj_align(palette, LV_ALIGN_RIGHT_MID, (lv_coord_t) -theme.font.list_pad_right, 0);
-        lv_obj_add_event_cb(palette, palette_draw, LV_EVENT_DRAW_MAIN, palettes[index]);
+        mux_item_t *palette = mux_box_new(ui_objects_panel[row]);
+        mux_clear_looks(palette);
+        mux_clear_trait(palette, MUX_SCROLLS);
+        mux_set_trait(palette, MUX_LOOSE);
+        mux_set_size(palette, width, box);
+        mux_place(palette, MUX_AT_RIGHT, (mux_px_t) -theme.font.list_pad_right, 0);
+        mux_listen(palette, MUX_ON_PAINT, palette_draw, palettes[index]);
         ui_palette[index] = palette;
     }
 
-    lv_obj_clear_flag(ui_palette[index], LV_OBJ_FLAG_HIDDEN);
-    lv_obj_invalidate(ui_palette[index]);
+    mux_show(ui_palette[index]);
+    mux_repaint(ui_palette[index]);
 }
 
 static int load_scheme_list(const char *select) {
@@ -697,7 +684,7 @@ static int load_scheme_list(const char *select) {
     for (int i = 0; i < SCHEME_MAX; i++) {
         const int row = preset_first_scheme + i;
         if (i < scheme_count) {
-            lv_label_set_text(ui_objects[row], schemes[i].name);
+            mux_text_set(ui_objects[row], schemes[i].name);
             apply_theme_list_glyph(&theme, ui_objects_glyph[row], mux_module, schemes[i].folder ? "folder" : "scheme");
             if (select && strcmp(schemes[i].name, select) == 0) focus = row;
         }
@@ -819,12 +806,12 @@ static void delete_scheme(const int index) {
 }
 
 static void open_name_entry(void) {
-    lv_obj_clear_flag(key_entry, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_state(key_entry, LV_STATE_DISABLED);
+    mux_show(key_entry);
+    mux_clear_state(key_entry, MUX_DISABLED);
 
     key_show = 1;
     osk_show(ui_pnl_entry_colour);
-    lv_textarea_set_text(ui_txt_entry_colour, lang.muxcolour.default_name);
+    mux_field_set(ui_txt_entry_colour, lang.muxcolour.default_name);
 }
 
 static void close_name_entry(void) {
@@ -834,7 +821,7 @@ static void close_name_entry(void) {
 
 static void handle_keyboard_ok_press(void) {
     char name[SCHEME_NAME_LIMIT + 1];
-    snprintf(name, sizeof(name), "%s", lv_textarea_get_text(ui_txt_entry_colour));
+    snprintf(name, sizeof(name), "%s", mux_field_get(ui_txt_entry_colour));
 
     close_name_entry();
     save_scheme(name);
@@ -843,11 +830,11 @@ static void handle_keyboard_ok_press(void) {
 static void handle_keyboard_press(void) {
     play_sound(snd_keypress);
 
-    const char *is_key = lv_btnmatrix_get_btn_text(key_entry, key_curr);
+    const char *is_key = mux_keys_get_text(key_entry, key_curr);
     if (is_key && strcasecmp(is_key, OSK_DONE) == 0) {
         handle_keyboard_ok_press();
     } else {
-        lv_event_send(key_entry, LV_EVENT_CLICKED, &key_curr);
+        mux_send(key_entry, MUX_ON_PRESS, &key_curr);
     }
 }
 
@@ -882,18 +869,17 @@ static void preset_action(const int row) {
 }
 
 static mux_dialogue *open_dialogue(void) {
-    if (dialogue_active(save_prompt)) return save_prompt;
     if (dialogue_active(&delete_dlg)) return &delete_dlg;
     if (dialogue_active(&reset_dlg)) return &reset_dlg;
     return NULL;
 }
 
 static void change_bar(const int role, const int field, const int step) {
-    lv_obj_t *value = field_value(role, field);
+    mux_item_t *value = field_value(role, field);
     const int slot = field >= field_gradient_red;
     const int channel = field - (slot ? field_gradient_red : field_red);
     const int maximum = channel == 3 ? LIGHT_MAX : CHANNEL_MAX;
-    const int current = (int) lv_dropdown_get_selected(value);
+    const int current = (int) mux_option_get(value);
     const int next = current + step < 0 ? 0 : current + step > maximum ? maximum : current + step;
     if (next == current) return;
 
@@ -1044,7 +1030,9 @@ static void handle_dpad_down_hold(void) {
     handle_list_nav_down_hold();
 }
 
-static void leave(void) {
+static void leave(const int save) {
+    if (save && any_colour_modified()) save_colour_options();
+
     for (int r = 0; r < colour_role_count; r++)
         snprintf(roles[r].setting, MAX_BUFFER_SIZE, "%s", roles[r].saved);
 
@@ -1073,14 +1061,6 @@ static void handle_a(void) {
         dialogue_dismiss(&delete_dlg);
         if (choice == mux_confirm_yep) delete_scheme(pending_scheme);
         pending_scheme = -1;
-        return;
-    }
-
-    if (dialogue_active(save_prompt)) {
-        const mux_unsaved_opt opt = (mux_unsaved_opt) save_prompt->selected;
-        dialogue_dismiss(save_prompt);
-        if (opt == mux_unsaved_save) save_colour_options();
-        leave();
         return;
     }
 
@@ -1120,17 +1100,10 @@ static void handle_b(void) {
         return;
     }
 
-    save_prompt = unreadable_pairs() ? &warn_dlg : &save_dlg;
-    if (any_colour_modified() && save_prompt == &warn_dlg) {
-        dialogue_open(save_prompt, &theme);
-        return;
-    }
-
-    if (dialogue_guard_unsaved(save_prompt, &theme, any_colour_modified())) return;
+    if (ask_unsaved(any_colour_modified(), unreadable_pairs() ? lang.muxcolour.save_warning : NULL, leave)) return;
 
     play_sound(snd_back);
-    if (any_colour_modified()) save_colour_options();
-    leave();
+    leave(1);
 }
 
 static void handle_x(void) {
@@ -1221,33 +1194,33 @@ static void show_help(void) {
 }
 
 static void init_name_entry(void) {
-    ui_pnl_entry_colour = lv_obj_create(ui_screen);
-    lv_obj_set_width(ui_pnl_entry_colour, device.mux.width);
-    lv_obj_set_height(ui_pnl_entry_colour, device.mux.height);
-    lv_obj_set_align(ui_pnl_entry_colour, LV_ALIGN_CENTER);
-    lv_obj_set_flex_flow(ui_pnl_entry_colour, LV_FLEX_FLOW_COLUMN_WRAP);
-    lv_obj_set_flex_align(ui_pnl_entry_colour, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_add_flag(ui_pnl_entry_colour, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_pnl_entry_colour, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_radius(ui_pnl_entry_colour, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_color(ui_pnl_entry_colour, lv_color_hex(0x000000), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_pnl_entry_colour, 128, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(ui_pnl_entry_colour, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_all(ui_pnl_entry_colour, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_row(ui_pnl_entry_colour, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_column(ui_pnl_entry_colour, 5, MU_OBJ_MAIN_DEFAULT);
+    ui_pnl_entry_colour = mux_box_new(ui_screen);
+    mux_set_width(ui_pnl_entry_colour, device.mux.width);
+    mux_set_height(ui_pnl_entry_colour, device.mux.height);
+    mux_set_anchor(ui_pnl_entry_colour, MUX_AT_CENTRE);
+    mux_set_flow(ui_pnl_entry_colour, MUX_FLOW_DOWN_WRAP);
+    mux_set_pack(ui_pnl_entry_colour, MUX_PACK_CENTRE, MUX_PACK_CENTRE, MUX_PACK_CENTRE);
+    mux_hide(ui_pnl_entry_colour);
+    mux_clear_trait(ui_pnl_entry_colour, MUX_SCROLLS);
+    mux_look_corner(ui_pnl_entry_colour, 0, MUX_BODY);
+    mux_look_back_colour(ui_pnl_entry_colour, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_alpha(ui_pnl_entry_colour, 128, MUX_BODY);
+    mux_look_border_width(ui_pnl_entry_colour, 0, MUX_BODY);
+    mux_look_padding(ui_pnl_entry_colour, 5, MUX_BODY);
+    mux_look_row_gap(ui_pnl_entry_colour, 5, MUX_BODY);
+    mux_look_column_gap(ui_pnl_entry_colour, 5, MUX_BODY);
 
-    ui_txt_entry_colour = lv_textarea_create(ui_pnl_entry_colour);
-    lv_obj_set_width(ui_txt_entry_colour, device.mux.width * 5 / 6);
-    lv_obj_set_height(ui_txt_entry_colour, LV_SIZE_CONTENT);
-    lv_obj_set_align(ui_txt_entry_colour, LV_ALIGN_CENTER);
-    lv_textarea_set_max_length(ui_txt_entry_colour, SCHEME_NAME_LIMIT);
-    lv_textarea_set_one_line(ui_txt_entry_colour, 1);
-    lv_textarea_set_placeholder_text(ui_txt_entry_colour, lang.muxcolour.name_prompt);
-    lv_obj_set_style_radius(ui_txt_entry_colour, theme.osk.radius, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(ui_txt_entry_colour, lv_color_hex(theme.osk.border), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(ui_txt_entry_colour, theme.osk.border_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(ui_txt_entry_colour, 2, MU_OBJ_MAIN_DEFAULT);
+    ui_txt_entry_colour = mux_field_new(ui_pnl_entry_colour);
+    mux_set_width(ui_txt_entry_colour, device.mux.width * 5 / 6);
+    mux_set_height(ui_txt_entry_colour, MUX_HUG);
+    mux_set_anchor(ui_txt_entry_colour, MUX_AT_CENTRE);
+    mux_field_set_limit(ui_txt_entry_colour, SCHEME_NAME_LIMIT);
+    mux_field_set_one_line(ui_txt_entry_colour, 1);
+    mux_field_set_hint(ui_txt_entry_colour, lang.muxcolour.name_prompt);
+    mux_look_corner(ui_txt_entry_colour, theme.osk.radius, MUX_BODY);
+    mux_look_border_colour(ui_txt_entry_colour, mux_hex(theme.osk.border), MUX_BODY);
+    mux_look_border_alpha(ui_txt_entry_colour, theme.osk.border_alpha, MUX_BODY);
+    mux_look_border_width(ui_txt_entry_colour, 2, MUX_BODY);
 }
 
 static void handle_help(void) {
@@ -1301,12 +1274,10 @@ static void init_navigation_group(void) {
             const int channel = (f - field_red) % 4;
             const char *options = f == field_mode ? modes : channel == 3 ? lights : channels;
             apply_theme_list_drop_down(&theme, ui_objects[row], ui_objects_value[row], (char *) options);
-            lv_obj_set_width(
-                ui_objects_value[row], lv_obj_get_style_width(ui_objects_value[row], LV_PART_MAIN) * 3 / 5
-            );
+            mux_set_width(ui_objects_value[row], mux_get_look_width(ui_objects_value[row], MUX_BODY) * 3 / 5);
         }
 
-        lv_dropdown_set_selected(field_value(r, field_mode), (uint16_t) mode_index(r));
+        mux_option_set(field_value(r, field_mode), (uint16_t) mode_index(r));
     }
 
     free(channels);
@@ -1330,19 +1301,14 @@ static void init_navigation_group(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.reset, 0},
-                                  {ui_lbl_nav_y_glyph, "", 0},
-                                  {ui_lbl_nav_y, lang.generic.save, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change},
+                                  {nav_btn_a, lang.generic.select},
+                                  {nav_btn_b, lang.generic.back},
+                                  {nav_btn_x, lang.generic.reset},
+                                  {nav_btn_y, lang.generic.save},
+                                  {0}});
 
-#define COLOUR(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_colour, UDATA);
+#define COLOUR(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_colour, UDATA);
     COLOUR_ELEMENTS
 #undef COLOUR
 
@@ -1357,8 +1323,8 @@ int muxcolour_main(void) {
     init_muxcolour(ui_pnl_content);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -1370,14 +1336,6 @@ int muxcolour_main(void) {
     unreadable = unreadable_pairs();
     check_focus();
 
-    dialogue_init_unsaved(
-        &save_dlg, &theme, ui_screen, lang.generic.unsaved, NULL, lang.generic.save, lang.generic.discard,
-        lang.generic.select, lang.generic.cancel
-    );
-    dialogue_init_unsaved(
-        &warn_dlg, &theme, ui_screen, lang.generic.unsaved, lang.muxcolour.save_warning, lang.generic.save,
-        lang.generic.discard, lang.generic.select, lang.generic.cancel
-    );
     dialogue_init_confirm(
         &delete_dlg, &theme, ui_screen, lang.muxcolour.delete_title, lang.muxcolour.delete_desc, lang.generic.remove,
         lang.generic.cancel, lang.generic.select, lang.generic.cancel
@@ -1425,6 +1383,7 @@ int muxcolour_main(void) {
 
     list_nav_set_callbacks(list_nav_prev, list_nav_next);
     init_input(&input_opts, 1);
+    orientation_introduce(mux_module, lang.muxcustom.customcolours, lang.muxcolour.overview);
     register_key_event_callback(on_key_event);
     mux_input_task(&input_opts);
 

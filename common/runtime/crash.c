@@ -170,7 +170,7 @@ void crash_init(const char *module_name) {
     sigaction(SIGFPE, &sa, NULL);
 }
 
-void crash_ui_check(struct theme_config *t, const struct mux_lang *l, lv_obj_t *layer, int *msgbox_active) {
+void crash_ui_check(struct theme_config *t, const struct mux_lang *l, mux_item_t *layer, int *msgbox_active) {
     if (!file_exist(MUOS_CRS_LOAD)) return;
 
     char *crashed = read_all_char_from(MUOS_CRS_LOAD);
@@ -191,20 +191,20 @@ void crash_ui_check(struct theme_config *t, const struct mux_lang *l, lv_obj_t *
     free(crashed);
 }
 
-void crash_ui_apply_font(const lv_obj_t *source) {
+void crash_ui_apply_font(const mux_item_t *source) {
     if (!crash_dlg_active) return;
 
-    const lv_font_t *font = lv_obj_get_style_text_font(source, LV_PART_MAIN);
+    const mux_font_t *font = mux_get_look_font(source, MUX_BODY);
     if (!font) return;
 
-    lv_obj_set_style_text_font(crash_dlg.panel, font, MU_OBJ_MAIN_DEFAULT);
+    mux_look_font(crash_dlg.panel, font, MUX_BODY);
 
-    lv_anim_del(crash_dlg.panel, NULL);
-    lv_obj_set_style_opa(crash_dlg.panel, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_translate_x(crash_dlg.panel, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_update_layout(lv_obj_get_parent(crash_dlg.panel));
-    const lv_coord_t panel_h = lv_obj_get_height(crash_dlg.panel);
-    lv_obj_set_y(crash_dlg.panel, (LV_VER_RES - panel_h) / 2);
+    mux_motion_stop(crash_dlg.panel, NULL);
+    mux_look_alpha(crash_dlg.panel, MUX_ALPHA_FULL, MUX_BODY);
+    mux_look_shift_x(crash_dlg.panel, 0, MUX_BODY);
+    mux_layout_now(mux_get_parent(crash_dlg.panel));
+    const mux_px_t panel_h = mux_get_height(crash_dlg.panel);
+    mux_set_y(crash_dlg.panel, (mux_screen_height() - panel_h) / 2);
 }
 
 int crash_ui_showing(void) {
@@ -221,23 +221,23 @@ int crash_ui_dismiss(void) {
     return 0;
 }
 
-void power_loss_ui_apply_font(const lv_obj_t *source) {
+void power_loss_ui_apply_font(const mux_item_t *source) {
     if (!power_loss_dlg_active) return;
 
-    const lv_font_t *font = lv_obj_get_style_text_font(source, LV_PART_MAIN);
+    const mux_font_t *font = mux_get_look_font(source, MUX_BODY);
     if (!font) return;
 
-    lv_obj_set_style_text_font(power_loss_dlg.panel, font, MU_OBJ_MAIN_DEFAULT);
+    mux_look_font(power_loss_dlg.panel, font, MUX_BODY);
 
-    lv_anim_del(power_loss_dlg.panel, NULL);
-    lv_obj_set_style_opa(power_loss_dlg.panel, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_translate_x(power_loss_dlg.panel, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_update_layout(lv_obj_get_parent(power_loss_dlg.panel));
-    const lv_coord_t panel_h = lv_obj_get_height(power_loss_dlg.panel);
-    lv_obj_set_y(power_loss_dlg.panel, (LV_VER_RES - panel_h) / 2);
+    mux_motion_stop(power_loss_dlg.panel, NULL);
+    mux_look_alpha(power_loss_dlg.panel, MUX_ALPHA_FULL, MUX_BODY);
+    mux_look_shift_x(power_loss_dlg.panel, 0, MUX_BODY);
+    mux_layout_now(mux_get_parent(power_loss_dlg.panel));
+    const mux_px_t panel_h = mux_get_height(power_loss_dlg.panel);
+    mux_set_y(power_loss_dlg.panel, (mux_screen_height() - panel_h) / 2);
 }
 
-void power_loss_ui_check(struct theme_config *t, const struct mux_lang *l, lv_obj_t *layer, int *msgbox_active) {
+void power_loss_ui_check(struct theme_config *t, const struct mux_lang *l, mux_item_t *layer, int *msgbox_active) {
     if (!file_exist(MUOS_PWR_LOSS)) return;
     remove(MUOS_PWR_LOSS);
 

@@ -23,8 +23,8 @@ static uint32_t advisory_elapsed = 0;
 static uint32_t advisory_since = 0;
 static uint32_t advisory_last = 0;
 
-static lv_obj_t *ui_pnl_advisory = NULL;
-static lv_obj_t *ui_lbl_advisory = NULL;
+static mux_item_t *ui_pnl_advisory = NULL;
+static mux_item_t *ui_lbl_advisory = NULL;
 
 static void decode_pairs(const char *source, char *out, const size_t size) {
     size_t written = 0;
@@ -77,35 +77,35 @@ void advisory_init(const char *content_path) {
 }
 
 static void advisory_conceal(void) {
-    if (ui_pnl_advisory) lv_obj_add_flag(ui_pnl_advisory, LV_OBJ_FLAG_HIDDEN);
+    if (ui_pnl_advisory) mux_hide(ui_pnl_advisory);
 }
 
 static void advisory_reveal(void) {
     if (!ui_pnl_advisory) {
-        ui_pnl_advisory = lv_obj_create(ui_screen);
+        ui_pnl_advisory = mux_box_new(ui_screen);
         if (!ui_pnl_advisory) return;
 
-        lv_obj_set_size(ui_pnl_advisory, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-        lv_obj_set_style_bg_color(ui_pnl_advisory, lv_color_hex(0x000000), MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_bg_opa(ui_pnl_advisory, 140, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_border_width(ui_pnl_advisory, 0, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_pad_all(ui_pnl_advisory, 4, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_radius(ui_pnl_advisory, 4, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_clear_flag(ui_pnl_advisory, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+        mux_set_size(ui_pnl_advisory, MUX_HUG, MUX_HUG);
+        mux_look_back_colour(ui_pnl_advisory, mux_hex(0x000000), MUX_BODY);
+        mux_look_back_alpha(ui_pnl_advisory, 140, MUX_BODY);
+        mux_look_border_width(ui_pnl_advisory, 0, MUX_BODY);
+        mux_look_padding(ui_pnl_advisory, 4, MUX_BODY);
+        mux_look_corner(ui_pnl_advisory, 4, MUX_BODY);
+        mux_clear_trait(ui_pnl_advisory, MUX_SCROLLS);
 
         char text[ADVISORY_TEXT_MAX];
         decode_pairs(advisory_text, text, sizeof(text));
 
-        ui_lbl_advisory = lv_label_create(ui_pnl_advisory);
-        lv_obj_set_style_text_font(ui_lbl_advisory, LV_FONT_DEFAULT, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_text_color(ui_lbl_advisory, lv_color_hex(0xFFFFFF), MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_text_opa(ui_lbl_advisory, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-        lv_label_set_text(ui_lbl_advisory, text);
+        ui_lbl_advisory = mux_text_new(ui_pnl_advisory);
+        mux_look_font(ui_lbl_advisory, load_font_notice(), MUX_BODY);
+        mux_look_text_colour(ui_lbl_advisory, mux_hex(0xFFFFFF), MUX_BODY);
+        mux_look_text_alpha(ui_lbl_advisory, MUX_ALPHA_FULL, MUX_BODY);
+        mux_text_set(ui_lbl_advisory, text);
     }
 
-    lv_obj_clear_flag(ui_pnl_advisory, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_align(ui_pnl_advisory, LV_ALIGN_CENTER, 0, 0);
-    lv_obj_move_foreground(ui_pnl_advisory);
+    mux_show(ui_pnl_advisory);
+    mux_place(ui_pnl_advisory, MUX_AT_CENTRE, 0, 0);
+    mux_to_front(ui_pnl_advisory);
 }
 
 void advisory_tick(const uint32_t now) {
@@ -138,7 +138,7 @@ void advisory_tick(const uint32_t now) {
 }
 
 void advisory_shutdown(void) {
-    if (ui_pnl_advisory && lv_obj_is_valid(ui_pnl_advisory)) lv_obj_del(ui_pnl_advisory);
+    if (ui_pnl_advisory && mux_exists(ui_pnl_advisory)) mux_remove(ui_pnl_advisory);
 
     ui_pnl_advisory = NULL;
     ui_lbl_advisory = NULL;

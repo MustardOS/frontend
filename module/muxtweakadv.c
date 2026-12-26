@@ -6,8 +6,6 @@
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 
-static mux_dialogue save_dlg;
-
 #define TWEAKADV(NAME, UDATA) 1,
 enum { ui_count_dynamic = E_SIZE(TWEAKADV_ELEMENTS) };
 
@@ -39,7 +37,7 @@ TWEAKADV_ELEMENTS
 
 static int any_tweakadv_modified(void) {
 #define TWEAKADV(NAME, UDATA)                                                                                          \
-    if (lv_dropdown_get_selected(ui_dro_##NAME##_tweakadv) != NAME##_original) return 1;
+    if (mux_option_get(ui_dro_##NAME##_tweakadv) != NAME##_original) return 1;
     TWEAKADV_ELEMENTS
 #undef TWEAKADV
     return 0;
@@ -86,23 +84,23 @@ static void show_help(void) {
 }
 
 static void init_dropdown_settings(void) {
-#define TWEAKADV(NAME, UDATA) NAME##_original = lv_dropdown_get_selected(ui_dro_##NAME##_tweakadv);
+#define TWEAKADV(NAME, UDATA) NAME##_original = mux_option_get(ui_dro_##NAME##_tweakadv);
     TWEAKADV_ELEMENTS
 #undef TWEAKADV
 }
 
 static void restore_tweak_options(void) {
-#define TWEAKADV(NAME, UDATA) lv_dropdown_set_selected(ui_dro_##NAME##_tweakadv, config.settings.advanced.NAME);
+#define TWEAKADV(NAME, UDATA) mux_option_set(ui_dro_##NAME##_tweakadv, config.settings.advanced.NAME);
     TWEAKADV_ELEMENTS
 #undef TWEAKADV
 
-    lv_dropdown_set_selected(ui_dro_second_part_tweakadv, device.storage.sdcard.partition - 1);
-    lv_dropdown_set_selected(ui_dro_usb_part_tweakadv, device.storage.usb.partition - 1);
-    lv_dropdown_set_selected(ui_dro_inc_bright_tweakadv, config.settings.advanced.inc_bright - 1);
-    lv_dropdown_set_selected(ui_dro_inc_volume_tweakadv, config.settings.advanced.inc_volume - 1);
-    lv_dropdown_set_selected(ui_dro_bt_scan_timeout_tweakadv, config.settings.advanced.bt_scan_timeout / 5 - 1);
-    lv_dropdown_set_selected(ui_dro_remember_section_tweakadv, config.settings.advanced.remember_section);
-    lv_dropdown_set_selected(ui_dro_usb_function_tweakadv, config.settings.advanced.usb_function);
+    mux_option_set(ui_dro_second_part_tweakadv, device.storage.sdcard.partition - 1);
+    mux_option_set(ui_dro_usb_part_tweakadv, device.storage.usb.partition - 1);
+    mux_option_set(ui_dro_inc_bright_tweakadv, config.settings.advanced.inc_bright - 1);
+    mux_option_set(ui_dro_inc_volume_tweakadv, config.settings.advanced.inc_volume - 1);
+    mux_option_set(ui_dro_bt_scan_timeout_tweakadv, config.settings.advanced.bt_scan_timeout / 5 - 1);
+    mux_option_set(ui_dro_remember_section_tweakadv, config.settings.advanced.remember_section);
+    mux_option_set(ui_dro_usb_function_tweakadv, config.settings.advanced.usb_function);
 
     map_drop_down_to_index(ui_dro_accelerate_tweakadv, config.settings.advanced.accelerate, accelerate_values, 17, 6);
     map_drop_down_to_index(
@@ -149,7 +147,7 @@ static void save_tweak_options(void) {
     CHECK_AND_SAVE_STD(tweakadv, perf_counters, "settings/advanced/perf_counters", INT, 0);
 
     do {
-        const int debuglog_current = lv_dropdown_get_selected(ui_dro_debug_log_tweakadv);
+        const int debuglog_current = mux_option_get(ui_dro_debug_log_tweakadv);
         if (debuglog_current != debug_log_original) {
             is_modified++;
             if (!write_text_to_file(DEBUG_FILE, "w", INT, debuglog_current)) save_failed++;
@@ -166,14 +164,13 @@ static void save_tweak_options(void) {
     CHECK_AND_SAVE_STD(tweakadv, hw_render_effects, "settings/advanced/hw_render_effects", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, hardware_scaler, "settings/advanced/hardware_scaler", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, max_gpu, "settings/advanced/maxgpu", INT, 0);
-    CHECK_AND_SAVE_STD(tweakadv, double_buffer, "settings/advanced/double_buffer", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, audio_ready, "settings/advanced/audio_ready", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, audio_swap, "settings/advanced/audio_swap", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, audio_suspend, "settings/advanced/audio_suspend", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, raw_bluetooth, "settings/advanced/bt_raw", INT, 0);
 
     do {
-        const int bt_scan_current = lv_dropdown_get_selected(ui_dro_bt_scan_timeout_tweakadv);
+        const int bt_scan_current = mux_option_get(ui_dro_bt_scan_timeout_tweakadv);
         if (bt_scan_current != bt_scan_timeout_original) {
             is_modified++;
             if (!write_text_to_file(
@@ -197,7 +194,7 @@ static void save_tweak_options(void) {
     CHECK_AND_SAVE_STD(tweakadv, inc_volume, "settings/advanced/incvolume", INT, 1);
 
     do {
-        const int overdrive_current = lv_dropdown_get_selected(ui_dro_overdrive_tweakadv);
+        const int overdrive_current = mux_option_get(ui_dro_overdrive_tweakadv);
         if (overdrive_current != overdrive_original) {
             is_modified++;
             if (!write_text_to_file_atomic(CONF_CONFIG_PATH "settings/advanced/overdrive", INT, overdrive_current))
@@ -217,10 +214,10 @@ static void save_tweak_options(void) {
 }
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_value[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_value[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
     char *sticknav_options[] = {
         lang.muxtweakadv.sticknav.dpad,    lang.muxtweakadv.sticknav.ls,      lang.muxtweakadv.sticknav.rs,
@@ -267,7 +264,6 @@ static void init_navigation_group(void) {
     INIT_OPTION_ITEM(-1, tweakadv, overdrive, lang.muxtweakadv.overdrive, "overdrive", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, thermal, lang.muxtweakadv.thermal, "thermal", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, max_gpu, lang.muxtweakadv.maxgpu, "maxgpu", disabled_enabled, 2);
-    INIT_OPTION_ITEM(-1, tweakadv, double_buffer, lang.muxtweakadv.doublebuffer, "doublebuffer", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, swapfile, lang.muxtweakadv.swapfile, "swapfile", NULL, 0);
     INIT_OPTION_ITEM(-1, tweakadv, zramfile, lang.muxtweakadv.zramfile, "zramfile", NULL, 0);
     INIT_OPTION_ITEM(-1, tweakadv, perf_counters, lang.muxtweakadv.perfcounters, "perfcounters", disabled_enabled, 2);
@@ -398,7 +394,7 @@ static void init_navigation_group(void) {
 }
 
 static void handle_frame_prev(void) {
-    if (msgbox_active || dialogue_active(&save_dlg)) return;
+    if (msgbox_active) return;
 
     if (list_frame_move(-1)) {
         play_sound(snd_option);
@@ -406,7 +402,7 @@ static void handle_frame_prev(void) {
 }
 
 static void handle_frame_next(void) {
-    if (msgbox_active || dialogue_active(&save_dlg)) return;
+    if (msgbox_active) return;
 
     if (list_frame_move(+1)) {
         play_sound(snd_option);
@@ -416,14 +412,6 @@ static void handle_frame_next(void) {
 static void handle_option_prev(void) {
     if (msgbox_active || block_input) return;
 
-    if (dialogue_active(&save_dlg)) {
-        if (swap_axis) {
-            dialogue_navigate(&save_dlg, &theme, -1);
-            play_sound(snd_navigate);
-        }
-        return;
-    }
-
     if (list_frame_focused()) {
         if (list_frame_move(-1)) {
             play_sound(snd_option);
@@ -432,19 +420,11 @@ static void handle_option_prev(void) {
         return;
     }
 
-    move_option(lv_group_get_focused(ui_group_value), -1);
+    move_option(mux_get_focused(ui_group_value), -1);
 }
 
 static void handle_option_next(void) {
     if (msgbox_active || block_input) return;
-
-    if (dialogue_active(&save_dlg)) {
-        if (swap_axis) {
-            dialogue_navigate(&save_dlg, &theme, +1);
-            play_sound(snd_navigate);
-        }
-        return;
-    }
 
     if (list_frame_focused()) {
         if (list_frame_move(+1)) {
@@ -454,100 +434,38 @@ static void handle_option_next(void) {
         return;
     }
 
-    move_option(lv_group_get_focused(ui_group_value), +1);
+    move_option(mux_get_focused(ui_group_value), +1);
 }
 
 static void handle_a(void) {
     if (hold_call) return;
-
-    if (dialogue_active(&save_dlg)) {
-        const mux_unsaved_opt opt = (mux_unsaved_opt) save_dlg.selected;
-        dialogue_dismiss(&save_dlg);
-
-        if (opt == mux_unsaved_save) save_tweak_options();
-
-        list_frame_remember_section();
-        write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "general");
-
-        mux_input_stop();
-
-        return;
-    }
 
     if (msgbox_active) return;
 
     handle_option_next();
 }
 
-static void handle_x(void) {
-    orientation_handle_skip();
+static void leave(const int save) {
+    if (save) save_tweak_options();
+
+    list_frame_remember_section();
+    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "general");
+    mux_input_stop();
 }
 
 static void handle_b(void) {
     if (hold_call) return;
-
-    if (dialogue_active(&save_dlg)) {
-        dialogue_mark_cancelled(&save_dlg);
-        dialogue_dismiss(&save_dlg);
-        return;
-    }
 
     if (msgbox_active) {
         handle_msgbox_dismiss();
         return;
     }
 
-    if (!config.settings.advanced.trust_modify && any_tweakadv_modified()) {
-        dialogue_open(&save_dlg, &theme);
-        return;
-    }
-
-    play_sound(snd_back);
-    save_tweak_options();
-    list_frame_remember_section();
-    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "general");
-
-    mux_input_stop();
-}
-
-static void handle_dpad_up(void) {
-    if (dialogue_active(&save_dlg)) {
-        if (!swap_axis) {
-            dialogue_navigate(&save_dlg, &theme, -1);
-            play_sound(snd_navigate);
-        }
-        return;
-    }
-
-    handle_list_nav_up();
-}
-
-static void handle_dpad_down(void) {
-    if (dialogue_active(&save_dlg)) {
-        if (!swap_axis) {
-            dialogue_navigate(&save_dlg, &theme, +1);
-            play_sound(snd_navigate);
-        }
-        return;
-    }
-
-    handle_list_nav_down();
-}
-
-static void handle_dpad_up_hold(void) {
-    if (dialogue_active(&save_dlg)) return;
-
-    handle_list_nav_up_hold();
-}
-
-static void handle_dpad_down_hold(void) {
-    if (dialogue_active(&save_dlg)) return;
-
-    handle_list_nav_down_hold();
+    leave_settings(any_tweakadv_modified(), leave);
 }
 
 static void handle_help(void) {
-    if (msgbox_active || progress_onscreen != -1 || !ui_count_static || hold_call || dialogue_active(&save_dlg)) return;
+    if (msgbox_active || progress_onscreen != -1 || !ui_count_static || hold_call) return;
 
     play_sound(snd_info_open);
     show_help();
@@ -556,13 +474,9 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change}, {nav_btn_b, lang.generic.back}, {0}});
 
-#define TWEAKADV(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_tweakadv, UDATA);
+#define TWEAKADV(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_tweakadv, UDATA);
     TWEAKADV_ELEMENTS
 #undef TWEAKADV
 
@@ -576,8 +490,8 @@ int muxtweakadv_main(void) {
     init_ui_common_screen(&theme, &device, &lang, lang.muxtweakgen.advanced);
     init_muxtweakadv(ui_pnl_content);
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -588,10 +502,6 @@ int muxtweakadv_main(void) {
     restore_tweak_options();
     init_dropdown_settings();
 
-    dialogue_init_unsaved(
-        &save_dlg, &theme, ui_screen, lang.generic.unsaved, NULL, lang.generic.save, lang.generic.discard,
-        lang.generic.select, lang.generic.cancel
-    );
     init_timer(ui_gen_refresh_task, NULL);
 
     mux_input_options input_opts = {
@@ -600,11 +510,10 @@ int muxtweakadv_main(void) {
             {
                 [mux_input_a] = handle_a,
                 [mux_input_b] = handle_b,
-                [mux_input_x] = handle_x,
                 [mux_input_dpad_left] = handle_option_prev,
                 [mux_input_dpad_right] = handle_option_next,
-                [mux_input_dpad_up] = handle_dpad_up,
-                [mux_input_dpad_down] = handle_dpad_down,
+                [mux_input_dpad_up] = handle_list_nav_up,
+                [mux_input_dpad_down] = handle_list_nav_down,
                 [mux_input_l1] = handle_frame_prev,
                 [mux_input_r1] = handle_frame_next,
             },
@@ -615,8 +524,8 @@ int muxtweakadv_main(void) {
         .hold_handler = {
             [mux_input_dpad_left] = handle_option_prev,
             [mux_input_dpad_right] = handle_option_next,
-            [mux_input_dpad_up] = handle_dpad_up_hold,
-            [mux_input_dpad_down] = handle_dpad_down_hold,
+            [mux_input_dpad_up] = handle_list_nav_up_hold,
+            [mux_input_dpad_down] = handle_list_nav_down_hold,
             [mux_input_l1] = handle_frame_prev,
             [mux_input_r1] = handle_frame_next,
         }

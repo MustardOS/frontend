@@ -185,8 +185,8 @@ typedef struct {
     uint32_t sky_bottom;
     uint32_t ground;
     uint32_t cloud;
-    int cloud_opa;
-    int star_opa;
+    int cloud_alpha;
+    int star_alpha;
     int surface;
     int cloud_style;
     int weather;
@@ -236,7 +236,7 @@ typedef struct {
 } arc_shell;
 
 typedef struct {
-    lv_obj_t *obj;
+    mux_item_t *item;
     float x;
     float y;
     float vx;
@@ -249,18 +249,18 @@ typedef struct {
 } arc_particle;
 
 typedef struct {
-    lv_obj_t *obj;
+    mux_item_t *item;
     int x;
     int y;
     int size;
-    int base_opa;
+    int base_alpha;
     float phase;
     float speed;
 } arc_star;
 
 typedef struct {
-    lv_obj_t *obj;
-    lv_color32_t *buf;
+    mux_item_t *item;
+    mux_colour_t *buf;
     float x;
     int y;
     int width;
@@ -270,7 +270,7 @@ typedef struct {
 } arc_cloud;
 
 typedef struct {
-    lv_obj_t *obj;
+    mux_item_t *item;
     float x;
     float y;
     float speed;
@@ -345,8 +345,8 @@ static const arc_planet arc_planets[] = {
         .sky_bottom = 0x1B1B26,
         .ground = 0x8C8680,
         .cloud = 0xFFFFFF,
-        .cloud_opa = 0,
-        .star_opa = 255,
+        .cloud_alpha = 0,
+        .star_alpha = 255,
         .surface = arc_surface_craters,
         .cloud_style = arc_cloud_cumulus,
         .weather = arc_weather_meteor,
@@ -374,8 +374,8 @@ static const arc_planet arc_planets[] = {
         .sky_bottom = 0xF2D58A,
         .ground = 0xA0672F,
         .cloud = 0xF5E2A8,
-        .cloud_opa = 150,
-        .star_opa = 0,
+        .cloud_alpha = 150,
+        .star_alpha = 0,
         .surface = arc_surface_volcanic,
         .cloud_style = arc_cloud_stratus,
         .weather = arc_weather_virga,
@@ -406,8 +406,8 @@ static const arc_planet arc_planets[] = {
         .sky_bottom = 0x9CC9EE,
         .ground = 0x5F8F3A,
         .cloud = 0xFFFFFF,
-        .cloud_opa = 190,
-        .star_opa = 0,
+        .cloud_alpha = 190,
+        .star_alpha = 0,
         .surface = arc_surface_hills,
         .cloud_style = arc_cloud_cumulus,
         .weather = arc_weather_rain,
@@ -438,8 +438,8 @@ static const arc_planet arc_planets[] = {
         .sky_bottom = 0x10131C,
         .ground = 0x9A9A96,
         .cloud = 0xFFFFFF,
-        .cloud_opa = 0,
-        .star_opa = 255,
+        .cloud_alpha = 0,
+        .star_alpha = 255,
         .surface = arc_surface_craters,
         .cloud_style = arc_cloud_cumulus,
         .weather = arc_weather_meteor,
@@ -470,8 +470,8 @@ static const arc_planet arc_planets[] = {
         .sky_bottom = 0xE8BE93,
         .ground = 0xB5532B,
         .cloud = 0xE0A27A,
-        .cloud_opa = 90,
-        .star_opa = 40,
+        .cloud_alpha = 90,
+        .star_alpha = 40,
         .surface = arc_surface_mesas,
         .cloud_style = arc_cloud_cirrus,
         .weather = arc_weather_dust,
@@ -502,8 +502,8 @@ static const arc_planet arc_planets[] = {
         .sky_bottom = 0xD9B98F,
         .ground = 0xB08A5E,
         .cloud = 0xEBD3B0,
-        .cloud_opa = 170,
-        .star_opa = 0,
+        .cloud_alpha = 170,
+        .star_alpha = 0,
         .surface = arc_surface_bands,
         .cloud_style = arc_cloud_streak,
         .weather = arc_weather_snow,
@@ -534,8 +534,8 @@ static const arc_planet arc_planets[] = {
         .sky_bottom = 0x1A140C,
         .ground = 0xD9C24A,
         .cloud = 0xFFF1A0,
-        .cloud_opa = 0,
-        .star_opa = 220,
+        .cloud_alpha = 0,
+        .star_alpha = 220,
         .surface = arc_surface_volcanic,
         .cloud_style = arc_cloud_cumulus,
         .weather = arc_weather_snow,
@@ -566,8 +566,8 @@ static const arc_planet arc_planets[] = {
         .sky_bottom = 0x141C2E,
         .ground = 0xC8B8A0,
         .cloud = 0xFFFFFF,
-        .cloud_opa = 0,
-        .star_opa = 230,
+        .cloud_alpha = 0,
+        .star_alpha = 230,
         .surface = arc_surface_ice,
         .cloud_style = arc_cloud_cirrus,
         .weather = arc_weather_snow,
@@ -598,8 +598,8 @@ static const arc_planet arc_planets[] = {
         .sky_bottom = 0xE6D5A3,
         .ground = 0xC7A86A,
         .cloud = 0xF1E4BE,
-        .cloud_opa = 150,
-        .star_opa = 20,
+        .cloud_alpha = 150,
+        .star_alpha = 20,
         .surface = arc_surface_bands,
         .cloud_style = arc_cloud_streak,
         .weather = arc_weather_snow,
@@ -630,8 +630,8 @@ static const arc_planet arc_planets[] = {
         .sky_bottom = 0xD9A453,
         .ground = 0x7A5A35,
         .cloud = 0xE8C27A,
-        .cloud_opa = 120,
-        .star_opa = 0,
+        .cloud_alpha = 120,
+        .star_alpha = 0,
         .surface = arc_surface_hills,
         .cloud_style = arc_cloud_stratus,
         .weather = arc_weather_rain,
@@ -662,8 +662,8 @@ static const arc_planet arc_planets[] = {
         .sky_bottom = 0xB5E3EA,
         .ground = 0x7FBFC7,
         .cloud = 0xE2F6F8,
-        .cloud_opa = 140,
-        .star_opa = 30,
+        .cloud_alpha = 140,
+        .star_alpha = 30,
         .surface = arc_surface_ice,
         .cloud_style = arc_cloud_cirrus,
         .weather = arc_weather_snow,
@@ -694,8 +694,8 @@ static const arc_planet arc_planets[] = {
         .sky_bottom = 0x5C7FD6,
         .ground = 0x3E5BB0,
         .cloud = 0xC9D6FF,
-        .cloud_opa = 130,
-        .star_opa = 70,
+        .cloud_alpha = 130,
+        .star_alpha = 70,
         .surface = arc_surface_ice,
         .cloud_style = arc_cloud_cirrus,
         .weather = arc_weather_diamond,
@@ -726,8 +726,8 @@ static const arc_planet arc_planets[] = {
         .sky_bottom = 0x1C2640,
         .ground = 0xC9A98A,
         .cloud = 0x9FB4E0,
-        .cloud_opa = 0,
-        .star_opa = 255,
+        .cloud_alpha = 0,
+        .star_alpha = 255,
         .surface = arc_surface_ice,
         .cloud_style = arc_cloud_cirrus,
         .weather = arc_weather_snow,
@@ -820,10 +820,10 @@ static const char *arc_toast_orbit[] = {"Lost in orbit!", "Houston, we have a pr
 static enum arc_screen arc_screen;
 static enum arc_screen arc_previous_screen;
 
-static lv_obj_t *arc_root;
-static lv_obj_t *arc_sky;
-static lv_obj_t *arc_sun;
-static lv_color32_t *arc_sun_buf;
+static mux_item_t *arc_root;
+static mux_item_t *arc_sky;
+static mux_item_t *arc_sun;
+static mux_colour_t *arc_sun_buf;
 static int arc_sun_box;
 static arc_star arc_stars[ARC_STAR_COUNT];
 static arc_cloud arc_clouds[ARC_CLOUD_COUNT];
@@ -834,36 +834,36 @@ static float arc_meteor_x;
 static float arc_meteor_y;
 static float arc_meteor_vx;
 static float arc_meteor_vy;
-static lv_obj_t *arc_terrain;
-static lv_color32_t *arc_terrain_buf;
-static lv_obj_t *arc_menu;
-static lv_obj_t *arc_menu_title;
-static lv_obj_t *arc_menu_subtitle;
-static lv_obj_t *arc_menu_rule;
-static lv_obj_t *arc_menu_row[ARC_MENU_ROWS];
-static lv_obj_t *arc_menu_label[ARC_MENU_ROWS];
-static lv_obj_t *arc_menu_value[ARC_MENU_ROWS];
-static lv_obj_t *arc_hud;
-static lv_obj_t *arc_hud_score;
-static lv_obj_t *arc_hud_values;
-static lv_obj_t *arc_hud_round;
-static lv_obj_t *arc_actor[2];
-static lv_obj_t *arc_actor_cap[2];
-static lv_obj_t *arc_actor_glyph[2];
-static lv_obj_t *arc_health_bar[2];
-static lv_obj_t *arc_health_lag_bar[2];
-static lv_obj_t *arc_trail[ARC_TRAIL_COUNT];
-static lv_obj_t *arc_aim[ARC_AIM_DOTS];
-static lv_obj_t *arc_path[ARC_PATH_DOTS];
-static lv_obj_t *arc_explosion;
-static lv_obj_t *arc_blast_ring;
+static mux_item_t *arc_terrain;
+static mux_colour_t *arc_terrain_buf;
+static mux_item_t *arc_menu;
+static mux_item_t *arc_menu_title;
+static mux_item_t *arc_menu_subtitle;
+static mux_item_t *arc_menu_rule;
+static mux_item_t *arc_menu_row[ARC_MENU_ROWS];
+static mux_item_t *arc_menu_label[ARC_MENU_ROWS];
+static mux_item_t *arc_menu_value[ARC_MENU_ROWS];
+static mux_item_t *arc_hud;
+static mux_item_t *arc_hud_score;
+static mux_item_t *arc_hud_values;
+static mux_item_t *arc_hud_round;
+static mux_item_t *arc_actor[2];
+static mux_item_t *arc_actor_cap[2];
+static mux_item_t *arc_actor_glyph[2];
+static mux_item_t *arc_health_bar[2];
+static mux_item_t *arc_health_lag_bar[2];
+static mux_item_t *arc_trail[ARC_TRAIL_COUNT];
+static mux_item_t *arc_aim[ARC_AIM_DOTS];
+static mux_item_t *arc_path[ARC_PATH_DOTS];
+static mux_item_t *arc_explosion;
+static mux_item_t *arc_blast_ring;
 static arc_particle arc_particles[ARC_PARTICLE_COUNT];
-static lv_obj_t *arc_damage_label[2];
-static lv_obj_t *arc_toast;
-static lv_obj_t *arc_toast_label;
-static lv_obj_t *arc_bubble;
-static lv_obj_t *arc_bubble_label;
-static lv_timer_t *arc_timer;
+static mux_item_t *arc_damage_label[2];
+static mux_item_t *arc_toast;
+static mux_item_t *arc_toast_label;
+static mux_item_t *arc_bubble;
+static mux_item_t *arc_bubble_label;
+static mux_timer_t *arc_timer;
 
 static int16_t *arc_ground;
 static uint8_t *arc_scorch;
@@ -896,9 +896,9 @@ static int arc_streak;
 static int arc_best_streak;
 static int arc_match_best[2];
 static int arc_match_long[2];
-static lv_obj_t *arc_wall_obj[2];
-static lv_color32_t *arc_wall_buf[2];
-static lv_obj_t *arc_wall_spark[2][ARC_WALL_SPARKS];
+static mux_item_t *arc_wall_item[2];
+static mux_colour_t *arc_wall_buf[2];
+static mux_item_t *arc_wall_spark[2][ARC_WALL_SPARKS];
 static float arc_wall_spark_y[2][ARC_WALL_SPARKS];
 static int arc_wall_w;
 static int arc_wall_h;
@@ -946,7 +946,7 @@ static float arc_shot_wind;
 static uint32_t arc_shot_tick;
 static float arc_shot_accum;
 static arc_shell arc_shells[ARC_SHELL_COUNT];
-static lv_obj_t *arc_shell_obj[ARC_SHELL_COUNT];
+static mux_item_t *arc_shell_item[ARC_SHELL_COUNT];
 static const arc_weapon *arc_volley_weapon;
 static int arc_volley_damage[2];
 static int arc_volley_direct;
@@ -965,7 +965,7 @@ static int arc_regen[2];
 static int arc_turns_taken[2];
 static int arc_regen_amount[2];
 static int arc_volley_absorbed[2];
-static lv_obj_t *arc_shield_obj[2];
+static mux_item_t *arc_shield_item[2];
 static uint32_t arc_shield_hit_at[2];
 static int arc_volley_built;
 static uint32_t arc_aim_tint;
@@ -989,10 +989,10 @@ static int arc_shake_strength;
 static int arc_shake_x;
 static int arc_shake_y;
 
-static lv_obj_t *arc_body;
-static lv_color32_t *arc_body_buf;
+static mux_item_t *arc_body;
+static mux_colour_t *arc_body_buf;
 static int arc_body_box;
-static lv_obj_t *arc_bolt[ARC_BOLT_DOTS];
+static mux_item_t *arc_bolt[ARC_BOLT_DOTS];
 static int arc_hazard_kind;
 static const char *arc_hazard_name;
 static int arc_hazard_stage;
@@ -1175,61 +1175,60 @@ static const arc_planet *arc_planet_current(void) {
     return &arc_planets[arc_planet_selected];
 }
 
-static void arc_set_hidden(lv_obj_t *object, const int hidden) {
+static void arc_set_hidden(mux_item_t *object, const int hidden) {
     if (!object) return;
-    if ((hidden ? 1 : 0) == (lv_obj_has_flag(object, LV_OBJ_FLAG_HIDDEN) ? 1 : 0)) return;
+    if ((hidden ? 1 : 0) == (mux_is_hidden(object) ? 1 : 0)) return;
     if (hidden)
-        lv_obj_add_flag(object, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(object);
     else
-        lv_obj_clear_flag(object, LV_OBJ_FLAG_HIDDEN);
+        mux_show(object);
 }
 
-static void arc_place(lv_obj_t *object, const int x, const int y) {
-    if (lv_obj_get_style_x(object, LV_PART_MAIN) == x && lv_obj_get_style_y(object, LV_PART_MAIN) == y) return;
-    lv_obj_set_pos(object, x, y);
+static void arc_place(mux_item_t *object, const int x, const int y) {
+    if (mux_get_look_x(object, MUX_BODY) == x && mux_get_look_y(object, MUX_BODY) == y) return;
+    mux_set_position(object, x, y);
 }
 
-static void arc_set_opa(lv_obj_t *object, const int opa) {
-    const lv_opa_t value = (lv_opa_t) arc_clamp(opa, 0, 255);
-    if (lv_obj_get_style_opa(object, LV_PART_MAIN) == value) return;
-    lv_obj_set_style_opa(object, value, MU_OBJ_MAIN_DEFAULT);
+static void arc_set_alpha(mux_item_t *object, const int alpha) {
+    const mux_alpha_t value = (mux_alpha_t) arc_clamp(alpha, 0, 255);
+    if (mux_get_look_alpha(object, MUX_BODY) == value) return;
+    mux_look_alpha(object, value, MUX_BODY);
 }
 
-static void arc_set_fill(lv_obj_t *object, const int opa) {
-    const lv_opa_t value = (lv_opa_t) arc_clamp(opa, 0, 255);
-    if (lv_obj_get_style_bg_opa(object, LV_PART_MAIN) == value) return;
-    lv_obj_set_style_bg_opa(object, value, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(object, value, MU_OBJ_MAIN_DEFAULT);
+static void arc_set_fill(mux_item_t *object, const int alpha) {
+    const mux_alpha_t value = (mux_alpha_t) arc_clamp(alpha, 0, 255);
+    if (mux_get_look_back_alpha(object, MUX_BODY) == value) return;
+    mux_look_back_alpha(object, value, MUX_BODY);
+    mux_look_border_alpha(object, value, MUX_BODY);
 }
 
-static void arc_set_text(lv_obj_t *label, const char *text) {
-    const char *current = lv_label_get_text(label);
+static void arc_set_text(mux_item_t *label, const char *text) {
+    const char *current = mux_text_get(label);
     if (current && strcmp(current, text) == 0) return;
-    lv_label_set_text(label, text);
+    mux_text_set(label, text);
 }
 
-static void arc_style_clear(lv_obj_t *object) {
-    lv_obj_remove_style_all(object);
-    lv_obj_clear_flag(object, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(object, LV_OBJ_FLAG_CLICKABLE);
+static void arc_style_clear(mux_item_t *object) {
+    mux_clear_looks(object);
+    mux_clear_trait(object, MUX_SCROLLS);
 }
 
-static lv_obj_t *arc_dot(lv_obj_t *parent, const uint32_t colour) {
-    lv_obj_t *dot = lv_obj_create(parent);
+static mux_item_t *arc_dot(mux_item_t *parent, const uint32_t colour) {
+    mux_item_t *dot = mux_box_new(parent);
     arc_style_clear(dot);
-    lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_color(dot, lv_color_hex(colour), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
+    mux_look_corner(dot, MUX_ROUND, MUX_BODY);
+    mux_look_back_colour(dot, mux_hex(colour), MUX_BODY);
+    mux_look_back_alpha(dot, MUX_ALPHA_FULL, MUX_BODY);
     arc_set_hidden(dot, 1);
     return dot;
 }
 
-static lv_obj_t *arc_label(lv_obj_t *parent, const char *text, const uint32_t colour) {
-    lv_obj_t *label = lv_label_create(parent);
-    lv_label_set_text(label, text ? text : "");
-    lv_obj_set_style_text_color(label, lv_color_hex(colour), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_opa(label, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, MU_OBJ_MAIN_DEFAULT);
+static mux_item_t *arc_label(mux_item_t *parent, const char *text, const uint32_t colour) {
+    mux_item_t *label = mux_text_new(parent);
+    mux_text_set(label, text ? text : "");
+    mux_look_text_colour(label, mux_hex(colour), MUX_BODY);
+    mux_look_text_alpha(label, MUX_ALPHA_FULL, MUX_BODY);
+    mux_look_text_side(label, MUX_TEXT_CENTRE, MUX_BODY);
     return label;
 }
 
@@ -1259,68 +1258,58 @@ static void arc_weapon_text(char *out, const size_t size) {
     snprintf(out, size, "%s", TRS((char *) arc_main_weapon.name));
 }
 
+static char arc_footer_weapon[128];
+
 static void arc_refresh_footer(void) {
     nav_hide_all();
 
     if (arc_screen == arc_screen_play) {
-        char weapon[128];
-        arc_weapon_text(weapon, sizeof(weapon));
+        arc_weapon_text(arc_footer_weapon, sizeof(arc_footer_weapon));
         setup_nav((struct nav_bar[]) {
-            {ui_lbl_nav_lr_glyph, "", 0},
-            {ui_lbl_nav_lr, TRS("Aim / Power"), 0},
-            {ui_lbl_nav_a_glyph, "", 0},
-            {ui_lbl_nav_a,
-             arc_armed[arc_turn] == 2 && arc_is_instant(&arc_guards[arc_variant_selected[arc_turn]]) ? TRS("Use")
-                                                                                                     : TRS("Fire"),
-             0},
-            {ui_lbl_nav_x_glyph, "", 0},
-            {ui_lbl_nav_x, weapon, 0},
-            {NULL, NULL, 0},
+            {nav_btn_lr, TRS("Aim / Power")},
+            {nav_btn_a, arc_armed[arc_turn] == 2 && arc_is_instant(&arc_guards[arc_variant_selected[arc_turn]])
+                            ? TRS("Use")
+                            : TRS("Fire")},
+            {nav_btn_x, arc_footer_weapon},
+            {0},
         });
         return;
     }
 
     setup_nav((struct nav_bar[]) {
-        {ui_lbl_nav_lr_glyph, "", 0},
-        {ui_lbl_nav_lr, arc_screen == arc_screen_setup ? TRS("Change") : TRS("Choose"), 0},
-        {ui_lbl_nav_a_glyph, "", 0},
-        {ui_lbl_nav_a, lang.generic.select, 0},
-        {ui_lbl_nav_b_glyph, "", 0},
-        {ui_lbl_nav_b, lang.generic.back, 0},
-        {NULL, NULL, 0},
+        {nav_btn_lr, arc_screen == arc_screen_setup ? TRS("Change") : TRS("Choose")},
+        {nav_btn_a, lang.generic.select},
+        {nav_btn_b, lang.generic.back},
+        {0},
     });
 }
 
 static void arc_style_menu(void) {
     for (int index = 0; index < ARC_MENU_ROWS; index++) {
         const int focused = index == arc_menu_selected && index < arc_menu_count;
-        lv_obj_set_style_bg_color(arc_menu_row[index], lv_color_hex(theme.dialogue.selection), MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_bg_opa(
-            arc_menu_row[index], focused ? theme.dialogue.selection_alpha : LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT
+        mux_look_back_colour(arc_menu_row[index], mux_hex(theme.dialogue.selection), MUX_BODY);
+        mux_look_back_alpha(arc_menu_row[index], focused ? theme.dialogue.selection_alpha : MUX_ALPHA_NONE, MUX_BODY);
+        mux_look_text_colour(
+            arc_menu_label[index], mux_hex(focused ? theme.dialogue.option : theme.dialogue.content), MUX_BODY
         );
-        lv_obj_set_style_text_color(
-            arc_menu_label[index], lv_color_hex(focused ? theme.dialogue.option : theme.dialogue.content),
-            MU_OBJ_MAIN_DEFAULT
-        );
-        lv_obj_set_style_text_color(
-            arc_menu_value[index], lv_color_hex(focused ? theme.dialogue.option : theme.dialogue.content),
-            MU_OBJ_MAIN_DEFAULT
+        mux_look_text_colour(
+            arc_menu_value[index], mux_hex(focused ? theme.dialogue.option : theme.dialogue.content), MUX_BODY
         );
         if (focused) {
-            lv_obj_add_state(arc_menu_label[index], LV_STATE_CHECKED);
-            lv_obj_add_state(arc_menu_value[index], LV_STATE_CHECKED);
+            mux_set_state(arc_menu_label[index], MUX_CHECKED);
+            mux_set_state(arc_menu_value[index], MUX_CHECKED);
         } else {
-            lv_obj_clear_state(arc_menu_label[index], LV_STATE_CHECKED);
-            lv_obj_clear_state(arc_menu_value[index], LV_STATE_CHECKED);
+            mux_clear_state(arc_menu_label[index], MUX_CHECKED);
+            mux_clear_state(arc_menu_value[index], MUX_CHECKED);
         }
     }
 }
 
-static int arc_text_width(lv_obj_t *label, const char *text) {
-    lv_point_t size;
-    lv_txt_get_size(
-        &size, text, lv_obj_get_style_text_font(label, LV_PART_MAIN),
-        lv_obj_get_style_text_letter_space(label, LV_PART_MAIN), 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE
+static int arc_text_width(mux_item_t *label, const char *text) {
+    mux_xy_t size;
+    mux_measure_text(
+        &size, text, mux_get_look_font(label, MUX_BODY), mux_get_look_letter_gap(label, MUX_BODY), 0, MUX_PX_MAX,
+        MUX_WRAPPED
     );
     return size.x;
 }
@@ -1471,10 +1460,10 @@ static void arc_show_menu(
     arc_menu_count = arc_clamp(count, 0, ARC_MENU_ROWS);
     arc_menu_selected = 0;
 
-    lv_label_set_text(arc_menu_title, title ? title : "");
-    lv_label_set_text(arc_menu_subtitle, subtitle ? subtitle : "");
+    mux_text_set(arc_menu_title, title ? title : "");
+    mux_text_set(arc_menu_subtitle, subtitle ? subtitle : "");
 
-    const int line_h = lv_font_get_line_height(lv_obj_get_style_text_font(arc_menu_subtitle, LV_PART_MAIN));
+    const int line_h = (mux_get_look_font(arc_menu_subtitle, MUX_BODY))->height;
     const int gap = arc_clamp(arc_scale(6), 4, 10);
     const int heads = (title && title[0] ? 1 : 0) + (subtitle && subtitle[0] ? 1 : 0);
     const int rule_gap = heads ? arc_clamp(arc_scale(6), 4, 10) : 0;
@@ -1495,26 +1484,26 @@ static void arc_show_menu(
         if (subtitle_w > panel_w) panel_w = arc_clamp(subtitle_w, 280, arc_width - 16);
     }
 
-    lv_obj_set_size(arc_menu, panel_w, arc_clamp(panel_h, 160, arc_height - 16));
-    lv_obj_center(arc_menu);
-    lv_obj_set_y(arc_menu_title, 10 + (title_h - line_h) / 2);
-    lv_obj_set_y(arc_menu_subtitle, 10 + title_h + (subtitle_h - line_h) / 2);
-    lv_obj_set_height(arc_menu_subtitle, line_h);
+    mux_set_size(arc_menu, panel_w, arc_clamp(panel_h, 160, arc_height - 16));
+    mux_place_centre(arc_menu);
+    mux_set_y(arc_menu_title, 10 + (title_h - line_h) / 2);
+    mux_set_y(arc_menu_subtitle, 10 + title_h + (subtitle_h - line_h) / 2);
+    mux_set_height(arc_menu_subtitle, line_h);
 
-    lv_obj_set_size(arc_menu_rule, panel_w - 32, 1);
-    lv_obj_set_pos(arc_menu_rule, 16, 10 + title_h + subtitle_h + rule_gap);
+    mux_set_size(arc_menu_rule, panel_w - 32, 1);
+    mux_set_position(arc_menu_rule, 16, 10 + title_h + subtitle_h + rule_gap);
     arc_set_hidden(arc_menu_rule, !heads);
 
     int row_y = 16 + title_h + subtitle_h + rule_gap * 2;
     for (int index = 0; index < ARC_MENU_ROWS; index++) {
         if (index < arc_menu_count) {
             arc_menu_text[index] = options[index];
-            lv_label_set_text(arc_menu_label[index], arc_menu_text[index]);
-            lv_obj_set_size(arc_menu_row[index], panel_w - 32, row_h);
-            lv_obj_set_pos(arc_menu_row[index], 16, row_y);
-            lv_obj_set_width(arc_menu_label[index], LV_PCT(100));
-            lv_obj_set_style_text_align(arc_menu_label[index], LV_TEXT_ALIGN_CENTER, MU_OBJ_MAIN_DEFAULT);
-            lv_obj_center(arc_menu_label[index]);
+            mux_text_set(arc_menu_label[index], arc_menu_text[index]);
+            mux_set_size(arc_menu_row[index], panel_w - 32, row_h);
+            mux_set_position(arc_menu_row[index], 16, row_y);
+            mux_set_width(arc_menu_label[index], MUX_PERCENT(100));
+            mux_look_text_side(arc_menu_label[index], MUX_TEXT_CENTRE, MUX_BODY);
+            mux_place_centre(arc_menu_label[index]);
             arc_set_hidden(arc_menu_value[index], 1);
             arc_set_hidden(arc_menu_row[index], 0);
             row_y += row_h + gap;
@@ -1603,7 +1592,7 @@ static void arc_paint_ground(const int from, const int to) {
     }
 
     for (int y = 0; y < arc_canvas_h; y++) {
-        lv_color32_t *row = arc_terrain_buf + (size_t) y * (size_t) arc_canvas_w;
+        mux_colour_t *row = arc_terrain_buf + (size_t) y * (size_t) arc_canvas_w;
         if (y < highest) {
             for (int column = start; column <= end; column++)
                 row[column].full = 0;
@@ -1635,8 +1624,8 @@ static void arc_paint_ground(const int from, const int to) {
         }
     }
 
-    canvas_invalidate_gpu_texture(arc_terrain);
-    lv_obj_invalidate(arc_terrain);
+    canvas_changed(arc_terrain);
+    mux_repaint(arc_terrain);
 }
 
 static void arc_build_palette(void) {
@@ -1677,20 +1666,20 @@ static uint32_t arc_pixel(const uint32_t colour, const float alpha) {
 static void arc_paint_sun(const arc_planet *planet, const int sun) {
     if (!arc_sun_buf) return;
 
-    const float haze = (float) planet->cloud_opa / 255.0f;
+    const float haze = (float) planet->cloud_alpha / 255.0f;
     const float centre = (float) arc_sun_box * 0.5f;
     const float radius = (float) sun * 0.5f;
     const float reach = arc_clampf(radius * (1.7f + 1.6f * haze) + (float) arc_scale(8), radius + 2.0f, centre - 1.0f);
     const float edge = 1.0f + haze * radius * 0.3f;
-    const float disc_opa = 1.0f - haze * 0.3f;
-    const float glow_opa = 0.22f + 0.38f * haze;
+    const float disc_alpha = 1.0f - haze * 0.3f;
+    const float glow_alpha = 0.22f + 0.38f * haze;
     const uint32_t core = arc_mix(planet->cloud, 0xFFFFFF, (int) (70.0f * haze));
     const uint32_t limb = arc_mix(planet->sky_bottom, 0xFFD27A, (int) (90.0f * haze));
     const uint32_t halo = arc_mix(planet->sky_bottom, planet->halo, (int) (120.0f * haze));
     const float spike = planet->distance >= 500 ? 0.55f : 0.0f;
 
     for (int y = 0; y < arc_sun_box; y++) {
-        lv_color32_t *row = arc_sun_buf + (size_t) y * (size_t) arc_sun_box;
+        mux_colour_t *row = arc_sun_buf + (size_t) y * (size_t) arc_sun_box;
         const float dy = (float) y + 0.5f - centre;
         for (int x = 0; x < arc_sun_box; x++) {
             const float dx = (float) x + 0.5f - centre;
@@ -1700,14 +1689,14 @@ static void arc_paint_sun(const arc_planet *planet, const int sun) {
                 continue;
             }
 
-            const float disc = arc_clampf((radius - distance) / edge + 0.5f, 0.0f, 1.0f) * disc_opa;
+            const float disc = arc_clampf((radius - distance) / edge + 0.5f, 0.0f, 1.0f) * disc_alpha;
             const float ratio = arc_clampf(distance / radius, 0.0f, 1.0f);
             const float limb_light = sqrtf(1.0f - ratio * ratio);
             const uint32_t face =
                 arc_mix(core, limb, (int) (255.0f * arc_clampf(0.15f + 1.2f * limb_light, 0.0f, 1.0f)));
 
             const float fall = 1.0f - arc_clampf((distance - radius * 0.7f) / (reach - radius * 0.7f), 0.0f, 1.0f);
-            float glow = fall * fall * fall * glow_opa;
+            float glow = fall * fall * fall * glow_alpha;
             if (spike > 0.0f) {
                 const float along = 1.0f - distance / reach;
                 const float beam_x = arc_clampf(1.0f - fabsf(dy) / 1.2f, 0.0f, 1.0f);
@@ -1721,8 +1710,8 @@ static void arc_paint_sun(const arc_planet *planet, const int sun) {
         }
     }
 
-    canvas_invalidate_gpu_texture(arc_sun);
-    lv_obj_invalidate(arc_sun);
+    canvas_changed(arc_sun);
+    mux_repaint(arc_sun);
 }
 
 static uint32_t arc_body_surface(const int body, const float longitude, const float latitude) {
@@ -1747,15 +1736,15 @@ static uint32_t arc_body_surface(const int body, const float longitude, const fl
     return colour;
 }
 
-static void arc_paint_galaxy(const int size, const int opa) {
+static void arc_paint_galaxy(const int size, const int cover) {
     const float centre = (float) arc_body_box * 0.5f;
     const float length = (float) size;
     const float tilt_cos = cosf(0.62f);
     const float tilt_sin = sinf(0.62f);
-    const float strength = (float) opa / 255.0f;
+    const float strength = (float) cover / 255.0f;
 
     for (int y = 0; y < arc_body_box; y++) {
-        lv_color32_t *row = arc_body_buf + (size_t) y * (size_t) arc_body_box;
+        mux_colour_t *row = arc_body_buf + (size_t) y * (size_t) arc_body_box;
         const float dy = (float) y + 0.5f - centre;
         for (int x = 0; x < arc_body_box; x++) {
             const float dx = (float) x + 0.5f - centre;
@@ -1787,7 +1776,7 @@ static void arc_paint_body(const arc_planet *planet, const int size) {
     if (!arc_body_buf) return;
 
     if (planet->body == arc_body_galaxy) {
-        arc_paint_galaxy(size, planet->star_opa);
+        arc_paint_galaxy(size, planet->star_alpha);
     } else {
         const float centre = (float) arc_body_box * 0.5f;
         const float radius = (float) size;
@@ -1796,7 +1785,7 @@ static void arc_paint_body(const arc_planet *planet, const int size) {
         const float light_z = 0.46f;
 
         for (int y = 0; y < arc_body_box; y++) {
-            lv_color32_t *row = arc_body_buf + (size_t) y * (size_t) arc_body_box;
+            mux_colour_t *row = arc_body_buf + (size_t) y * (size_t) arc_body_box;
             const float dy = (float) y + 0.5f - centre;
             for (int x = 0; x < arc_body_box; x++) {
                 const float dx = (float) x + 0.5f - centre;
@@ -1823,11 +1812,11 @@ static void arc_paint_body(const arc_planet *planet, const int size) {
         }
     }
 
-    canvas_invalidate_gpu_texture(arc_body);
-    lv_obj_invalidate(arc_body);
+    canvas_changed(arc_body);
+    mux_repaint(arc_body);
 }
 
-static void arc_paint_cloud(arc_cloud *cloud, const arc_planet *planet, const int opa) {
+static void arc_paint_cloud(arc_cloud *cloud, const arc_planet *planet, const int cover) {
     if (!cloud->buf) return;
 
     float puff_x[12];
@@ -1870,13 +1859,13 @@ static void arc_paint_cloud(arc_cloud *cloud, const arc_planet *planet, const in
     for (int index = 0; index < count; index++)
         if (puff_y[index] - puff_r[index] < 1.0f) puff_y[index] = puff_r[index] + 1.0f;
 
-    const float strength = (float) opa / 255.0f * (wispy ? 0.75f : 1.0f);
+    const float strength = (float) cover / 255.0f * (wispy ? 0.75f : 1.0f);
     const float grain = height * 0.16f;
     const uint32_t top = arc_shade(planet->cloud, 12);
     const uint32_t belly = arc_mix(arc_shade(planet->cloud, -70), planet->sky_bottom, 140);
 
     for (int y = 0; y < cloud->height; y++) {
-        lv_color32_t *line = cloud->buf + (size_t) y * (size_t) cloud->width;
+        mux_colour_t *line = cloud->buf + (size_t) y * (size_t) cloud->width;
         const float py = (float) y + 0.5f;
         const float floor = wispy ? 1.0f : arc_clampf((base + height * 0.06f - py) / (height * 0.2f), 0.0f, 1.0f);
         const float depth = arc_clampf((py - height * 0.15f) / (base - height * 0.15f), 0.0f, 1.0f);
@@ -1921,22 +1910,22 @@ static void arc_paint_cloud(arc_cloud *cloud, const arc_planet *planet, const in
         }
     }
 
-    canvas_invalidate_gpu_texture(cloud->obj);
-    lv_obj_invalidate(cloud->obj);
+    canvas_changed(cloud->item);
+    mux_repaint(cloud->item);
 }
 
 static void arc_layout_sky(void) {
     const arc_planet *planet = arc_planet_current();
 
-    lv_obj_set_style_bg_color(arc_sky, lv_color_hex(planet->sky_top), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_grad_color(arc_sky, lv_color_hex(planet->sky_bottom), MU_OBJ_MAIN_DEFAULT);
+    mux_look_back_colour(arc_sky, mux_hex(planet->sky_top), MUX_BODY);
+    mux_look_back_blend(arc_sky, mux_hex(planet->sky_bottom), MUX_BODY);
 
     const float distance = (float) planet->distance / 100.0f;
     const int sun = arc_clamp((int) lroundf((float) arc_scale(40) / sqrtf(distance)), 4, arc_scale(64));
     const int sun_x = arc_width * 72 / 100;
     const int sun_y = arc_hud_bottom + arc_scale(34) + sun / 2;
     arc_paint_sun(planet, sun);
-    lv_obj_set_pos(arc_sun, sun_x - arc_sun_box / 2, sun_y - arc_sun_box / 2);
+    mux_set_position(arc_sun, sun_x - arc_sun_box / 2, sun_y - arc_sun_box / 2);
 
     if (arc_body) {
         const int size = arc_clamp(arc_scale(planet->body_size), 4, arc_body_box / 2 - 2);
@@ -1945,21 +1934,21 @@ static void arc_layout_sky(void) {
             const int body_x = arc_width * 24 / 100;
             const int body_y = planet->body == arc_body_galaxy ? arc_hud_bottom + arc_scale(44)
                                                                : arc_hud_bottom + arc_scale(26) + size;
-            lv_obj_set_pos(arc_body, body_x - arc_body_box / 2, body_y - arc_body_box / 2);
+            mux_set_position(arc_body, body_x - arc_body_box / 2, body_y - arc_body_box / 2);
         }
         arc_set_hidden(arc_body, planet->body == arc_body_none);
     }
 
     for (int index = 0; index < ARC_STAR_COUNT; index++) {
         arc_star *star = &arc_stars[index];
-        star->base_opa = planet->star_opa * (120 + arc_rand(136)) / 255;
-        arc_set_hidden(star->obj, star->base_opa < 8);
+        star->base_alpha = planet->star_alpha * (120 + arc_rand(136)) / 255;
+        arc_set_hidden(star->item, star->base_alpha < 8);
     }
 
     for (int index = 0; index < ARC_CLOUD_COUNT; index++) {
         arc_cloud *cloud = &arc_clouds[index];
-        if (planet->cloud_opa) arc_paint_cloud(cloud, planet, planet->cloud_opa * (150 + index * 25) / 255);
-        arc_set_hidden(cloud->obj, planet->cloud_opa == 0);
+        if (planet->cloud_alpha) arc_paint_cloud(cloud, planet, planet->cloud_alpha * (150 + index * 25) / 255);
+        arc_set_hidden(cloud->item, planet->cloud_alpha == 0);
     }
 }
 
@@ -2270,20 +2259,20 @@ static void arc_refresh_setup(void) {
         const int item = arc_setup_main[index];
         arc_set_text(arc_menu_label[index], labels[item]);
         if (item == arc_setup_start || item == arc_setup_quit) {
-            lv_obj_set_width(arc_menu_label[index], LV_PCT(100));
-            lv_obj_set_style_text_align(arc_menu_label[index], LV_TEXT_ALIGN_CENTER, MU_OBJ_MAIN_DEFAULT);
-            lv_obj_center(arc_menu_label[index]);
+            mux_set_width(arc_menu_label[index], MUX_PERCENT(100));
+            mux_look_text_side(arc_menu_label[index], MUX_TEXT_CENTRE, MUX_BODY);
+            mux_place_centre(arc_menu_label[index]);
             arc_set_hidden(arc_menu_value[index], 1);
             continue;
         }
 
-        lv_obj_set_width(arc_menu_label[index], LV_PCT(48));
-        lv_obj_set_style_text_align(arc_menu_label[index], LV_TEXT_ALIGN_LEFT, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_align(arc_menu_label[index], LV_ALIGN_LEFT_MID, arc_scale(10), 0);
+        mux_set_width(arc_menu_label[index], MUX_PERCENT(48));
+        mux_look_text_side(arc_menu_label[index], MUX_TEXT_LEFT, MUX_BODY);
+        mux_place(arc_menu_label[index], MUX_AT_LEFT, arc_scale(10), 0);
         arc_set_text(arc_menu_value[index], values[item]);
-        lv_obj_set_width(arc_menu_value[index], LV_PCT(48));
-        lv_obj_set_style_text_align(arc_menu_value[index], LV_TEXT_ALIGN_RIGHT, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_align(arc_menu_value[index], LV_ALIGN_RIGHT_MID, -arc_scale(10), 0);
+        mux_set_width(arc_menu_value[index], MUX_PERCENT(48));
+        mux_look_text_side(arc_menu_value[index], MUX_TEXT_RIGHT, MUX_BODY);
+        mux_place(arc_menu_value[index], MUX_AT_RIGHT, -arc_scale(10), 0);
         arc_set_hidden(arc_menu_value[index], 0);
     }
 
@@ -2333,7 +2322,7 @@ static void arc_update_aim(const uint32_t now) {
         const int y = (int) lroundf(start_y - sinf(radians) * distance);
         const float pulse = arc_clampf(1.0f - fabsf((float) index - wave) / 1.5f, 0.0f, 1.0f);
         const int size = base + (int) lroundf(pulse * (float) arc_clamp(arc_scale(3), 2, 4));
-        if (lv_obj_get_style_width(arc_aim[index], LV_PART_MAIN) != size) lv_obj_set_size(arc_aim[index], size, size);
+        if (mux_get_look_width(arc_aim[index], MUX_BODY) != size) mux_set_size(arc_aim[index], size, size);
         arc_place(arc_aim[index], x - size / 2, y - size / 2);
         arc_set_fill(arc_aim[index], 205 + (int) (50.0f * pulse) - index * 3);
         arc_set_hidden(arc_aim[index], 0);
@@ -2389,17 +2378,15 @@ static void arc_update_hud(void) {
     if (arc_screen == arc_screen_play) {
         char weapon[128];
         arc_weapon_text(weapon, sizeof(weapon));
-        if (strcmp(lv_label_get_text(ui_lbl_nav_x), weapon) != 0) arc_refresh_footer();
+        if (strcmp(arc_footer_weapon, weapon) != 0) arc_refresh_footer();
     }
 
     const uint32_t tint = armed ? arc_variants[arc_variant_selected[arc_turn]].colour : arc_focus_colour();
     if (tint != arc_aim_tint) {
         arc_aim_tint = tint;
         for (int index = 0; index < ARC_AIM_DOTS; index++) {
-            lv_obj_set_style_bg_color(arc_aim[index], lv_color_hex(tint), MU_OBJ_MAIN_DEFAULT);
-            lv_obj_set_style_border_color(
-                arc_aim[index], lv_color_hex(arc_mix(tint, 0x000000, 70)), MU_OBJ_MAIN_DEFAULT
-            );
+            mux_look_back_colour(arc_aim[index], mux_hex(tint), MUX_BODY);
+            mux_look_border_colour(arc_aim[index], mux_hex(arc_mix(tint, 0x000000, 70)), MUX_BODY);
         }
     }
 
@@ -2411,23 +2398,23 @@ static void arc_update_hud(void) {
         const int full = arc_variants[arc_variant_selected[player]].health;
         const int lag = (int) lroundf(arc_health_lag[player]);
         if (player == 0) {
-            lv_bar_set_value(arc_health_bar[0], arc_health[0], LV_ANIM_OFF);
-            lv_bar_set_value(arc_health_lag_bar[0], lag, LV_ANIM_OFF);
+            mux_bar_set(arc_health_bar[0], arc_health[0]);
+            mux_bar_set(arc_health_lag_bar[0], lag);
         } else {
-            lv_bar_set_value(arc_health_bar[1], full, LV_ANIM_OFF);
-            lv_bar_set_start_value(arc_health_bar[1], full - arc_health[1], LV_ANIM_OFF);
-            lv_bar_set_value(arc_health_lag_bar[1], full, LV_ANIM_OFF);
-            lv_bar_set_start_value(arc_health_lag_bar[1], full - lag, LV_ANIM_OFF);
+            mux_bar_set(arc_health_bar[1], full);
+            mux_bar_set_start(arc_health_bar[1], full - arc_health[1]);
+            mux_bar_set(arc_health_lag_bar[1], full);
+            mux_bar_set_start(arc_health_lag_bar[1], full - lag);
         }
     }
 
-    arc_update_aim(lv_tick_get());
+    arc_update_aim(mux_clock());
 }
 
 static void arc_position_actor(const int player) {
     const int centre = arc_clamp((int) lroundf(arc_actor_x[player] + arc_actor_w * 0.5f), 0, arc_width - 1);
     arc_actor_y[player] = arc_ground[centre] - arc_actor_h;
-    lv_obj_set_pos(arc_actor[player], (int) lroundf(arc_actor_x[player]), (int) lroundf(arc_actor_y[player]));
+    mux_set_position(arc_actor[player], (int) lroundf(arc_actor_x[player]), (int) lroundf(arc_actor_y[player]));
 }
 
 static void arc_flatten_pad(const int centre) {
@@ -2496,7 +2483,7 @@ static void arc_roll_weather(void) {
     }
 
     arc_drop_level = level;
-    arc_meteor_at = lv_tick_get() + 1500 + (uint32_t) arc_rand(3000);
+    arc_meteor_at = mux_clock() + 1500 + (uint32_t) arc_rand(3000);
     arc_meteor_vx = 0.0f;
 
     const int thin = arc_clamp(arc_scale(1), 1, 2);
@@ -2504,7 +2491,7 @@ static void arc_roll_weather(void) {
         arc_drop *drop = &arc_drops[index];
         int width = thin;
         int height = thin;
-        int radius = LV_RADIUS_CIRCLE;
+        int radius = MUX_ROUND;
         uint32_t colour = planet->precip;
 
         switch (planet->weather) {
@@ -2530,10 +2517,10 @@ static void arc_roll_weather(void) {
         }
 
         drop->length = height;
-        lv_obj_set_size(drop->obj, width, height);
-        lv_obj_set_style_radius(drop->obj, radius, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_bg_color(drop->obj, lv_color_hex(colour), MU_OBJ_MAIN_DEFAULT);
-        arc_set_hidden(drop->obj, 1);
+        mux_set_size(drop->item, width, height);
+        mux_look_corner(drop->item, radius, MUX_BODY);
+        mux_look_back_colour(drop->item, mux_hex(colour), MUX_BODY);
+        arc_set_hidden(drop->item, 1);
         if (index < level) arc_spawn_drop(drop, 1);
     }
 }
@@ -2559,17 +2546,17 @@ static void arc_update_meteor(const uint32_t now, const float dt) {
     for (int index = 0; index < ARC_METEOR_DOTS; index++) {
         arc_drop *drop = &arc_drops[index];
         if (gone) {
-            arc_set_hidden(drop->obj, 1);
+            arc_set_hidden(drop->item, 1);
             continue;
         }
         const float back = (float) index * 0.012f;
-        const int size = lv_obj_get_style_width(drop->obj, LV_PART_MAIN);
+        const int size = mux_get_look_width(drop->item, MUX_BODY);
         arc_place(
-            drop->obj, (int) (arc_meteor_x - arc_meteor_vx * back) - size / 2,
+            drop->item, (int) (arc_meteor_x - arc_meteor_vx * back) - size / 2,
             (int) (arc_meteor_y - arc_meteor_vy * back) - size / 2
         );
-        arc_set_fill(drop->obj, 255 - index * 38);
-        arc_set_hidden(drop->obj, 0);
+        arc_set_fill(drop->item, 255 - index * 38);
+        arc_set_hidden(drop->item, 0);
     }
 
     if (gone) {
@@ -2591,7 +2578,7 @@ static void arc_update_weather(const uint32_t now, const float dt) {
 
     for (int index = 0; index < arc_drop_level; index++) {
         arc_drop *drop = &arc_drops[index];
-        int opa = 160;
+        int alpha = 160;
 
         switch (weather) {
             case arc_weather_rain:
@@ -2601,25 +2588,25 @@ static void arc_update_weather(const uint32_t now, const float dt) {
             case arc_weather_virga:
                 drop->y += fall * 0.45f * drop->speed * dt;
                 drop->x += drift * dt;
-                opa = (int) (150.0f * arc_clampf((evaporate - drop->y) / (float) arc_scale(60), 0.0f, 1.0f));
-                if (opa <= 0) arc_spawn_drop(drop, 0);
+                alpha = (int) (150.0f * arc_clampf((evaporate - drop->y) / (float) arc_scale(60), 0.0f, 1.0f));
+                if (alpha <= 0) arc_spawn_drop(drop, 0);
                 break;
             case arc_weather_dust:
                 drop->x += ((arc_wind < 0 ? -1.0f : 1.0f) * (float) arc_scale(40) + drift * 3.0f) * drop->speed * dt;
                 drop->y += sinf((float) now * 0.003f + drop->phase) * (float) arc_scale(12) * dt;
-                opa = 110 + (int) (60.0f * sinf((float) now * 0.002f + drop->phase));
+                alpha = 110 + (int) (60.0f * sinf((float) now * 0.002f + drop->phase));
                 if (drop->x < -(float) arc_scale(24) || drop->x > (float) (arc_width + arc_scale(24)))
                     arc_spawn_drop(drop, 0);
                 break;
             case arc_weather_snow:
                 drop->y += fall * 0.1f * drop->speed * dt;
                 drop->x += (drift + sinf((float) now * 0.0018f + drop->phase) * (float) arc_scale(16)) * dt;
-                opa = 200;
+                alpha = 200;
                 break;
             case arc_weather_diamond:
                 drop->y += fall * 0.32f * drop->speed * dt;
                 drop->x += drift * 0.5f * dt;
-                opa = 90 + (int) (165.0f * fabsf(sinf((float) now * 0.006f + drop->phase * 3.0f)));
+                alpha = 90 + (int) (165.0f * fabsf(sinf((float) now * 0.006f + drop->phase * 3.0f)));
                 break;
             default:
                 break;
@@ -2632,9 +2619,9 @@ static void arc_update_weather(const uint32_t now, const float dt) {
         if (weather != arc_weather_dust && drop->y + (float) drop->length >= (float) arc_ground[column])
             arc_spawn_drop(drop, 0);
 
-        arc_place(drop->obj, (int) drop->x, (int) drop->y);
-        arc_set_fill(drop->obj, opa);
-        arc_set_hidden(drop->obj, drop->y + (float) drop->length < (float) arc_hud_bottom - (float) arc_scale(10));
+        arc_place(drop->item, (int) drop->x, (int) drop->y);
+        arc_set_fill(drop->item, alpha);
+        arc_set_hidden(drop->item, drop->y + (float) drop->length < (float) arc_hud_bottom - (float) arc_scale(10));
     }
 }
 
@@ -2772,15 +2759,13 @@ static void arc_generate_ground(void) {
 
 static void arc_apply_variant(const int player) {
     const arc_variant *variant = &arc_variants[arc_variant_selected[player]];
-    lv_obj_set_style_bg_color(arc_actor[player], lv_color_hex(variant->colour), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_color(arc_actor_cap[player], lv_color_hex(variant->cap), MU_OBJ_MAIN_DEFAULT);
-    lv_label_set_text(arc_actor_glyph[player], variant->glyph);
-    lv_obj_set_style_text_color(arc_actor_glyph[player], lv_color_hex(variant->ink), MU_OBJ_MAIN_DEFAULT);
-    lv_bar_set_range(arc_health_bar[player], 0, variant->health);
-    lv_bar_set_range(arc_health_lag_bar[player], 0, variant->health);
-    lv_obj_set_style_bg_color(
-        arc_health_bar[player], lv_color_hex(variant->colour), LV_PART_INDICATOR | MU_OBJ_MAIN_DEFAULT
-    );
+    mux_look_back_colour(arc_actor[player], mux_hex(variant->colour), MUX_BODY);
+    mux_look_back_colour(arc_actor_cap[player], mux_hex(variant->cap), MUX_BODY);
+    mux_text_set(arc_actor_glyph[player], variant->glyph);
+    mux_look_text_colour(arc_actor_glyph[player], mux_hex(variant->ink), MUX_BODY);
+    mux_bar_set_limits(arc_health_bar[player], 0, variant->health);
+    mux_bar_set_limits(arc_health_lag_bar[player], 0, variant->health);
+    mux_look_back_colour(arc_health_bar[player], mux_hex(variant->colour), MUX_FILL | MUX_BODY);
     arc_actor_flash[player] = -1;
 }
 
@@ -2788,7 +2773,7 @@ static void arc_clear_shot(void) {
     arc_shot_active = 0;
     for (int index = 0; index < ARC_SHELL_COUNT; index++) {
         arc_shells[index].active = 0;
-        arc_set_hidden(arc_shell_obj[index], 1);
+        arc_set_hidden(arc_shell_item[index], 1);
     }
     for (int index = 0; index < ARC_TRAIL_COUNT; index++) {
         arc_trail_points[index].visible = 0;
@@ -2797,11 +2782,11 @@ static void arc_clear_shot(void) {
 }
 
 static void arc_show_toast(const char *text) {
-    lv_label_set_text(arc_toast_label, TRS((char *) text));
-    lv_obj_align(arc_toast, LV_ALIGN_TOP_MID, 0, arc_height * 30 / 100);
-    arc_set_opa(arc_toast, 0);
+    mux_text_set(arc_toast_label, TRS((char *) text));
+    mux_place(arc_toast, MUX_AT_TOP, 0, arc_height * 30 / 100);
+    arc_set_alpha(arc_toast, 0);
     arc_set_hidden(arc_toast, 0);
-    arc_toast_started = lv_tick_get();
+    arc_toast_started = mux_clock();
     if (!arc_toast_started) arc_toast_started = 1;
 }
 
@@ -2811,30 +2796,27 @@ static void arc_say(const int player, const char *text) {
     const int widest = arc_width * 42 / 100;
     const int width = arc_clamp(arc_text_width(arc_bubble_label, line) + 2, 24, widest);
 
-    lv_point_t size;
-    lv_txt_get_size(
-        &size, line, lv_obj_get_style_text_font(arc_bubble_label, LV_PART_MAIN),
-        lv_obj_get_style_text_letter_space(arc_bubble_label, LV_PART_MAIN),
-        lv_obj_get_style_text_line_space(arc_bubble_label, LV_PART_MAIN), width, LV_TEXT_FLAG_NONE
+    mux_xy_t size;
+    mux_measure_text(
+        &size, line, mux_get_look_font(arc_bubble_label, MUX_BODY), mux_get_look_letter_gap(arc_bubble_label, MUX_BODY),
+        mux_get_look_line_gap(arc_bubble_label, MUX_BODY), width, MUX_WRAPPED
     );
 
-    lv_label_set_text(arc_bubble_label, line);
-    lv_obj_set_width(arc_bubble_label, width);
+    mux_text_set(arc_bubble_label, line);
+    mux_set_width(arc_bubble_label, width);
     const int bubble_w = width + pad * 2;
     const int bubble_h = size.y + pad * 2;
-    lv_obj_set_size(arc_bubble, bubble_w, bubble_h);
-    lv_obj_set_style_border_color(
-        arc_bubble, lv_color_hex(arc_variants[arc_variant_selected[player]].colour), MU_OBJ_MAIN_DEFAULT
-    );
+    mux_set_size(arc_bubble, bubble_w, bubble_h);
+    mux_look_border_colour(arc_bubble, mux_hex(arc_variants[arc_variant_selected[player]].colour), MUX_BODY);
 
     const int centre = (int) lroundf(arc_actor_x[player] + arc_actor_w * 0.5f);
     const int x = arc_clamp(centre - bubble_w / 2, 8, arc_width - bubble_w - 8);
-    const int top = lv_obj_has_flag(arc_hud, LV_OBJ_FLAG_HIDDEN) ? 8 : arc_hud_bottom + 6;
+    const int top = mux_is_hidden(arc_hud) ? 8 : arc_hud_bottom + 6;
     const int y = arc_clamp((int) lroundf(arc_actor_y[player]) - bubble_h - arc_scale(16), top, arc_height - bubble_h);
-    lv_obj_set_pos(arc_bubble, x, y);
-    arc_set_opa(arc_bubble, 0);
+    mux_set_position(arc_bubble, x, y);
+    arc_set_alpha(arc_bubble, 0);
     arc_set_hidden(arc_bubble, 0);
-    arc_bubble_started = lv_tick_get();
+    arc_bubble_started = mux_clock();
     if (!arc_bubble_started) arc_bubble_started = 1;
 }
 
@@ -2847,15 +2829,13 @@ static void arc_show_number(const int player, const int amount, const int heal) 
     if (amount <= 0) return;
     char text[32];
     snprintf(text, sizeof(text), heal ? "+%d" : "-%d", amount);
-    lv_obj_set_style_text_color(
-        arc_damage_label[player], lv_color_hex(heal ? 0x7CE07C : arc_focus_colour()), MU_OBJ_MAIN_DEFAULT
-    );
-    lv_label_set_text(arc_damage_label[player], text);
+    mux_look_text_colour(arc_damage_label[player], mux_hex(heal ? 0x7CE07C : arc_focus_colour()), MUX_BODY);
+    mux_text_set(arc_damage_label[player], text);
     arc_damage_x[player] = (int) lroundf(arc_actor_x[player] + arc_actor_w * 0.5f);
     arc_damage_y[player] = (int) lroundf(arc_actor_y[player]) - arc_scale(12);
-    arc_damage_started[player] = lv_tick_get();
+    arc_damage_started[player] = mux_clock();
     if (!arc_damage_started[player]) arc_damage_started[player] = 1;
-    arc_set_opa(arc_damage_label[player], 255);
+    arc_set_alpha(arc_damage_label[player], 255);
     arc_set_hidden(arc_damage_label[player], 0);
 }
 
@@ -2879,16 +2859,16 @@ static void arc_spawn_particle(
     particle->vx = vx;
     particle->vy = vy;
     particle->sway = arc_randf() * 6.28f;
-    particle->born = lv_tick_get();
+    particle->born = mux_clock();
     particle->life = life;
     particle->kind = kind;
     particle->active = 1;
-    lv_obj_set_size(particle->obj, size, kind == arc_particle_confetti ? size / 2 + 1 : size);
-    lv_obj_set_style_radius(particle->obj, kind == arc_particle_confetti ? 1 : LV_RADIUS_CIRCLE, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_color(particle->obj, lv_color_hex(colour), MU_OBJ_MAIN_DEFAULT);
-    arc_set_fill(particle->obj, 255);
-    arc_place(particle->obj, (int) x, (int) y);
-    arc_set_hidden(particle->obj, 0);
+    mux_set_size(particle->item, size, kind == arc_particle_confetti ? size / 2 + 1 : size);
+    mux_look_corner(particle->item, kind == arc_particle_confetti ? 1 : MUX_ROUND, MUX_BODY);
+    mux_look_back_colour(particle->item, mux_hex(colour), MUX_BODY);
+    arc_set_fill(particle->item, 255);
+    arc_place(particle->item, (int) x, (int) y);
+    arc_set_hidden(particle->item, 0);
 }
 
 static void arc_spawn_confetti(const int winner) {
@@ -2906,7 +2886,7 @@ static void arc_spawn_confetti(const int winner) {
 static void arc_shake_for(const int strength, const uint32_t duration) {
     arc_shake_strength = arc_clamp(strength, 0, arc_scale(9));
     arc_shake_ms = duration;
-    arc_shake_started = lv_tick_get();
+    arc_shake_started = mux_clock();
     if (!arc_shake_started) arc_shake_started = 1;
 }
 
@@ -2976,7 +2956,7 @@ static int arc_cpu_guard(void) {
     arc_cpu_power = power;
     arc_cpu_from_angle = arc_angle[1];
     arc_cpu_from_power = arc_power[1];
-    arc_cpu_started = lv_tick_get();
+    arc_cpu_started = mux_clock();
     arc_cpu_deadline = arc_cpu_started + 900;
     if (!arc_cpu_deadline) arc_cpu_deadline = 1;
     arc_cpu_say(ARC_PICK(arc_say_special), 50);
@@ -3014,7 +2994,7 @@ static void arc_prepare_cpu(void) {
     arc_cpu_power = arc_clamp(power + arc_rand(power_spread * 2 + 1) - power_spread, 20, 100);
     arc_cpu_from_angle = arc_angle[1];
     arc_cpu_from_power = arc_power[1];
-    arc_cpu_started = lv_tick_get();
+    arc_cpu_started = mux_clock();
     arc_cpu_deadline = arc_cpu_started + (uint32_t) delay[arc_difficulty];
     if (!arc_cpu_deadline) arc_cpu_deadline = 1;
     arc_update_hud();
@@ -3050,11 +3030,11 @@ static void arc_round_toast(void) {
         snprintf(text + used, sizeof(text) - used, ", %s", TRS((char *) arc_wall_names[arc_walls]));
     }
 
-    lv_label_set_text(arc_toast_label, text);
-    lv_obj_align(arc_toast, LV_ALIGN_TOP_MID, 0, arc_height * 30 / 100);
-    arc_set_opa(arc_toast, 0);
+    mux_text_set(arc_toast_label, text);
+    mux_place(arc_toast, MUX_AT_TOP, 0, arc_height * 30 / 100);
+    arc_set_alpha(arc_toast, 0);
     arc_set_hidden(arc_toast, 0);
-    arc_toast_started = lv_tick_get();
+    arc_toast_started = mux_clock();
     if (!arc_toast_started) arc_toast_started = 1;
 }
 
@@ -3098,20 +3078,20 @@ static uint32_t arc_wall_pixel(const int side, const int x, const int y) {
 }
 
 static void arc_paint_wall(const int side) {
-    lv_color32_t *buf = arc_wall_buf[side];
+    mux_colour_t *buf = arc_wall_buf[side];
     if (!buf) return;
     for (int y = 0; y < arc_wall_h; y++) {
-        lv_color32_t *row = buf + (size_t) y * (size_t) arc_wall_w;
+        mux_colour_t *row = buf + (size_t) y * (size_t) arc_wall_w;
         for (int x = 0; x < arc_wall_w; x++)
             row[x].full = arc_wall_pixel(side, x, y);
     }
-    canvas_invalidate_gpu_texture(arc_wall_obj[side]);
-    lv_obj_invalidate(arc_wall_obj[side]);
+    canvas_changed(arc_wall_item[side]);
+    mux_repaint(arc_wall_item[side]);
 }
 
 static void arc_show_walls(void) {
     for (int side = 0; side < 2; side++) {
-        lv_obj_t *wall = arc_wall_obj[side];
+        mux_item_t *wall = arc_wall_item[side];
         if (!wall) continue;
         arc_wall_pending[side] = 0;
         arc_wall_hit_at[side] = 0;
@@ -3131,7 +3111,7 @@ static void arc_show_walls(void) {
 
 static void arc_wall_feedback(void) {
     static const uint32_t colours[] = {0x000000, 0x6FD884, 0xBFE6FF, 0xA8A6A0};
-    const uint32_t now = lv_tick_get();
+    const uint32_t now = mux_clock();
     for (int side = 0; side < 2; side++) {
         if (!arc_wall_pending[side]) continue;
         arc_wall_pending[side] = 0;
@@ -3161,7 +3141,7 @@ static void arc_update_walls(const uint32_t now, const float dt) {
     if (arc_walls == arc_walls_open) return;
 
     for (int side = 0; side < 2; side++) {
-        if (!arc_wall_obj[side]) continue;
+        if (!arc_wall_item[side]) continue;
         const uint32_t age = arc_wall_hit_at[side] ? now - arc_wall_hit_at[side] : 100000;
 
         int shift = 0;
@@ -3170,7 +3150,7 @@ static void arc_update_walls(const uint32_t now, const float dt) {
             shift = (int) lroundf((side ? 1.0f : -1.0f) * sinf((float) age * 0.045f) * (float) arc_scale(5) * left);
         }
         if (shift != arc_wall_shift[side]) {
-            lv_obj_set_style_translate_x(arc_wall_obj[side], shift, MU_OBJ_MAIN_DEFAULT);
+            mux_look_shift_x(arc_wall_item[side], shift, MUX_BODY);
             arc_wall_shift[side] = shift;
         }
 
@@ -3218,7 +3198,7 @@ static void arc_begin_round(void) {
         arc_actor_recoil_at[player] = 0;
         arc_damage_started[player] = 0;
         arc_set_hidden(arc_damage_label[player], 1);
-        lv_obj_set_size(arc_actor[player], arc_actor_w, arc_actor_h);
+        mux_set_size(arc_actor[player], arc_actor_w, arc_actor_h);
         arc_actor_size_w[player] = arc_actor_w;
         arc_actor_fall_at[player] = 0;
     }
@@ -3400,7 +3380,7 @@ static void arc_damage_ground(const int centre, const int radius, const uint32_t
     arc_position_actor(1);
     arc_paint_ground(start, end);
 
-    const uint32_t now = lv_tick_get();
+    const uint32_t now = mux_clock();
     for (int player = 0; player < 2; player++) {
         drop[player] = arc_actor_y[player] - before[player];
         arc_drop_actor(player, drop[player], now);
@@ -3423,7 +3403,7 @@ static void arc_fall_damage(const float drop[2], int damage[2]) {
         if (drop[player] <= (float) free_fall || arc_health[player] <= 0) continue;
         const int amount = arc_absorb(
             player, arc_clamp((int) lroundf((drop[player] - (float) free_fall) * 25.0f / (float) arc_scale(40)), 0, 35),
-            lv_tick_get()
+            mux_clock()
         );
         const int before = arc_health[player];
         arc_health[player] = arc_clamp(before - amount, 0, arc_variants[arc_variant_selected[player]].health);
@@ -3511,7 +3491,7 @@ static void arc_detonate(const float x, const float y, const int direct_player) 
     const int base = arc_clamp(arc_width / 13, arc_scale(28), arc_scale(70));
     const int blast = variant->blast * arc_volley_weapon->blast / 100;
     const int radius = arc_clamp(base * blast / 100, arc_scale(12), arc_scale(150));
-    const uint32_t now = lv_tick_get();
+    const uint32_t now = mux_clock();
     int damage[2] = {0, 0};
 
     arc_explosion_active = 1;
@@ -3519,7 +3499,7 @@ static void arc_detonate(const float x, const float y, const int direct_player) 
     arc_explosion_radius = radius;
     arc_explosion_x = (int) lroundf(x);
     arc_explosion_y = (int) lroundf(y);
-    lv_obj_set_style_bg_color(arc_explosion, lv_color_hex(arc_mix(0xFFFFFF, variant->colour, 90)), MU_OBJ_MAIN_DEFAULT);
+    mux_look_back_colour(arc_explosion, mux_hex(arc_mix(0xFFFFFF, variant->colour, 90)), MUX_BODY);
     arc_set_hidden(arc_explosion, 0);
     arc_set_hidden(arc_blast_ring, 0);
 
@@ -3609,7 +3589,7 @@ static void arc_push_trail(void) {
             continue;
         }
         const int size = arc_clamp(arc_scale(7) - offset / 3, 2, arc_scale(7));
-        lv_obj_set_size(arc_trail[index], size, size);
+        mux_set_size(arc_trail[index], size, size);
         arc_place(
             arc_trail[index], (int) lroundf(arc_trail_points[index].x) - size / 2,
             (int) lroundf(arc_trail_points[index].y) - size / 2
@@ -3620,13 +3600,13 @@ static void arc_push_trail(void) {
 }
 
 static void arc_guard_flash(const int player, const uint32_t colour) {
-    const uint32_t now = lv_tick_get();
+    const uint32_t now = mux_clock();
     arc_explosion_active = 1;
     arc_explosion_started = now;
     arc_explosion_radius = arc_actor_w;
     arc_explosion_x = (int) lroundf(arc_actor_x[player] + arc_actor_w * 0.5f);
     arc_explosion_y = (int) lroundf(arc_actor_y[player] + arc_actor_h * 0.5f);
-    lv_obj_set_style_bg_color(arc_explosion, lv_color_hex(arc_mix(0xFFFFFF, colour, 120)), MU_OBJ_MAIN_DEFAULT);
+    mux_look_back_colour(arc_explosion, mux_hex(arc_mix(0xFFFFFF, colour, 120)), MUX_BODY);
     arc_set_hidden(arc_explosion, 0);
     arc_set_hidden(arc_blast_ring, 0);
 }
@@ -3663,11 +3643,11 @@ static void arc_build_wall(const float x, const arc_weapon *weapon) {
     }
 
     arc_explosion_active = 1;
-    arc_explosion_started = lv_tick_get();
+    arc_explosion_started = mux_clock();
     arc_explosion_radius = half;
     arc_explosion_x = centre;
     arc_explosion_y = arc_ground[centre];
-    lv_obj_set_style_bg_color(arc_explosion, lv_color_hex(arc_lip_colour), MU_OBJ_MAIN_DEFAULT);
+    mux_look_back_colour(arc_explosion, mux_hex(arc_lip_colour), MUX_BODY);
     arc_set_hidden(arc_explosion, 0);
     arc_set_hidden(arc_blast_ring, 0);
     arc_shake(arc_scale(2));
@@ -3764,8 +3744,8 @@ static void arc_use_guard(const int player, const arc_weapon *weapon) {
 }
 
 static void arc_shell_look(const int index, const int size) {
-    lv_obj_t *dot = arc_shell_obj[index];
-    lv_obj_set_size(dot, size, size);
+    mux_item_t *dot = arc_shell_item[index];
+    mux_set_size(dot, size, size);
     arc_place(dot, (int) lroundf(arc_shells[index].x) - size / 2, (int) lroundf(arc_shells[index].y) - size / 2);
     arc_set_hidden(dot, 0);
 }
@@ -3810,7 +3790,7 @@ static void arc_fire(void) {
     arc_shot_y = arc_shells[0].y;
     arc_shot_gravity = arc_shell_gravity(arc_turn);
     arc_shot_wind = arc_wind_accel();
-    arc_shot_tick = lv_tick_get();
+    arc_shot_tick = mux_clock();
     arc_shot_accum = 0.0f;
     arc_shot_active = 1;
     arc_cpu_deadline = 0;
@@ -3829,13 +3809,13 @@ static void arc_fire(void) {
     const arc_variant *variant = &arc_variants[arc_variant_selected[arc_turn]];
     const uint32_t border = weapon->kind == arc_kind_main ? theme.header.text : variant->cap;
     for (int index = 0; index < ARC_SHELL_COUNT; index++) {
-        lv_obj_set_style_bg_color(arc_shell_obj[index], lv_color_hex(variant->colour), MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_border_color(arc_shell_obj[index], lv_color_hex(border), MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_border_width(arc_shell_obj[index], weapon->kind == arc_kind_main ? 1 : 2, MU_OBJ_MAIN_DEFAULT);
+        mux_look_back_colour(arc_shell_item[index], mux_hex(variant->colour), MUX_BODY);
+        mux_look_border_colour(arc_shell_item[index], mux_hex(border), MUX_BODY);
+        mux_look_border_width(arc_shell_item[index], weapon->kind == arc_kind_main ? 1 : 2, MUX_BODY);
         if (arc_shells[index].active) arc_shell_look(index, arc_shell_size());
     }
     for (int index = 0; index < ARC_TRAIL_COUNT; index++)
-        lv_obj_set_style_bg_color(arc_trail[index], lv_color_hex(variant->colour), MU_OBJ_MAIN_DEFAULT);
+        mux_look_back_colour(arc_trail[index], mux_hex(variant->colour), MUX_BODY);
 
     if (weapon->kind != arc_kind_main) {
         if (arc_armed[arc_turn] == 2)
@@ -3893,7 +3873,7 @@ static void arc_next_turn(void) {
     arc_show_path();
     arc_prepare_cpu();
 
-    if (arc_players == 1 && arc_turn == 1 && lv_obj_has_flag(arc_bubble, LV_OBJ_FLAG_HIDDEN)) {
+    if (arc_players == 1 && arc_turn == 1 && mux_is_hidden(arc_bubble)) {
         if (arc_rand(3) == 0)
             arc_cpu_say(arc_say_variant[arc_variant_selected[1]][arc_rand(2)], 100);
         else
@@ -3919,7 +3899,7 @@ static int arc_roll_hazard(void) {
     arc_hazard_name = hazard->name;
     arc_hazard_stage = 0;
     arc_hazard_struck = 0;
-    arc_hazard_at = lv_tick_get() + ARC_HAZARD_WAIT_MS;
+    arc_hazard_at = mux_clock() + ARC_HAZARD_WAIT_MS;
 
     if (arc_hazard_kind == arc_hazard_eruption || arc_hazard_kind == arc_hazard_geyser) {
         arc_hazard_x = (float) arc_feature_spot();
@@ -3976,7 +3956,7 @@ static void arc_hazard_hurt(int damage[2], const uint32_t now) {
 }
 
 static void arc_hazard_strike(const float x, const int radius, const int peak, const int dig, const uint32_t colour) {
-    const uint32_t now = lv_tick_get();
+    const uint32_t now = mux_clock();
     const int column = arc_clamp((int) lroundf(x), 0, arc_width - 1);
     const float y = (float) arc_ground[column];
     int damage[2] = {0, 0};
@@ -4006,7 +3986,7 @@ static void arc_hazard_strike(const float x, const int radius, const int peak, c
     arc_explosion_radius = radius;
     arc_explosion_x = column;
     arc_explosion_y = (int) lroundf(y);
-    lv_obj_set_style_bg_color(arc_explosion, lv_color_hex(arc_mix(0xFFFFFF, colour, 110)), MU_OBJ_MAIN_DEFAULT);
+    mux_look_back_colour(arc_explosion, mux_hex(arc_mix(0xFFFFFF, colour, 110)), MUX_BODY);
     arc_set_hidden(arc_explosion, 0);
     arc_set_hidden(arc_blast_ring, 0);
 
@@ -4123,7 +4103,7 @@ static void arc_place_bolt(void) {
         const float t = piece > 0.0f ? arc_clampf((want - segment_start) / piece, 0.0f, 1.0f) : 0.0f;
         const float x = point_x[segment - 1] + (point_x[segment] - point_x[segment - 1]) * t;
         const float y = point_y[segment - 1] + (point_y[segment] - point_y[segment - 1]) * t;
-        lv_obj_set_size(arc_bolt[index], size, size);
+        mux_set_size(arc_bolt[index], size, size);
         arc_place(arc_bolt[index], (int) lroundf(x) - size / 2, (int) lroundf(y) - size / 2);
         arc_set_fill(arc_bolt[index], 255);
         arc_set_hidden(arc_bolt[index], 0);
@@ -4142,15 +4122,15 @@ static void arc_place_meteor(const float progress) {
     const float spacing = (float) arc_clamp(arc_scale(6), 4, 10);
     const int size = arc_clamp(arc_scale(11), 6, 18);
 
-    lv_obj_t *rock = arc_shell_obj[0];
-    lv_obj_set_size(rock, size, size);
+    mux_item_t *rock = arc_shell_item[0];
+    mux_set_size(rock, size, size);
     arc_place(rock, (int) lroundf(x) - size / 2, (int) lroundf(y) - size / 2);
     arc_set_hidden(rock, 0);
 
     for (int index = 0; index < ARC_TRAIL_COUNT; index++) {
         const float back = spacing * (float) (index + 1) * (0.4f + progress);
         const int dot = arc_clamp(size - index, 2, size);
-        lv_obj_set_size(arc_trail[index], dot, dot);
+        mux_set_size(arc_trail[index], dot, dot);
         arc_place(
             arc_trail[index], (int) lroundf(x - dx / span * back) - dot / 2,
             (int) lroundf(y - dy / span * back) - dot / 2
@@ -4185,14 +4165,12 @@ static void arc_begin_hazard(const uint32_t now) {
             const float side = arc_rand(2) ? 1.0f : -1.0f;
             arc_hazard_from_x = arc_hazard_x - side * (float) arc_width * (0.2f + arc_randf() * 0.2f);
             arc_hazard_from_y = -(float) arc_pad_top - (float) arc_scale(20);
-            lv_obj_set_style_bg_color(
-                arc_shell_obj[0], lv_color_hex(arc_shade(planet->ground, -60)), MU_OBJ_MAIN_DEFAULT
-            );
-            lv_obj_set_style_border_color(arc_shell_obj[0], lv_color_hex(planet->halo), MU_OBJ_MAIN_DEFAULT);
-            lv_obj_set_style_border_width(arc_shell_obj[0], 2, MU_OBJ_MAIN_DEFAULT);
+            mux_look_back_colour(arc_shell_item[0], mux_hex(arc_shade(planet->ground, -60)), MUX_BODY);
+            mux_look_border_colour(arc_shell_item[0], mux_hex(planet->halo), MUX_BODY);
+            mux_look_border_width(arc_shell_item[0], 2, MUX_BODY);
             for (int index = 0; index < ARC_TRAIL_COUNT; index++)
-                lv_obj_set_style_bg_color(
-                    arc_trail[index], lv_color_hex(arc_mix(0xFFE08A, 0xFF6A1F, 255 - index * 20)), MU_OBJ_MAIN_DEFAULT
+                mux_look_back_colour(
+                    arc_trail[index], mux_hex(arc_mix(0xFFE08A, 0xFF6A1F, 255 - index * 20)), MUX_BODY
                 );
             arc_place_meteor(0.0f);
             break;
@@ -4348,7 +4326,7 @@ static int arc_step_shells(void) {
             case arc_event_ground:
             case arc_event_actor:
                 shell->active = 0;
-                arc_set_hidden(arc_shell_obj[index], 1);
+                arc_set_hidden(arc_shell_item[index], 1);
                 if (arc_volley_weapon->kind == arc_kind_wall)
                     arc_build_wall(shell->x, arc_volley_weapon);
                 else
@@ -4356,7 +4334,7 @@ static int arc_step_shells(void) {
                 break;
             case arc_event_lost:
                 shell->active = 0;
-                arc_set_hidden(arc_shell_obj[index], 1);
+                arc_set_hidden(arc_shell_item[index], 1);
                 if (shell->peak < -(float) arc_height * 0.6f) arc_volley_orbit = 1;
                 break;
             default:
@@ -4387,9 +4365,9 @@ static void arc_step_shot(const uint32_t now) {
 
     for (int index = 0; index < ARC_SHELL_COUNT; index++) {
         if (!arc_shells[index].active) continue;
-        const int size = lv_obj_get_style_width(arc_shell_obj[index], LV_PART_MAIN);
+        const int size = mux_get_look_width(arc_shell_item[index], MUX_BODY);
         arc_place(
-            arc_shell_obj[index], (int) lroundf(arc_shells[index].x) - size / 2,
+            arc_shell_item[index], (int) lroundf(arc_shells[index].x) - size / 2,
             (int) lroundf(arc_shells[index].y) - size / 2
         );
     }
@@ -4418,15 +4396,15 @@ static void arc_draw_explosion(const uint32_t age) {
     const float progress = arc_clampf((float) age / (float) ARC_EXPLOSION_MS, 0.0f, 1.0f);
     const float grow = arc_clampf((float) age / 180.0f, 0.0f, 1.0f);
     const int radius = (int) lroundf((float) arc_explosion_radius * (0.45f + 0.55f * grow));
-    lv_obj_set_size(arc_explosion, radius * 2, radius * 2);
+    mux_set_size(arc_explosion, radius * 2, radius * 2);
     arc_place(arc_explosion, arc_explosion_x - radius, arc_explosion_y - radius);
     arc_set_fill(arc_explosion, (int) (255.0f * (1.0f - progress)));
 
     const float ring_progress = arc_clampf((float) age / 480.0f, 0.0f, 1.0f);
     const int ring = (int) lroundf((float) arc_explosion_radius * (0.6f + 0.9f * ring_progress));
-    lv_obj_set_size(arc_blast_ring, ring * 2, ring * 2);
+    mux_set_size(arc_blast_ring, ring * 2, ring * 2);
     arc_place(arc_blast_ring, arc_explosion_x - ring, arc_explosion_y - ring);
-    lv_obj_set_style_border_opa(arc_blast_ring, (lv_opa_t) (230.0f * (1.0f - ring_progress)), MU_OBJ_MAIN_DEFAULT);
+    mux_look_border_alpha(arc_blast_ring, (mux_alpha_t) (230.0f * (1.0f - ring_progress)), MUX_BODY);
     arc_set_hidden(arc_blast_ring, ring_progress >= 1.0f);
 }
 
@@ -4503,40 +4481,38 @@ static void arc_update_actors(const uint32_t now) {
                 shift_y -= (int) lroundf(left);
         }
 
-        if (width != arc_actor_size_w[player] || lv_obj_get_style_height(arc_actor[player], LV_PART_MAIN) != height) {
-            lv_obj_set_size(arc_actor[player], width, height);
+        if (width != arc_actor_size_w[player] || mux_get_look_height(arc_actor[player], MUX_BODY) != height) {
+            mux_set_size(arc_actor[player], width, height);
             arc_actor_size_w[player] = width;
         }
         if (shift_x != arc_actor_shift_x[player]) {
-            lv_obj_set_style_translate_x(arc_actor[player], shift_x, MU_OBJ_MAIN_DEFAULT);
+            mux_look_shift_x(arc_actor[player], shift_x, MUX_BODY);
             arc_actor_shift_x[player] = shift_x;
         }
         if (shift_y != arc_actor_shift_y[player]) {
-            lv_obj_set_style_translate_y(arc_actor[player], shift_y, MU_OBJ_MAIN_DEFAULT);
+            mux_look_shift_y(arc_actor[player], shift_y, MUX_BODY);
             arc_actor_shift_y[player] = shift_y;
         }
         if (flash != arc_actor_flash[player] && (flash == 0 || abs(flash - arc_actor_flash[player]) >= 16)) {
             const uint32_t colour = arc_variants[arc_variant_selected[player]].colour;
-            lv_obj_set_style_bg_color(
-                arc_actor[player], lv_color_hex(arc_mix(0xFFFFFF, colour, flash)), MU_OBJ_MAIN_DEFAULT
-            );
+            mux_look_back_colour(arc_actor[player], mux_hex(arc_mix(0xFFFFFF, colour, flash)), MUX_BODY);
             arc_actor_flash[player] = flash;
         }
     }
 
     for (int player = 0; player < 2; player++) {
         if (arc_shield[player] <= 0 || arc_screen != arc_screen_play) {
-            arc_set_hidden(arc_shield_obj[player], 1);
+            arc_set_hidden(arc_shield_item[player], 1);
             continue;
         }
         const arc_variant *variant = &arc_variants[arc_variant_selected[player]];
-        if (lv_obj_get_style_bg_color(arc_shield_obj[player], LV_PART_MAIN).full != lv_color_hex(variant->cap).full) {
-            lv_obj_set_style_bg_color(arc_shield_obj[player], lv_color_hex(variant->cap), MU_OBJ_MAIN_DEFAULT);
-            lv_obj_set_style_border_color(arc_shield_obj[player], lv_color_hex(variant->colour), MU_OBJ_MAIN_DEFAULT);
+        if (mux_get_look_back_colour(arc_shield_item[player], MUX_BODY).full != mux_hex(variant->cap).full) {
+            mux_look_back_colour(arc_shield_item[player], mux_hex(variant->cap), MUX_BODY);
+            mux_look_border_colour(arc_shield_item[player], mux_hex(variant->colour), MUX_BODY);
         }
         const int size = arc_actor_w * 17 / 10;
         arc_place(
-            arc_shield_obj[player],
+            arc_shield_item[player],
             (int) lroundf(arc_actor_x[player] + arc_actor_w * 0.5f) - size / 2 + arc_actor_shift_x[player],
             (int) lroundf(arc_actor_y[player] + arc_actor_h * 0.5f) - size / 2 + arc_actor_shift_y[player]
         );
@@ -4544,13 +4520,11 @@ static void arc_update_actors(const uint32_t now) {
         if (arc_shield_hit_at[player] && now - arc_shield_hit_at[player] < 400)
             glow = 160 - (int) ((now - arc_shield_hit_at[player]) * 120 / 400);
         glow = arc_clamp(glow, 0, 200);
-        if (lv_obj_get_style_bg_opa(arc_shield_obj[player], LV_PART_MAIN) != (lv_opa_t) glow) {
-            lv_obj_set_style_bg_opa(arc_shield_obj[player], (lv_opa_t) glow, MU_OBJ_MAIN_DEFAULT);
-            lv_obj_set_style_border_opa(
-                arc_shield_obj[player], (lv_opa_t) arc_clamp(glow + 120, 0, 255), MU_OBJ_MAIN_DEFAULT
-            );
+        if (mux_get_look_back_alpha(arc_shield_item[player], MUX_BODY) != (mux_alpha_t) glow) {
+            mux_look_back_alpha(arc_shield_item[player], (mux_alpha_t) glow, MUX_BODY);
+            mux_look_border_alpha(arc_shield_item[player], (mux_alpha_t) arc_clamp(glow + 120, 0, 255), MUX_BODY);
         }
-        arc_set_hidden(arc_shield_obj[player], 0);
+        arc_set_hidden(arc_shield_item[player], 0);
     }
 }
 
@@ -4572,11 +4546,11 @@ static void arc_update_health(const uint32_t now, const float dt) {
         }
 
         const int full = arc_variants[arc_variant_selected[player]].health;
-        int opa = 255;
+        int alpha = 255;
         if (arc_health[player] > 0 && arc_health[player] * 4 <= full)
-            opa = 150 + (int) (105.0f * fabsf(sinf((float) now * 0.008f)));
-        if ((lv_obj_get_style_bg_opa(arc_health_bar[player], LV_PART_INDICATOR) >> 4) != (opa >> 4))
-            lv_obj_set_style_bg_opa(arc_health_bar[player], (lv_opa_t) opa, LV_PART_INDICATOR | MU_OBJ_MAIN_DEFAULT);
+            alpha = 150 + (int) (105.0f * fabsf(sinf((float) now * 0.008f)));
+        if ((mux_get_look_back_alpha(arc_health_bar[player], MUX_FILL) >> 4) != (alpha >> 4))
+            mux_look_back_alpha(arc_health_bar[player], (mux_alpha_t) alpha, MUX_FILL | MUX_BODY);
     }
     if (changed) arc_update_hud();
 }
@@ -4590,10 +4564,9 @@ static void arc_update_overlays(const uint32_t now) {
         } else {
             const int fade_in = arc_clamp((int) age * 255 / 140, 0, 255);
             const int fade_out = arc_clamp((int) (ARC_TOAST_MS - age) * 255 / 300, 0, 255);
-            arc_set_opa(arc_toast, fade_in < fade_out ? fade_in : fade_out);
+            arc_set_alpha(arc_toast, fade_in < fade_out ? fade_in : fade_out);
             const int rise = arc_clamp(arc_scale(10) - (int) age * arc_scale(10) / 160, 0, arc_scale(10));
-            if (lv_obj_get_style_translate_y(arc_toast, LV_PART_MAIN) != rise)
-                lv_obj_set_style_translate_y(arc_toast, rise, MU_OBJ_MAIN_DEFAULT);
+            if (mux_get_look_shift_y(arc_toast, MUX_BODY) != rise) mux_look_shift_y(arc_toast, rise, MUX_BODY);
         }
     }
 
@@ -4605,7 +4578,7 @@ static void arc_update_overlays(const uint32_t now) {
         } else {
             const int fade_in = arc_clamp((int) age * 255 / 120, 0, 255);
             const int fade_out = arc_clamp((int) (ARC_BUBBLE_MS - age) * 255 / 300, 0, 255);
-            arc_set_opa(arc_bubble, fade_in < fade_out ? fade_in : fade_out);
+            arc_set_alpha(arc_bubble, fade_in < fade_out ? fade_in : fade_out);
         }
     }
 
@@ -4618,12 +4591,12 @@ static void arc_update_overlays(const uint32_t now) {
             continue;
         }
         const int rise = (int) age * arc_scale(34) / ARC_DAMAGE_MS;
-        const int width = lv_obj_get_width(arc_damage_label[player]);
+        const int width = mux_get_width(arc_damage_label[player]);
         arc_place(
             arc_damage_label[player], arc_damage_x[player] - width / 2,
-            arc_damage_y[player] - rise - lv_obj_get_height(arc_damage_label[player])
+            arc_damage_y[player] - rise - mux_get_height(arc_damage_label[player])
         );
-        arc_set_opa(arc_damage_label[player], arc_clamp((int) (ARC_DAMAGE_MS - age) * 255 / 400, 0, 255));
+        arc_set_alpha(arc_damage_label[player], arc_clamp((int) (ARC_DAMAGE_MS - age) * 255 / 400, 0, 255));
     }
 }
 
@@ -4636,7 +4609,7 @@ static void arc_update_particles(const uint32_t now, const float dt) {
         const uint32_t age = now - particle->born;
         if ((int) age >= particle->life || particle->y > (float) arc_height) {
             particle->active = 0;
-            arc_set_hidden(particle->obj, 1);
+            arc_set_hidden(particle->item, 1);
             continue;
         }
 
@@ -4656,9 +4629,9 @@ static void arc_update_particles(const uint32_t now, const float dt) {
             }
         }
 
-        arc_place(particle->obj, (int) particle->x, (int) particle->y);
+        arc_place(particle->item, (int) particle->x, (int) particle->y);
         const int remaining = particle->life - (int) age;
-        arc_set_fill(particle->obj, arc_clamp(remaining * 255 / 350, 0, 255));
+        arc_set_fill(particle->item, arc_clamp(remaining * 255 / 350, 0, 255));
     }
 }
 
@@ -4676,11 +4649,11 @@ static void arc_update_shake(const uint32_t now) {
         }
     }
     if (x != arc_shake_x) {
-        lv_obj_set_style_translate_x(arc_root, x, MU_OBJ_MAIN_DEFAULT);
+        mux_look_shift_x(arc_root, x, MUX_BODY);
         arc_shake_x = x;
     }
     if (y != arc_shake_y) {
-        lv_obj_set_style_translate_y(arc_root, y, MU_OBJ_MAIN_DEFAULT);
+        mux_look_shift_y(arc_root, y, MUX_BODY);
         arc_shake_y = y;
     }
 }
@@ -4689,9 +4662,9 @@ static void arc_update_sky(const uint32_t now, const float dt) {
     if (arc_frame % 3 == 0) {
         for (int index = 0; index < ARC_STAR_COUNT; index++) {
             arc_star *star = &arc_stars[index];
-            if (star->base_opa < 8) continue;
+            if (star->base_alpha < 8) continue;
             const float twinkle = 0.55f + 0.45f * sinf((float) now * star->speed + star->phase);
-            arc_set_fill(star->obj, (int) ((float) star->base_opa * twinkle));
+            arc_set_fill(star->item, (int) ((float) star->base_alpha * twinkle));
         }
     }
 
@@ -4699,16 +4672,16 @@ static void arc_update_sky(const uint32_t now, const float dt) {
     const float direction = arc_wind < 0 ? -1.0f : 1.0f;
     for (int index = 0; index < ARC_CLOUD_COUNT; index++) {
         arc_cloud *cloud = &arc_clouds[index];
-        if (lv_obj_has_flag(cloud->obj, LV_OBJ_FLAG_HIDDEN)) continue;
+        if (mux_is_hidden(cloud->item)) continue;
         cloud->x += direction * breeze * cloud->drift * dt;
         if (cloud->x > (float) arc_width) cloud->x = -(float) cloud->width;
         if (cloud->x < -(float) cloud->width) cloud->x = (float) arc_width;
-        arc_place(cloud->obj, (int) cloud->x, cloud->y);
+        arc_place(cloud->item, (int) cloud->x, cloud->y);
     }
 }
 
-static void arc_timer_tick(lv_timer_t *timer __attribute__((unused))) {
-    const uint32_t now = lv_tick_get();
+static void arc_timer_tick(mux_timer_t *timer __attribute__((unused))) {
+    const uint32_t now = mux_clock();
     float dt = arc_last_tick ? (float) (now - arc_last_tick) / 1000.0f : 0.0f;
     arc_last_tick = now;
     if (dt > 0.05f) dt = 0.05f;
@@ -4748,7 +4721,7 @@ static void arc_timer_tick(lv_timer_t *timer __attribute__((unused))) {
 static void arc_move_menu(const int direction) {
     if (arc_menu_count < 1) return;
     arc_setup_flip = 0;
-    arc_setup_flip_at = lv_tick_get();
+    arc_setup_flip_at = mux_clock();
     arc_menu_selected += direction;
     if (arc_menu_selected < 0) arc_menu_selected = arc_menu_count - 1;
     if (arc_menu_selected >= arc_menu_count) arc_menu_selected = 0;
@@ -5039,39 +5012,39 @@ static void arc_mayo_release(void) {
 }
 
 static void arc_create_menu(void) {
-    arc_menu = lv_obj_create(arc_root);
+    arc_menu = mux_box_new(arc_root);
     arc_style_clear(arc_menu);
-    lv_obj_set_style_bg_color(arc_menu, lv_color_hex(theme.dialogue.background), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(arc_menu, theme.dialogue.background_alpha * 78 / 100, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(arc_menu, lv_color_hex(theme.dialogue.border), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(arc_menu, theme.dialogue.border_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(arc_menu, 2, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_radius(arc_menu, theme.dialogue.radius.main, MU_OBJ_MAIN_DEFAULT);
-    lv_shadow_zone_register(
-        arc_menu, lv_color_hex(theme.dialogue.shadow_colour), (lv_opa_t) theme.dialogue.shadow_alpha,
+    mux_look_back_colour(arc_menu, mux_hex(theme.dialogue.background), MUX_BODY);
+    mux_look_back_alpha(arc_menu, theme.dialogue.background_alpha * 78 / 100, MUX_BODY);
+    mux_look_border_colour(arc_menu, mux_hex(theme.dialogue.border), MUX_BODY);
+    mux_look_border_alpha(arc_menu, theme.dialogue.border_alpha, MUX_BODY);
+    mux_look_border_width(arc_menu, 2, MUX_BODY);
+    mux_look_corner(arc_menu, theme.dialogue.radius.main, MUX_BODY);
+    mux_shadow_zone_add(
+        arc_menu, mux_hex(theme.dialogue.shadow_colour), (mux_alpha_t) theme.dialogue.shadow_alpha,
         (int8_t) theme.dialogue.shadow_x_offset, (int8_t) theme.dialogue.shadow_y_offset,
-        lv_color_hex(theme.dialogue.shadow_colour_focus), (lv_opa_t) theme.dialogue.shadow_alpha_focus,
+        mux_hex(theme.dialogue.shadow_colour_focus), (mux_alpha_t) theme.dialogue.shadow_alpha_focus,
         (int8_t) theme.dialogue.shadow_x_offset_focus, (int8_t) theme.dialogue.shadow_y_offset_focus
     );
 
     arc_menu_title = arc_label(arc_menu, "", theme.dialogue.title);
-    lv_obj_set_width(arc_menu_title, LV_PCT(100));
-    lv_obj_align(arc_menu_title, LV_ALIGN_TOP_MID, 0, 0);
+    mux_set_width(arc_menu_title, MUX_PERCENT(100));
+    mux_place(arc_menu_title, MUX_AT_TOP, 0, 0);
 
     arc_menu_subtitle = arc_label(arc_menu, "", theme.dialogue.content);
-    lv_label_set_long_mode(arc_menu_subtitle, LV_LABEL_LONG_DOT);
-    lv_obj_set_width(arc_menu_subtitle, LV_PCT(100));
-    lv_obj_align(arc_menu_subtitle, LV_ALIGN_TOP_MID, 0, 0);
+    mux_text_set_fit(arc_menu_subtitle, MUX_FIT_DOTS);
+    mux_set_width(arc_menu_subtitle, MUX_PERCENT(100));
+    mux_place(arc_menu_subtitle, MUX_AT_TOP, 0, 0);
 
-    arc_menu_rule = lv_obj_create(arc_menu);
+    arc_menu_rule = mux_box_new(arc_menu);
     arc_style_clear(arc_menu_rule);
-    lv_obj_set_style_bg_color(arc_menu_rule, lv_color_hex(theme.dialogue.border), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(arc_menu_rule, theme.dialogue.border_alpha, MU_OBJ_MAIN_DEFAULT);
+    mux_look_back_colour(arc_menu_rule, mux_hex(theme.dialogue.border), MUX_BODY);
+    mux_look_back_alpha(arc_menu_rule, theme.dialogue.border_alpha, MUX_BODY);
 
     for (int index = 0; index < ARC_MENU_ROWS; index++) {
-        arc_menu_row[index] = lv_obj_create(arc_menu);
+        arc_menu_row[index] = mux_box_new(arc_menu);
         arc_style_clear(arc_menu_row[index]);
-        lv_obj_set_style_radius(arc_menu_row[index], theme.dialogue.radius.selected, MU_OBJ_MAIN_DEFAULT);
+        mux_look_corner(arc_menu_row[index], theme.dialogue.radius.selected, MUX_BODY);
         arc_menu_label[index] = arc_label(arc_menu_row[index], "", theme.dialogue.content);
         arc_menu_value[index] = arc_label(arc_menu_row[index], "", theme.dialogue.content);
         arc_set_hidden(arc_menu_value[index], 1);
@@ -5079,49 +5052,48 @@ static void arc_create_menu(void) {
 }
 
 static void arc_create_actor(const int player) {
-    arc_actor[player] = lv_obj_create(arc_root);
+    arc_actor[player] = mux_box_new(arc_root);
     arc_style_clear(arc_actor[player]);
-    lv_obj_add_flag(arc_actor[player], LV_OBJ_FLAG_OVERFLOW_VISIBLE);
-    lv_obj_set_size(arc_actor[player], arc_actor_w, arc_actor_h);
+    mux_set_trait(arc_actor[player], MUX_SPILLS);
+    mux_set_size(arc_actor[player], arc_actor_w, arc_actor_h);
     arc_actor_size_w[player] = arc_actor_w;
-    lv_obj_set_style_radius(arc_actor[player], arc_actor_w / 4, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(arc_actor[player], LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(arc_actor[player], lv_color_hex(theme.header.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(arc_actor[player], LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(arc_actor[player], arc_clamp(arc_scale(2), 1, 4), MU_OBJ_MAIN_DEFAULT);
+    mux_look_corner(arc_actor[player], arc_actor_w / 4, MUX_BODY);
+    mux_look_back_alpha(arc_actor[player], MUX_ALPHA_FULL, MUX_BODY);
+    mux_look_border_colour(arc_actor[player], mux_hex(theme.header.text), MUX_BODY);
+    mux_look_border_alpha(arc_actor[player], MUX_ALPHA_FULL, MUX_BODY);
+    mux_look_border_width(arc_actor[player], arc_clamp(arc_scale(2), 1, 4), MUX_BODY);
     arc_set_hidden(arc_actor[player], 1);
 
-    arc_actor_cap[player] = lv_obj_create(arc_actor[player]);
+    arc_actor_cap[player] = mux_box_new(arc_actor[player]);
     arc_style_clear(arc_actor_cap[player]);
-    lv_obj_set_size(arc_actor_cap[player], arc_actor_w / 2, arc_clamp(arc_actor_h / 5, 4, 10));
-    lv_obj_align(arc_actor_cap[player], LV_ALIGN_TOP_MID, 0, -arc_clamp(arc_actor_h / 7, 3, 8));
-    lv_obj_set_style_radius(arc_actor_cap[player], 2, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(arc_actor_cap[player], LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
+    mux_set_size(arc_actor_cap[player], arc_actor_w / 2, arc_clamp(arc_actor_h / 5, 4, 10));
+    mux_place(arc_actor_cap[player], MUX_AT_TOP, 0, -arc_clamp(arc_actor_h / 7, 3, 8));
+    mux_look_corner(arc_actor_cap[player], 2, MUX_BODY);
+    mux_look_back_alpha(arc_actor_cap[player], MUX_ALPHA_FULL, MUX_BODY);
 
     arc_actor_glyph[player] = arc_label(arc_actor[player], "", theme.header.text);
-    lv_obj_set_width(arc_actor_glyph[player], LV_PCT(100));
-    lv_obj_center(arc_actor_glyph[player]);
-    lv_shadow_zone_register(
-        arc_actor_glyph[player], lv_color_black(), LV_OPA_TRANSP, 0, 0, lv_color_black(), LV_OPA_TRANSP, 0, 0
+    mux_set_width(arc_actor_glyph[player], MUX_PERCENT(100));
+    mux_place_centre(arc_actor_glyph[player]);
+    mux_shadow_zone_add(
+        arc_actor_glyph[player], mux_hex(0x000000), MUX_ALPHA_NONE, 0, 0, mux_hex(0x000000), MUX_ALPHA_NONE, 0, 0
     );
 }
 
-static lv_obj_t *arc_canvas(lv_color32_t *buf, const int width, const int height) {
-    lv_obj_t *canvas = lv_canvas_create(arc_root);
-    lv_canvas_set_buffer(canvas, buf, width, height, LV_IMG_CF_TRUE_COLOR_ALPHA);
-    lv_obj_clear_flag(canvas, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(canvas, LV_OBJ_FLAG_CLICKABLE);
+static mux_item_t *arc_canvas(mux_colour_t *buf, const int width, const int height) {
+    mux_item_t *canvas = canvas_create(arc_root);
+    canvas_set_pixels(canvas, buf, width, height, MUX_PIXELS_ALPHA);
+    mux_clear_trait(canvas, MUX_SCROLLS);
     mu_img_no_shadow(canvas);
     return canvas;
 }
 
 static int arc_create_sky(void) {
-    arc_sky = lv_obj_create(arc_root);
+    arc_sky = mux_box_new(arc_root);
     arc_style_clear(arc_sky);
-    lv_obj_set_size(arc_sky, arc_pad_left + arc_width + arc_pad_right, arc_pad_top + arc_height + arc_pad_bottom);
-    lv_obj_set_pos(arc_sky, -arc_pad_left, -arc_pad_top);
-    lv_obj_set_style_bg_opa(arc_sky, 170, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_grad_dir(arc_sky, LV_GRAD_DIR_VER, MU_OBJ_MAIN_DEFAULT);
+    mux_set_size(arc_sky, arc_pad_left + arc_width + arc_pad_right, arc_pad_top + arc_height + arc_pad_bottom);
+    mux_set_position(arc_sky, -arc_pad_left, -arc_pad_top);
+    mux_look_back_alpha(arc_sky, 170, MUX_BODY);
+    mux_look_back_blend_way(arc_sky, MUX_BLEND_DOWN, MUX_BODY);
 
     for (int index = 0; index < ARC_STAR_COUNT; index++) {
         arc_star *star = &arc_stars[index];
@@ -5130,9 +5102,9 @@ static int arc_create_sky(void) {
         star->y = arc_rand(arc_pad_top + arc_height * 45 / 100) - arc_pad_top;
         star->phase = arc_randf() * 6.28f;
         star->speed = 0.0015f + arc_randf() * 0.004f;
-        star->obj = arc_dot(arc_root, 0xFFFFFF);
-        lv_obj_set_size(star->obj, star->size, star->size);
-        lv_obj_set_pos(star->obj, star->x, star->y);
+        star->item = arc_dot(arc_root, 0xFFFFFF);
+        mux_set_size(star->item, star->size, star->size);
+        mux_set_position(star->item, star->x, star->y);
     }
 
     arc_body_box = arc_scale(50) * 3;
@@ -5156,41 +5128,41 @@ static int arc_create_sky(void) {
         cloud->seed = (uint32_t) random();
         cloud->buf = calloc((size_t) cloud->width * (size_t) cloud->height, sizeof(*cloud->buf));
         if (!cloud->buf) return 0;
-        cloud->obj = arc_canvas(cloud->buf, cloud->width, cloud->height);
-        lv_obj_set_pos(cloud->obj, (int) cloud->x, cloud->y);
+        cloud->item = arc_canvas(cloud->buf, cloud->width, cloud->height);
+        mux_set_position(cloud->item, (int) cloud->x, cloud->y);
     }
 
     for (int index = 0; index < ARC_DROP_COUNT; index++)
-        arc_drops[index].obj = arc_dot(arc_root, 0xFFFFFF);
+        arc_drops[index].item = arc_dot(arc_root, 0xFFFFFF);
 
     return 1;
 }
 
 static int arc_create_scene(void) {
-    arc_root = lv_obj_create(ui_pnl_content);
+    arc_root = mux_box_new(ui_pnl_content);
     arc_style_clear(arc_root);
-    lv_obj_set_size(arc_root, LV_PCT(100), LV_PCT(100));
-    lv_obj_center(arc_root);
-    lv_obj_update_layout(arc_root);
+    mux_set_size(arc_root, MUX_PERCENT(100), MUX_PERCENT(100));
+    mux_place_centre(arc_root);
+    mux_layout_now(arc_root);
 
-    arc_width = lv_obj_get_content_width(arc_root);
-    arc_height = lv_obj_get_content_height(arc_root);
+    arc_width = mux_get_inner_width(arc_root);
+    arc_height = mux_get_inner_height(arc_root);
     if (arc_width < 240) arc_width = device.mux.width;
     if (arc_height < 180) arc_height = device.mux.height - theme.header.height - theme.footer.height;
     if (arc_height < 180) arc_height = device.mux.height;
 
-    lv_area_t area;
-    lv_obj_get_coords(arc_root, &area);
-    arc_pad_left = arc_clamp(area.x1, 0, device.mux.width);
-    arc_pad_top = arc_clamp(area.y1, 0, device.mux.height);
+    mux_rect_t area;
+    mux_get_rect(arc_root, &area);
+    arc_pad_left = arc_clamp(area.left, 0, device.mux.width);
+    arc_pad_top = arc_clamp(area.top, 0, device.mux.height);
     arc_pad_right = arc_clamp(device.mux.width - arc_pad_left - arc_width, 0, device.mux.width);
     arc_pad_bottom = arc_clamp(device.mux.height - arc_pad_top - arc_height, 0, device.mux.height);
     arc_canvas_w = arc_pad_left + arc_width + arc_pad_right;
     arc_canvas_h = arc_height + arc_pad_bottom;
-    lv_obj_add_flag(arc_root, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
-    lv_obj_add_flag(ui_pnl_content, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
-    lv_obj_set_style_bg_opa(ui_pnl_header, theme.header.background_alpha * 45 / 100, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_pnl_footer, theme.footer.background_alpha * 45 / 100, MU_OBJ_MAIN_DEFAULT);
+    mux_set_trait(arc_root, MUX_SPILLS);
+    mux_set_trait(ui_pnl_content, MUX_SPILLS);
+    mux_look_back_alpha(ui_pnl_header, theme.header.background_alpha * 45 / 100, MUX_BODY);
+    mux_look_back_alpha(ui_pnl_footer, theme.footer.background_alpha * 45 / 100, MUX_BODY);
 
     arc_ground = calloc((size_t) arc_width, sizeof(*arc_ground));
     arc_scorch = calloc((size_t) arc_width, sizeof(*arc_scorch));
@@ -5209,60 +5181,57 @@ static int arc_create_scene(void) {
     const int bar_gap = arc_clamp(arc_scale(6), 4, 8);
     const int hud_width = arc_width - 16;
 
-    arc_hud = lv_obj_create(arc_root);
+    arc_hud = mux_box_new(arc_root);
     arc_style_clear(arc_hud);
     arc_hud_round = arc_label(arc_hud, "", theme.header.text);
     char round_sample[64];
     snprintf(round_sample, sizeof(round_sample), "%s 99", TRS("Round"));
     const int round_width = arc_text_width(arc_hud_round, round_sample) + hud_padding * 2;
-    const int line_height = lv_font_get_line_height(lv_obj_get_style_text_font(arc_hud_round, LV_PART_MAIN));
+    const int line_height = (mux_get_look_font(arc_hud_round, MUX_BODY))->height;
     const int top_row = line_height > bar_height ? line_height : bar_height;
     const int hud_height = hud_padding * 2 + top_row + (bar_gap + line_height) * 2;
     arc_hud_bottom = 6 + hud_height;
 
     if (!arc_create_sky()) return 0;
 
-    arc_terrain = lv_canvas_create(arc_root);
-    lv_canvas_set_buffer(arc_terrain, arc_terrain_buf, arc_canvas_w, arc_canvas_h, LV_IMG_CF_TRUE_COLOR_ALPHA);
-    lv_obj_clear_flag(arc_terrain, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(arc_terrain, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_pos(arc_terrain, -arc_pad_left, 0);
+    arc_terrain = canvas_create(arc_root);
+    canvas_set_pixels(arc_terrain, arc_terrain_buf, arc_canvas_w, arc_canvas_h, MUX_PIXELS_ALPHA);
+    mux_clear_trait(arc_terrain, MUX_SCROLLS);
+    mux_set_position(arc_terrain, -arc_pad_left, 0);
     mu_img_no_shadow(arc_terrain);
 
     for (int index = 0; index < ARC_PATH_DOTS; index++) {
         arc_path[index] = arc_dot(arc_root, theme.header.text);
         const int size = arc_clamp(arc_scale(4), 3, 6);
-        lv_obj_set_size(arc_path[index], size, size);
-        lv_obj_set_style_bg_opa(arc_path[index], 70, MU_OBJ_MAIN_DEFAULT);
+        mux_set_size(arc_path[index], size, size);
+        mux_look_back_alpha(arc_path[index], 70, MUX_BODY);
     }
 
     for (int index = 0; index < ARC_AIM_DOTS; index++) {
         arc_aim[index] = arc_dot(arc_root, arc_focus_colour());
-        lv_obj_set_size(arc_aim[index], arc_aim_size(), arc_aim_size());
-        lv_obj_set_style_border_color(
-            arc_aim[index], lv_color_hex(arc_mix(arc_focus_colour(), 0x000000, 70)), MU_OBJ_MAIN_DEFAULT
-        );
-        lv_obj_set_style_border_opa(arc_aim[index], LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_border_width(arc_aim[index], arc_aim_size() >= 9 ? 2 : 1, MU_OBJ_MAIN_DEFAULT);
+        mux_set_size(arc_aim[index], arc_aim_size(), arc_aim_size());
+        mux_look_border_colour(arc_aim[index], mux_hex(arc_mix(arc_focus_colour(), 0x000000, 70)), MUX_BODY);
+        mux_look_border_alpha(arc_aim[index], MUX_ALPHA_FULL, MUX_BODY);
+        mux_look_border_width(arc_aim[index], arc_aim_size() >= 9 ? 2 : 1, MUX_BODY);
     }
 
     arc_create_actor(0);
     arc_create_actor(1);
 
     for (int player = 0; player < 2; player++) {
-        arc_shield_obj[player] = arc_dot(arc_root, 0xFFFFFF);
-        lv_obj_set_style_border_width(arc_shield_obj[player], arc_clamp(arc_scale(2), 2, 3), MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_size(arc_shield_obj[player], arc_actor_w * 17 / 10, arc_actor_w * 17 / 10);
+        arc_shield_item[player] = arc_dot(arc_root, 0xFFFFFF);
+        mux_look_border_width(arc_shield_item[player], arc_clamp(arc_scale(2), 2, 3), MUX_BODY);
+        mux_set_size(arc_shield_item[player], arc_actor_w * 17 / 10, arc_actor_w * 17 / 10);
     }
 
     for (int index = 0; index < ARC_TRAIL_COUNT; index++)
         arc_trail[index] = arc_dot(arc_root, arc_focus_colour());
 
     for (int index = 0; index < ARC_SHELL_COUNT; index++) {
-        arc_shell_obj[index] = arc_dot(arc_root, arc_focus_colour());
-        lv_obj_set_style_border_color(arc_shell_obj[index], lv_color_hex(theme.header.text), MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_border_opa(arc_shell_obj[index], LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_border_width(arc_shell_obj[index], 1, MU_OBJ_MAIN_DEFAULT);
+        arc_shell_item[index] = arc_dot(arc_root, arc_focus_colour());
+        mux_look_border_colour(arc_shell_item[index], mux_hex(theme.header.text), MUX_BODY);
+        mux_look_border_alpha(arc_shell_item[index], MUX_ALPHA_FULL, MUX_BODY);
+        mux_look_border_width(arc_shell_item[index], 1, MUX_BODY);
     }
 
     arc_wall_w = arc_clamp(arc_scale(12), 8, 20);
@@ -5270,118 +5239,116 @@ static int arc_create_scene(void) {
     for (int side = 0; side < 2; side++) {
         arc_wall_buf[side] = calloc((size_t) arc_wall_w * (size_t) arc_wall_h, sizeof(*arc_wall_buf[side]));
         if (!arc_wall_buf[side]) return 0;
-        arc_wall_obj[side] = arc_canvas(arc_wall_buf[side], arc_wall_w, arc_wall_h);
-        arc_set_hidden(arc_wall_obj[side], 1);
+        arc_wall_item[side] = arc_canvas(arc_wall_buf[side], arc_wall_w, arc_wall_h);
+        arc_set_hidden(arc_wall_item[side], 1);
         for (int index = 0; index < ARC_WALL_SPARKS; index++) {
             arc_wall_spark[side][index] = arc_dot(arc_root, 0xE6F6FF);
             const int size = arc_clamp(arc_scale(3), 2, 5);
-            lv_obj_set_size(arc_wall_spark[side][index], size, size);
+            mux_set_size(arc_wall_spark[side][index], size, size);
         }
     }
 
     arc_explosion = arc_dot(arc_root, arc_focus_colour());
 
-    arc_blast_ring = lv_obj_create(arc_root);
+    arc_blast_ring = mux_box_new(arc_root);
     arc_style_clear(arc_blast_ring);
-    lv_obj_set_style_radius(arc_blast_ring, LV_RADIUS_CIRCLE, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(arc_blast_ring, lv_color_hex(arc_focus_colour()), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(arc_blast_ring, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(arc_blast_ring, arc_clamp(arc_scale(3), 2, 5), MU_OBJ_MAIN_DEFAULT);
+    mux_look_corner(arc_blast_ring, MUX_ROUND, MUX_BODY);
+    mux_look_border_colour(arc_blast_ring, mux_hex(arc_focus_colour()), MUX_BODY);
+    mux_look_border_alpha(arc_blast_ring, MUX_ALPHA_FULL, MUX_BODY);
+    mux_look_border_width(arc_blast_ring, arc_clamp(arc_scale(3), 2, 5), MUX_BODY);
     arc_set_hidden(arc_blast_ring, 1);
 
     for (int index = 0; index < ARC_PARTICLE_COUNT; index++)
-        arc_particles[index].obj = arc_dot(arc_root, arc_focus_colour());
+        arc_particles[index].item = arc_dot(arc_root, arc_focus_colour());
 
     for (int player = 0; player < 2; player++) {
         arc_damage_label[player] = arc_label(arc_root, "", arc_focus_colour());
-        lv_shadow_zone_register(
-            arc_damage_label[player], lv_color_black(), LV_OPA_70, 1, 1, lv_color_black(), LV_OPA_70, 1, 1
+        mux_shadow_zone_add(
+            arc_damage_label[player], mux_hex(0x000000), MUX_ALPHA(70), 1, 1, mux_hex(0x000000), MUX_ALPHA(70), 1, 1
         );
         arc_set_hidden(arc_damage_label[player], 1);
     }
 
-    lv_obj_move_foreground(arc_hud);
-    lv_obj_set_width(arc_hud, hud_width);
-    lv_obj_set_height(arc_hud, hud_height);
-    lv_obj_set_pos(arc_hud, 8, 6);
-    lv_obj_set_style_bg_color(arc_hud, lv_color_hex(theme.header.background), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(arc_hud, arc_clamp(theme.header.background_alpha * 3 / 4, 96, 220), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_radius(arc_hud, theme.dialogue.radius.main, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_width(arc_hud_round, round_width);
-    lv_obj_align(arc_hud_round, LV_ALIGN_TOP_MID, 0, hud_padding + (top_row - line_height) / 2);
+    mux_to_front(arc_hud);
+    mux_set_width(arc_hud, hud_width);
+    mux_set_height(arc_hud, hud_height);
+    mux_set_position(arc_hud, 8, 6);
+    mux_look_back_colour(arc_hud, mux_hex(theme.header.background), MUX_BODY);
+    mux_look_back_alpha(arc_hud, arc_clamp(theme.header.background_alpha * 3 / 4, 96, 220), MUX_BODY);
+    mux_look_corner(arc_hud, theme.dialogue.radius.main, MUX_BODY);
+    mux_set_width(arc_hud_round, round_width);
+    mux_place(arc_hud_round, MUX_AT_TOP, 0, hud_padding + (top_row - line_height) / 2);
     arc_set_hidden(arc_hud, 1);
 
     const int bar_width = (hud_width - hud_padding * 2 - round_width) / 2;
     for (int player = 0; player < 2; player++) {
         for (int layer = 0; layer < 2; layer++) {
-            lv_obj_t *bar = lv_bar_create(arc_hud);
-            lv_obj_set_size(bar, bar_width, bar_height);
-            lv_obj_set_pos(
+            mux_item_t *bar = mux_bar_new(arc_hud);
+            mux_set_size(bar, bar_width, bar_height);
+            mux_set_position(
                 bar, player ? hud_width - hud_padding - bar_width : hud_padding,
                 hud_padding + (top_row - bar_height) / 2
             );
-            lv_bar_set_mode(bar, player ? LV_BAR_MODE_RANGE : LV_BAR_MODE_NORMAL);
-            lv_bar_set_range(bar, 0, 100);
-            lv_obj_set_style_radius(bar, bar_height / 3, MU_OBJ_MAIN_DEFAULT);
-            lv_obj_set_style_radius(bar, bar_height / 3, LV_PART_INDICATOR | MU_OBJ_MAIN_DEFAULT);
-            lv_obj_set_style_anim_time(bar, 0, MU_OBJ_MAIN_DEFAULT);
+            mux_bar_set_span(bar, player ? MUX_BAR_BETWEEN : MUX_BAR_FROM_START);
+            mux_bar_set_limits(bar, 0, 100);
+            mux_look_corner(bar, bar_height / 3, MUX_BODY);
+            mux_look_corner(bar, bar_height / 3, MUX_FILL | MUX_BODY);
+            mux_look_motion_ms(bar, 0, MUX_BODY);
             if (layer == 0) {
-                lv_obj_set_style_bg_color(bar, lv_color_hex(theme.footer.background), MU_OBJ_MAIN_DEFAULT);
-                lv_obj_set_style_bg_opa(bar, LV_OPA_70, MU_OBJ_MAIN_DEFAULT);
-                lv_obj_set_style_bg_color(
-                    bar, lv_color_hex(theme.header.text), LV_PART_INDICATOR | MU_OBJ_MAIN_DEFAULT
-                );
-                lv_obj_set_style_bg_opa(bar, LV_OPA_80, LV_PART_INDICATOR | MU_OBJ_MAIN_DEFAULT);
+                mux_look_back_colour(bar, mux_hex(theme.footer.background), MUX_BODY);
+                mux_look_back_alpha(bar, MUX_ALPHA(70), MUX_BODY);
+                mux_look_back_colour(bar, mux_hex(theme.header.text), MUX_FILL | MUX_BODY);
+                mux_look_back_alpha(bar, MUX_ALPHA(80), MUX_FILL | MUX_BODY);
                 arc_health_lag_bar[player] = bar;
             } else {
-                lv_obj_set_style_bg_opa(bar, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
-                lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_INDICATOR | MU_OBJ_MAIN_DEFAULT);
+                mux_look_back_alpha(bar, MUX_ALPHA_NONE, MUX_BODY);
+                mux_look_back_alpha(bar, MUX_ALPHA_FULL, MUX_FILL | MUX_BODY);
                 arc_health_bar[player] = bar;
             }
         }
     }
 
     arc_hud_score = arc_label(arc_hud, "", theme.header.text);
-    lv_obj_set_width(arc_hud_score, LV_PCT(100));
-    lv_obj_align(arc_hud_score, LV_ALIGN_TOP_MID, 0, hud_padding + top_row + bar_gap);
+    mux_set_width(arc_hud_score, MUX_PERCENT(100));
+    mux_place(arc_hud_score, MUX_AT_TOP, 0, hud_padding + top_row + bar_gap);
     arc_hud_values = arc_label(arc_hud, "", arc_focus_colour());
-    lv_obj_set_width(arc_hud_values, LV_PCT(100));
-    lv_obj_align(arc_hud_values, LV_ALIGN_TOP_MID, 0, hud_padding + top_row + bar_gap * 2 + line_height);
+    mux_set_width(arc_hud_values, MUX_PERCENT(100));
+    mux_place(arc_hud_values, MUX_AT_TOP, 0, hud_padding + top_row + bar_gap * 2 + line_height);
 
-    arc_toast = lv_obj_create(arc_root);
+    arc_toast = mux_box_new(arc_root);
     arc_style_clear(arc_toast);
-    lv_obj_set_size(arc_toast, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_style_pad_hor(arc_toast, arc_clamp(arc_scale(16), 10, 24), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_ver(arc_toast, arc_clamp(arc_scale(8), 5, 12), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_color(arc_toast, lv_color_hex(theme.header.background), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(arc_toast, arc_clamp(theme.header.background_alpha, 160, 235), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(arc_toast, lv_color_hex(arc_focus_colour()), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(arc_toast, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(arc_toast, 2, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_radius(arc_toast, LV_RADIUS_CIRCLE, MU_OBJ_MAIN_DEFAULT);
+    mux_set_size(arc_toast, MUX_HUG, MUX_HUG);
+    mux_look_padding_x(arc_toast, arc_clamp(arc_scale(16), 10, 24), MUX_BODY);
+    mux_look_padding_y(arc_toast, arc_clamp(arc_scale(8), 5, 12), MUX_BODY);
+    mux_look_back_colour(arc_toast, mux_hex(theme.header.background), MUX_BODY);
+    mux_look_back_alpha(arc_toast, arc_clamp(theme.header.background_alpha, 160, 235), MUX_BODY);
+    mux_look_border_colour(arc_toast, mux_hex(arc_focus_colour()), MUX_BODY);
+    mux_look_border_alpha(arc_toast, MUX_ALPHA_FULL, MUX_BODY);
+    mux_look_border_width(arc_toast, 2, MUX_BODY);
+    mux_look_corner(arc_toast, MUX_ROUND, MUX_BODY);
     arc_toast_label = arc_label(arc_toast, "", arc_focus_colour());
     arc_set_hidden(arc_toast, 1);
 
-    arc_bubble = lv_obj_create(arc_root);
+    arc_bubble = mux_box_new(arc_root);
     arc_style_clear(arc_bubble);
-    lv_obj_set_style_bg_color(arc_bubble, lv_color_hex(theme.dialogue.background), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(arc_bubble, arc_clamp(theme.dialogue.background_alpha, 200, 255), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(arc_bubble, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(arc_bubble, 2, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_radius(arc_bubble, arc_clamp(arc_scale(12), 6, 16), MU_OBJ_MAIN_DEFAULT);
+    mux_look_back_colour(arc_bubble, mux_hex(theme.dialogue.background), MUX_BODY);
+    mux_look_back_alpha(arc_bubble, arc_clamp(theme.dialogue.background_alpha, 200, 255), MUX_BODY);
+    mux_look_border_alpha(arc_bubble, MUX_ALPHA_FULL, MUX_BODY);
+    mux_look_border_width(arc_bubble, 2, MUX_BODY);
+    mux_look_corner(arc_bubble, arc_clamp(arc_scale(12), 6, 16), MUX_BODY);
     arc_bubble_label = arc_label(arc_bubble, "", theme.dialogue.content);
-    lv_label_set_long_mode(arc_bubble_label, LV_LABEL_LONG_WRAP);
-    lv_obj_center(arc_bubble_label);
+    mux_text_set_fit(arc_bubble_label, MUX_FIT_WRAP);
+    mux_place_centre(arc_bubble_label);
     arc_set_hidden(arc_bubble, 1);
 
     for (int index = 0; index < ARC_BOLT_DOTS; index++) {
         arc_bolt[index] = arc_dot(arc_root, 0xF6F2FF);
-        lv_obj_set_style_border_color(arc_bolt[index], lv_color_hex(0x9FB8FF), MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_border_width(arc_bolt[index], 1, MU_OBJ_MAIN_DEFAULT);
+        mux_look_border_colour(arc_bolt[index], mux_hex(0x9FB8FF), MUX_BODY);
+        mux_look_border_width(arc_bolt[index], 1, MUX_BODY);
     }
 
     arc_create_menu();
-    lv_obj_move_foreground(arc_menu);
+    mux_to_front(arc_menu);
 
     arc_preview_world();
     return 1;
@@ -5389,18 +5356,18 @@ static int arc_create_scene(void) {
 
 static void arc_cleanup(void) {
     if (arc_timer) {
-        lv_timer_del(arc_timer);
+        mux_timer_stop(arc_timer);
         arc_timer = NULL;
     }
-    if (arc_terrain) canvas_invalidate_gpu_texture(arc_terrain);
-    if (arc_sun) canvas_invalidate_gpu_texture(arc_sun);
-    if (arc_body) canvas_invalidate_gpu_texture(arc_body);
+    if (arc_terrain) canvas_changed(arc_terrain);
+    if (arc_sun) canvas_changed(arc_sun);
+    if (arc_body) canvas_changed(arc_body);
     for (int side = 0; side < 2; side++)
-        if (arc_wall_obj[side]) canvas_invalidate_gpu_texture(arc_wall_obj[side]);
+        if (arc_wall_item[side]) canvas_changed(arc_wall_item[side]);
     for (int index = 0; index < ARC_CLOUD_COUNT; index++) {
-        if (arc_clouds[index].obj) canvas_invalidate_gpu_texture(arc_clouds[index].obj);
+        if (arc_clouds[index].item) canvas_changed(arc_clouds[index].item);
     }
-    if (arc_root && lv_obj_is_valid(arc_root)) lv_obj_del(arc_root);
+    if (arc_root && mux_exists(arc_root)) mux_remove(arc_root);
     arc_root = NULL;
     arc_terrain = NULL;
     free(arc_terrain_buf);
@@ -5444,7 +5411,7 @@ static void arc_cleanup(void) {
     }
     memset(arc_particles, 0, sizeof(arc_particles));
     for (int side = 0; side < 2; side++) {
-        arc_wall_obj[side] = NULL;
+        arc_wall_item[side] = NULL;
         free(arc_wall_buf[side]);
         arc_wall_buf[side] = NULL;
         arc_wall_shift[side] = 0;
@@ -5461,8 +5428,8 @@ int muxarc_main(void) {
     init_theme(1, 0);
     init_ui_common_screen(&theme, &device, &lang, "");
     header_and_footer_setup();
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
     init_fonts();
 
     srandom((unsigned) time(NULL) ^ (unsigned) getpid() ^ (uintptr_t) &arc_root);
@@ -5474,7 +5441,7 @@ int muxarc_main(void) {
     }
 
     init_timer(NULL, NULL);
-    arc_timer = lv_timer_create(arc_timer_tick, ARC_TICK_MS, NULL);
+    arc_timer = mux_timer_new(ARC_TICK_MS, arc_timer_tick, NULL);
     arc_show_setup();
 
     mux_input_options input_opts = {

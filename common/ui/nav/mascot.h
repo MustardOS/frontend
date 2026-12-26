@@ -1,8 +1,8 @@
 #pragma once
 
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 
-void mascot_follow(lv_obj_t *screen, lv_obj_t *target);
+void mascot_follow(mux_item_t *screen, mux_item_t *target);
 
 void mascot_remove(void);
 

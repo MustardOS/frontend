@@ -48,17 +48,17 @@ typedef enum { pending_none, pending_load, pending_delete, pending_purge, pendin
 static pending_action_t pending_action = pending_none;
 static int pending_index = -1;
 
-static lv_obj_t *ui_pnl_entry_gamestate = NULL;
-static lv_obj_t *ui_txt_entry_gamestate = NULL;
+static mux_item_t *ui_pnl_entry_gamestate = NULL;
+static mux_item_t *ui_txt_entry_gamestate = NULL;
 static int creating_save = 0;
 
 enum { section_states = 0, section_history, section_trash, section_count };
 
 #define GAMESTATE_ROW_MAX (GAMESTATE_MAX_SLOTS + GAMESTATE_TIMELINE_DEPTH + 2 + HISTORY_DEPTH_MAX + GAMESTATE_TRASH_MAX)
 
-static lv_obj_t *row_panels[GAMESTATE_ROW_MAX];
-static lv_obj_t *row_labels[GAMESTATE_ROW_MAX];
-static lv_obj_t *row_glyphs[GAMESTATE_ROW_MAX];
+static mux_item_t *row_panels[GAMESTATE_ROW_MAX];
+static mux_item_t *row_labels[GAMESTATE_ROW_MAX];
+static mux_item_t *row_glyphs[GAMESTATE_ROW_MAX];
 
 static int state_row_count = 0;
 static int frame_section[section_count];
@@ -96,28 +96,6 @@ static uint64_t current_nav_mask(void) {
 
     return nav_dir_bits() | (confirm ? BIT(4) : 0) | (back ? BIT(5) : 0) | (del ? BIT(6) : 0) | (save ? BIT(7) : 0)
            | (select_btn ? BIT(8) : 0) | (start_btn ? BIT(9) : 0) | nav_mask_page();
-}
-
-static void nav_show_x(const int show, const char *text) {
-    if (show) {
-        lv_label_set_text(ui_lbl_nav_x, text);
-        lv_obj_clear_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
-}
-
-static void nav_show_y(const int show, const char *text) {
-    if (show) {
-        lv_label_set_text(ui_lbl_nav_y, text);
-        lv_obj_clear_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
 }
 
 static const char *glyph_or_state(const char *name) {
@@ -227,19 +205,20 @@ static void refresh_row_nav(void) {
     const int on_row = focused_row() >= 0;
 
     if (in_trash()) {
-        nav_show_a(on_row, lang.muxretro.gamestate.restore);
-        nav_show_x(on_row, lang.muxretro.gamestate.purge);
-        nav_show_y(gamestate_trash_count > 0, lang.muxretro.gamestate.empty);
+        nav_show_text(nav_btn_a, on_row ? lang.generic.restore : NULL);
+        nav_show_text(nav_btn_x, on_row ? lang.generic.remove : NULL);
+        nav_show_text(nav_btn_y, gamestate_trash_count > 0 ? lang.muxretro.gamestate.empty : NULL);
     } else {
-        nav_show_a(on_row, lang.generic.load);
-        nav_show_x(on_row && !in_history(), lang.muxretro.gamestate.delete);
-        nav_show_y(!in_history() && gamestate_slot_count < GAMESTATE_MAX_SLOTS, lang.generic.save);
+        nav_show_text(nav_btn_a, on_row ? lang.generic.load : NULL);
+        nav_show_text(nav_btn_x, on_row && !in_history() ? lang.generic.remove : NULL);
+        nav_show_text(
+            nav_btn_y, !in_history() && gamestate_slot_count < GAMESTATE_MAX_SLOTS ? lang.generic.save : NULL
+        );
     }
 
     const int on_bar = sectioned && frame_total > 1 && list_frame_focused();
 
-    nav_show_lr(on_bar);
-    if (on_bar) lv_label_set_text(ui_lbl_nav_lr, lang.generic.change);
+    nav_show_text(nav_btn_lr, on_bar ? lang.generic.change : NULL);
 }
 
 static void refresh_thumbnail(void) {
@@ -266,20 +245,20 @@ static void refresh_thumbnail(void) {
 
     refresh_row_nav();
 
-    lv_obj_clear_flag(ui_img_box, LV_OBJ_FLAG_HIDDEN);
+    mux_show(ui_img_box);
 
     if (!thumb_path) {
         clear_image(ui_img_box);
         return;
     }
 
-    if (reused_path) lv_img_cache_invalidate_src(NULL);
+    if (reused_path) mux_image_forget(NULL);
 
     const int16_t box = (int16_t) session_settings_state_thumbnail_width();
 
     const struct image_settings settings = {
         .image_path = (char *) thumb_path,
-        .align = LV_ALIGN_BOTTOM_RIGHT,
+        .align = MUX_AT_BOTTOM_RIGHT,
         .max_width = box,
         .max_height = box,
     };
@@ -293,7 +272,7 @@ static void refresh_empty_state(void) {
     if (in_trash()) empty = lang.muxretro.gamestate.trash_none;
     const int rows = sectioned ? ui_count_static - 1 : 0;
 
-    lv_label_set_text(ui_lbl_screen_message, rows > 0 ? "" : empty);
+    mux_text_set(ui_lbl_screen_message, rows > 0 ? "" : empty);
 
     refresh_row_nav();
 }
@@ -301,16 +280,16 @@ static void refresh_empty_state(void) {
 static void capture_row(const int row) {
     if (row < 0 || row >= GAMESTATE_ROW_MAX) return;
 
-    lv_obj_t *panel = lv_obj_get_child(ui_pnl_content, lv_obj_get_child_cnt(ui_pnl_content) - 1);
+    mux_item_t *panel = mux_get_child(ui_pnl_content, mux_get_child_count(ui_pnl_content) - 1);
     if (!panel) return;
 
     row_panels[row] = panel;
-    row_labels[row] = lv_obj_get_child(panel, 0);
-    row_glyphs[row] = lv_obj_get_child(panel, 1);
+    row_labels[row] = mux_get_child(panel, 0);
+    row_glyphs[row] = mux_get_child(panel, 1);
 }
 
 static void rebuild_rows(void) {
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
     list_frame_reset();
 
@@ -444,35 +423,35 @@ static int move_section(const int direction) {
 }
 
 static void create_osk_objects(void) {
-    ui_pnl_entry_gamestate = lv_obj_create(ui_screen);
-    lv_obj_set_width(ui_pnl_entry_gamestate, device.mux.width);
-    lv_obj_set_height(ui_pnl_entry_gamestate, device.mux.height);
-    lv_obj_set_align(ui_pnl_entry_gamestate, LV_ALIGN_CENTER);
-    lv_obj_set_flex_flow(ui_pnl_entry_gamestate, LV_FLEX_FLOW_COLUMN_WRAP);
-    lv_obj_set_flex_align(ui_pnl_entry_gamestate, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_add_flag(ui_pnl_entry_gamestate, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_pnl_entry_gamestate, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_radius(ui_pnl_entry_gamestate, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_color(ui_pnl_entry_gamestate, lv_color_hex(0x000000), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_pnl_entry_gamestate, 128, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(ui_pnl_entry_gamestate, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_left(ui_pnl_entry_gamestate, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_right(ui_pnl_entry_gamestate, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_top(ui_pnl_entry_gamestate, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_bottom(ui_pnl_entry_gamestate, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_row(ui_pnl_entry_gamestate, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_column(ui_pnl_entry_gamestate, 5, MU_OBJ_MAIN_DEFAULT);
+    ui_pnl_entry_gamestate = mux_box_new(ui_screen);
+    mux_set_width(ui_pnl_entry_gamestate, device.mux.width);
+    mux_set_height(ui_pnl_entry_gamestate, device.mux.height);
+    mux_set_anchor(ui_pnl_entry_gamestate, MUX_AT_CENTRE);
+    mux_set_flow(ui_pnl_entry_gamestate, MUX_FLOW_DOWN_WRAP);
+    mux_set_pack(ui_pnl_entry_gamestate, MUX_PACK_CENTRE, MUX_PACK_CENTRE, MUX_PACK_CENTRE);
+    mux_hide(ui_pnl_entry_gamestate);
+    mux_clear_trait(ui_pnl_entry_gamestate, MUX_SCROLLS);
+    mux_look_corner(ui_pnl_entry_gamestate, 0, MUX_BODY);
+    mux_look_back_colour(ui_pnl_entry_gamestate, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_alpha(ui_pnl_entry_gamestate, 128, MUX_BODY);
+    mux_look_border_width(ui_pnl_entry_gamestate, 0, MUX_BODY);
+    mux_look_padding_left(ui_pnl_entry_gamestate, 5, MUX_BODY);
+    mux_look_padding_right(ui_pnl_entry_gamestate, 5, MUX_BODY);
+    mux_look_padding_top(ui_pnl_entry_gamestate, 5, MUX_BODY);
+    mux_look_padding_bottom(ui_pnl_entry_gamestate, 5, MUX_BODY);
+    mux_look_row_gap(ui_pnl_entry_gamestate, 5, MUX_BODY);
+    mux_look_column_gap(ui_pnl_entry_gamestate, 5, MUX_BODY);
 
-    ui_txt_entry_gamestate = lv_textarea_create(ui_pnl_entry_gamestate);
-    lv_obj_set_width(ui_txt_entry_gamestate, device.mux.width * 5 / 6);
-    lv_obj_set_height(ui_txt_entry_gamestate, LV_SIZE_CONTENT);
-    lv_obj_set_align(ui_txt_entry_gamestate, LV_ALIGN_CENTER);
-    lv_textarea_set_max_length(ui_txt_entry_gamestate, GAMESTATE_NAME_MAX - 1);
-    lv_textarea_set_one_line(ui_txt_entry_gamestate, 1);
-    lv_obj_set_style_radius(ui_txt_entry_gamestate, theme.osk.radius, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(ui_txt_entry_gamestate, lv_color_hex(theme.osk.border), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(ui_txt_entry_gamestate, theme.osk.border_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(ui_txt_entry_gamestate, 2, MU_OBJ_MAIN_DEFAULT);
+    ui_txt_entry_gamestate = mux_field_new(ui_pnl_entry_gamestate);
+    mux_set_width(ui_txt_entry_gamestate, device.mux.width * 5 / 6);
+    mux_set_height(ui_txt_entry_gamestate, MUX_HUG);
+    mux_set_anchor(ui_txt_entry_gamestate, MUX_AT_CENTRE);
+    mux_field_set_limit(ui_txt_entry_gamestate, GAMESTATE_NAME_MAX - 1);
+    mux_field_set_one_line(ui_txt_entry_gamestate, 1);
+    mux_look_corner(ui_txt_entry_gamestate, theme.osk.radius, MUX_BODY);
+    mux_look_border_colour(ui_txt_entry_gamestate, mux_hex(theme.osk.border), MUX_BODY);
+    mux_look_border_alpha(ui_txt_entry_gamestate, theme.osk.border_alpha, MUX_BODY);
+    mux_look_border_width(ui_txt_entry_gamestate, 2, MUX_BODY);
 }
 
 void gamestate_menu_init(void) {
@@ -510,15 +489,11 @@ void gamestate_menu_open(void) {
 
     image_writer_flush();
 
-    lv_obj_clear_flag(ui_pnl_box, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_pnl_content, LV_OBJ_FLAG_HIDDEN);
+    mux_show(ui_pnl_box);
+    mux_show(ui_pnl_content);
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
-    nav_show_y(1, lang.generic.save);
+    setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change}, {nav_btn_b, lang.generic.back}, {0}});
+    nav_show_text(nav_btn_y, lang.generic.save);
 
     rebuild_rows();
 
@@ -526,8 +501,6 @@ void gamestate_menu_open(void) {
         gen_step_movement(1, +1, 1, 0, 0);
         refresh_thumbnail();
     }
-
-    pause_menu_fix_nav_order();
 }
 
 int gamestate_menu_is_active(void) {
@@ -538,18 +511,18 @@ static void close_gamestate(void) {
     active = 0;
 
     clear_image(ui_img_box);
-    lv_obj_add_flag(ui_pnl_box, LV_OBJ_FLAG_HIDDEN);
-    lv_label_set_text(ui_lbl_screen_message, "");
+    mux_hide(ui_pnl_box);
+    mux_text_set(ui_lbl_screen_message, "");
 
-    lv_obj_clear_flag(ui_pnl_content, LV_OBJ_FLAG_HIDDEN);
+    mux_show(ui_pnl_content);
 
     list_frame_reset();
     sectioned = 0;
     frame_total = 0;
 
-    nav_show_a(0, NULL);
-    nav_show_x(0, NULL);
-    nav_show_y(0, NULL);
+    nav_show(nav_btn_a, 0);
+    nav_show(nav_btn_x, 0);
+    nav_show(nav_btn_y, 0);
 
     pause_menu_rebuild();
     pause_menu_focus_gamestate_item();
@@ -570,12 +543,12 @@ static void start_new_save(void) {
 
     char default_name[RANDNAME_MAX_LEN];
     randname_generate_with_separator(default_name, sizeof(default_name), " ");
-    lv_textarea_set_text(ui_txt_entry_gamestate, default_name);
+    mux_field_set(ui_txt_entry_gamestate, default_name);
 }
 
 static void finish_new_save_confirm(void) {
     if (creating_save) {
-        const char *name = lv_textarea_get_text(ui_txt_entry_gamestate);
+        const char *name = mux_field_get(ui_txt_entry_gamestate);
         const int position = gamestate_create(name);
         if (position >= 0) {
             rebuild_rows();
@@ -589,8 +562,8 @@ static void finish_new_save_confirm(void) {
     creating_save = 0;
     key_show = 0;
     reset_osk(key_entry);
-    lv_textarea_set_text(ui_txt_entry_gamestate, "");
-    lv_group_set_focus_cb(ui_group, NULL);
+    mux_field_set(ui_txt_entry_gamestate, "");
+    mux_focus_list_watch(ui_group, NULL);
     osk_hide(ui_pnl_entry_gamestate);
 }
 
@@ -607,11 +580,11 @@ static void tick_osk(const uint64_t edge, const uint64_t mask) {
 
     if (edge & BIT(4)) {
         play_sound(snd_keypress);
-        const char *is_key = lv_btnmatrix_get_btn_text(key_entry, key_curr);
+        const char *is_key = mux_keys_get_text(key_entry, key_curr);
         if (is_key && strcasecmp(is_key, OSK_DONE) == 0)
             finish_new_save_confirm();
         else
-            lv_event_send(key_entry, LV_EVENT_CLICKED, &key_curr);
+            mux_send(key_entry, MUX_ON_PRESS, &key_curr);
         return;
     }
 

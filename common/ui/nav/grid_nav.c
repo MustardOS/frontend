@@ -1,6 +1,6 @@
 #include <stdlib.h>
 #include <common/ui/nav/grid_nav.h>
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 #include <common/display/theme.h>
 #include <common/ui/grid.h>
 #include <common/ui/nav/list_nav.h>
@@ -9,19 +9,19 @@
 
 extern int current_item_index;
 
-static void panel_area(lv_obj_t *panel, long *x1, long *y1, long *x2, long *y2) {
-    *x1 = lv_obj_get_x(panel);
-    *y1 = lv_obj_get_y(panel);
-    *x2 = *x1 + lv_obj_get_width(panel);
-    *y2 = *y1 + lv_obj_get_height(panel);
+static void panel_area(mux_item_t *panel, long *x1, long *y1, long *x2, long *y2) {
+    *x1 = mux_get_x(panel);
+    *y1 = mux_get_y(panel);
+    *x2 = *x1 + mux_get_width(panel);
+    *y2 = *y1 + mux_get_height(panel);
 }
 
 int grid_spatial_target(const int dx, const int dy) {
-    lv_obj_t *from = NULL;
-    const uint32_t count = lv_obj_get_child_cnt(ui_pnl_grid);
+    mux_item_t *from = NULL;
+    const uint32_t count = mux_get_child_count(ui_pnl_grid);
     for (uint32_t i = 0; i < count; i++) {
-        lv_obj_t *panel = lv_obj_get_child(ui_pnl_grid, (int32_t) i);
-        if ((int) IFU(lv_obj_get_user_data(panel)) == current_item_index) from = panel;
+        mux_item_t *panel = mux_get_child(ui_pnl_grid, (int32_t) i);
+        if ((int) IFU(mux_get_data(panel)) == current_item_index) from = panel;
     }
     if (!from) return -1;
 
@@ -34,15 +34,15 @@ int grid_spatial_target(const int dx, const int dy) {
     int best = -1, wrap = -1;
     long best_tier = 0, best_score = 0, wrap_along = 0;
     for (uint32_t i = 0; i < count; i++) {
-        lv_obj_t *panel = lv_obj_get_child(ui_pnl_grid, (int32_t) i);
-        if (panel == from || lv_obj_has_flag(panel, LV_OBJ_FLAG_HIDDEN)) continue;
+        mux_item_t *panel = mux_get_child(ui_pnl_grid, (int32_t) i);
+        if (panel == from || mux_is_hidden(panel)) continue;
 
-        const int index = (int) IFU(lv_obj_get_user_data(panel));
+        const int index = (int) IFU(mux_get_data(panel));
         long cx1, cy1, cx2, cy2;
         panel_area(panel, &cx1, &cy1, &cx2, &cy2);
         const long c_along = dx ? (cx1 + cx2) * dx : (cy1 + cy2) * dy;
         const long c_lo = dx ? cy1 : cx1, c_hi = dx ? cy2 : cx2;
-        const long overlap = LV_MIN(f_hi, c_hi) - LV_MAX(f_lo, c_lo);
+        const long overlap = MUX_MIN(f_hi, c_hi) - MUX_MAX(f_lo, c_lo);
 
         if (c_along <= f_along + 4) {
             if (dx && overlap > 0 && (wrap < 0 || c_along < wrap_along)) {
@@ -53,7 +53,7 @@ int grid_spatial_target(const int dx, const int dy) {
         }
 
         const long c_near = dx ? (dx > 0 ? cx1 : -cx2) : (dy > 0 ? cy1 : -cy2);
-        const long gap = LV_MAX(0, c_near - f_near);
+        const long gap = MUX_MAX(0, c_near - f_near);
         const long centre = labs((c_lo + c_hi) - (f_lo + f_hi)) / 2;
         const long tier = overlap > 0 ? 0 : 1;
         const long score = tier ? gap + (centre - (f_hi - f_lo) / 2) * 2 : gap * 4 + centre;
@@ -110,7 +110,7 @@ int grid_row_left_steps(void) {
     const int column_index = current_item_index % grid_info.column_count;
 
     if (current_item_index < grid_info.column_count) {
-        return LV_MAX(column_index + 1, grid_info.last_row_item_count);
+        return MUX_MAX(column_index + 1, grid_info.last_row_item_count);
     }
 
     return grid_info.column_count;
@@ -120,7 +120,7 @@ int grid_row_right_steps(const int item_count) {
     const uint8_t row_index = current_item_index / grid_info.column_count;
 
     if (row_index == grid_info.last_row_index - 1) {
-        const int new_item_index = LV_MIN(current_item_index + grid_info.column_count, item_count - 1);
+        const int new_item_index = MUX_MIN(current_item_index + grid_info.column_count, item_count - 1);
         return new_item_index - current_item_index;
     }
 

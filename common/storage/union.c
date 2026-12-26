@@ -24,7 +24,8 @@
 #define UNION_SET_LOAD_NUM 3
 #define UNION_SET_LOAD_DEN 4
 
-#define DENTS_BUF_SIZE (64 * 1024)
+#define DENTS_BUF_SIZE  (64 * 1024)
+#define DENTS_PEEK_SIZE 2048
 
 static const char *union_mounts[3];
 
@@ -221,9 +222,10 @@ static int count_visible_children(const int fd, const char *name, char **buffer,
     const int child_fd = openat(fd, name, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (child_fd < 0) return 0;
 
+    const size_t size = limit == 1 ? DENTS_PEEK_SIZE : DENTS_BUF_SIZE;
     int count = 0;
     while (count < limit) {
-        const long bytes = syscall(SYS_getdents64, child_fd, *buffer, DENTS_BUF_SIZE);
+        const long bytes = syscall(SYS_getdents64, child_fd, *buffer, size);
         if (bytes == 0) break;
         if (bytes < 0) {
             if (errno == EINTR) continue;
@@ -242,6 +244,13 @@ static int count_visible_children(const int fd, const char *name, char **buffer,
     }
     close(child_fd);
     return count;
+}
+
+int union_folder_holds(const char *path, const int wanted) {
+    char *buffer = NULL;
+    const int count = count_visible_children(AT_FDCWD, path, &buffer, wanted);
+    free(buffer);
+    return count >= wanted;
 }
 
 static void scan_mount(

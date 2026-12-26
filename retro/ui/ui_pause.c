@@ -63,23 +63,23 @@ static int header_fade_played = 0;
 static int active = 0;
 
 static uint64_t prev_nav_mask = 0;
-static lv_obj_t *dim_overlay = NULL;
-static lv_obj_t *ui_lbl_fps = NULL;
-static lv_obj_t *ui_lbl_gb_slot = NULL;
-static lv_obj_t *ui_img_gb_slot_glyph = NULL;
-static lv_obj_t *ui_img_fps_glyph = NULL;
-static lv_obj_t *ui_lbl_speed_mode = NULL;
-static lv_obj_t *ui_lbl_playtime = NULL;
-static lv_obj_t *ui_img_playtime_glyph = NULL;
-static lv_obj_t *ui_lbl_break = NULL;
-static lv_obj_t *ui_bar_timeline = NULL;
-static lv_obj_t *ui_timeline_fill = NULL;
+static mux_item_t *dim_overlay = NULL;
+static mux_item_t *ui_lbl_fps = NULL;
+static mux_item_t *ui_lbl_gb_slot = NULL;
+static mux_item_t *ui_img_gb_slot_glyph = NULL;
+static mux_item_t *ui_img_fps_glyph = NULL;
+static mux_item_t *ui_lbl_speed_mode = NULL;
+static mux_item_t *ui_lbl_playtime = NULL;
+static mux_item_t *ui_img_playtime_glyph = NULL;
+static mux_item_t *ui_lbl_break = NULL;
+static mux_item_t *ui_bar_timeline = NULL;
+static mux_item_t *ui_timeline_fill = NULL;
 static int timeline_progress_shown = -1;
 static int timeline_bar_layout = -1;
 static uint32_t playtime_started = 0;
 static uint32_t playtime_shown = UINT32_MAX;
-static lv_obj_t *ui_img_speed_glyph = NULL;
-static lv_obj_t *ui_img_toast_glyph = NULL;
+static mux_item_t *ui_img_speed_glyph = NULL;
+static mux_item_t *ui_img_toast_glyph = NULL;
 
 static int has_disc_control = 0;
 static int row_resume;
@@ -232,51 +232,51 @@ int pause_menu_peek_allowed(void) {
 }
 
 static void create_dim_overlay(void) {
-    dim_overlay = lv_obj_create(ui_screen);
-    lv_obj_remove_style_all(dim_overlay);
-    lv_obj_set_size(dim_overlay, device.mux.width, device.mux.height);
-    lv_obj_center(dim_overlay);
-    lv_obj_clear_flag(dim_overlay, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_radius(dim_overlay, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(dim_overlay, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_color(dim_overlay, lv_color_hex(0x000000), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(dim_overlay, 200, MU_OBJ_MAIN_DEFAULT);
+    dim_overlay = mux_box_new(ui_screen);
+    mux_clear_looks(dim_overlay);
+    mux_set_size(dim_overlay, device.mux.width, device.mux.height);
+    mux_place_centre(dim_overlay);
+    mux_clear_trait(dim_overlay, MUX_SCROLLS);
+    mux_look_corner(dim_overlay, 0, MUX_BODY);
+    mux_look_border_width(dim_overlay, 0, MUX_BODY);
+    mux_look_back_colour(dim_overlay, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_alpha(dim_overlay, 200, MUX_BODY);
 
-    lv_obj_move_background(dim_overlay);
+    mux_to_back(dim_overlay);
 }
 
-static void set_corner_glyph(lv_obj_t *img, const char *glyph_name) {
+static void set_corner_glyph(mux_item_t *img, const char *glyph_name) {
     char embed[MAX_BUFFER_SIZE];
     if (get_glyph_path("muxretro", glyph_name, embed, sizeof(embed))) {
         set_footer_glyph_image(img, embed);
 
-        lv_obj_set_style_img_opa(img, (lv_opa_t) theme.list_default.glyph_alpha, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_img_recolor(img, lv_color_hex(theme.list_default.glyph_recolour), MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_img_recolor_opa(img, (lv_opa_t) theme.list_default.glyph_recolour_alpha, MU_OBJ_MAIN_DEFAULT);
+        mux_look_image_alpha(img, (mux_alpha_t) theme.list_default.glyph_alpha, MUX_BODY);
+        mux_look_image_tint(img, mux_hex(theme.list_default.glyph_recolour), MUX_BODY);
+        mux_look_image_tint_alpha(img, (mux_alpha_t) theme.list_default.glyph_recolour_alpha, MUX_BODY);
 
-        lv_obj_clear_flag(img, LV_OBJ_FLAG_HIDDEN);
+        mux_show(img);
     } else {
-        lv_obj_add_flag(img, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(img);
     }
 }
 
-static lv_obj_t *
-create_corner_indicator(const lv_align_t align, const lv_coord_t x_ofs, const lv_coord_t y_ofs, lv_obj_t **out_glyph) {
-    lv_obj_t *panel = lv_obj_create(ui_screen);
-    lv_obj_set_size(panel, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_style_bg_color(panel, lv_color_hex(0x000000), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(panel, 140, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_all(panel, 4, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_column(panel, 4, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_radius(panel, 4, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_clear_flag(panel, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_flex_flow(panel, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(panel, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_align(panel, align, x_ofs, y_ofs);
+static mux_item_t *
+create_corner_indicator(const mux_anchor_t align, const mux_px_t x_ofs, const mux_px_t y_ofs, mux_item_t **out_glyph) {
+    mux_item_t *panel = mux_box_new(ui_screen);
+    mux_set_size(panel, MUX_HUG, MUX_HUG);
+    mux_look_back_colour(panel, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_alpha(panel, 140, MUX_BODY);
+    mux_look_padding(panel, 4, MUX_BODY);
+    mux_look_column_gap(panel, 4, MUX_BODY);
+    mux_look_corner(panel, 4, MUX_BODY);
+    mux_clear_trait(panel, MUX_SCROLLS);
+    mux_set_flow(panel, MUX_FLOW_ACROSS);
+    mux_set_pack(panel, MUX_PACK_CENTRE, MUX_PACK_CENTRE, MUX_PACK_CENTRE);
+    mux_place(panel, align, x_ofs, y_ofs);
 
-    lv_obj_move_foreground(panel);
+    mux_to_front(panel);
 
-    *out_glyph = lv_img_create(panel);
+    *out_glyph = mux_image_new(panel);
 
     return panel;
 }
@@ -284,85 +284,85 @@ create_corner_indicator(const lv_align_t align, const lv_coord_t x_ofs, const lv
 static void reflow_bottom_right(void);
 
 static void create_gb_slot_label(void) {
-    lv_obj_t *panel = create_corner_indicator(LV_ALIGN_BOTTOM_RIGHT, -4, -4, &ui_img_gb_slot_glyph);
+    mux_item_t *panel = create_corner_indicator(MUX_AT_BOTTOM_RIGHT, -4, -4, &ui_img_gb_slot_glyph);
     set_corner_glyph(ui_img_gb_slot_glyph, "controller");
     load_font_section(FONT_FOOTER_DIR, panel);
 
-    ui_lbl_gb_slot = lv_label_create(panel);
-    lv_obj_set_style_text_color(ui_lbl_gb_slot, lv_color_hex(theme.footer.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_opa(ui_lbl_gb_slot, theme.footer.text_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_label_set_text(ui_lbl_gb_slot, "");
+    ui_lbl_gb_slot = mux_text_new(panel);
+    mux_look_text_colour(ui_lbl_gb_slot, mux_hex(theme.footer.text), MUX_BODY);
+    mux_look_text_alpha(ui_lbl_gb_slot, theme.footer.text_alpha, MUX_BODY);
+    mux_text_set(ui_lbl_gb_slot, "");
 
-    lv_obj_add_flag(panel, LV_OBJ_FLAG_HIDDEN);
+    mux_hide(panel);
 }
 
 void pause_menu_refresh_gb_slot(void) {
     if (!ui_lbl_gb_slot) return;
 
-    lv_obj_t *panel = lv_obj_get_parent(ui_lbl_gb_slot);
+    mux_item_t *panel = mux_get_parent(ui_lbl_gb_slot);
 
     if (!link_single_screen() || active) {
-        lv_obj_add_flag(panel, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(panel);
         return;
     }
 
     char slot_text[16];
     snprintf(slot_text, sizeof(slot_text), lang.muxretro.link.slot_label, link_get_focus() + 1);
-    lv_label_set_text(ui_lbl_gb_slot, slot_text);
+    mux_text_set(ui_lbl_gb_slot, slot_text);
 
-    lv_obj_clear_flag(panel, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_move_foreground(panel);
+    mux_show(panel);
+    mux_to_front(panel);
     reflow_bottom_right();
 }
 
 static void create_fps_label(void) {
-    lv_obj_t *ui_pnl_fps = create_corner_indicator(LV_ALIGN_BOTTOM_LEFT, 4, -4, &ui_img_fps_glyph);
+    mux_item_t *ui_pnl_fps = create_corner_indicator(MUX_AT_BOTTOM_LEFT, 4, -4, &ui_img_fps_glyph);
     set_corner_glyph(ui_img_fps_glyph, "fps");
     load_font_section(FONT_FOOTER_DIR, ui_pnl_fps);
 
-    ui_lbl_fps = lv_label_create(ui_pnl_fps);
-    lv_obj_set_style_text_color(ui_lbl_fps, lv_color_hex(theme.footer.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_opa(ui_lbl_fps, theme.footer.text_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_label_set_text(ui_lbl_fps, "");
+    ui_lbl_fps = mux_text_new(ui_pnl_fps);
+    mux_look_text_colour(ui_lbl_fps, mux_hex(theme.footer.text), MUX_BODY);
+    mux_look_text_alpha(ui_lbl_fps, theme.footer.text_alpha, MUX_BODY);
+    mux_text_set(ui_lbl_fps, "");
 
-    if (!session_settings.show_fps) lv_obj_add_flag(lv_obj_get_parent(ui_lbl_fps), LV_OBJ_FLAG_HIDDEN);
+    if (!session_settings.show_fps) mux_hide(mux_get_parent(ui_lbl_fps));
 }
 
 void pause_menu_set_fps_visible(const int visible) {
     if (!ui_lbl_fps) return;
-    lv_obj_t *panel = lv_obj_get_parent(ui_lbl_fps);
+    mux_item_t *panel = mux_get_parent(ui_lbl_fps);
     if (visible && !active) {
-        lv_obj_clear_flag(panel, LV_OBJ_FLAG_HIDDEN);
+        mux_show(panel);
     } else {
-        lv_obj_add_flag(panel, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(panel);
     }
 }
 
 void pause_menu_set_fps_text(const char *text) {
     if (!ui_lbl_fps) return;
-    lv_label_set_text(ui_lbl_fps, text);
+    mux_text_set(ui_lbl_fps, text);
 }
 
-static lv_coord_t stack_panel(lv_obj_t *label, const lv_coord_t offset) {
+static mux_px_t stack_panel(mux_item_t *label, const mux_px_t offset) {
     if (!label) return offset;
 
-    lv_obj_t *panel = lv_obj_get_parent(label);
-    if (lv_obj_has_flag(panel, LV_OBJ_FLAG_HIDDEN)) return offset;
+    mux_item_t *panel = mux_get_parent(label);
+    if (mux_is_hidden(panel)) return offset;
 
-    lv_obj_align(panel, LV_ALIGN_BOTTOM_RIGHT, -4, offset);
-    lv_obj_update_layout(panel);
+    mux_place(panel, MUX_AT_BOTTOM_RIGHT, -4, offset);
+    mux_layout_now(panel);
 
-    return offset - lv_obj_get_height(panel) - 4;
+    return offset - mux_get_height(panel) - 4;
 }
 
 static void reflow_bottom_right(void) {
-    lv_coord_t offset = -4;
+    mux_px_t offset = -4;
 
     offset = stack_panel(ui_lbl_gb_slot, offset);
     offset = stack_panel(ui_lbl_playtime, offset);
     offset = stack_panel(ui_lbl_break, offset);
 
-    if (ui_lbl_speed_mode) lv_obj_align(lv_obj_get_parent(ui_lbl_speed_mode), LV_ALIGN_BOTTOM_RIGHT, -4, offset);
+    if (ui_lbl_speed_mode) mux_place(mux_get_parent(ui_lbl_speed_mode), MUX_AT_BOTTOM_RIGHT, -4, offset);
 }
 
 static void format_playtime(const uint32_t seconds, char *buf, const size_t buf_len) {
@@ -405,32 +405,32 @@ static void decode_hex(const char *hex, char *out, const size_t out_len) {
 }
 
 static void create_break_label(void) {
-    lv_obj_t *glyph = NULL;
-    lv_obj_t *panel = create_corner_indicator(LV_ALIGN_BOTTOM_RIGHT, -4, -4, &glyph);
-    lv_obj_add_flag(glyph, LV_OBJ_FLAG_HIDDEN);
+    mux_item_t *glyph = NULL;
+    mux_item_t *panel = create_corner_indicator(MUX_AT_BOTTOM_RIGHT, -4, -4, &glyph);
+    mux_hide(glyph);
 
-    ui_lbl_break = lv_label_create(panel);
-    lv_obj_set_style_text_font(ui_lbl_break, LV_FONT_DEFAULT, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_color(ui_lbl_break, lv_color_hex(theme.footer.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_opa(ui_lbl_break, theme.footer.text_alpha, MU_OBJ_MAIN_DEFAULT);
+    ui_lbl_break = mux_text_new(panel);
+    mux_look_font(ui_lbl_break, load_font_notice(), MUX_BODY);
+    mux_look_text_colour(ui_lbl_break, mux_hex(theme.footer.text), MUX_BODY);
+    mux_look_text_alpha(ui_lbl_break, theme.footer.text_alpha, MUX_BODY);
     char notice[32];
     decode_hex(break_notice_hex, notice, sizeof(notice));
-    lv_label_set_text(ui_lbl_break, notice);
+    mux_text_set(ui_lbl_break, notice);
 
-    lv_obj_add_flag(panel, LV_OBJ_FLAG_HIDDEN);
+    mux_hide(panel);
 }
 
 static void create_playtime_label(void) {
-    lv_obj_t *ui_pnl_playtime = create_corner_indicator(LV_ALIGN_BOTTOM_RIGHT, -4, -4, &ui_img_playtime_glyph);
+    mux_item_t *ui_pnl_playtime = create_corner_indicator(MUX_AT_BOTTOM_RIGHT, -4, -4, &ui_img_playtime_glyph);
     set_corner_glyph(ui_img_playtime_glyph, "playtime");
     load_font_section(FONT_FOOTER_DIR, ui_pnl_playtime);
 
-    ui_lbl_playtime = lv_label_create(ui_pnl_playtime);
-    lv_obj_set_style_text_color(ui_lbl_playtime, lv_color_hex(theme.footer.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_opa(ui_lbl_playtime, theme.footer.text_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_label_set_text(ui_lbl_playtime, "00:00:00");
+    ui_lbl_playtime = mux_text_new(ui_pnl_playtime);
+    mux_look_text_colour(ui_lbl_playtime, mux_hex(theme.footer.text), MUX_BODY);
+    mux_look_text_alpha(ui_lbl_playtime, theme.footer.text_alpha, MUX_BODY);
+    mux_text_set(ui_lbl_playtime, "00:00:00");
 
-    if (!session_settings.show_playtime) lv_obj_add_flag(ui_pnl_playtime, LV_OBJ_FLAG_HIDDEN);
+    if (!session_settings.show_playtime) mux_hide(ui_pnl_playtime);
 }
 
 void pause_menu_playtime_reset(void) {
@@ -450,19 +450,19 @@ void pause_menu_playtime_reset(void) {
 static void pause_menu_playtime_tick(void) {
     if (!ui_lbl_playtime) return;
 
-    lv_obj_t *panel = lv_obj_get_parent(ui_lbl_playtime);
-    lv_obj_t *notice = ui_lbl_break ? lv_obj_get_parent(ui_lbl_break) : NULL;
+    mux_item_t *panel = mux_get_parent(ui_lbl_playtime);
+    mux_item_t *notice = ui_lbl_break ? mux_get_parent(ui_lbl_break) : NULL;
 
     const int want_visible = session_settings.show_playtime && !active;
-    const int is_visible = !lv_obj_has_flag(panel, LV_OBJ_FLAG_HIDDEN);
+    const int is_visible = !mux_is_hidden(panel);
 
     if (want_visible != is_visible) {
         if (want_visible) {
-            lv_obj_clear_flag(panel, LV_OBJ_FLAG_HIDDEN);
+            mux_show(panel);
             playtime_shown = UINT32_MAX;
         } else {
-            lv_obj_add_flag(panel, LV_OBJ_FLAG_HIDDEN);
-            if (notice) lv_obj_add_flag(notice, LV_OBJ_FLAG_HIDDEN);
+            mux_hide(panel);
+            if (notice) mux_hide(notice);
         }
 
         reflow_bottom_right();
@@ -476,33 +476,33 @@ static void pause_menu_playtime_tick(void) {
 
     char buf[24];
     format_playtime(elapsed, buf, sizeof(buf));
-    lv_label_set_text(ui_lbl_playtime, buf);
+    mux_text_set(ui_lbl_playtime, buf);
 
     if (!notice) return;
 
     const int earned = elapsed >= 86400;
-    const int shown = !lv_obj_has_flag(notice, LV_OBJ_FLAG_HIDDEN);
+    const int shown = !mux_is_hidden(notice);
     if (earned == shown) return;
 
     if (earned) {
-        lv_obj_clear_flag(notice, LV_OBJ_FLAG_HIDDEN);
+        mux_show(notice);
     } else {
-        lv_obj_add_flag(notice, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(notice);
     }
 
     reflow_bottom_right();
 }
 
 static void create_speed_mode_label(void) {
-    lv_obj_t *ui_pnl_speed_mode = create_corner_indicator(LV_ALIGN_BOTTOM_RIGHT, -4, -4, &ui_img_speed_glyph);
+    mux_item_t *ui_pnl_speed_mode = create_corner_indicator(MUX_AT_BOTTOM_RIGHT, -4, -4, &ui_img_speed_glyph);
     load_font_section(FONT_FOOTER_DIR, ui_pnl_speed_mode);
 
-    ui_lbl_speed_mode = lv_label_create(ui_pnl_speed_mode);
-    lv_obj_set_style_text_color(ui_lbl_speed_mode, lv_color_hex(theme.footer.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_opa(ui_lbl_speed_mode, theme.footer.text_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_label_set_text(ui_lbl_speed_mode, "");
+    ui_lbl_speed_mode = mux_text_new(ui_pnl_speed_mode);
+    mux_look_text_colour(ui_lbl_speed_mode, mux_hex(theme.footer.text), MUX_BODY);
+    mux_look_text_alpha(ui_lbl_speed_mode, theme.footer.text_alpha, MUX_BODY);
+    mux_text_set(ui_lbl_speed_mode, "");
 
-    lv_obj_add_flag(ui_pnl_speed_mode, LV_OBJ_FLAG_HIDDEN);
+    mux_hide(ui_pnl_speed_mode);
 }
 
 static int timeline_bar_reversed(const int mode) {
@@ -515,24 +515,20 @@ static int timeline_bar_vertical(const int mode) {
 }
 
 static void create_timeline_bar(void) {
-    ui_bar_timeline = lv_obj_create(ui_screen);
-    lv_obj_remove_style_all(ui_bar_timeline);
-    lv_obj_clear_flag(ui_bar_timeline, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_bg_color(ui_bar_timeline, lv_color_hex(theme.bar.progress_main_background), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(
-        ui_bar_timeline, (lv_opa_t) (theme.bar.progress_main_background_alpha / 2), MU_OBJ_MAIN_DEFAULT
-    );
+    ui_bar_timeline = mux_box_new(ui_screen);
+    mux_clear_looks(ui_bar_timeline);
+    mux_clear_trait(ui_bar_timeline, MUX_SCROLLS);
+    mux_look_back_colour(ui_bar_timeline, mux_hex(theme.bar.progress_main_background), MUX_BODY);
+    mux_look_back_alpha(ui_bar_timeline, (mux_alpha_t) (theme.bar.progress_main_background_alpha / 2), MUX_BODY);
 
-    ui_timeline_fill = lv_obj_create(ui_bar_timeline);
-    lv_obj_remove_style_all(ui_timeline_fill);
-    lv_obj_clear_flag(ui_timeline_fill, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_bg_color(
-        ui_timeline_fill, lv_color_hex(theme.bar.progress_active_background), MU_OBJ_MAIN_DEFAULT
-    );
-    lv_obj_set_style_bg_opa(ui_timeline_fill, theme.bar.progress_active_background_alpha, MU_OBJ_MAIN_DEFAULT);
+    ui_timeline_fill = mux_box_new(ui_bar_timeline);
+    mux_clear_looks(ui_timeline_fill);
+    mux_clear_trait(ui_timeline_fill, MUX_SCROLLS);
+    mux_look_back_colour(ui_timeline_fill, mux_hex(theme.bar.progress_active_background), MUX_BODY);
+    mux_look_back_alpha(ui_timeline_fill, theme.bar.progress_active_background_alpha, MUX_BODY);
 
     timeline_bar_layout = -1;
-    lv_obj_add_flag(ui_bar_timeline, LV_OBJ_FLAG_HIDDEN);
+    mux_hide(ui_bar_timeline);
 }
 
 static void layout_timeline_bar(const int mode) {
@@ -541,31 +537,31 @@ static void layout_timeline_bar(const int mode) {
     switch (mode) {
         case timeline_bar_top:
         case timeline_bar_top_reversed:
-            lv_obj_set_size(ui_bar_timeline, device.mux.width, thickness);
-            lv_obj_align(ui_bar_timeline, LV_ALIGN_TOP_LEFT, 0, 0);
+            mux_set_size(ui_bar_timeline, device.mux.width, thickness);
+            mux_place(ui_bar_timeline, MUX_AT_TOP_LEFT, 0, 0);
             break;
         case timeline_bar_left:
         case timeline_bar_left_reversed:
-            lv_obj_set_size(ui_bar_timeline, thickness, device.mux.height);
-            lv_obj_align(ui_bar_timeline, LV_ALIGN_TOP_LEFT, 0, 0);
+            mux_set_size(ui_bar_timeline, thickness, device.mux.height);
+            mux_place(ui_bar_timeline, MUX_AT_TOP_LEFT, 0, 0);
             break;
         case timeline_bar_right:
         case timeline_bar_right_reversed:
-            lv_obj_set_size(ui_bar_timeline, thickness, device.mux.height);
-            lv_obj_align(ui_bar_timeline, LV_ALIGN_TOP_RIGHT, 0, 0);
+            mux_set_size(ui_bar_timeline, thickness, device.mux.height);
+            mux_place(ui_bar_timeline, MUX_AT_TOP_RIGHT, 0, 0);
             break;
         default:
-            lv_obj_set_size(ui_bar_timeline, device.mux.width, thickness);
-            lv_obj_align(ui_bar_timeline, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+            mux_set_size(ui_bar_timeline, device.mux.width, thickness);
+            mux_place(ui_bar_timeline, MUX_AT_BOTTOM_LEFT, 0, 0);
             break;
     }
 
     if (timeline_bar_vertical(mode)) {
-        lv_obj_set_size(ui_timeline_fill, thickness, 0);
-        lv_obj_align(ui_timeline_fill, LV_ALIGN_TOP_MID, 0, 0);
+        mux_set_size(ui_timeline_fill, thickness, 0);
+        mux_place(ui_timeline_fill, MUX_AT_TOP, 0, 0);
     } else {
-        lv_obj_set_size(ui_timeline_fill, 0, thickness);
-        lv_obj_align(ui_timeline_fill, LV_ALIGN_LEFT_MID, 0, 0);
+        mux_set_size(ui_timeline_fill, 0, thickness);
+        mux_place(ui_timeline_fill, MUX_AT_LEFT, 0, 0);
     }
 
     timeline_bar_layout = mode;
@@ -578,78 +574,78 @@ void pause_menu_set_timeline_progress(const int visible, int progress) {
     const int mode = session_settings.timeline_bar;
     const int want_visible = visible && !active && mode > timeline_bar_off && mode < timeline_bar_count;
     if (!want_visible) {
-        if (!lv_obj_has_flag(ui_bar_timeline, LV_OBJ_FLAG_HIDDEN)) lv_obj_add_flag(ui_bar_timeline, LV_OBJ_FLAG_HIDDEN);
+        if (!mux_is_hidden(ui_bar_timeline)) mux_hide(ui_bar_timeline);
         timeline_progress_shown = -1;
         return;
     }
 
     if (mode != timeline_bar_layout) layout_timeline_bar(mode);
 
-    const int was_hidden = lv_obj_has_flag(ui_bar_timeline, LV_OBJ_FLAG_HIDDEN);
+    const int was_hidden = mux_is_hidden(ui_bar_timeline);
     if (progress < 0) progress = 0;
     if (progress > 1000) progress = 1000;
     if (progress != timeline_progress_shown) {
         const int filled = timeline_bar_reversed(mode) ? 1000 - progress : progress;
         if (timeline_bar_vertical(mode))
-            lv_obj_set_height(ui_timeline_fill, (lv_coord_t) (device.mux.height * filled / 1000));
+            mux_set_height(ui_timeline_fill, (mux_px_t) (device.mux.height * filled / 1000));
         else
-            lv_obj_set_width(ui_timeline_fill, (lv_coord_t) (device.mux.width * filled / 1000));
+            mux_set_width(ui_timeline_fill, (mux_px_t) (device.mux.width * filled / 1000));
         timeline_progress_shown = progress;
     }
 
     if (was_hidden) {
-        lv_obj_clear_flag(ui_bar_timeline, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_move_foreground(ui_bar_timeline);
+        mux_show(ui_bar_timeline);
+        mux_to_front(ui_bar_timeline);
     }
 }
 
 void pause_menu_set_speed_indicator(const char *text, const char *glyph) {
     if (!ui_lbl_speed_mode) return;
-    lv_obj_t *panel = lv_obj_get_parent(ui_lbl_speed_mode);
+    mux_item_t *panel = mux_get_parent(ui_lbl_speed_mode);
 
     if (!text || !text[0] || !capable(cap_onscreen)) {
-        lv_obj_add_flag(panel, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(panel);
         return;
     }
 
     if (glyph) set_corner_glyph(ui_img_speed_glyph, glyph);
 
-    lv_label_set_text(ui_lbl_speed_mode, text);
+    mux_text_set(ui_lbl_speed_mode, text);
     reflow_bottom_right();
-    lv_obj_clear_flag(panel, LV_OBJ_FLAG_HIDDEN);
+    mux_show(panel);
 }
 
 static void set_toast_glyph(const char *glyph) {
     if (!ui_img_toast_glyph) return;
     if (!glyph || !glyph[0]) {
-        lv_obj_add_flag(ui_img_toast_glyph, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_set_width(ui_lbl_message, device.mux.width - 50);
+        mux_hide(ui_img_toast_glyph);
+        mux_set_width(ui_lbl_message, device.mux.width - 50);
         return;
     }
 
     char embed[MAX_BUFFER_SIZE];
     if (!get_glyph_path("muxretro", glyph, embed, sizeof(embed))) {
-        lv_obj_add_flag(ui_img_toast_glyph, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_set_width(ui_lbl_message, device.mux.width - 50);
+        mux_hide(ui_img_toast_glyph);
+        mux_set_width(ui_lbl_message, device.mux.width - 50);
         return;
     }
 
     set_list_glyph_image(ui_img_toast_glyph, embed);
-    lv_obj_set_style_img_recolor(ui_img_toast_glyph, lv_color_hex(theme.message.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_img_recolor_opa(ui_img_toast_glyph, theme.message.text_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_clear_flag(ui_img_toast_glyph, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_width(ui_lbl_message, device.mux.width - 50 - theme.mux.item.height);
+    mux_look_image_tint(ui_img_toast_glyph, mux_hex(theme.message.text), MUX_BODY);
+    mux_look_image_tint_alpha(ui_img_toast_glyph, theme.message.text_alpha, MUX_BODY);
+    mux_show(ui_img_toast_glyph);
+    mux_set_width(ui_lbl_message, device.mux.width - 50 - theme.mux.item.height);
 }
 
 static void toast_effect_end(void) {
     if (!toast_effect_active) return;
     toast_effect_active = 0;
 
-    lv_obj_set_style_translate_y(ui_pnl_message, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_opa(ui_pnl_message, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(ui_pnl_message, lv_color_hex(theme.message.border), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(ui_pnl_message, theme.message.border_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_img_set_zoom(ui_img_toast_glyph, LV_IMG_ZOOM_NONE);
+    mux_look_shift_y(ui_pnl_message, 0, MUX_BODY);
+    mux_look_alpha(ui_pnl_message, MUX_ALPHA_FULL, MUX_BODY);
+    mux_look_border_colour(ui_pnl_message, mux_hex(theme.message.border), MUX_BODY);
+    mux_look_border_alpha(ui_pnl_message, theme.message.border_alpha, MUX_BODY);
+    mux_image_set_zoom(ui_img_toast_glyph, MUX_FULL_SIZE);
 }
 
 static void toast_effect_frame(const uint32_t now) {
@@ -662,17 +658,17 @@ static void toast_effect_frame(const uint32_t now) {
     if (remaining < TOAST_EFFECT_OUT_MS) shown = fminf(shown, (float) remaining / TOAST_EFFECT_OUT_MS);
 
     const float away = (1.0f - shown) * (1.0f - shown) * (1.0f - shown);
-    const lv_coord_t travel = still ? 0 : lv_obj_get_height(ui_pnl_message);
-    lv_obj_set_style_translate_y(ui_pnl_message, (lv_coord_t) lroundf(away * (float) travel), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_opa(ui_pnl_message, (lv_opa_t) lroundf(fminf(1.0f, shown * 1.6f) * 255.0f), MU_OBJ_MAIN_DEFAULT);
+    const mux_px_t travel = still ? 0 : mux_get_height(ui_pnl_message);
+    mux_look_shift_y(ui_pnl_message, (mux_px_t) lroundf(away * (float) travel), MUX_BODY);
+    mux_look_alpha(ui_pnl_message, (mux_alpha_t) lroundf(fminf(1.0f, shown * 1.6f) * 255.0f), MUX_BODY);
 
     if (!still) {
         const float pop = elapsed < TOAST_EFFECT_IN_MS ? sinf(shown * (float) M_PI) * 0.35f : 0.0f;
-        lv_img_set_zoom(ui_img_toast_glyph, (uint16_t) lroundf(LV_IMG_ZOOM_NONE * (1.0f + pop)));
+        mux_image_set_zoom(ui_img_toast_glyph, (uint16_t) lroundf(MUX_FULL_SIZE * (1.0f + pop)));
     }
 
     const float glow = elapsed < TOAST_EFFECT_GLOW_MS ? 1.0f - (float) elapsed / TOAST_EFFECT_GLOW_MS : 0.0f;
-    lv_obj_set_style_border_opa(ui_pnl_message, (lv_opa_t) lroundf(120.0f + glow * 135.0f), MU_OBJ_MAIN_DEFAULT);
+    mux_look_border_alpha(ui_pnl_message, (mux_alpha_t) lroundf(120.0f + glow * 135.0f), MUX_BODY);
 }
 
 static void toast_effect_begin(void) {
@@ -680,10 +676,10 @@ static void toast_effect_begin(void) {
     toast_effect_start = SDL_GetTicks();
     toast_effect_deadline = toast_effect_start;
 
-    const lv_color_t gold = lv_color_hex(TOAST_EFFECT_COLOUR);
-    lv_obj_set_style_border_color(ui_pnl_message, gold, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_img_recolor(ui_img_toast_glyph, gold, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_img_recolor_opa(ui_img_toast_glyph, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
+    const mux_colour_t gold = mux_hex(TOAST_EFFECT_COLOUR);
+    mux_look_border_colour(ui_pnl_message, gold, MUX_BODY);
+    mux_look_image_tint(ui_img_toast_glyph, gold, MUX_BODY);
+    mux_look_image_tint_alpha(ui_img_toast_glyph, MUX_ALPHA_FULL, MUX_BODY);
 }
 
 static void toast_effect_tick(const uint32_t now) {
@@ -721,13 +717,13 @@ static void show_glyph_toast(const char *msg, const char *glyph, const uint32_t 
     if (ui_was_hidden) display_clear_ui_layer();
 
     set_toast_glyph(glyph);
-    lv_label_set_text(ui_lbl_message, msg);
-    lv_obj_clear_flag(ui_pnl_message, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_style_opa(ui_pnl_message, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_move_foreground(ui_pnl_message);
+    mux_text_set(ui_lbl_message, msg);
+    mux_show(ui_pnl_message);
+    mux_look_alpha(ui_pnl_message, MUX_ALPHA_FULL, MUX_BODY);
+    mux_to_front(ui_pnl_message);
 
-    lv_obj_mark_layout_as_dirty(ui_pnl_message);
-    lv_obj_update_layout(ui_pnl_message);
+    mux_layout_later(ui_pnl_message);
+    mux_layout_now(ui_pnl_message);
 
     if (active && !effect) transition_panel_play_in(ui_pnl_message, config.visual.element_transition);
     toast_expire_tick = SDL_GetTicks() + duration_ms;
@@ -737,11 +733,11 @@ static void show_glyph_toast(const char *msg, const char *glyph, const uint32_t 
         toast_effect_frame(toast_effect_start);
     }
 
-    lv_obj_invalidate(ui_screen);
+    mux_repaint(ui_screen);
     if (!active) {
         display_set_ui_hidden(0);
         const uint64_t present_before_refresh = display_present_serial();
-        lv_refr_now(NULL);
+        mux_draw_now();
         if (display_present_serial() == present_before_refresh) display_composite_frame();
     }
 }
@@ -758,8 +754,8 @@ void pause_menu_clear_toast(void) {
     if (!toast_active) return;
 
     toast_effect_end();
-    lv_obj_add_flag(ui_pnl_message, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_invalidate(ui_screen);
+    mux_hide(ui_pnl_message);
+    mux_repaint(ui_screen);
     toast_active = 0;
 }
 
@@ -771,24 +767,24 @@ static void pause_menu_toast_tick(const uint32_t now) {
     }
 
     toast_effect_end();
-    lv_obj_add_flag(ui_pnl_message, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_invalidate(ui_screen);
+    mux_hide(ui_pnl_message);
+    mux_repaint(ui_screen);
     toast_active = 0;
 }
 
 static void apply_gameplay_header_overlay(void) {
     if (session_settings.header_visibility == header_visibility_none) {
-        lv_obj_add_flag(ui_pnl_header, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(ui_pnl_header);
         header_fading = 0;
         return;
     }
 
-    lv_obj_clear_flag(ui_pnl_header, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_style_bg_opa(ui_pnl_header, 0, MU_OBJ_MAIN_DEFAULT);
+    mux_show(ui_pnl_header);
+    mux_look_back_alpha(ui_pnl_header, 0, MUX_BODY);
 
-    lv_obj_add_flag(ui_lbl_title, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_sta_bluetooth, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_sta_network, LV_OBJ_FLAG_HIDDEN);
+    mux_hide(ui_lbl_title);
+    mux_hide(ui_sta_bluetooth);
+    mux_hide(ui_sta_network);
 
     const int show_clock = session_settings.header_visibility == header_visibility_clock
                            || session_settings.header_visibility == header_visibility_both;
@@ -796,47 +792,47 @@ static void apply_gameplay_header_overlay(void) {
                              || session_settings.header_visibility == header_visibility_both;
 
     if (show_clock) {
-        lv_obj_clear_flag(ui_lbl_datetime, LV_OBJ_FLAG_HIDDEN);
+        mux_show(ui_lbl_datetime);
     } else {
-        lv_obj_add_flag(ui_lbl_datetime, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(ui_lbl_datetime);
     }
 
     if (show_battery) {
         switch (config.visual.battery) {
             case 1: // Text Only
-                lv_obj_add_flag(ui_sta_capacity, LV_OBJ_FLAG_HIDDEN);
-                lv_obj_clear_flag(ui_lbl_battery_percent, LV_OBJ_FLAG_HIDDEN);
+                mux_hide(ui_sta_capacity);
+                mux_show(ui_lbl_battery_percent);
                 break;
             case 2: // Text + Icon
-                lv_obj_clear_flag(ui_sta_capacity, LV_OBJ_FLAG_HIDDEN);
-                lv_obj_clear_flag(ui_lbl_battery_percent, LV_OBJ_FLAG_HIDDEN);
+                mux_show(ui_sta_capacity);
+                mux_show(ui_lbl_battery_percent);
                 break;
             case 3: // Hidden
-                lv_obj_add_flag(ui_sta_capacity, LV_OBJ_FLAG_HIDDEN);
-                lv_obj_add_flag(ui_lbl_battery_percent, LV_OBJ_FLAG_HIDDEN);
+                mux_hide(ui_sta_capacity);
+                mux_hide(ui_lbl_battery_percent);
                 break;
             default: // Icon Only (0)
-                lv_obj_clear_flag(ui_sta_capacity, LV_OBJ_FLAG_HIDDEN);
-                lv_obj_add_flag(ui_lbl_battery_percent, LV_OBJ_FLAG_HIDDEN);
+                mux_show(ui_sta_capacity);
+                mux_hide(ui_lbl_battery_percent);
                 break;
         }
     } else {
-        lv_obj_add_flag(ui_sta_capacity, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(ui_lbl_battery_percent, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(ui_sta_capacity);
+        mux_hide(ui_lbl_battery_percent);
     }
 
     datetime_task(NULL);
     battery_capacity_task(NULL);
 
     if (header_fade_played) {
-        lv_obj_set_style_opa(ui_pnl_header, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
+        mux_look_alpha(ui_pnl_header, MUX_ALPHA_FULL, MUX_BODY);
         return;
     }
     header_fade_played = 1;
 
     header_fade_start_tick = SDL_GetTicks();
     header_fading = 1;
-    lv_obj_set_style_opa(ui_pnl_header, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
+    mux_look_alpha(ui_pnl_header, MUX_ALPHA_NONE, MUX_BODY);
 }
 
 static void pause_menu_header_fade_tick(const uint32_t now) {
@@ -844,12 +840,12 @@ static void pause_menu_header_fade_tick(const uint32_t now) {
 
     const uint32_t elapsed = now - header_fade_start_tick;
     if (elapsed >= HEADER_FADE_MS) {
-        lv_obj_set_style_opa(ui_pnl_header, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
+        mux_look_alpha(ui_pnl_header, MUX_ALPHA_FULL, MUX_BODY);
         header_fading = 0;
         return;
     }
 
-    lv_obj_set_style_opa(ui_pnl_header, (lv_opa_t) (255 * elapsed / HEADER_FADE_MS), MU_OBJ_MAIN_DEFAULT);
+    mux_look_alpha(ui_pnl_header, (mux_alpha_t) (255 * elapsed / HEADER_FADE_MS), MUX_BODY);
 }
 
 void pause_menu_service_tick(const uint32_t now) {
@@ -874,14 +870,14 @@ void pause_menu_service_tick(const uint32_t now) {
 
 static void restore_header_chrome(void) {
     header_fading = 0;
-    lv_obj_set_style_opa(ui_pnl_header, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_pnl_header, theme.header.background_alpha, MU_OBJ_MAIN_DEFAULT);
+    mux_look_alpha(ui_pnl_header, MUX_ALPHA_FULL, MUX_BODY);
+    mux_look_back_alpha(ui_pnl_header, theme.header.background_alpha, MUX_BODY);
 
-    lv_obj_clear_flag(ui_lbl_title, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_sta_bluetooth, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_sta_network, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_lbl_datetime, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_sta_capacity, LV_OBJ_FLAG_HIDDEN);
+    mux_show(ui_lbl_title);
+    mux_show(ui_sta_bluetooth);
+    mux_show(ui_sta_network);
+    mux_show(ui_lbl_datetime);
+    mux_show(ui_sta_capacity);
 
     process_visual_element(vis_headertitle, ui_lbl_title);
     process_visual_element(vis_bluetooth, ui_sta_bluetooth);
@@ -889,7 +885,7 @@ static void restore_header_chrome(void) {
     process_visual_element(vis_clock, ui_lbl_datetime);
     process_visual_element(vis_battery, ui_sta_capacity);
 
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_text_set(ui_lbl_datetime, get_datetime());
     update_battery_capacity(ui_sta_capacity, &theme);
     update_battery_percent_label(ui_lbl_battery_percent, &theme);
 }
@@ -906,29 +902,25 @@ void pause_menu_apply_header_visibility(void) {
 }
 
 int pause_menu_gameplay_hud_active(void) {
-    if (session_settings.show_fps && ui_lbl_fps && !lv_obj_has_flag(lv_obj_get_parent(ui_lbl_fps), LV_OBJ_FLAG_HIDDEN))
-        return 1;
+    if (session_settings.show_fps && ui_lbl_fps && !mux_is_hidden(mux_get_parent(ui_lbl_fps))) return 1;
 
-    if (session_settings.header_visibility != header_visibility_none && ui_pnl_header
-        && !lv_obj_has_flag(ui_pnl_header, LV_OBJ_FLAG_HIDDEN))
+    if (session_settings.header_visibility != header_visibility_none && ui_pnl_header && !mux_is_hidden(ui_pnl_header))
         return 1;
 
     if (toast_active) return 1;
 
-    if (ui_lbl_gb_slot && !lv_obj_has_flag(lv_obj_get_parent(ui_lbl_gb_slot), LV_OBJ_FLAG_HIDDEN)) return 1;
+    if (ui_lbl_gb_slot && !mux_is_hidden(mux_get_parent(ui_lbl_gb_slot))) return 1;
 
-    if (ui_lbl_speed_mode && !lv_obj_has_flag(lv_obj_get_parent(ui_lbl_speed_mode), LV_OBJ_FLAG_HIDDEN)) return 1;
+    if (ui_lbl_speed_mode && !mux_is_hidden(mux_get_parent(ui_lbl_speed_mode))) return 1;
 
-    if (session_settings.show_playtime && ui_lbl_playtime
-        && !lv_obj_has_flag(lv_obj_get_parent(ui_lbl_playtime), LV_OBJ_FLAG_HIDDEN))
-        return 1;
+    if (session_settings.show_playtime && ui_lbl_playtime && !mux_is_hidden(mux_get_parent(ui_lbl_playtime))) return 1;
 
-    if (ui_pnl_progress_volume && !lv_obj_has_flag(ui_pnl_progress_volume, LV_OBJ_FLAG_HIDDEN)) return 1;
-    if (ui_pnl_progress_brightness && !lv_obj_has_flag(ui_pnl_progress_brightness, LV_OBJ_FLAG_HIDDEN)) return 1;
+    if (ui_pnl_progress_volume && !mux_is_hidden(ui_pnl_progress_volume)) return 1;
+    if (ui_pnl_progress_brightness && !mux_is_hidden(ui_pnl_progress_brightness)) return 1;
 
     if (header_fading) return 1;
 
-    if (ui_bar_timeline && !lv_obj_has_flag(ui_bar_timeline, LV_OBJ_FLAG_HIDDEN)) return 1;
+    if (ui_bar_timeline && !mux_is_hidden(ui_bar_timeline)) return 1;
 
     return 0;
 }
@@ -941,8 +933,8 @@ static void add_label(const char *glyph, const char *text, const char *help) {
 
     gen_label("muxretro", glyph, text);
 
-    const lv_obj_t *panel = lv_obj_get_child(ui_pnl_content, row_help_count);
-    if (panel) lv_obj_set_user_data(lv_obj_get_child(panel, 0), (void *) help);
+    const mux_item_t *panel = mux_get_child(ui_pnl_content, row_help_count);
+    if (panel) mux_set_data(mux_get_child(panel, 0), (void *) help);
 
     row_help[row_help_count++] = help;
 }
@@ -961,7 +953,7 @@ static void pause_menu_show_help(void) {
 void pause_menu_rebuild(void) {
     content_switch_active = 0;
     content_switch_free(&content_switch_items);
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
 
     ui_count_static = 0;
@@ -986,14 +978,14 @@ void pause_menu_rebuild(void) {
 
     ui_count_static = row_count;
     first_open = 0;
-    lv_label_set_text(ui_lbl_title, lang.muxretro.title);
-    lv_label_set_text(ui_lbl_screen_message, "");
+    mux_text_set(ui_lbl_title, lang.muxretro.title);
+    mux_text_set(ui_lbl_screen_message, "");
 }
 
 static void content_switch_open(void) {
     content_switch_active = 1;
     content_switch_load(&content_switch_items, core_content_path);
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
     ui_count_static = 0;
     current_item_index = 0;
@@ -1005,14 +997,9 @@ static void content_switch_open(void) {
         ui_count_static++;
     }
 
-    lv_label_set_text(ui_lbl_title, lang.content_switch.title);
-    lv_label_set_text(ui_lbl_screen_message, content_switch_items.count ? "" : lang.content_switch.empty);
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
-    pause_menu_fix_nav_order();
+    mux_text_set(ui_lbl_title, lang.content_switch.title);
+    mux_text_set(ui_lbl_screen_message, content_switch_items.count ? "" : lang.content_switch.empty);
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {0}});
     if (content_switch_items.count) gen_step_movement((int) content_switch_items.selected, 1, 1, 0, 0);
 }
 
@@ -1031,22 +1018,22 @@ static int content_switch_select(void) {
 
 static void set_chrome_visible(const int visible) {
     if (visible) {
-        lv_obj_clear_flag(ui_pnl_header, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(ui_pnl_content, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(ui_pnl_footer, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(dim_overlay, LV_OBJ_FLAG_HIDDEN);
+        mux_show(ui_pnl_header);
+        mux_show(ui_pnl_content);
+        mux_show(ui_pnl_footer);
+        mux_show(dim_overlay);
 
-        if (ui_lbl_fps) lv_obj_add_flag(lv_obj_get_parent(ui_lbl_fps), LV_OBJ_FLAG_HIDDEN);
-        if (ui_lbl_playtime) lv_obj_add_flag(lv_obj_get_parent(ui_lbl_playtime), LV_OBJ_FLAG_HIDDEN);
-        if (ui_lbl_break) lv_obj_add_flag(lv_obj_get_parent(ui_lbl_break), LV_OBJ_FLAG_HIDDEN);
-        if (ui_lbl_gb_slot) lv_obj_add_flag(lv_obj_get_parent(ui_lbl_gb_slot), LV_OBJ_FLAG_HIDDEN);
-        if (ui_bar_timeline) lv_obj_add_flag(ui_bar_timeline, LV_OBJ_FLAG_HIDDEN);
+        if (ui_lbl_fps) mux_hide(mux_get_parent(ui_lbl_fps));
+        if (ui_lbl_playtime) mux_hide(mux_get_parent(ui_lbl_playtime));
+        if (ui_lbl_break) mux_hide(mux_get_parent(ui_lbl_break));
+        if (ui_lbl_gb_slot) mux_hide(mux_get_parent(ui_lbl_gb_slot));
+        if (ui_bar_timeline) mux_hide(ui_bar_timeline);
         pause_menu_set_speed_indicator(NULL, NULL);
         restore_header_chrome();
     } else {
-        lv_obj_add_flag(ui_pnl_content, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(ui_pnl_footer, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(dim_overlay, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(ui_pnl_content);
+        mux_hide(ui_pnl_footer);
+        mux_hide(dim_overlay);
 
         pause_menu_set_fps_visible(session_settings.show_fps);
         pause_menu_playtime_tick();
@@ -1059,17 +1046,17 @@ static void focus_item(const int index) {
     if (index < 0 || index >= ui_count_static) return;
     current_item_index = index;
 
-    lv_obj_t *panel = lv_obj_get_child(ui_pnl_content, index);
+    mux_item_t *panel = mux_get_child(ui_pnl_content, index);
     if (!panel) return;
 
-    lv_obj_t *label = lv_obj_get_child(panel, 0);
-    lv_obj_t *glyph = lv_obj_get_child(panel, 1);
+    mux_item_t *label = mux_get_child(panel, 0);
+    mux_item_t *glyph = mux_get_child(panel, 1);
 
     nav_suppress_next_shake();
 
-    if (label) lv_group_focus_obj(label);
-    if (glyph) lv_group_focus_obj(glyph);
-    lv_group_focus_obj(panel);
+    if (label) mux_focus(label);
+    if (glyph) mux_focus(glyph);
+    mux_focus(panel);
 
     update_scroll_position(
         theme.mux.item.count, theme.mux.item.panel, ui_count_static, current_item_index, ui_pnl_content
@@ -1112,44 +1099,25 @@ void pause_menu_focus_cheevo_item(void) {
     focus_item(row_cheevo);
 }
 
-void pause_menu_fix_nav_order(void) {
-    lv_obj_move_foreground(ui_lbl_nav_lr_glyph);
-    lv_obj_move_foreground(ui_lbl_nav_lr);
-    lv_obj_move_foreground(ui_lbl_nav_a_glyph);
-    lv_obj_move_foreground(ui_lbl_nav_a);
-    lv_obj_move_foreground(ui_lbl_nav_b_glyph);
-    lv_obj_move_foreground(ui_lbl_nav_b);
-    lv_obj_move_foreground(ui_lbl_nav_x_glyph);
-    lv_obj_move_foreground(ui_lbl_nav_x);
-    lv_obj_move_foreground(ui_lbl_nav_y_glyph);
-    lv_obj_move_foreground(ui_lbl_nav_y);
-}
-
 void pause_menu_show_nav_hints(void) {
-    nav_show_lr(0);
+    nav_show(nav_btn_lr, 0);
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.muxretro.resume, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select}, {nav_btn_b, lang.muxretro.resume}, {0}});
     if (core_child_process_lost()) {
-        lv_obj_add_flag(ui_lbl_nav_b_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_b, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_b, 0);
     }
-    pause_menu_fix_nav_order();
 }
 
 void pause_menu_init(void) {
     content_switch_requested = 0;
     init_ui_common_screen(&theme, &device, &lang, lang.muxretro.title);
     // Background transparency levels are handled by SDL so ui_screen must be set to transparent
-    lv_obj_set_style_bg_opa(ui_screen, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
+    mux_look_back_alpha(ui_screen, MUX_ALPHA_NONE, MUX_BODY);
     set_gradient_visible(0);
 
-    ui_img_toast_glyph = lv_img_create(ui_pnl_message);
-    lv_obj_move_to_index(ui_img_toast_glyph, 0);
-    lv_obj_add_flag(ui_img_toast_glyph, LV_OBJ_FLAG_HIDDEN);
+    ui_img_toast_glyph = mux_image_new(ui_pnl_message);
+    mux_set_order(ui_img_toast_glyph, 0);
+    mux_hide(ui_img_toast_glyph);
 
     init_fonts();
 
@@ -1182,8 +1150,8 @@ void pause_menu_init(void) {
     header_and_footer_setup();
     pause_menu_show_nav_hints();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     set_chrome_visible(0);
     fade_in_instant();
@@ -1200,7 +1168,7 @@ void pause_menu_shutdown(void) {
     link_menu_teardown();
     ui_screen_teardown();
 
-    if (ui_screen_container) lv_obj_del(ui_screen_container);
+    if (ui_screen_container) mux_remove(ui_screen_container);
     ui_screen_container = NULL;
 }
 
@@ -1214,15 +1182,15 @@ int pause_menu_content_switch_requested(void) {
 
 static int capture_clean_frame(const char *path, uint8_t *pixels, const int restore_visibility) {
     const uint64_t capture_start = perf_begin();
-    const int fps_was_visible = ui_lbl_fps && !lv_obj_has_flag(lv_obj_get_parent(ui_lbl_fps), LV_OBJ_FLAG_HIDDEN);
-    const int header_was_visible = ui_pnl_header && !lv_obj_has_flag(ui_pnl_header, LV_OBJ_FLAG_HIDDEN);
-    const int toast_was_visible = ui_pnl_message && !lv_obj_has_flag(ui_pnl_message, LV_OBJ_FLAG_HIDDEN);
-    const int timeline_was_visible = ui_bar_timeline && !lv_obj_has_flag(ui_bar_timeline, LV_OBJ_FLAG_HIDDEN);
+    const int fps_was_visible = ui_lbl_fps && !mux_is_hidden(mux_get_parent(ui_lbl_fps));
+    const int header_was_visible = ui_pnl_header && !mux_is_hidden(ui_pnl_header);
+    const int toast_was_visible = ui_pnl_message && !mux_is_hidden(ui_pnl_message);
+    const int timeline_was_visible = ui_bar_timeline && !mux_is_hidden(ui_bar_timeline);
 
-    if (fps_was_visible) lv_obj_add_flag(lv_obj_get_parent(ui_lbl_fps), LV_OBJ_FLAG_HIDDEN);
-    if (header_was_visible) lv_obj_add_flag(ui_pnl_header, LV_OBJ_FLAG_HIDDEN);
-    if (toast_was_visible) lv_obj_add_flag(ui_pnl_message, LV_OBJ_FLAG_HIDDEN);
-    if (timeline_was_visible) lv_obj_add_flag(ui_bar_timeline, LV_OBJ_FLAG_HIDDEN);
+    if (fps_was_visible) mux_hide(mux_get_parent(ui_lbl_fps));
+    if (header_was_visible) mux_hide(ui_pnl_header);
+    if (toast_was_visible) mux_hide(ui_pnl_message);
+    if (timeline_was_visible) mux_hide(ui_bar_timeline);
 
     // Keep the frame off the screen so the markers do not blink
     display_set_composite_suppressed(1);
@@ -1231,8 +1199,8 @@ static int capture_clean_frame(const char *path, uint8_t *pixels, const int rest
     colour_set_suppressed(1);
     overlay_bridge_set_suppressed(1);
 
-    lv_obj_invalidate(ui_screen);
-    lv_refr_now(NULL);
+    mux_repaint(ui_screen);
+    mux_draw_now();
     const int result = pixels ? display_capture_clean_pixels(pixels, device.screen.width, device.screen.height)
                               : display_capture_clean_frame(path);
 
@@ -1245,13 +1213,12 @@ static int capture_clean_frame(const char *path, uint8_t *pixels, const int rest
         return result;
     }
 
-    if (fps_was_visible) lv_obj_clear_flag(lv_obj_get_parent(ui_lbl_fps), LV_OBJ_FLAG_HIDDEN);
-    if (header_was_visible) lv_obj_clear_flag(ui_pnl_header, LV_OBJ_FLAG_HIDDEN);
-    if (toast_was_visible) lv_obj_clear_flag(ui_pnl_message, LV_OBJ_FLAG_HIDDEN);
-    if (timeline_was_visible) lv_obj_clear_flag(ui_bar_timeline, LV_OBJ_FLAG_HIDDEN);
+    if (fps_was_visible) mux_show(mux_get_parent(ui_lbl_fps));
+    if (header_was_visible) mux_show(ui_pnl_header);
+    if (toast_was_visible) mux_show(ui_pnl_message);
+    if (timeline_was_visible) mux_show(ui_bar_timeline);
 
-    if (fps_was_visible || header_was_visible || toast_was_visible || timeline_was_visible)
-        lv_obj_invalidate(ui_screen);
+    if (fps_was_visible || header_was_visible || toast_was_visible || timeline_was_visible) mux_repaint(ui_screen);
 
     perf_end(perf_stage_screenshot, capture_start);
     return result;
@@ -1304,8 +1271,8 @@ void pause_menu_toggle(void) {
     if (active) {
         pause_menu_rebuild();
         if (remembered_row && *remembered_row > 0) focus_item(*remembered_row);
-        lv_label_set_text(ui_lbl_datetime, get_datetime());
-        lv_obj_invalidate(ui_screen);
+        mux_text_set(ui_lbl_datetime, get_datetime());
+        mux_repaint(ui_screen);
     }
 }
 

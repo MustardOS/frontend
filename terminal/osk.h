@@ -1,7 +1,7 @@
 #pragma once
 
 #include <common/compat/sdl.h>
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 
 #define OSK_STATE_HIDDEN        0
 #define OSK_STATE_BOTTOM_OPAQUE 1
@@ -25,7 +25,7 @@ typedef enum {
     INPUT_ACT_PAGE_DOWN
 } input_action_t;
 
-void osk_init(lv_obj_t *parent, int screen_w, int screen_h, int cell_h);
+void osk_init(mux_item_t *parent, int screen_w, int screen_h, int cell_h);
 
 void osk_update_metrics(int screen_w, int cell_h);
 

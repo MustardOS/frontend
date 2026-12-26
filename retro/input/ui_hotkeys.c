@@ -277,7 +277,7 @@ static void button_value_text(const int index, char *buf, const size_t buf_len) 
 static const char *pick_map[PICK_MAX + PICK_MAX / PICK_COLS + 1];
 static int pick_buttons[PICK_MAX];
 static int pick_count = 0;
-static lv_obj_t *pick_grid = NULL;
+static mux_item_t *pick_grid = NULL;
 static int pick_index = 0;
 static int pick_active = 0;
 static int pick_row = -1;
@@ -310,9 +310,8 @@ static void pick_select(const int index) {
     if (index < 0 || index >= pick_count) return;
     pick_index = index;
 
-    if (!pick_grid || !lv_obj_is_valid(pick_grid)) return;
-    lv_btnmatrix_set_selected_btn(pick_grid, (uint16_t) pick_index);
-    lv_btnmatrix_set_btn_ctrl(pick_grid, (uint16_t) pick_index, LV_BTNMATRIX_CTRL_CHECKED);
+    if (!pick_grid || !mux_exists(pick_grid)) return;
+    mux_keys_set_picked(pick_grid, (uint16_t) pick_index);
 }
 
 static void pick_move(const int dx, const int dy) {
@@ -333,25 +332,18 @@ static void pick_move(const int dx, const int dy) {
 }
 
 static void pick_nav_bar(void) {
-    nav_show_lr(0);
-    lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+    nav_show(nav_btn_lr, 0);
+    nav_show(nav_btn_x, 0);
+    nav_show(nav_btn_y, 0);
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
-    pause_menu_fix_nav_order();
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {0}});
 }
 
 static void pick_open(const int row) {
     pick_row = row;
     pick_active = 1;
 
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
 
     ui_count_static = 0;
@@ -360,23 +352,21 @@ static void pick_open(const int row) {
 
     pick_build();
 
-    pick_grid = lv_btnmatrix_create(ui_pnl_content);
-    lv_obj_set_width(pick_grid, lv_pct(92));
-    lv_obj_set_height(pick_grid, lv_pct(72));
+    pick_grid = mux_keys_new(ui_pnl_content);
+    mux_set_width(pick_grid, MUX_PERCENT(92));
+    mux_set_height(pick_grid, MUX_PERCENT(72));
 
-    lv_btnmatrix_set_one_checked(pick_grid, 1);
-    lv_btnmatrix_set_map(pick_grid, pick_map);
-    lv_obj_clear_flag(pick_grid, LV_OBJ_FLAG_CLICKABLE);
+    mux_keys_set(pick_grid, pick_map);
 
-    lv_obj_add_flag(pick_grid, LV_OBJ_FLAG_IGNORE_LAYOUT);
-    lv_obj_align(pick_grid, LV_ALIGN_CENTER, 0, 0);
+    mux_set_trait(pick_grid, MUX_LOOSE);
+    mux_place(pick_grid, MUX_AT_CENTRE, 0, 0);
 
     apply_osk_theme(pick_grid);
 
-    lv_shadow_zone_register(
-        pick_grid, lv_color_hex(theme.osk.item.shadow_colour), (lv_opa_t) theme.osk.item.shadow_alpha,
+    mux_shadow_zone_add(
+        pick_grid, mux_hex(theme.osk.item.shadow_colour), (mux_alpha_t) theme.osk.item.shadow_alpha,
         (int8_t) theme.osk.item.shadow_x_offset, (int8_t) theme.osk.item.shadow_y_offset,
-        lv_color_hex(theme.osk.item.shadow_colour_focus), (lv_opa_t) theme.osk.item.shadow_alpha_focus,
+        mux_hex(theme.osk.item.shadow_colour_focus), (mux_alpha_t) theme.osk.item.shadow_alpha_focus,
         (int8_t) theme.osk.item.shadow_x_offset_focus, (int8_t) theme.osk.item.shadow_y_offset_focus
     );
 
@@ -399,7 +389,7 @@ static void pick_open(const int row) {
 static void pick_close(void) {
     pick_active = 0;
 
-    if (pick_grid && lv_obj_is_valid(pick_grid)) lv_shadow_zone_unregister(pick_grid);
+    if (pick_grid && mux_exists(pick_grid)) mux_shadow_zone_remove(pick_grid);
     pick_grid = NULL;
     submenu_reopen_at(&buttons_self, pick_row);
 }

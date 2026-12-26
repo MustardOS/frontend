@@ -45,7 +45,7 @@ static void row_action(const int index) {
     colour_shader_params_reset();
     submenu_refresh_values(&self);
 
-    lv_obj_invalidate(ui_screen);
+    mux_repaint(ui_screen);
 }
 
 static int row_coarse_step(const int index) {

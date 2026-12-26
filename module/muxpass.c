@@ -2,7 +2,6 @@
 #include <common/ui/orientation.h>
 #include "ui/ui_muxpass.h"
 
-#define PASSCODE_LEN 6
 #define PASSCODE_NOP "000000"
 
 static int passcode_eq(const char *a, const char *b) {
@@ -24,36 +23,19 @@ static int p_type;
 static char *p_code;
 static char *p_msg;
 
-static lv_obj_t *ui_objects[6];
-
 static void init_navigation_group(void) {
-    ui_objects[0] = ui_rol_combo_one;
-    ui_objects[1] = ui_rol_combo_two;
-    ui_objects[2] = ui_rol_combo_three;
-    ui_objects[3] = ui_rol_combo_four;
-    ui_objects[4] = ui_rol_combo_five;
-    ui_objects[5] = ui_rol_combo_six;
-
     reset_ui_groups();
 
-    for (unsigned int i = 0; i < A_SIZE(ui_objects); i++) {
-        lv_group_add_obj(ui_group, ui_objects[i]);
+    for (size_t i = 0; i < PASSCODE_LEN; i++) {
+        mux_focus_list_add(ui_group, ui_pass_rollers[i]);
     }
 }
 
 static void handle_a(void) {
-    char b1[2], b2[2], b3[2], b4[2], b5[2], b6[2];
-    const uint32_t bs = sizeof(b1);
-
-    lv_roller_get_selected_str(ui_rol_combo_one, b1, bs);
-    lv_roller_get_selected_str(ui_rol_combo_two, b2, bs);
-    lv_roller_get_selected_str(ui_rol_combo_three, b3, bs);
-    lv_roller_get_selected_str(ui_rol_combo_four, b4, bs);
-    lv_roller_get_selected_str(ui_rol_combo_five, b5, bs);
-    lv_roller_get_selected_str(ui_rol_combo_six, b6, bs);
-
-    char try_code[13];
-    snprintf(try_code, sizeof(try_code), "%s%s%s%s%s%s", b1, b2, b3, b4, b5, b6);
+    char try_code[PASSCODE_LEN + 1];
+    for (size_t i = 0; i < PASSCODE_LEN; i++) {
+        mux_wheel_get_text(ui_pass_rollers[i], &try_code[i], 2);
+    }
 
     const int code_match = passcode_eq(try_code, p_code);
     const int safety_match =
@@ -66,10 +48,6 @@ static void handle_a(void) {
     } else {
         play_sound(snd_error);
     }
-}
-
-static void handle_x(void) {
-    orientation_handle_skip();
 }
 
 static void handle_b(void) {
@@ -92,8 +70,8 @@ static void handle_up(void) {
 
     play_sound(snd_navigate);
 
-    struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
-    lv_roller_set_selected(e_focused, lv_roller_get_selected(e_focused) - 1, LV_ANIM_ON);
+    mux_item_t *e_focused = mux_get_focused(ui_group);
+    mux_wheel_set(e_focused, mux_wheel_get(e_focused) - 1);
 }
 
 static void handle_down(void) {
@@ -104,8 +82,8 @@ static void handle_down(void) {
 
     play_sound(snd_navigate);
 
-    struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
-    lv_roller_set_selected(e_focused, lv_roller_get_selected(e_focused) + 1, LV_ANIM_ON);
+    mux_item_t *e_focused = mux_get_focused(ui_group);
+    mux_wheel_set(e_focused, mux_wheel_get(e_focused) + 1);
 }
 
 static void handle_left(void) {
@@ -127,20 +105,16 @@ static void handle_right(void) {
 }
 
 static void adjust_panels(void) {
-    adjust_panel_priority((lv_obj_t *[]) {ui_pnl_footer, ui_pnl_header, NULL});
+    adjust_panel_priority((mux_item_t *[]) {ui_pnl_footer, ui_pnl_header, NULL});
 }
 
 static void init_elements(void) {
     adjust_panels();
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.check, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.check}, {nav_btn_b, lang.generic.back}, {0}});
 
-    if (p_type == pct_boot) lv_label_set_text(ui_lbl_nav_b, lang.muxpass.shutdown);
+    if (p_type == pct_boot) nav_show_text(nav_btn_b, lang.muxpass.shutdown);
 
     overlay_display();
 }
@@ -176,12 +150,8 @@ int muxpass_main(const int auth_type) {
 
     if (strlen(p_msg) > 1) toast_message(p_msg, tst_wait_f);
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
-
-    apply_pass_theme(
-        ui_rol_combo_one, ui_rol_combo_two, ui_rol_combo_three, ui_rol_combo_four, ui_rol_combo_five, ui_rol_combo_six
-    );
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -196,7 +166,6 @@ int muxpass_main(const int auth_type) {
             {
                 [mux_input_a] = handle_a,
                 [mux_input_b] = handle_b,
-                [mux_input_x] = handle_x,
                 [mux_input_dpad_up] = handle_up,
                 [mux_input_dpad_down] = handle_down,
                 [mux_input_dpad_left] = handle_left,

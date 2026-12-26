@@ -1,6 +1,6 @@
 #pragma once
 
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 #include "config.h"
 
 typedef enum {

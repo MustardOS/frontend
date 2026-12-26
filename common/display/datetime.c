@@ -39,11 +39,11 @@ char *get_datetime(void) {
     return datetime_str;
 }
 
-void datetime_task(const lv_timer_t *timer) {
-    LV_UNUSED(timer);
+void datetime_task(const mux_timer_t *timer) {
+    (void) timer;
     if (!ui_lbl_datetime) return;
 
     const char *datetime = get_datetime();
-    const char *displayed = lv_label_get_text(ui_lbl_datetime);
-    if (!displayed || strcmp(displayed, datetime)) lv_label_set_text(ui_lbl_datetime, datetime);
+    const char *displayed = mux_text_get(ui_lbl_datetime);
+    if (!displayed || strcmp(displayed, datetime)) mux_text_set(ui_lbl_datetime, datetime);
 }

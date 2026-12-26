@@ -97,29 +97,29 @@ int overlay_pattern_to_value(const int index) {
     return index + 2;
 }
 
-int load_overlay_set(lv_obj_t *overlay_element, const int include_theme) {
+int load_overlay_set(mux_item_t *overlay_element, const int include_theme) {
     size_t res_overlay_count = 0;
     char **selected_overlay = current_res_overlay_list(&res_overlay_count);
 
-    lv_dropdown_clear_options(overlay_element);
+    mux_option_clear(overlay_element);
 
     int total = 0;
 
-    lv_dropdown_add_option(overlay_element, lang.generic.disabled, LV_DROPDOWN_POS_LAST);
+    mux_option_add(overlay_element, lang.generic.disabled);
     total++;
 
     if (include_theme) {
-        lv_dropdown_add_option(overlay_element, lang.muxvisual.overlay.theme, LV_DROPDOWN_POS_LAST);
+        mux_option_add(overlay_element, lang.muxvisual.overlay.theme);
         total++;
     }
 
     for (size_t i = 0; i < A_SIZE(overlay_patterns); i++) {
-        lv_dropdown_add_option(overlay_element, overlay_patterns[i], LV_DROPDOWN_POS_LAST);
+        mux_option_add(overlay_element, overlay_patterns[i]);
         total++;
     }
 
     for (size_t i = 0; i < res_overlay_count; i++) {
-        lv_dropdown_add_option(overlay_element, selected_overlay[i], LV_DROPDOWN_POS_LAST);
+        mux_option_add(overlay_element, selected_overlay[i]);
         total++;
     }
 

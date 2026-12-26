@@ -1,10 +1,10 @@
 #include "muxshare.h"
 #include <common/ui/orientation.h>
 
-static lv_obj_t *ui_objects_label[order_count];
-static lv_obj_t *ui_objects_value[order_count];
-static lv_obj_t *ui_objects_glyph[order_count];
-static lv_obj_t *ui_objects_panel[order_count];
+static mux_item_t *ui_objects_label[order_count];
+static mux_item_t *ui_objects_value[order_count];
+static mux_item_t *ui_objects_glyph[order_count];
+static mux_item_t *ui_objects_panel[order_count];
 
 static char order_dir[MAX_BUFFER_SIZE];
 
@@ -28,17 +28,17 @@ static void refresh_rows(void) {
             snprintf(value, sizeof(value), "%s", variant);
         }
 
-        lv_label_set_text(ui_objects_value[i], value);
+        mux_text_set(ui_objects_value[i], value);
     }
 }
 
 static void add_order_item(const int index) {
     const order_method method = (order_method) index;
 
-    lv_obj_t *ui_pnl_item = lv_obj_create(ui_pnl_content);
-    lv_obj_t *ui_lbl_item = lv_label_create(ui_pnl_item);
-    lv_obj_t *ui_lbl_item_glyph = lv_img_create(ui_pnl_item);
-    lv_obj_t *ui_lbl_item_value = lv_label_create(ui_pnl_item);
+    mux_item_t *ui_pnl_item = mux_box_new(ui_pnl_content);
+    mux_item_t *ui_lbl_item = mux_text_new(ui_pnl_item);
+    mux_item_t *ui_lbl_item_glyph = mux_image_new(ui_pnl_item);
+    mux_item_t *ui_lbl_item_value = mux_text_new(ui_pnl_item);
 
     apply_theme_list_panel(ui_pnl_item);
     apply_theme_option_item_label(&theme, ui_lbl_item, order_method_name(method), 1);
@@ -91,7 +91,7 @@ static void handle_a(void) {
     show_scope_dialog();
 }
 
-static void handle_y(void) {
+static void handle_x(void) {
     if (msgbox_active || dialogue_active(&scope_dlg)) return;
 
     order_reset_defaults();
@@ -108,10 +108,6 @@ static void cycle_variant(const int delta) {
 
     play_sound(snd_navigate);
     refresh_rows();
-}
-
-static void handle_x(void) {
-    orientation_handle_skip();
 }
 
 static void handle_b(void) {
@@ -220,15 +216,11 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_y_glyph, "", 0},
-                                  {ui_lbl_nav_y, lang.muxorder.reset, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change},
+                                  {nav_btn_a, lang.generic.select},
+                                  {nav_btn_b, lang.generic.back},
+                                  {nav_btn_x, lang.generic.reset},
+                                  {0}});
 
     overlay_display();
 }
@@ -240,8 +232,8 @@ int muxorder_main(void) {
     init_ui_common_screen(&theme, &device, &lang, lang.muxorder.title);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
     init_fonts();
@@ -254,7 +246,7 @@ int muxorder_main(void) {
 
     init_navigation_group();
 
-    lv_obj_update_layout(ui_pnl_content);
+    mux_layout_now(ui_pnl_content);
     gen_step_movement(0, +1, 2, 0, 1);
 
     const char *scope_options[scope_count] = {lang.generic.scope_directory, lang.muxorder.scope_global};
@@ -272,7 +264,6 @@ int muxorder_main(void) {
                 [mux_input_a] = handle_a,
                 [mux_input_b] = handle_b,
                 [mux_input_x] = handle_x,
-                [mux_input_y] = handle_y,
                 [mux_input_dpad_up] = handle_dpad_up,
                 [mux_input_dpad_down] = handle_dpad_down,
                 [mux_input_dpad_left] = handle_dpad_left,

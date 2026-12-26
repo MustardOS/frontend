@@ -39,10 +39,10 @@ static const char *row_value_text(const int row) {
 static void build_option_row(const int row) {
     const struct core_option_entry *e = &options_list[visible_indices[row]];
 
-    lv_obj_t *panel = lv_obj_create(ui_pnl_content);
-    lv_obj_t *label = lv_label_create(panel);
-    lv_obj_t *icon = lv_img_create(panel);
-    lv_obj_t *value = lv_label_create(panel);
+    mux_item_t *panel = mux_box_new(ui_pnl_content);
+    mux_item_t *label = mux_text_new(panel);
+    mux_item_t *icon = mux_image_new(panel);
+    mux_item_t *value = mux_text_new(panel);
 
     apply_theme_list_panel(panel);
     apply_theme_option_item_label(&theme, label, e->label, 1);
@@ -51,10 +51,10 @@ static void build_option_row(const int row) {
     apply_size_to_content(&theme, ui_pnl_content, label, icon, e->label);
     apply_text_long_dot(&theme, label);
 
-    lv_group_add_obj(ui_group, label);
-    lv_group_add_obj(ui_group_glyph, icon);
-    lv_group_add_obj(ui_group_panel, panel);
-    lv_group_add_obj(ui_group_value, value);
+    mux_focus_list_add(ui_group, label);
+    mux_focus_list_add(ui_group_glyph, icon);
+    mux_focus_list_add(ui_group_panel, panel);
+    mux_focus_list_add(ui_group_value, value);
 }
 
 static void build_visible_indices(const int category_index) {
@@ -77,7 +77,7 @@ static void build_visible_indices(const int category_index) {
 }
 
 static void rebuild_option_rows(void) {
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
 
     ui_count_static = 0;
@@ -91,13 +91,13 @@ static void rebuild_option_rows(void) {
 }
 
 static void refresh_row(const int row, const enum nav_direction shake_dir) {
-    lv_obj_t *panel = lv_obj_get_child(ui_pnl_content, row);
+    mux_item_t *panel = mux_get_child(ui_pnl_content, row);
     if (!panel) return;
 
-    lv_obj_t *value = lv_obj_get_child(panel, 2);
+    mux_item_t *value = mux_get_child(panel, 2);
     if (!value) return;
 
-    lv_label_set_text(value, row_value_text(row));
+    mux_text_set(value, row_value_text(row));
     nav_play_shake(value, shake_dir);
 }
 
@@ -110,7 +110,7 @@ static int category_index_for_row(const int row) {
 }
 
 static void rebuild_category_rows(void) {
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
 
     ui_count_static = 0;
@@ -129,17 +129,17 @@ static void focus_category_row(const int index) {
     if (index < 0 || index >= ui_count_static) return;
     current_item_index = index;
 
-    lv_obj_t *panel = lv_obj_get_child(ui_pnl_content, index);
+    mux_item_t *panel = mux_get_child(ui_pnl_content, index);
     if (!panel) return;
 
-    lv_obj_t *label = lv_obj_get_child(panel, 0);
-    lv_obj_t *glyph = lv_obj_get_child(panel, 1);
+    mux_item_t *label = mux_get_child(panel, 0);
+    mux_item_t *glyph = mux_get_child(panel, 1);
 
     nav_suppress_next_shake();
 
-    if (label) lv_group_focus_obj(label);
-    if (glyph) lv_group_focus_obj(glyph);
-    lv_group_focus_obj(panel);
+    if (label) mux_focus(label);
+    if (glyph) mux_focus(glyph);
+    mux_focus(panel);
 
     update_scroll_position(
         theme.mux.item.count, theme.mux.item.panel, ui_count_static, current_item_index, ui_pnl_content
@@ -147,24 +147,14 @@ static void focus_category_row(const int index) {
 }
 
 static void set_options_nav(void) {
-    nav_show_a(0, NULL);
-    nav_show_lr(1);
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
-    pause_menu_fix_nav_order();
+    nav_show(nav_btn_a, 0);
+    nav_show(nav_btn_lr, 1);
+    setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change}, {nav_btn_b, lang.generic.back}, {0}});
 }
 
 static void set_category_nav(void) {
-    nav_show_lr(0);
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
-    pause_menu_fix_nav_order();
+    nav_show(nav_btn_lr, 0);
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {0}});
 }
 
 static void open_category(const int category_index) {

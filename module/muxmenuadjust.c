@@ -26,7 +26,14 @@ static int menu_arrange_count = 1;
 static int menu_arrange_custom = -1;
 
 static void show_help(void) {
+    static char order_help[MAX_BUFFER_SIZE];
+    snprintf(
+        order_help, sizeof(order_help), lang.muxcustom.help.menu_order, button_letter(nav_btn_y),
+        button_letter(nav_btn_a)
+    );
+
     const struct help_msg help_messages[] = {
+        {"menuorder", order_help},
 #define MENUADJUST(NAME, UDATA) {UDATA, lang.muxcustom.help.NAME},
         MENUADJUST_ELEMENTS
 #undef MENUADJUST
@@ -74,45 +81,44 @@ static int menu_style_base_index(const int style) {
 }
 
 static void populate_menu_arrange(const int style) {
-    const uint32_t selected = lv_dropdown_get_selected(ui_dro_menu_style_menuadjust);
+    const uint32_t selected = mux_option_get(ui_dro_menu_style_menuadjust);
     const int base = menu_style_bases[selected < A_SIZE(menu_style_bases) ? selected : 0];
     menu_arrange_count = menu_style_arrangements(base, menu_arrange_styles);
 
-    lv_dropdown_clear_options(ui_dro_menu_arrange_menuadjust);
+    mux_option_clear(ui_dro_menu_arrange_menuadjust);
     const int active = menu_style_resolve(config.settings.themeopt.menu_style);
     int chosen = 0;
     menu_arrange_custom = -1;
     for (int i = 0; i < menu_arrange_count; i++) {
         const int changed = menu_arrange_styles[i] == active && menu_style_customised(active);
         if (changed) menu_arrange_custom = i;
-        lv_dropdown_add_option(
+        mux_option_add(
             ui_dro_menu_arrange_menuadjust,
-            changed ? lang.muxcustom.menu_arrange.custom : menu_arrange_label(menu_arrange_styles[i]),
-            LV_DROPDOWN_POS_LAST
+            changed ? lang.muxcustom.menu_arrange.custom : menu_arrange_label(menu_arrange_styles[i])
         );
         if (menu_arrange_styles[i] == menu_style_resolve(style)) chosen = i;
     }
 
-    lv_dropdown_set_selected(ui_dro_menu_arrange_menuadjust, chosen);
+    mux_option_set(ui_dro_menu_arrange_menuadjust, chosen);
 }
 
 static int selected_menu_style(void) {
-    const uint32_t arrange = lv_dropdown_get_selected(ui_dro_menu_arrange_menuadjust);
+    const uint32_t arrange = mux_option_get(ui_dro_menu_arrange_menuadjust);
     return menu_arrange_styles[arrange < (uint32_t) menu_arrange_count ? arrange : 0];
 }
 
 static int arrange_reset_available(void) {
-    return lv_group_get_focused(ui_group) == ui_lbl_menu_arrange_menuadjust && menu_arrange_custom >= 0
-           && (int) lv_dropdown_get_selected(ui_dro_menu_arrange_menuadjust) == menu_arrange_custom;
+    return mux_get_focused(ui_group) == ui_lbl_menu_arrange_menuadjust && menu_arrange_custom >= 0
+           && (int) mux_option_get(ui_dro_menu_arrange_menuadjust) == menu_arrange_custom;
 }
 
 static void update_nav(void) {
-    const lv_obj_t *focused = lv_group_get_focused(ui_group);
+    const mux_item_t *focused = mux_get_focused(ui_group);
     const int select = focused == ui_lbl_menu_layout_menuadjust || focused == ui_lbl_menu_reset_menuadjust;
 
-    footer_nav_show(ui_lbl_nav_a_glyph, ui_lbl_nav_a, select);
-    footer_nav_show(ui_lbl_nav_lr_glyph, ui_lbl_nav_lr, !select);
-    footer_nav_show(ui_lbl_nav_x_glyph, ui_lbl_nav_x, arrange_reset_available());
+    nav_show(nav_btn_a, select);
+    nav_show(nav_btn_lr, !select);
+    nav_show(nav_btn_x, arrange_reset_available());
 }
 
 static void list_nav_move(const int steps, const int direction) {
@@ -140,7 +146,7 @@ static void reset_main_menu(void) {
     int failed = !menu_layout_reset_all();
 
 #define RESET_MAIN(NAME, VALUE)                                                                                        \
-    lv_dropdown_set_selected(ui_dro_##NAME##_menuadjust, VALUE);                                                       \
+    mux_option_set(ui_dro_##NAME##_menuadjust, VALUE);                                                                 \
     NAME##_original = VALUE;                                                                                           \
     config.settings.themeopt.NAME = VALUE;                                                                             \
     if (!write_text_to_file_atomic(CONF_CONFIG_PATH "settings/theme/" #NAME, INT, VALUE)) failed++;
@@ -152,7 +158,7 @@ static void reset_main_menu(void) {
     populate_menu_arrange(menu_style_theme);
     menu_arrange_original = 0;
 
-    lv_dropdown_set_selected(ui_dro_menu_order_menuadjust, 0);
+    mux_option_set(ui_dro_menu_order_menuadjust, 0);
     menu_order_original = 0;
     config.settings.themeopt.menu_order[0] = '\0';
     if (!write_text_to_file_atomic(CONF_CONFIG_PATH "settings/theme/menu_order", CHAR, "")) failed++;
@@ -165,13 +171,13 @@ static void reset_main_menu(void) {
 }
 
 static void restore_menu_options(void) {
-    lv_dropdown_set_selected(ui_dro_menu_style_menuadjust, menu_style_base_index(config.settings.themeopt.menu_style));
+    mux_option_set(ui_dro_menu_style_menuadjust, menu_style_base_index(config.settings.themeopt.menu_style));
     populate_menu_arrange(config.settings.themeopt.menu_style);
-    lv_dropdown_set_selected(ui_dro_menu_label_menuadjust, config.settings.themeopt.menu_label);
-    lv_dropdown_set_selected(ui_dro_menu_random_menuadjust, config.settings.themeopt.menu_random);
-    lv_dropdown_set_selected(ui_dro_menu_order_menuadjust, config.settings.themeopt.menu_order[0] != '\0');
+    mux_option_set(ui_dro_menu_label_menuadjust, config.settings.themeopt.menu_label);
+    mux_option_set(ui_dro_menu_random_menuadjust, config.settings.themeopt.menu_random);
+    mux_option_set(ui_dro_menu_order_menuadjust, config.settings.themeopt.menu_order[0] != '\0');
 
-#define MENUADJUST(NAME, UDATA) NAME##_original = lv_dropdown_get_selected(ui_dro_##NAME##_menuadjust);
+#define MENUADJUST(NAME, UDATA) NAME##_original = mux_option_get(ui_dro_##NAME##_menuadjust);
     MENUADJUST_ELEMENTS
 #undef MENUADJUST
 }
@@ -189,7 +195,7 @@ static void save_menu_options(void) {
     CHECK_AND_SAVE_STD(menuadjust, menu_label, "settings/theme/menu_label", INT, 0);
     CHECK_AND_SAVE_STD(menuadjust, menu_random, "settings/theme/menu_random", INT, 0);
 
-    if (!lv_dropdown_get_selected(ui_dro_menu_order_menuadjust) && menu_order_original) {
+    if (!mux_option_get(ui_dro_menu_order_menuadjust) && menu_order_original) {
         is_modified++;
         if (!write_text_to_file_atomic(CONF_CONFIG_PATH "settings/theme/menu_order", CHAR, "")) save_failed++;
     }
@@ -203,10 +209,10 @@ static void save_menu_options(void) {
 }
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_value[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_value[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
     char *menu_style_options[] = {
         lang.muxcustom.menu_style.theme,    lang.muxcustom.menu_style.list,    lang.muxcustom.menu_style.grid,
@@ -264,7 +270,7 @@ static void handle_option(const int direction) {
         return;
     }
 
-    lv_obj_t *focused = lv_group_get_focused(ui_group_value);
+    mux_item_t *focused = mux_get_focused(ui_group_value);
     if (focused == ui_dro_menu_order_menuadjust && !menu_order_original) return;
 
     move_option(focused, direction);
@@ -308,7 +314,7 @@ static void handle_a(void) {
         return;
     }
 
-    const lv_obj_t *focused = lv_group_get_focused(ui_group);
+    const mux_item_t *focused = mux_get_focused(ui_group);
     if (focused == ui_lbl_menu_layout_menuadjust) {
         open_layout();
     } else if (focused == ui_lbl_menu_reset_menuadjust) {
@@ -318,13 +324,10 @@ static void handle_a(void) {
 }
 
 static void handle_x(void) {
-    if (!choice_dialogue() && !msgbox_active && arrange_reset_available()) {
-        play_sound(snd_confirm);
-        dialogue_open(&arrange_dlg, &theme);
-        return;
-    }
+    if (choice_dialogue() || msgbox_active || !arrange_reset_available()) return;
 
-    orientation_handle_skip();
+    play_sound(snd_confirm);
+    dialogue_open(&arrange_dlg, &theme);
 }
 
 static void handle_b(void) {
@@ -402,17 +405,13 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.reset, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change},
+                                  {nav_btn_a, lang.generic.select},
+                                  {nav_btn_x, lang.generic.reset},
+                                  {nav_btn_b, lang.generic.back},
+                                  {0}});
 
-#define MENUADJUST(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_menuadjust, UDATA);
+#define MENUADJUST(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_menuadjust, UDATA);
     MENUADJUST_ELEMENTS
 #undef MENUADJUST
 
@@ -427,8 +426,8 @@ int muxmenuadjust_main(void) {
     init_muxmenuadjust(ui_pnl_content);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 

@@ -1,19 +1,19 @@
 #pragma once
 
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 #include <common/platform/input.h>
 #include <common/base/options.h>
 
-extern lv_obj_t *ui_lbl_datetime;
-extern lv_obj_t *ui_sta_capacity;
-extern lv_obj_t *ui_lbl_message;
-extern lv_obj_t *ui_pnl_message;
+extern mux_item_t *ui_lbl_datetime;
+extern mux_item_t *ui_sta_capacity;
+extern mux_item_t *ui_lbl_message;
+extern mux_item_t *ui_pnl_message;
 
 extern char mux_module[MAX_BUFFER_SIZE];
 extern uint32_t screen_switch_start;
 extern char mux_dim[15];
 extern int msgbox_active;
-extern lv_obj_t *msgbox_element;
+extern mux_item_t *msgbox_element;
 extern int progress_onscreen;
 extern int block_input;
 extern int page_nav_blocked;
@@ -47,9 +47,9 @@ struct screen_dimension {
 
 void detach_parent_process(void);
 
-void refresh_screen(const lv_obj_t *screen, int flush);
+void refresh_screen(const mux_item_t *screen, int flush);
 
-lv_timer_t *mux_get_refresh_timer(void);
+mux_timer_t *mux_get_refresh_timer(void);
 
 void mux_refresh_wake(void);
 
@@ -61,7 +61,7 @@ void init_display(void);
 
 void init_input(mux_input_options *opts, int def_combo);
 
-void init_timer(void (*ui_refresh_task)(lv_timer_t *), void (*update_system_info)(const lv_timer_t *));
+void init_timer(void (*ui_refresh_task)(mux_timer_t *), void (*update_system_info)(const mux_timer_t *));
 
 void timer_suspend_all(void);
 
@@ -77,13 +77,13 @@ void init_theme(int panel_init, int long_mode);
 
 void apply_list_shadows(void);
 
-void status_task(const lv_timer_t *timer);
+void status_task(const mux_timer_t *timer);
 
 void status_poll(void);
 
-void bluetooth_task(const lv_timer_t *timer);
+void bluetooth_task(const mux_timer_t *timer);
 
-void network_task(const lv_timer_t *timer);
+void network_task(const mux_timer_t *timer);
 
 void battery_task(void);
 

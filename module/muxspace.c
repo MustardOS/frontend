@@ -64,15 +64,15 @@ static void show_help(void) {
 }
 
 static void init_space_bars(void) {
-    lv_bar_set_range(ui_bar_primary_space, 0, 100);
-    lv_bar_set_range(ui_bar_secondary_space, 0, 100);
-    lv_bar_set_range(ui_bar_external_space, 0, 100);
-    lv_bar_set_range(ui_bar_system_space, 0, 100);
+    mux_bar_set_limits(ui_bar_primary_space, 0, 100);
+    mux_bar_set_limits(ui_bar_secondary_space, 0, 100);
+    mux_bar_set_limits(ui_bar_external_space, 0, 100);
+    mux_bar_set_limits(ui_bar_system_space, 0, 100);
 
-    lv_bar_set_mode(ui_bar_primary_space, LV_BAR_MODE_NORMAL);
-    lv_bar_set_mode(ui_bar_secondary_space, LV_BAR_MODE_NORMAL);
-    lv_bar_set_mode(ui_bar_external_space, LV_BAR_MODE_NORMAL);
-    lv_bar_set_mode(ui_bar_system_space, LV_BAR_MODE_NORMAL);
+    mux_bar_set_span(ui_bar_primary_space, MUX_BAR_FROM_START);
+    mux_bar_set_span(ui_bar_secondary_space, MUX_BAR_FROM_START);
+    mux_bar_set_span(ui_bar_external_space, MUX_BAR_FROM_START);
+    mux_bar_set_span(ui_bar_system_space, MUX_BAR_FROM_START);
 }
 
 static int resolve_mounted_block_device(const char *mount_point, char *dev_out, const size_t dev_len) {
@@ -334,16 +334,16 @@ static const char *verdict_tag(const char *verdict) {
 }
 
 typedef struct {
-    lv_obj_t *value_panel;
-    lv_obj_t *bar_panel;
-    lv_obj_t *value;
-    lv_obj_t *bar;
-    lv_obj_t *title;
+    mux_item_t *value_panel;
+    mux_item_t *bar_panel;
+    mux_item_t *value;
+    mux_item_t *bar;
+    mux_item_t *title;
     const char *partition;
     const char *node;
     const char *prepare_name;
     int show_msd;
-    lv_obj_t *row_value[SPACE_INFO_ROWS];
+    mux_item_t *row_value[SPACE_INFO_ROWS];
 } storage_entry;
 
 typedef struct {
@@ -484,10 +484,10 @@ static int read_block_layout(const storage_entry *entry, block_layout *layout) {
     return 1;
 }
 
-static void set_row_value(lv_obj_t *value, const char *text) {
+static void set_row_value(mux_item_t *value, const char *text) {
     if (!value) return;
 
-    lv_label_set_text(value, text && *text ? text : lang.generic.unknown);
+    mux_text_set(value, text && *text ? text : lang.generic.unknown);
 }
 
 static void update_storage_details(
@@ -531,7 +531,7 @@ static void update_storage_details(
     set_row_value(entry->row_value[7], msd.date);
     set_row_value(entry->row_value[8], msd.has_verdict ? verdict_tag(msd.verdict) : NULL);
 
-    LV_UNUSED(index);
+    (void) index;
 }
 
 static void update_storage_unreadable(const storage_entry *entry, const int index) {
@@ -580,13 +580,13 @@ static void update_storage_info(void) {
         if (!storage_attached[i]) continue;
 
         if (!storage_present[i]) {
-            lv_label_set_text(storage_info[i].value, lang.muxspace.unreadable);
+            mux_text_set(storage_info[i].value, lang.muxspace.unreadable);
             update_storage_unreadable(&storage_info[i], (int) i);
 
-            lv_obj_set_height(storage_info[i].bar_panel, SPACE_BAR_BASE_PX);
-            lv_bar_set_value(storage_info[i].bar, 100, LV_ANIM_OFF);
-            lv_obj_set_style_bg_color(storage_info[i].bar, lv_color_hex(SPACE_COLOR_FULL), MU_OBJ_INDI_DEFAULT);
-            lv_obj_set_style_bg_opa(storage_info[i].bar, 255, MU_OBJ_INDI_DEFAULT);
+            mux_set_height(storage_info[i].bar_panel, SPACE_BAR_BASE_PX);
+            mux_bar_set(storage_info[i].bar, 100);
+            mux_look_back_colour(storage_info[i].bar, mux_hex(SPACE_COLOR_FULL), MUX_FILL);
+            mux_look_back_alpha(storage_info[i].bar, 255, MUX_FILL);
 
             continue;
         }
@@ -596,46 +596,46 @@ static void update_storage_info(void) {
         if (percentage < 0) percentage = 0;
         if (percentage > 100) percentage = 100;
 
-        lv_bar_set_value(storage_info[i].bar, percentage, LV_ANIM_ON);
+        mux_bar_set(storage_info[i].bar, percentage);
 
         char space_info[48];
         snprintf(space_info, sizeof(space_info), "%.2f GB / %.2f GB (%d%%)", used_space, total_space, percentage);
-        lv_label_set_text(storage_info[i].value, space_info);
+        mux_text_set(storage_info[i].value, space_info);
 
-        if (lv_obj_get_height(storage_info[i].bar_panel) != SPACE_BAR_BASE_PX) {
-            lv_obj_set_height(storage_info[i].bar_panel, SPACE_BAR_BASE_PX);
+        if (mux_get_height(storage_info[i].bar_panel) != SPACE_BAR_BASE_PX) {
+            mux_set_height(storage_info[i].bar_panel, SPACE_BAR_BASE_PX);
         }
 
-        uint32_t bar_color;
+        uint32_t bar_colour;
         if (percentage >= SPACE_BAR_FULL) {
-            bar_color = SPACE_COLOR_FULL;
+            bar_colour = SPACE_COLOR_FULL;
         } else if (percentage >= SPACE_BAR_WARN) {
-            bar_color = SPACE_COLOR_WARN;
+            bar_colour = SPACE_COLOR_WARN;
         } else {
-            bar_color = SPACE_COLOR_OK;
+            bar_colour = SPACE_COLOR_OK;
         }
-        lv_obj_set_style_bg_color(storage_info[i].bar, lv_color_hex(bar_color), MU_OBJ_INDI_DEFAULT);
-        lv_obj_set_style_bg_opa(storage_info[i].bar, 255, MU_OBJ_INDI_DEFAULT);
+        mux_look_back_colour(storage_info[i].bar, mux_hex(bar_colour), MUX_FILL);
+        mux_look_back_alpha(storage_info[i].bar, 255, MUX_FILL);
 
         update_storage_details(&storage_info[i], (int) i, total_space, free_space, used_space);
     }
 }
 
-static void update_storage_info_cb(const lv_timer_t *timer) {
+static void update_storage_info_cb(const mux_timer_t *timer) {
     (void) timer;
     update_storage_info();
 }
 
-static void ui_refresh_task(lv_timer_t *timer) {
+static void ui_refresh_task(mux_timer_t *timer) {
     task_progress_tick();
     ui_gen_refresh_task(timer);
 }
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_value[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_value[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
     INIT_VALUE_ITEM(-1, space, primary, lang.muxspace.primary, "primary", lang.muxspace.checking);
     INIT_VALUE_ITEM(-1, space, secondary, lang.muxspace.secondary, "secondary", lang.muxspace.checking);
@@ -655,11 +655,11 @@ static void init_navigation_group(void) {
     INIT_VALUE_ITEM(-1, space, NAME##_made, lang.muxspace.detail.date, "date", lang.muxspace.checking);                \
     INIT_VALUE_ITEM(-1, space, NAME##_quality, lang.muxspace.detail.quality_check, "quality", lang.muxspace.checking)
 
-#define SPACE(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_space, UDATA);
+#define SPACE(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_space, UDATA);
     SPACE_ELEMENTS
 #undef SPACE
 
-#define SPACE_ROW(NAME, GLYPH, KEY) lv_obj_set_user_data(ui_lbl_##NAME##_space, KEY);
+#define SPACE_ROW(NAME, GLYPH, KEY) mux_set_data(ui_lbl_##NAME##_space, KEY);
     SPACE_ROW_ELEMENTS
 #undef SPACE_ROW
 
@@ -672,10 +672,10 @@ static void init_navigation_group(void) {
     for (int i = 0; i < 4; i++) {
         if (storage_attached[i]) continue;
 
-        lv_obj_add_flag(ui_objects_panel[i], LV_OBJ_FLAG_HIDDEN);
+        mux_hide(ui_objects_panel[i]);
 
         for (int r = 0; r < SPACE_INFO_ROWS; r++)
-            lv_obj_add_flag(ui_objects_panel[SPACE_FIRST_INFO + i * SPACE_INFO_ROWS + r], LV_OBJ_FLAG_HIDDEN);
+            mux_hide(ui_objects_panel[SPACE_FIRST_INFO + i * SPACE_INFO_ROWS + r]);
     }
 
     const char *section_name[] = {
@@ -714,12 +714,12 @@ static void apply_bar_visibility(void) {
 
     for (int i = 0; i < 4; i++) {
         if (on_all && storage_attached[i]) {
-            lv_obj_clear_flag(storage_info[i].bar_panel, MU_OBJ_FLAG_HIDE_FLOAT);
+            mux_show(storage_info[i].bar_panel);
 
-            const int32_t row = (int32_t) lv_obj_get_index(storage_info[i].value_panel);
-            lv_obj_move_to_index(storage_info[i].bar_panel, row + 1);
+            const int32_t row = (int32_t) mux_get_order(storage_info[i].value_panel);
+            mux_set_order(storage_info[i].bar_panel, row + 1);
         } else {
-            lv_obj_add_flag(storage_info[i].bar_panel, MU_OBJ_FLAG_HIDE_FLOAT);
+            mux_hide(storage_info[i].bar_panel);
         }
     }
 }
@@ -1196,8 +1196,6 @@ static void handle_b(void) {
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
-
     if (msgbox_active || progress_onscreen != -1 || hold_call) return;
     if (task_progress_active() || active_dialogue()) return;
     if (!prepare_target()) return;
@@ -1215,21 +1213,9 @@ static void handle_help(void) {
 }
 
 static void nav_refresh(void) {
-    if (list_frame_current() == 0) {
-        lv_obj_clear_flag(ui_lbl_nav_a_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_a, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_a_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_a, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
+    nav_show(nav_btn_a, list_frame_current() == 0);
 
-    if (prepare_target()) {
-        lv_obj_clear_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
+    nav_show(nav_btn_x, prepare_target() != NULL);
 }
 
 static void section_step(const int direction) {
@@ -1276,13 +1262,9 @@ static void handle_dpad_right(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.muxspace.prepare.nav, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {
+        {nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {nav_btn_x, lang.muxspace.prepare.nav}, {0}
+    });
 
     overlay_display();
 }
@@ -1297,8 +1279,8 @@ int muxspace_main(void) {
     init_elements();
     init_space_bars();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 

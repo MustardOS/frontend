@@ -275,7 +275,7 @@ const lookup_internal_name lookup_w_table[] = {
     {"worldc94", "World Cup '94"},
     {"worldwar", "World Wars (World)"},
     {"wotw", "War of the Worlds"},
-    {"wotwc", "War of the Worlds (color)"},
+    {"wotwc", "War of the Worlds (colour)"},
     {"wow", "Wizard of Wor"},
     {"wowg", "Wizard of Wor (with German language ROM)"},
     {"wownfant", "WOW New Fantasia"},

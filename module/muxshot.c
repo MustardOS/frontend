@@ -3,7 +3,7 @@
 #include <common/ui/empty_state.h>
 #include <common/ui/more.h>
 
-lv_obj_t *ui_img_screenshot;
+mux_item_t *ui_img_screenshot;
 static int is_fullscreen = 0;
 
 static int skip_confirm = 0;
@@ -12,35 +12,34 @@ static mux_dialogue remove_dlg;
 static void start_remove(void);
 
 static void show_help(void) {
-    show_info_box(TRS(lv_label_get_text(lv_group_get_focused(ui_group))), lang.muxshot.help, 0);
+    show_info_box(TRS(mux_text_get(mux_get_focused(ui_group))), lang.muxshot.help, 0);
 }
 
 static void image_refresh(void) {
     // Invalidate the cache for this image path
-    lv_img_cache_invalidate_src(lv_img_get_src(ui_img_screenshot));
+    mux_image_forget(mux_image_get(ui_img_screenshot));
 
     char shot_name[PATH_MAX];
-    const int n_name =
-        snprintf(shot_name, sizeof(shot_name), "%s.png", lv_label_get_text(lv_group_get_focused(ui_group)));
+    const int n_name = snprintf(shot_name, sizeof(shot_name), "%s.png", mux_text_get(mux_get_focused(ui_group)));
     if (n_name < 0 || (size_t) n_name >= sizeof(shot_name)) {
-        lv_img_set_src(ui_img_screenshot, &ui_img_blank);
+        mux_image_set(ui_img_screenshot, &ui_img_blank);
         return;
     }
 
     char screenshot_file[PATH_MAX];
     if (build_safe_path(screenshot_file, sizeof(screenshot_file), STORAGE_SHOTS, shot_name) != 0) {
-        lv_img_set_src(ui_img_screenshot, &ui_img_blank);
+        mux_image_set(ui_img_screenshot, &ui_img_blank);
         return;
     }
 
     char screenshot_image[PATH_MAX];
-    const int n_img = snprintf(screenshot_image, sizeof(screenshot_image), "M:%s", screenshot_file);
+    const int n_img = snprintf(screenshot_image, sizeof(screenshot_image), "%s", screenshot_file);
     if (n_img < 0 || (size_t) n_img >= sizeof(screenshot_image)) {
-        lv_img_set_src(ui_img_screenshot, &ui_img_blank);
+        mux_image_set(ui_img_screenshot, &ui_img_blank);
         return;
     }
 
-    lv_img_set_src(ui_img_screenshot, screenshot_image);
+    mux_image_set(ui_img_screenshot, screenshot_image);
 }
 
 static void create_screenshot_items(void) {
@@ -76,18 +75,18 @@ static void create_screenshot_items(void) {
 
     const size_t limit = theme.mux.item.count;
     for (size_t i = 0; i < item_count && i < limit + (size_t) list_win_peek_rows((int) item_count); i++) {
-        lv_obj_t *ui_pnl_screenshot = lv_obj_create(ui_pnl_content);
+        mux_item_t *ui_pnl_screenshot = mux_box_new(ui_pnl_content);
         apply_theme_list_panel(ui_pnl_screenshot);
 
-        lv_obj_t *ui_lbl_screenshot_item = lv_label_create(ui_pnl_screenshot);
+        mux_item_t *ui_lbl_screenshot_item = mux_text_new(ui_pnl_screenshot);
         apply_theme_list_item(&theme, ui_lbl_screenshot_item, items[i].display_name);
 
-        lv_obj_t *ui_lbl_screenshot_item_glyph = lv_img_create(ui_pnl_screenshot);
+        mux_item_t *ui_lbl_screenshot_item_glyph = mux_image_new(ui_pnl_screenshot);
         apply_theme_list_glyph(&theme, ui_lbl_screenshot_item_glyph, mux_module, "screenshot");
 
-        lv_group_add_obj(ui_group, ui_lbl_screenshot_item);
-        lv_group_add_obj(ui_group_glyph, ui_lbl_screenshot_item_glyph);
-        lv_group_add_obj(ui_group_panel, ui_pnl_screenshot);
+        mux_focus_list_add(ui_group, ui_lbl_screenshot_item);
+        mux_focus_list_add(ui_group_glyph, ui_lbl_screenshot_item_glyph);
+        mux_focus_list_add(ui_group_panel, ui_pnl_screenshot);
 
         apply_size_to_content(
             &theme, ui_pnl_content, ui_lbl_screenshot_item, ui_lbl_screenshot_item_glyph, items[i].display_name
@@ -96,11 +95,11 @@ static void create_screenshot_items(void) {
     }
     list_win_ungroup_peek((int) item_count);
 
-    if (ui_count_static > 0) lv_obj_update_layout(ui_pnl_content);
+    if (ui_count_static > 0) mux_layout_now(ui_pnl_content);
 }
 
-static void update_list_item(lv_obj_t *ui_lbl_item, lv_obj_t *ui_lbl_item_glyph, const int index) {
-    lv_label_set_text(ui_lbl_item, items[index].display_name);
+static void update_list_item(mux_item_t *ui_lbl_item, mux_item_t *ui_lbl_item_glyph, const int index) {
+    mux_text_set(ui_lbl_item, items[index].display_name);
     apply_theme_list_glyph(&theme, ui_lbl_item_glyph, mux_module, "screenshot");
 
     apply_size_to_content(&theme, ui_pnl_content, ui_lbl_item, ui_lbl_item_glyph, items[index].display_name);
@@ -117,8 +116,7 @@ static void list_nav_next(const int steps) {
 
 static void do_remove(void) {
     char shot_name[PATH_MAX];
-    const int n_name =
-        snprintf(shot_name, sizeof(shot_name), "%s.png", lv_label_get_text(lv_group_get_focused(ui_group)));
+    const int n_name = snprintf(shot_name, sizeof(shot_name), "%s.png", mux_text_get(mux_get_focused(ui_group)));
 
     char screenshot_file[PATH_MAX];
     if (n_name < 0 || (size_t) n_name >= sizeof(shot_name)
@@ -198,18 +196,18 @@ static void handle_a(void) {
 
     if (is_fullscreen) {
         is_fullscreen = 0;
-        lv_obj_set_style_img_opa(ui_img_screenshot, 64, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_move_to_index(ui_img_screenshot, (int16_t) (lv_obj_get_index(ui_pnl_wall) + 1));
-        lv_obj_clear_flag(ui_pnl_header, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(ui_pnl_footer, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(ui_pnl_box, LV_OBJ_FLAG_HIDDEN);
+        mux_look_image_alpha(ui_img_screenshot, 64, MUX_BODY);
+        mux_set_order(ui_img_screenshot, (int16_t) (mux_get_order(ui_pnl_wall) + 1));
+        mux_show(ui_pnl_header);
+        mux_show(ui_pnl_footer);
+        mux_show(ui_pnl_box);
     } else {
         is_fullscreen = 1;
-        lv_obj_set_style_img_opa(ui_img_screenshot, 255, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_move_foreground(ui_img_screenshot);
-        lv_obj_add_flag(ui_pnl_header, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(ui_pnl_footer, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(ui_pnl_box, LV_OBJ_FLAG_HIDDEN);
+        mux_look_image_alpha(ui_img_screenshot, 255, MUX_BODY);
+        mux_to_front(ui_img_screenshot);
+        mux_hide(ui_pnl_header);
+        mux_hide(ui_pnl_footer);
+        mux_hide(ui_pnl_box);
     }
 }
 
@@ -245,8 +243,6 @@ static void start_remove(void) {
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
-
     if (msgbox_active || is_fullscreen || !ui_count_static || dialogue_active(&remove_dlg)) return;
 
     start_remove();
@@ -263,39 +259,35 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 1},
-                                  {ui_lbl_nav_a, lang.generic.select, 1},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 1},
-                                  {ui_lbl_nav_x, lang.generic.remove, 1},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {
+        {nav_btn_a, lang.generic.select, 1}, {nav_btn_b, lang.generic.back}, {nav_btn_x, lang.generic.remove, 1}, {0}
+    });
 
-    ui_img_screenshot = lv_img_create(ui_screen);
+    ui_img_screenshot = mux_image_new(ui_screen);
 
-    lv_img_set_src(ui_img_screenshot, &ui_img_blank);
-    lv_obj_set_width(ui_img_screenshot, device.mux.width);
-    lv_obj_set_height(ui_img_screenshot, device.mux.height);
-    lv_obj_set_align(ui_img_screenshot, LV_ALIGN_CENTER);
+    mux_image_set(ui_img_screenshot, &ui_img_blank);
+    mux_set_width(ui_img_screenshot, device.mux.width);
+    mux_set_height(ui_img_screenshot, device.mux.height);
+    mux_set_anchor(ui_img_screenshot, MUX_AT_CENTRE);
 
-    lv_obj_set_style_img_opa(ui_img_screenshot, 64, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_img_screenshot, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(ui_img_screenshot, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_shadow_width(ui_img_screenshot, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_all(ui_img_screenshot, 0, MU_OBJ_MAIN_DEFAULT);
+    mux_look_image_alpha(ui_img_screenshot, 64, MUX_BODY);
+    mux_look_back_alpha(ui_img_screenshot, MUX_ALPHA_NONE, MUX_BODY);
+    mux_look_border_width(ui_img_screenshot, 0, MUX_BODY);
+    mux_look_shadow_blur(ui_img_screenshot, 0, MUX_BODY);
+    mux_look_padding(ui_img_screenshot, 0, MUX_BODY);
 
     mu_img_no_shadow(ui_img_screenshot);
-    lv_obj_move_to_index(ui_img_screenshot, (int16_t) (lv_obj_get_index(ui_pnl_wall) + 1));
+    mux_set_order(ui_img_screenshot, (int16_t) (mux_get_order(ui_pnl_wall) + 1));
 
     overlay_display();
 }
 
-static void ui_refresh_task(lv_timer_t *timer __attribute__((unused))) {
+static void ui_refresh_task(mux_timer_t *timer __attribute__((unused))) {
     if (ui_count_static > 0 && nav_moved) {
         image_refresh();
         adjust_gen_panel();
 
-        lv_obj_invalidate(ui_pnl_box);
+        mux_repaint(ui_pnl_box);
         nav_moved = 0;
     }
 }
@@ -308,8 +300,8 @@ int muxshot_main(void) {
 
     init_ui_common_screen(&theme, &device, &lang, lang.muxinfo.screenshot);
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -330,13 +322,8 @@ int muxshot_main(void) {
         empty_state_show(lang.muxshot.none, lang.muxshot.none_hint);
     }
 
-    const struct nav_flag nav_e[] = {
-        {ui_lbl_nav_a, nav_hidden},
-        {ui_lbl_nav_a_glyph, nav_hidden},
-        {ui_lbl_nav_x, nav_hidden},
-        {ui_lbl_nav_x_glyph, nav_hidden}
-    };
-    set_nav_flags(nav_e, A_SIZE(nav_e));
+    nav_show(nav_btn_a, nav_hidden);
+    nav_show(nav_btn_x, nav_hidden);
 
     if (ui_count_static > 0 && sys_index <= ui_count_static && current_item_index < ui_count_static) {
         current_item_index = sys_index;

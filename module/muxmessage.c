@@ -74,7 +74,7 @@ int main(const int argc, char *argv[]) {
     init_display();
 
     init_muxmessage();
-    lv_obj_set_user_data(ui_scr_message, mux_module);
+    mux_set_data(ui_scr_message, mux_module);
 
     if (config.boot.factory_reset) {
         char init_wall[MAX_BUFFER_SIZE];
@@ -88,19 +88,19 @@ int main(const int argc, char *argv[]) {
 
         wall_ready = wall_ready && file_exist_nocase(init_wall, init_wall, sizeof(init_wall));
 
-        char lv_wall[MAX_BUFFER_SIZE];
-        if (wall_ready && str_format_checked(lv_wall, sizeof(lv_wall), "M:%s", init_wall))
-            lv_img_set_src(ui_img_wall, lv_wall);
+        char mux_wall[MAX_BUFFER_SIZE];
+        if (wall_ready && str_format_checked(mux_wall, sizeof(mux_wall), "%s", init_wall))
+            mux_image_set(ui_img_wall, mux_wall);
     } else {
         load_wallpaper(ui_scr_message, NULL, ui_img_wall, wall_general);
     }
 
     load_font_text(ui_scr_message);
 
-    overlay_image = lv_img_create(ui_scr_message);
+    overlay_image = mux_image_new(ui_scr_message);
     load_overlay_image(ui_scr_message, overlay_image);
 
-    lv_obj_set_style_bg_opa(ui_bar_progress, 0, MU_OBJ_MAIN_DEFAULT);
+    mux_look_back_alpha(ui_bar_progress, 0, MUX_BODY);
     refresh_screen(ui_scr_message, 1);
 
     message_set set = {0};
@@ -144,10 +144,9 @@ int main(const int argc, char *argv[]) {
                 last_time = live_changed;
 
                 char *line = read_line_char_from(live_file, 1);
-                if (line && *line) lv_label_set_text_fmt(ui_lbl_message, "%s", parse_newline(line));
+                if (line && *line) mux_text_print(ui_lbl_message, "%s", parse_newline(line));
                 free(line);
-                if (file_exist(PROGRESS_FILE))
-                    lv_bar_set_value(ui_bar_progress, read_line_int_from(PROGRESS_FILE, 1), LV_ANIM_OFF);
+                if (file_exist(PROGRESS_FILE)) mux_bar_set(ui_bar_progress, read_line_int_from(PROGRESS_FILE, 1));
 
                 refresh_screen(ui_scr_message, 1);
             }
@@ -160,21 +159,20 @@ int main(const int argc, char *argv[]) {
         while (!file_exist(FINISH_FILE)) {
             const char *line = set.lines[message_index(&set, (int) random(), NULL)];
             if (set.title) {
-                lv_label_set_text_fmt(ui_lbl_message, "%s\n\n%s", set.title, line);
+                mux_text_print(ui_lbl_message, "%s\n\n%s", set.title, line);
             } else {
-                lv_label_set_text(ui_lbl_message, line);
+                mux_text_set(ui_lbl_message, line);
             }
 
-            if (file_exist(PROGRESS_FILE))
-                lv_bar_set_value(ui_bar_progress, read_line_int_from(PROGRESS_FILE, 1), LV_ANIM_OFF);
+            if (file_exist(PROGRESS_FILE)) mux_bar_set(ui_bar_progress, read_line_int_from(PROGRESS_FILE, 1));
 
             refresh_screen(ui_scr_message, 1);
             sleep(delay);
         }
 
     } else {
-        lv_bar_set_value(ui_bar_progress, progress, LV_ANIM_OFF);
-        lv_label_set_text(ui_lbl_message, parse_newline(default_message));
+        mux_bar_set(ui_bar_progress, progress);
+        mux_text_set(ui_lbl_message, parse_newline(default_message));
 
         refresh_screen(ui_scr_message, 1);
     }

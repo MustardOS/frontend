@@ -168,7 +168,7 @@ static void rgb_apply(void) {
 }
 
 static void init_dropdown_settings(void) {
-#define RGBZONE(NAME, UDATA) NAME##_original = lv_dropdown_get_selected(ui_dro_##NAME##_rgbzone);
+#define RGBZONE(NAME, UDATA) NAME##_original = mux_option_get(ui_dro_##NAME##_rgbzone);
     RGBZONE_ELEMENTS
 #undef RGBZONE
 }
@@ -195,15 +195,15 @@ static void free_string_array(char **arr, const int count) {
 }
 
 static void restore_rgbzone_options(void) {
-    lv_dropdown_set_selected(ui_dro_colour_rgbzone, *current_zone.colour_cfg);
-    lv_dropdown_set_selected(ui_dro_bright_rgbzone, int_to_pct(*current_zone.bright_cfg, 0, 255));
+    mux_option_set(ui_dro_colour_rgbzone, *current_zone.colour_cfg);
+    mux_option_set(ui_dro_bright_rgbzone, int_to_pct(*current_zone.bright_cfg, 0, 255));
 }
 
 static void save_rgbzone_options(const int toast_vis) {
     int is_modified = 0;
     int save_failed = 0;
 
-    const int cur_colour = lv_dropdown_get_selected(ui_dro_colour_rgbzone);
+    const int cur_colour = mux_option_get(ui_dro_colour_rgbzone);
     if (cur_colour != colour_original) {
         char path[MAX_BUFFER_SIZE];
         snprintf(path, sizeof path, "/opt/muos/config/%s", current_zone.colour_path);
@@ -211,7 +211,7 @@ static void save_rgbzone_options(const int toast_vis) {
         is_modified++;
     }
 
-    const int bright_pct = lv_dropdown_get_selected(ui_dro_bright_rgbzone);
+    const int bright_pct = mux_option_get(ui_dro_bright_rgbzone);
     const int cur_bright = pct_to_int(bright_pct, 0, 255);
     if (cur_bright != bright_original) {
         char path[MAX_BUFFER_SIZE];
@@ -231,17 +231,17 @@ static void save_rgbzone_options(const int toast_vis) {
 }
 
 static int any_rgbzone_modified(void) {
-    if ((int) lv_dropdown_get_selected(ui_dro_colour_rgbzone) != colour_original) return 1;
-    if ((int) lv_dropdown_get_selected(ui_dro_bright_rgbzone) != bright_original) return 1;
+    if ((int) mux_option_get(ui_dro_colour_rgbzone) != colour_original) return 1;
+    if ((int) mux_option_get(ui_dro_bright_rgbzone) != bright_original) return 1;
 
     return 0;
 }
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_value[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_value[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
     int colour_count = 0;
     char **colour_options = build_colour_options(&colour_count);
@@ -262,85 +262,26 @@ static void init_navigation_group(void) {
     gen_step_movement(direct_to_previous(ui_objects, ui_count_dynamic, &nav_moved), +1, 2, 0, 1);
 }
 
-static mux_dialogue save_dlg;
-
 static void handle_option_prev(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, -1, swap_axis);
-        return;
-    }
-
     if (msgbox_active || block_input) return;
 
-    move_option(lv_group_get_focused(ui_group_value), -1);
+    move_option(mux_get_focused(ui_group_value), -1);
 }
 
 static void handle_option_next(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, +1, swap_axis);
-        return;
-    }
-
     if (msgbox_active || block_input) return;
 
-    move_option(lv_group_get_focused(ui_group_value), +1);
-}
-
-static void handle_dpad_up(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, -1, !swap_axis);
-        return;
-    }
-
-    handle_list_nav_up();
-}
-
-static void handle_dpad_down(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, +1, !swap_axis);
-        return;
-    }
-
-    handle_list_nav_down();
+    move_option(mux_get_focused(ui_group_value), +1);
 }
 
 static void handle_a(void) {
-    if (dialogue_active(&save_dlg)) {
-        const mux_unsaved_opt opt = (mux_unsaved_opt) save_dlg.selected;
-        dialogue_dismiss(&save_dlg);
-
-        if (opt == mux_unsaved_save) save_rgbzone_options(tst_wait_f);
-
-        write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, current_zone_udata);
-        load_mux("rgb");
-
-        mux_input_stop();
-        return;
-    }
-
     if (msgbox_active || block_input || hold_call) return;
 
-    move_option(lv_group_get_focused(ui_group_value), +1);
+    move_option(mux_get_focused(ui_group_value), +1);
 }
 
-static void handle_b(void) {
-    if (block_input || hold_call) return;
-
-    if (dialogue_active(&save_dlg)) {
-        dialogue_mark_cancelled(&save_dlg);
-        dialogue_dismiss(&save_dlg);
-        return;
-    }
-
-    if (msgbox_active) {
-        handle_msgbox_dismiss();
-        return;
-    }
-
-    if (dialogue_guard_unsaved(&save_dlg, &theme, any_rgbzone_modified())) return;
-
-    play_sound(snd_back);
-    if (any_rgbzone_modified()) save_rgbzone_options(tst_wait_f);
+static void leave(const int save) {
+    if (save && any_rgbzone_modified()) save_rgbzone_options(tst_wait_f);
 
     write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, current_zone_udata);
     load_mux("rgb");
@@ -348,25 +289,34 @@ static void handle_b(void) {
     mux_input_stop();
 }
 
+static void handle_b(void) {
+    if (block_input || hold_call) return;
+
+    if (msgbox_active) {
+        handle_msgbox_dismiss();
+        return;
+    }
+
+    leave_settings(any_rgbzone_modified(), leave);
+}
+
 static void handle_x(void) {
-    if (msgbox_active || dialogue_active(&save_dlg) || block_input || hold_call) return;
+    if (msgbox_active || block_input || hold_call) return;
 
     save_rgbzone_options(tst_wait_m);
     init_dropdown_settings();
 }
 
 static void handle_y(void) {
-    if (msgbox_active || dialogue_active(&save_dlg) || block_input || hold_call) return;
+    if (msgbox_active || block_input || hold_call) return;
 
-    lv_dropdown_set_selected(ui_dro_colour_rgbzone, 0);
+    mux_option_set(ui_dro_colour_rgbzone, 0);
     save_rgbzone_options(tst_wait_m);
     init_dropdown_settings();
 }
 
 static void handle_help(void) {
-    if (msgbox_active || dialogue_active(&save_dlg) || progress_onscreen != -1 || !ui_count_static || block_input
-        || hold_call)
-        return;
+    if (msgbox_active || progress_onscreen != -1 || !ui_count_static || block_input || hold_call) return;
 
     play_sound(snd_info_open);
     show_help();
@@ -375,17 +325,13 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.set, 0},
-                                  {ui_lbl_nav_y_glyph, "", 0},
-                                  {ui_lbl_nav_y, (char *) rgb_colours[0].name, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change},
+                                  {nav_btn_b, lang.generic.back},
+                                  {nav_btn_x, lang.generic.set},
+                                  {nav_btn_y, (char *) rgb_colours[0].name},
+                                  {0}});
 
-#define RGBZONE(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_rgbzone, UDATA);
+#define RGBZONE(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_rgbzone, UDATA);
     RGBZONE_ELEMENTS
 #undef RGBZONE
 
@@ -406,8 +352,8 @@ int muxrgbzone_main(void) {
     init_muxrgbzone(ui_pnl_content);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -418,11 +364,6 @@ int muxrgbzone_main(void) {
     init_dropdown_settings();
 
     nav_silent = 1;
-
-    dialogue_init_unsaved(
-        &save_dlg, &theme, ui_screen, lang.generic.unsaved, NULL, lang.generic.save, lang.generic.discard,
-        lang.generic.select, lang.generic.cancel
-    );
 
     init_timer(ui_gen_refresh_task, NULL);
     gen_step_movement(0, +1, 2, 0, 1);
@@ -438,8 +379,8 @@ int muxrgbzone_main(void) {
                 [mux_input_y] = handle_y,
                 [mux_input_dpad_left] = handle_option_prev,
                 [mux_input_dpad_right] = handle_option_next,
-                [mux_input_dpad_up] = handle_dpad_up,
-                [mux_input_dpad_down] = handle_dpad_down,
+                [mux_input_dpad_up] = handle_list_nav_up,
+                [mux_input_dpad_down] = handle_list_nav_down,
                 [mux_input_l1] = handle_list_nav_page_up,
                 [mux_input_r1] = handle_list_nav_page_down,
             },

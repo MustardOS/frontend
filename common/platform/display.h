@@ -2,7 +2,7 @@
 
 #include <stdint.h>
 #include <common/compat/sdl.h>
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 
 void check_theme_change(void);
 
@@ -16,7 +16,7 @@ void preview_saver(int type, int speed);
 
 void display_saver_reload(void);
 
-void display_flush(lv_disp_drv_t *disp_drv, const lv_area_t *area, lv_color_t *color_p);
+void display_present(void);
 
 void display_check_idle_saver(void);
 
@@ -36,6 +36,8 @@ void display_finish_startup_transition(void);
 void display_composite_frame(void);
 
 uint64_t display_present_serial(void);
+
+void display_mark_paint(const char *marker);
 
 void display_set_ui_hidden(int hidden);
 
@@ -71,8 +73,6 @@ SDL_Renderer *display_get_renderer(void);
 
 SDL_Window *display_get_window(void);
 
-SDL_Texture *display_get_shadow_layer(void);
-
 typedef void (*display_overlay_fn)(SDL_Renderer *r);
 
 void display_set_video_overlay(display_overlay_fn fn);
@@ -98,5 +98,3 @@ void display_set_theme_overlay(SDL_Texture *tex, uint8_t opacity);
 void display_update_overlay_opacity(uint8_t opacity);
 
 void display_clear_theme_overlay(void);
-
-void canvas_invalidate_gpu_texture(lv_obj_t *canvas);

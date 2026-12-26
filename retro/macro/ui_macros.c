@@ -43,8 +43,8 @@ static int creating_macro = 0;
 static int editing_step_timing = 0;
 static int editing_field_index = 0;
 static int editing_pause_direct = 0;
-static lv_obj_t *ui_pnl_entry_macro = NULL;
-static lv_obj_t *ui_txt_entry_macro = NULL;
+static mux_item_t *ui_pnl_entry_macro = NULL;
+static mux_item_t *ui_txt_entry_macro = NULL;
 
 static int edit_active = 0;
 static int editing_position = -1;
@@ -68,52 +68,6 @@ static int capture_source = -1;
 static uint64_t capture_prev_mask = 0;
 static uint16_t chord_mask = 0;
 
-static void nav_show_b(const int show, const char *text) {
-    if (show) {
-        lv_label_set_text(ui_lbl_nav_b, text);
-        lv_obj_clear_flag(ui_lbl_nav_b, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_b_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_b, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_b_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
-}
-
-static void nav_show_menu(const int show, const char *text) {
-    if (show) {
-        lv_label_set_text(ui_lbl_nav_menu, text);
-        lv_obj_clear_flag(ui_lbl_nav_menu, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_menu_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_move_foreground(ui_lbl_nav_menu_glyph);
-        lv_obj_move_foreground(ui_lbl_nav_menu);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_menu, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_menu_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
-}
-
-static void nav_show_x(const int show, const char *text) {
-    if (show) {
-        lv_label_set_text(ui_lbl_nav_x, text);
-        lv_obj_clear_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
-}
-
-static void nav_show_y(const int show, const char *text) {
-    if (show) {
-        lv_label_set_text(ui_lbl_nav_y, text);
-        lv_obj_clear_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
-}
-
 static uint64_t current_nav_mask(void) {
     const int confirm = mux_input_pressed(mux_input_a);
     const int back = mux_input_pressed(mux_input_b);
@@ -127,10 +81,10 @@ static uint64_t current_nav_mask(void) {
 }
 
 static void build_row(const char *label_text, const char *value_text, const char *glyph) {
-    lv_obj_t *panel = lv_obj_create(ui_pnl_content);
-    lv_obj_t *label = lv_label_create(panel);
-    lv_obj_t *icon = lv_img_create(panel);
-    lv_obj_t *value = lv_label_create(panel);
+    mux_item_t *panel = mux_box_new(ui_pnl_content);
+    mux_item_t *label = mux_text_new(panel);
+    mux_item_t *icon = mux_image_new(panel);
+    mux_item_t *value = mux_text_new(panel);
 
     apply_theme_list_panel(panel);
     apply_theme_option_item_label(&theme, label, label_text, 1);
@@ -139,29 +93,29 @@ static void build_row(const char *label_text, const char *value_text, const char
     apply_size_to_content(&theme, ui_pnl_content, label, icon, label_text);
     apply_text_long_dot(&theme, label);
 
-    lv_group_add_obj(ui_group, label);
-    lv_group_add_obj(ui_group_glyph, icon);
-    lv_group_add_obj(ui_group_panel, panel);
-    lv_group_add_obj(ui_group_value, value);
+    mux_focus_list_add(ui_group, label);
+    mux_focus_list_add(ui_group_glyph, icon);
+    mux_focus_list_add(ui_group_panel, panel);
+    mux_focus_list_add(ui_group_value, value);
 }
 
 static void focus_row(const int index) {
     if (index < 0 || index >= ui_count_static) return;
     current_item_index = index;
 
-    lv_obj_t *panel = lv_obj_get_child(ui_pnl_content, index);
+    mux_item_t *panel = mux_get_child(ui_pnl_content, index);
     if (!panel) return;
 
-    lv_obj_t *label = lv_obj_get_child(panel, 0);
-    lv_obj_t *glyph = lv_obj_get_child(panel, 1);
-    lv_obj_t *value = lv_obj_get_child(panel, 2);
+    mux_item_t *label = mux_get_child(panel, 0);
+    mux_item_t *glyph = mux_get_child(panel, 1);
+    mux_item_t *value = mux_get_child(panel, 2);
 
     nav_suppress_next_shake();
 
-    if (label) lv_group_focus_obj(label);
-    if (glyph) lv_group_focus_obj(glyph);
-    if (value) lv_group_focus_obj(value);
-    lv_group_focus_obj(panel);
+    if (label) mux_focus(label);
+    if (glyph) mux_focus(glyph);
+    if (value) mux_focus(value);
+    mux_focus(panel);
 
     update_scroll_position(
         theme.mux.item.count, theme.mux.item.panel, ui_count_static, current_item_index, ui_pnl_content
@@ -169,11 +123,11 @@ static void focus_row(const int index) {
 }
 
 static void refresh_row_value(const int index, const char *text) {
-    lv_obj_t *panel = lv_obj_get_child(ui_pnl_content, index);
+    mux_item_t *panel = mux_get_child(ui_pnl_content, index);
     if (!panel) return;
 
-    lv_obj_t *value = lv_obj_get_child(panel, 2);
-    if (value) lv_label_set_text(value, text);
+    mux_item_t *value = mux_get_child(panel, 2);
+    if (value) mux_text_set(value, text);
 }
 
 static void describe_assignment(const int position, char *buf) {
@@ -220,7 +174,7 @@ static void format_step_targets(const int target_mask, char *buf) {
 }
 
 static void rebuild_list(void) {
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
 
     ui_count_static = 0;
@@ -235,11 +189,11 @@ static void rebuild_list(void) {
     ui_count_static = macro_count;
     first_open = 0;
 
-    lv_label_set_text(ui_lbl_screen_message, macro_count > 0 ? "" : lang.muxretro.macros.none_found);
+    mux_text_set(ui_lbl_screen_message, macro_count > 0 ? "" : lang.muxretro.macros.none_found);
 }
 
 static void rebuild_editor_rows(void) {
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
 
     ui_count_static = 0;
@@ -267,47 +221,43 @@ static void rebuild_editor_rows(void) {
     ui_count_static = step_count;
     first_open = 0;
 
-    lv_label_set_text(ui_lbl_screen_message, step_count > 0 ? "" : lang.muxretro.macros.no_steps);
+    mux_text_set(ui_lbl_screen_message, step_count > 0 ? "" : lang.muxretro.macros.no_steps);
 }
 
 static void apply_list_nav(void) {
-    nav_show_a(1, lang.generic.select);
-    nav_show_b(1, lang.generic.back);
-    nav_show_x(macro_count > 0, lang.muxretro.macros.delete);
-    nav_show_y(macro_count < MACRO_MAX, lang.generic.add);
-    nav_show_menu(0, NULL);
-    nav_show_lr(0);
-    pause_menu_fix_nav_order();
+    nav_show_text(nav_btn_a, lang.generic.select);
+    nav_show_text(nav_btn_b, lang.generic.back);
+    nav_show_text(nav_btn_x, macro_count > 0 ? lang.generic.remove : NULL);
+    nav_show_text(nav_btn_y, macro_count < MACRO_MAX ? lang.generic.add : NULL);
+    nav_show(nav_btn_menu, 0);
+    nav_show(nav_btn_lr, 0);
 }
 
 static void apply_editor_nav(void) {
-    nav_show_a(ui_count_static > 0, lang.muxretro.macros.timing);
-    nav_show_b(1, lang.generic.back);
-    nav_show_x(ui_count_static > 0, lang.muxretro.macros.delete);
-    nav_show_y(macro_list[editing_position].step_count < MACRO_STEP_MAX, lang.generic.add);
-    nav_show_menu(0, NULL);
-    nav_show_lr(0);
-    pause_menu_fix_nav_order();
+    nav_show_text(nav_btn_a, ui_count_static > 0 ? lang.muxretro.macros.timing : NULL);
+    nav_show_text(nav_btn_b, lang.generic.back);
+    nav_show_text(nav_btn_x, ui_count_static > 0 ? lang.generic.remove : NULL);
+    nav_show_text(nav_btn_y, macro_list[editing_position].step_count < MACRO_STEP_MAX ? lang.generic.add : NULL);
+    nav_show(nav_btn_menu, 0);
+    nav_show(nav_btn_lr, 0);
 }
 
 static void apply_field_nav(void) {
-    nav_show_a(1, lang.muxretro.macros.custom);
-    nav_show_b(1, lang.generic.back);
-    nav_show_x(0, NULL);
-    nav_show_y(0, NULL);
-    nav_show_menu(0, NULL);
-    nav_show_lr(1);
-    lv_label_set_text(ui_lbl_nav_lr, lang.generic.change);
-    pause_menu_fix_nav_order();
+    nav_show_text(nav_btn_a, lang.muxretro.macros.custom);
+    nav_show_text(nav_btn_b, lang.generic.back);
+    nav_show(nav_btn_x, 0);
+    nav_show(nav_btn_y, 0);
+    nav_show(nav_btn_menu, 0);
+    nav_show_text(nav_btn_lr, lang.generic.change);
 }
 
 static void apply_capture_nav(void) {
-    nav_show_a(0, NULL);
-    nav_show_b(0, NULL);
-    nav_show_x(0, NULL);
-    nav_show_y(0, NULL);
-    nav_show_lr(0);
-    nav_show_menu(1, lang.generic.cancel);
+    nav_show(nav_btn_a, 0);
+    nav_show(nav_btn_b, 0);
+    nav_show(nav_btn_x, 0);
+    nav_show(nav_btn_y, 0);
+    nav_show(nav_btn_lr, 0);
+    nav_show_text(nav_btn_menu, lang.generic.cancel);
 }
 
 static void close_editor(void) {
@@ -332,7 +282,7 @@ static void open_editor(const int position) {
 }
 
 static void rebuild_field_rows(void) {
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
 
     ui_count_static = 0;
@@ -350,7 +300,7 @@ static void rebuild_field_rows(void) {
 
     first_open = 0;
 
-    lv_label_set_text(ui_lbl_screen_message, "");
+    mux_text_set(ui_lbl_screen_message, "");
 }
 
 static void open_field_editor(const int step_pos) {
@@ -399,7 +349,7 @@ static void begin_capture(const capture_purpose_t purpose) {
     if (purpose == capture_purpose_assign) {
         refresh_row_value(current_item_index, lang.muxretro.settings_screen.assign_control);
     } else {
-        lv_label_set_text(ui_lbl_screen_message, lang.muxretro.settings_screen.assign_control);
+        mux_text_set(ui_lbl_screen_message, lang.muxretro.settings_screen.assign_control);
     }
 }
 
@@ -489,10 +439,10 @@ static void start_pause_edit(void) {
 
     init_osk(ui_pnl_entry_macro, ui_txt_entry_macro, 1, 0, 10);
 
-    lv_obj_clear_flag(num_entry, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_state(num_entry, LV_STATE_DISABLED);
-    lv_obj_add_flag(key_entry, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_state(key_entry, LV_STATE_DISABLED);
+    mux_show(num_entry);
+    mux_clear_state(num_entry, MUX_DISABLED);
+    mux_hide(key_entry);
+    mux_set_state(key_entry, MUX_DISABLED);
 
     key_show = 2;
     osk_show(ui_pnl_entry_macro);
@@ -500,7 +450,7 @@ static void start_pause_edit(void) {
     const struct macro_step *step = &macro_list[editing_position].steps[current_item_index];
     char default_value[16];
     snprintf(default_value, sizeof(default_value), "%d", step->hold_ms);
-    lv_textarea_set_text(ui_txt_entry_macro, default_value);
+    mux_field_set(ui_txt_entry_macro, default_value);
 }
 
 static void capture_tick(void) {
@@ -561,35 +511,35 @@ static void capture_tick(void) {
 }
 
 static void create_osk_objects(void) {
-    ui_pnl_entry_macro = lv_obj_create(ui_screen);
-    lv_obj_set_width(ui_pnl_entry_macro, device.mux.width);
-    lv_obj_set_height(ui_pnl_entry_macro, device.mux.height);
-    lv_obj_set_align(ui_pnl_entry_macro, LV_ALIGN_CENTER);
-    lv_obj_set_flex_flow(ui_pnl_entry_macro, LV_FLEX_FLOW_COLUMN_WRAP);
-    lv_obj_set_flex_align(ui_pnl_entry_macro, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_add_flag(ui_pnl_entry_macro, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_pnl_entry_macro, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_radius(ui_pnl_entry_macro, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_color(ui_pnl_entry_macro, lv_color_hex(0x000000), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_pnl_entry_macro, 128, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(ui_pnl_entry_macro, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_left(ui_pnl_entry_macro, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_right(ui_pnl_entry_macro, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_top(ui_pnl_entry_macro, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_bottom(ui_pnl_entry_macro, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_row(ui_pnl_entry_macro, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_column(ui_pnl_entry_macro, 5, MU_OBJ_MAIN_DEFAULT);
+    ui_pnl_entry_macro = mux_box_new(ui_screen);
+    mux_set_width(ui_pnl_entry_macro, device.mux.width);
+    mux_set_height(ui_pnl_entry_macro, device.mux.height);
+    mux_set_anchor(ui_pnl_entry_macro, MUX_AT_CENTRE);
+    mux_set_flow(ui_pnl_entry_macro, MUX_FLOW_DOWN_WRAP);
+    mux_set_pack(ui_pnl_entry_macro, MUX_PACK_CENTRE, MUX_PACK_CENTRE, MUX_PACK_CENTRE);
+    mux_hide(ui_pnl_entry_macro);
+    mux_clear_trait(ui_pnl_entry_macro, MUX_SCROLLS);
+    mux_look_corner(ui_pnl_entry_macro, 0, MUX_BODY);
+    mux_look_back_colour(ui_pnl_entry_macro, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_alpha(ui_pnl_entry_macro, 128, MUX_BODY);
+    mux_look_border_width(ui_pnl_entry_macro, 0, MUX_BODY);
+    mux_look_padding_left(ui_pnl_entry_macro, 5, MUX_BODY);
+    mux_look_padding_right(ui_pnl_entry_macro, 5, MUX_BODY);
+    mux_look_padding_top(ui_pnl_entry_macro, 5, MUX_BODY);
+    mux_look_padding_bottom(ui_pnl_entry_macro, 5, MUX_BODY);
+    mux_look_row_gap(ui_pnl_entry_macro, 5, MUX_BODY);
+    mux_look_column_gap(ui_pnl_entry_macro, 5, MUX_BODY);
 
-    ui_txt_entry_macro = lv_textarea_create(ui_pnl_entry_macro);
-    lv_obj_set_width(ui_txt_entry_macro, device.mux.width * 5 / 6);
-    lv_obj_set_height(ui_txt_entry_macro, LV_SIZE_CONTENT);
-    lv_obj_set_align(ui_txt_entry_macro, LV_ALIGN_CENTER);
-    lv_textarea_set_max_length(ui_txt_entry_macro, MACRO_NAME_MAX - 1);
-    lv_textarea_set_one_line(ui_txt_entry_macro, 1);
-    lv_obj_set_style_radius(ui_txt_entry_macro, theme.osk.radius, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(ui_txt_entry_macro, lv_color_hex(theme.osk.border), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(ui_txt_entry_macro, theme.osk.border_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(ui_txt_entry_macro, 2, MU_OBJ_MAIN_DEFAULT);
+    ui_txt_entry_macro = mux_field_new(ui_pnl_entry_macro);
+    mux_set_width(ui_txt_entry_macro, device.mux.width * 5 / 6);
+    mux_set_height(ui_txt_entry_macro, MUX_HUG);
+    mux_set_anchor(ui_txt_entry_macro, MUX_AT_CENTRE);
+    mux_field_set_limit(ui_txt_entry_macro, MACRO_NAME_MAX - 1);
+    mux_field_set_one_line(ui_txt_entry_macro, 1);
+    mux_look_corner(ui_txt_entry_macro, theme.osk.radius, MUX_BODY);
+    mux_look_border_colour(ui_txt_entry_macro, mux_hex(theme.osk.border), MUX_BODY);
+    mux_look_border_alpha(ui_txt_entry_macro, theme.osk.border_alpha, MUX_BODY);
+    mux_look_border_width(ui_txt_entry_macro, 2, MUX_BODY);
 }
 
 static void start_new_macro(void) {
@@ -604,12 +554,12 @@ static void start_new_macro(void) {
 
     char default_name[RANDNAME_MAX_LEN];
     randname_generate_with_separator(default_name, sizeof(default_name), " ");
-    lv_textarea_set_text(ui_txt_entry_macro, default_name);
+    mux_field_set(ui_txt_entry_macro, default_name);
 }
 
 static void finish_new_macro_confirm(void) {
     if (creating_macro) {
-        const char *name = lv_textarea_get_text(ui_txt_entry_macro);
+        const char *name = mux_field_get(ui_txt_entry_macro);
         const int position = macros_create(name);
         if (position >= 0) {
             decks_resolve_macros();
@@ -622,8 +572,8 @@ static void finish_new_macro_confirm(void) {
     creating_macro = 0;
     key_show = 0;
     reset_osk(key_entry);
-    lv_textarea_set_text(ui_txt_entry_macro, "");
-    lv_group_set_focus_cb(ui_group, NULL);
+    mux_field_set(ui_txt_entry_macro, "");
+    mux_focus_list_watch(ui_group, NULL);
     osk_hide(ui_pnl_entry_macro);
 }
 
@@ -641,10 +591,10 @@ static void start_field_value_edit(void) {
 
     init_osk(ui_pnl_entry_macro, ui_txt_entry_macro, 1, 0, 10);
 
-    lv_obj_clear_flag(num_entry, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_state(num_entry, LV_STATE_DISABLED);
-    lv_obj_add_flag(key_entry, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_state(key_entry, LV_STATE_DISABLED);
+    mux_show(num_entry);
+    mux_clear_state(num_entry, MUX_DISABLED);
+    mux_hide(key_entry);
+    mux_set_state(key_entry, MUX_DISABLED);
 
     key_show = 2;
     osk_show(ui_pnl_entry_macro);
@@ -656,12 +606,12 @@ static void start_field_value_edit(void) {
 
     char default_value[16];
     snprintf(default_value, sizeof(default_value), "%d", current_value);
-    lv_textarea_set_text(ui_txt_entry_macro, default_value);
+    mux_field_set(ui_txt_entry_macro, default_value);
 }
 
 static void finish_step_timing_confirm(void) {
     if (editing_step_timing && field_edit_step >= 0) {
-        double value = atof(lv_textarea_get_text(ui_txt_entry_macro));
+        double value = atof(mux_field_get(ui_txt_entry_macro));
         if (value < 0.0) value = 0.0;
         if (value > 65535.0) value = 65535.0;
 
@@ -697,8 +647,8 @@ static void finish_step_timing_confirm(void) {
     editing_step_timing = 0;
     key_show = 0;
     reset_osk(num_entry);
-    lv_textarea_set_text(ui_txt_entry_macro, "");
-    lv_group_set_focus_cb(ui_group, NULL);
+    mux_field_set(ui_txt_entry_macro, "");
+    mux_focus_list_watch(ui_group, NULL);
     osk_hide(ui_pnl_entry_macro);
 }
 
@@ -716,11 +666,11 @@ static void tick_timing_osk(const uint64_t edge, const uint64_t mask) {
 
     if (edge & BIT(4)) {
         play_sound(snd_keypress);
-        const char *is_key = lv_btnmatrix_get_btn_text(num_entry, key_curr);
+        const char *is_key = mux_keys_get_text(num_entry, key_curr);
         if (is_key && strcasecmp(is_key, OSK_DONE) == 0)
             finish_step_timing_confirm();
         else
-            lv_event_send(num_entry, LV_EVENT_CLICKED, &key_curr);
+            mux_send(num_entry, MUX_ON_PRESS, &key_curr);
         return;
     }
 
@@ -763,11 +713,11 @@ static void tick_osk(const uint64_t edge, const uint64_t mask) {
 
     if (edge & BIT(4)) {
         play_sound(snd_keypress);
-        const char *is_key = lv_btnmatrix_get_btn_text(key_entry, key_curr);
+        const char *is_key = mux_keys_get_text(key_entry, key_curr);
         if (is_key && strcasecmp(is_key, OSK_DONE) == 0)
             finish_new_macro_confirm();
         else
-            lv_event_send(key_entry, LV_EVENT_CLICKED, &key_curr);
+            mux_send(key_entry, MUX_ON_PRESS, &key_curr);
         return;
     }
 
@@ -861,11 +811,11 @@ static void close_macros(void) {
     list_active = 0;
     edit_active = 0;
 
-    nav_show_a(0, NULL);
-    nav_show_x(0, NULL);
-    nav_show_y(0, NULL);
+    nav_show(nav_btn_a, 0);
+    nav_show(nav_btn_x, 0);
+    nav_show(nav_btn_y, 0);
 
-    lv_label_set_text(ui_lbl_screen_message, "");
+    mux_text_set(ui_lbl_screen_message, "");
 
     input_port_menu_reopen_macros(active_port);
 }

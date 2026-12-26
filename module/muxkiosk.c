@@ -23,63 +23,71 @@ static void show_help(void) {
 }
 
 static void init_dropdown_settings(void) {
-#define KIOSK(NAME, UDATA) NAME##_original = lv_dropdown_get_selected(ui_dro_##NAME##_kiosk);
+#define KIOSK(NAME, UDATA) NAME##_original = mux_option_get(ui_dro_##NAME##_kiosk);
     KIOSK_ELEMENTS
 #undef KIOSK
 }
 
 static void restore_kiosk_options(void) {
-    lv_dropdown_set_selected(ui_dro_enable_kiosk, kiosk.enable);
-    lv_dropdown_set_selected(ui_dro_message_kiosk, kiosk.message);
-    lv_dropdown_set_selected(ui_dro_archive_kiosk, kiosk.application.archive);
-    lv_dropdown_set_selected(ui_dro_task_kiosk, kiosk.application.task);
-    lv_dropdown_set_selected(ui_dro_custom_kiosk, kiosk.config.customisation);
-    lv_dropdown_set_selected(ui_dro_language_kiosk, kiosk.config.language);
-    lv_dropdown_set_selected(ui_dro_network_kiosk, kiosk.config.network);
-    lv_dropdown_set_selected(ui_dro_storage_kiosk, kiosk.config.storage);
-    lv_dropdown_set_selected(ui_dro_backup_kiosk, kiosk.config.backup);
-    lv_dropdown_set_selected(ui_dro_net_adv_kiosk, kiosk.config.net_settings);
-    lv_dropdown_set_selected(ui_dro_web_serv_kiosk, kiosk.config.web_services);
-    lv_dropdown_set_selected(ui_dro_core_kiosk, kiosk.content.core);
-    lv_dropdown_set_selected(ui_dro_governor_kiosk, kiosk.content.governor);
-    lv_dropdown_set_selected(ui_dro_control_kiosk, kiosk.content.control);
-    lv_dropdown_set_selected(ui_dro_option_kiosk, kiosk.content.option);
-    lv_dropdown_set_selected(ui_dro_retro_arch_kiosk, kiosk.content.retroarch);
-    lv_dropdown_set_selected(ui_dro_search_kiosk, kiosk.content.search);
-    lv_dropdown_set_selected(ui_dro_tag_kiosk, kiosk.content.tag);
-    lv_dropdown_set_selected(ui_dro_rem_config_kiosk, kiosk.content.remconfig);
-    lv_dropdown_set_selected(ui_dro_catalogue_kiosk, kiosk.custom.catalogue);
-    lv_dropdown_set_selected(ui_dro_ra_config_kiosk, kiosk.custom.raconfig);
-    lv_dropdown_set_selected(ui_dro_theme_kiosk, kiosk.custom.theme);
-    lv_dropdown_set_selected(ui_dro_theme_down_kiosk, kiosk.custom.theme_down);
-    lv_dropdown_set_selected(ui_dro_clock_kiosk, kiosk.datetime.clock);
-    lv_dropdown_set_selected(ui_dro_timezone_kiosk, kiosk.datetime.timezone);
-    lv_dropdown_set_selected(ui_dro_apps_kiosk, kiosk.launch.application);
-    lv_dropdown_set_selected(ui_dro_config_kiosk, kiosk.launch.configuration);
-    lv_dropdown_set_selected(ui_dro_explore_kiosk, kiosk.launch.explore);
-    lv_dropdown_set_selected(ui_dro_collect_mod_kiosk, kiosk.launch.collection);
-    lv_dropdown_set_selected(ui_dro_collect_add_kiosk, kiosk.collect.add_con);
-    lv_dropdown_set_selected(ui_dro_collect_new_kiosk, kiosk.collect.new_dir);
-    lv_dropdown_set_selected(ui_dro_collect_rem_kiosk, kiosk.collect.remove);
-    lv_dropdown_set_selected(ui_dro_collect_acc_kiosk, kiosk.collect.access);
-    lv_dropdown_set_selected(ui_dro_history_mod_kiosk, kiosk.launch.history);
-    lv_dropdown_set_selected(ui_dro_history_rem_kiosk, kiosk.content.history);
-    lv_dropdown_set_selected(ui_dro_info_kiosk, kiosk.launch.information);
-    lv_dropdown_set_selected(ui_dro_rgb_kiosk, kiosk.setting.rgb);
-    lv_dropdown_set_selected(ui_dro_advanced_kiosk, kiosk.setting.advanced);
-    lv_dropdown_set_selected(ui_dro_general_kiosk, kiosk.setting.general);
-    lv_dropdown_set_selected(ui_dro_hdmi_kiosk, kiosk.setting.hdmi);
-    lv_dropdown_set_selected(ui_dro_power_kiosk, kiosk.setting.power);
-    lv_dropdown_set_selected(ui_dro_visual_kiosk, kiosk.setting.visual);
-    lv_dropdown_set_selected(ui_dro_connect_kiosk, kiosk.config.connectivity);
-    lv_dropdown_set_selected(ui_dro_proxy_kiosk, kiosk.config.proxy);
-    lv_dropdown_set_selected(ui_dro_bluetooth_kiosk, kiosk.config.bluetooth);
-    lv_dropdown_set_selected(ui_dro_access_kiosk, kiosk.config.accessibility);
-    lv_dropdown_set_selected(ui_dro_soundfont_kiosk, kiosk.setting.soundfont);
-    lv_dropdown_set_selected(ui_dro_remap_kiosk, kiosk.setting.remap);
-    lv_dropdown_set_selected(ui_dro_passcode_kiosk, kiosk.setting.passcode);
-    lv_dropdown_set_selected(ui_dro_temperature_kiosk, kiosk.setting.temperature);
-    lv_dropdown_set_selected(ui_dro_terminal_kiosk, kiosk.application.terminal);
+    mux_option_set(ui_dro_enable_kiosk, kiosk.enable);
+    mux_option_set(ui_dro_message_kiosk, kiosk.message);
+    mux_option_set(ui_dro_archive_kiosk, kiosk.application.archive);
+    mux_option_set(ui_dro_task_kiosk, kiosk.application.task);
+    mux_option_set(ui_dro_custom_kiosk, kiosk.config.customisation);
+    mux_option_set(ui_dro_language_kiosk, kiosk.config.language);
+    mux_option_set(ui_dro_network_kiosk, kiosk.config.network);
+    mux_option_set(ui_dro_storage_kiosk, kiosk.config.storage);
+    mux_option_set(ui_dro_backup_kiosk, kiosk.config.backup);
+    mux_option_set(ui_dro_net_adv_kiosk, kiosk.config.net_settings);
+    mux_option_set(ui_dro_web_serv_kiosk, kiosk.config.web_services);
+    mux_option_set(ui_dro_core_kiosk, kiosk.content.core);
+    mux_option_set(ui_dro_governor_kiosk, kiosk.content.governor);
+    mux_option_set(ui_dro_control_kiosk, kiosk.content.control);
+    mux_option_set(ui_dro_option_kiosk, kiosk.content.option);
+    mux_option_set(ui_dro_retro_arch_kiosk, kiosk.content.retroarch);
+    mux_option_set(ui_dro_search_kiosk, kiosk.content.search);
+    mux_option_set(ui_dro_tag_kiosk, kiosk.content.tag);
+    mux_option_set(ui_dro_rem_config_kiosk, kiosk.content.remconfig);
+    mux_option_set(ui_dro_catalogue_kiosk, kiosk.custom.catalogue);
+    mux_option_set(ui_dro_ra_config_kiosk, kiosk.custom.raconfig);
+    mux_option_set(ui_dro_theme_kiosk, kiosk.custom.theme);
+    mux_option_set(ui_dro_theme_down_kiosk, kiosk.custom.theme_down);
+    mux_option_set(ui_dro_clock_kiosk, kiosk.datetime.clock);
+    mux_option_set(ui_dro_timezone_kiosk, kiosk.datetime.timezone);
+    mux_option_set(ui_dro_apps_kiosk, kiosk.launch.application);
+    mux_option_set(ui_dro_config_kiosk, kiosk.launch.configuration);
+    mux_option_set(ui_dro_explore_kiosk, kiosk.launch.explore);
+    mux_option_set(ui_dro_collect_mod_kiosk, kiosk.launch.collection);
+    mux_option_set(ui_dro_collect_add_kiosk, kiosk.collect.add_con);
+    mux_option_set(ui_dro_collect_new_kiosk, kiosk.collect.new_dir);
+    mux_option_set(ui_dro_collect_rem_kiosk, kiosk.collect.remove);
+    mux_option_set(ui_dro_collect_acc_kiosk, kiosk.collect.access);
+    mux_option_set(ui_dro_history_mod_kiosk, kiosk.launch.history);
+    mux_option_set(ui_dro_history_rem_kiosk, kiosk.content.history);
+    mux_option_set(ui_dro_info_kiosk, kiosk.launch.information);
+    mux_option_set(ui_dro_rgb_kiosk, kiosk.setting.rgb);
+    mux_option_set(ui_dro_advanced_kiosk, kiosk.setting.advanced);
+    mux_option_set(ui_dro_general_kiosk, kiosk.setting.general);
+    mux_option_set(ui_dro_hdmi_kiosk, kiosk.setting.hdmi);
+    mux_option_set(ui_dro_power_kiosk, kiosk.setting.power);
+    mux_option_set(ui_dro_visual_kiosk, kiosk.setting.visual);
+    mux_option_set(ui_dro_connect_kiosk, kiosk.config.connectivity);
+    mux_option_set(ui_dro_proxy_kiosk, kiosk.config.proxy);
+    mux_option_set(ui_dro_bluetooth_kiosk, kiosk.config.bluetooth);
+    mux_option_set(ui_dro_access_kiosk, kiosk.config.accessibility);
+    mux_option_set(ui_dro_soundfont_kiosk, kiosk.setting.soundfont);
+    mux_option_set(ui_dro_remap_kiosk, kiosk.setting.remap);
+    mux_option_set(ui_dro_passcode_kiosk, kiosk.setting.passcode);
+    mux_option_set(ui_dro_temperature_kiosk, kiosk.setting.temperature);
+    mux_option_set(ui_dro_terminal_kiosk, kiosk.application.terminal);
+}
+
+static int any_kiosk_modified(void) {
+#define KIOSK(NAME, UDATA)                                                                                             \
+    if ((int) mux_option_get(ui_dro_##NAME##_kiosk) != NAME##_original) return 1;
+    KIOSK_ELEMENTS
+#undef KIOSK
+    return 0;
 }
 
 static void save_kiosk_options(void) {
@@ -151,10 +159,10 @@ static void save_kiosk_options(void) {
 }
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_value[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_value[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
     INIT_OPTION_ITEM(-1, kiosk, enable, lang.muxkiosk.enable, "enable", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, kiosk, message, lang.muxkiosk.message, "message", disabled_enabled, 2);
@@ -235,17 +243,20 @@ static void init_navigation_group(void) {
 static void handle_option_prev(void) {
     if (msgbox_active) return;
 
-    move_option(lv_group_get_focused(ui_group_value), -1);
+    move_option(mux_get_focused(ui_group_value), -1);
 }
 
 static void handle_option_next(void) {
     if (msgbox_active) return;
 
-    move_option(lv_group_get_focused(ui_group_value), +1);
+    move_option(mux_get_focused(ui_group_value), +1);
 }
 
-static void handle_x(void) {
-    orientation_handle_skip();
+static void leave(const int save) {
+    if (save) save_kiosk_options();
+
+    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "launcher");
+    mux_input_stop();
 }
 
 static void handle_b(void) {
@@ -255,13 +266,8 @@ static void handle_b(void) {
         handle_msgbox_dismiss();
         return;
     }
-    play_sound(snd_back);
 
-    save_kiosk_options();
-
-    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "launcher");
-
-    mux_input_stop();
+    leave_settings(any_kiosk_modified(), leave);
 }
 
 static void handle_help(void) {
@@ -274,13 +280,9 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change}, {nav_btn_b, lang.generic.back}, {0}});
 
-#define KIOSK(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_kiosk, UDATA);
+#define KIOSK(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_kiosk, UDATA);
     KIOSK_ELEMENTS
 #undef KIOSK
 
@@ -295,8 +297,8 @@ int muxkiosk_main(void) {
     init_muxkiosk(ui_pnl_content);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -314,7 +316,6 @@ int muxkiosk_main(void) {
             {
                 [mux_input_a] = handle_option_next,
                 [mux_input_b] = handle_b,
-                [mux_input_x] = handle_x,
                 [mux_input_dpad_left] = handle_option_prev,
                 [mux_input_dpad_right] = handle_option_next,
                 [mux_input_dpad_up] = handle_list_nav_up,

@@ -112,19 +112,19 @@ static void create_list_item(const char *base_key, const char *label) {
 
     ui_count_static++;
 
-    lv_obj_t *ui_pnl_timezone = lv_obj_create(ui_pnl_content);
+    mux_item_t *ui_pnl_timezone = mux_box_new(ui_pnl_content);
     apply_theme_list_panel(ui_pnl_timezone);
     set_owned_user_data(ui_pnl_timezone, strdup(base_key));
 
-    lv_obj_t *ui_lbl_timezone_item = lv_label_create(ui_pnl_timezone);
+    mux_item_t *ui_lbl_timezone_item = mux_text_new(ui_pnl_timezone);
     apply_theme_list_item(&theme, ui_lbl_timezone_item, label_display);
 
-    lv_obj_t *ui_lbl_timezone_glyph = lv_img_create(ui_pnl_timezone);
+    mux_item_t *ui_lbl_timezone_glyph = mux_image_new(ui_pnl_timezone);
     apply_theme_list_glyph(&theme, ui_lbl_timezone_glyph, mux_module, "timezone");
 
-    lv_group_add_obj(ui_group, ui_lbl_timezone_item);
-    lv_group_add_obj(ui_group_glyph, ui_lbl_timezone_glyph);
-    lv_group_add_obj(ui_group_panel, ui_pnl_timezone);
+    mux_focus_list_add(ui_group, ui_lbl_timezone_item);
+    mux_focus_list_add(ui_group_glyph, ui_lbl_timezone_glyph);
+    mux_focus_list_add(ui_group_panel, ui_pnl_timezone);
 
     apply_size_to_content(&theme, ui_pnl_content, ui_lbl_timezone_item, ui_lbl_timezone_glyph, label_display);
     apply_text_long_dot(&theme, ui_lbl_timezone_item);
@@ -159,7 +159,7 @@ static const char *get_city_label(const char *zone) {
 }
 
 static void create_region_items(void) {
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
 
     ui_count_static = 0;
@@ -196,13 +196,13 @@ static void create_region_items(void) {
     }
 
     if (ui_count_static > 0) {
-        lv_obj_update_layout(ui_pnl_content);
-        set_label_long_mode(&theme, lv_group_get_focused(ui_group), config.visual.name_scroll);
+        mux_layout_now(ui_pnl_content);
+        set_label_long_mode(&theme, mux_get_focused(ui_group), config.visual.name_scroll);
     }
 }
 
 static void create_timezone_items(void) {
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
 
     ui_count_static = 0;
@@ -242,8 +242,8 @@ static void create_timezone_items(void) {
     }
 
     if (ui_count_static > 0) {
-        lv_obj_update_layout(ui_pnl_content);
-        set_label_long_mode(&theme, lv_group_get_focused(ui_group), config.visual.name_scroll);
+        mux_layout_now(ui_pnl_content);
+        set_label_long_mode(&theme, mux_get_focused(ui_group), config.visual.name_scroll);
     }
 }
 
@@ -251,8 +251,8 @@ static void handle_a(void) {
     if (msgbox_active || hold_call) return;
 
     if (zone_view == view_region) {
-        lv_obj_t *e_focused = lv_group_get_focused(ui_group_panel);
-        const char *region = lv_obj_get_user_data(e_focused);
+        mux_item_t *e_focused = mux_get_focused(ui_group_panel);
+        const char *region = mux_get_data(e_focused);
 
         snprintf(zone_selected_region, sizeof(zone_selected_region), "%s", region);
 
@@ -262,7 +262,7 @@ static void handle_a(void) {
         play_sound(snd_confirm);
         create_timezone_items();
 
-        if (!ui_count_static) lv_label_set_text(ui_lbl_screen_message, lang.muxtimezone.none);
+        if (!ui_count_static) mux_text_set(ui_lbl_screen_message, lang.muxtimezone.none);
 
         first_open = 1;
         gen_step_movement(0, +1, 1, 0, 1);
@@ -273,8 +273,8 @@ static void handle_a(void) {
     play_sound(snd_confirm);
     toast_message(lang.muxtimezone.save, tst_wait_f);
 
-    lv_obj_t *e_focused = lv_group_get_focused(ui_group_panel);
-    const char *full_zone = lv_obj_get_user_data(e_focused);
+    mux_item_t *e_focused = mux_get_focused(ui_group_panel);
+    const char *full_zone = mux_get_data(e_focused);
 
     char zone_group[MAX_BUFFER_SIZE];
     snprintf(zone_group, sizeof(zone_group), "/usr/share/zoneinfo/%s", full_zone);
@@ -300,10 +300,6 @@ static void handle_a(void) {
     zone_selected_region[0] = '\0';
 
     mux_input_stop();
-}
-
-static void handle_x(void) {
-    orientation_handle_skip();
 }
 
 static void handle_b(void) {
@@ -339,11 +335,7 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {0}});
 
     overlay_display();
 }
@@ -355,15 +347,15 @@ int muxtimezone_main(void) {
     init_ui_common_screen(&theme, &device, &lang, lang.muxrtc.timezone);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
     init_fonts();
     create_region_items();
 
-    if (!ui_count_static) lv_label_set_text(ui_lbl_screen_message, lang.muxtimezone.none);
+    if (!ui_count_static) mux_text_set(ui_lbl_screen_message, lang.muxtimezone.none);
 
     init_timer(ui_gen_refresh_task, NULL);
     gen_step_movement(0, +1, 1, 0, 1);
@@ -374,7 +366,6 @@ int muxtimezone_main(void) {
             {
                 [mux_input_a] = handle_a,
                 [mux_input_b] = handle_b,
-                [mux_input_x] = handle_x,
                 [mux_input_dpad_up] = handle_list_nav_up,
                 [mux_input_dpad_down] = handle_list_nav_down,
                 [mux_input_l1] = handle_list_nav_page_up,

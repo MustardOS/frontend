@@ -19,11 +19,11 @@ static const char *const screen_glyphs[content_layout_count] = {"rom", "collecti
 
 static content_layout_config layout_saved;
 
-static lv_obj_t *panel;
-static lv_obj_t *panel_list;
-static lv_obj_t *panel_heading;
-static lv_obj_t *panel_rows[content_field_count + 2];
-static lv_obj_t *panel_values[content_field_count + 2];
+static mux_item_t *panel;
+static mux_item_t *panel_list;
+static mux_item_t *panel_heading;
+static mux_item_t *panel_rows[content_field_count + 2];
+static mux_item_t *panel_values[content_field_count + 2];
 static int row_ids[content_field_count + 2];
 static int row_total;
 static int row_height;
@@ -42,7 +42,7 @@ static char *sample_labels[SAMPLE_MAX];
 static char *sample_glyphs[SAMPLE_MAX];
 static int sample_count;
 
-static lv_timer_t *rebuild_timer;
+static mux_timer_t *rebuild_timer;
 static int rebuild_pending;
 
 static content_layout_config *current_layout(void) {
@@ -126,16 +126,16 @@ static void build_rows(void) {
     row_total = 0;
     option_selected = 0;
     for (int field = folder_mode ? ROW_COLOUR : content_field_style; field < content_field_count; field++) {
-        lv_obj_t *row = panel_rows[field - ROW_COLOUR];
+        mux_item_t *row = panel_rows[field - ROW_COLOUR];
         if (!option_visible(field, style)) {
-            lv_obj_add_flag(row, LV_OBJ_FLAG_HIDDEN);
+            mux_hide(row);
             continue;
         }
-        lv_obj_clear_flag(row, LV_OBJ_FLAG_HIDDEN);
+        mux_show(row);
         if (field == selected) option_selected = row_total;
         row_ids[row_total++] = field;
     }
-    lv_obj_set_height(panel_list, (lv_coord_t) (LV_MIN(row_total, PANEL_VISIBLE) * row_height));
+    mux_set_height(panel_list, (mux_px_t) (MUX_MIN(row_total, PANEL_VISIBLE) * row_height));
 }
 
 static const char *option_name(const int option) {
@@ -185,17 +185,17 @@ static void option_text(char *out, const size_t size, const int option) {
     const char *sides[] = {lang.muxadjust.side_full, lang.muxadjust.side_left, lang.muxadjust.side_right};
 
     if (option == content_field_style) {
-        snprintf(out, size, "%s", styles[LV_CLAMP(0, value, content_style_count - 1)]);
+        snprintf(out, size, "%s", styles[MUX_LIMIT(value, 0, content_style_count - 1)]);
     } else if (option == content_field_names) {
-        snprintf(out, size, "%s", names[LV_CLAMP(0, value, content_names_count - 1)]);
+        snprintf(out, size, "%s", names[MUX_LIMIT(value, 0, content_names_count - 1)]);
     } else if (option == content_field_side) {
-        snprintf(out, size, "%s", sides[LV_CLAMP(0, value, content_side_count - 1)]);
+        snprintf(out, size, "%s", sides[MUX_LIMIT(value, 0, content_side_count - 1)]);
     } else if (option == content_field_counter_align) {
         const char *aligns[] = {
             lang.muxthemeopt.size_default, lang.muxadjust.counter_left, lang.muxadjust.counter_centre,
             lang.muxadjust.counter_right
         };
-        snprintf(out, size, "%s", aligns[LV_CLAMP(-1, value, 2) + 1]);
+        snprintf(out, size, "%s", aligns[MUX_LIMIT(value, -1, 2) + 1]);
     } else if (option == content_field_size || option == content_field_strip_size) {
         snprintf(out, size, "%d%%", value);
     } else if ((option == content_field_count_items || option == content_field_spacing)
@@ -301,19 +301,19 @@ static void preview_swap_axis(void) {
 
 static void sample_focus(void) {
     if (grid_mode_enabled) {
-        lv_label_set_text(ui_lbl_grid_current_item, items[current_item_index].name);
+        mux_text_set(ui_lbl_grid_current_item, items[current_item_index].name);
         return;
     }
 
     update_scroll_position(
         theme.mux.item.count, theme.mux.item.panel, ui_count_static, current_item_index, ui_pnl_content
     );
-    set_label_long_mode(&theme, lv_group_get_focused(ui_group), config.visual.name_scroll);
+    set_label_long_mode(&theme, mux_get_focused(ui_group), config.visual.name_scroll);
 }
 
 static void sample_move(const int steps, const int direction) {
     for (int step = 0; step < steps; step++) {
-        if (!grid_mode_enabled) apply_text_long_dot(&theme, lv_group_get_focused(ui_group));
+        if (!grid_mode_enabled) apply_text_long_dot(&theme, mux_get_focused(ui_group));
 
         current_item_index = (current_item_index + direction + ui_count_static) % ui_count_static;
 
@@ -339,8 +339,8 @@ static void sample_next(const int steps) {
 }
 
 static void sample_build(void) {
-    lv_obj_clean(ui_pnl_content);
-    lv_obj_clean(ui_pnl_grid);
+    mux_remove_children(ui_pnl_content);
+    mux_remove_children(ui_pnl_grid);
     free_items(&items, &item_count);
     reset_ui_groups();
     content_strip_end();
@@ -351,9 +351,9 @@ static void sample_build(void) {
     init_glyph_style(&theme);
     if (folder_mode) apply_screen_colours();
 
-    lv_obj_set_height(ui_pnl_content, theme.misc.content.height);
-    lv_obj_set_y(ui_pnl_content, theme.header.height + 2 + theme.misc.content.padding_top);
-    lv_obj_set_style_pad_row(ui_pnl_content, theme.mux.item.spacing, MU_OBJ_MAIN_DEFAULT);
+    mux_set_height(ui_pnl_content, theme.misc.content.height);
+    mux_set_y(ui_pnl_content, theme.header.height + 2 + theme.misc.content.padding_top);
+    mux_look_row_gap(ui_pnl_content, theme.mux.item.spacing, MUX_BODY);
     content_strip_begin();
 
     current_item_index = 0;
@@ -364,13 +364,13 @@ static void sample_build(void) {
                              ? folder_theme_grid
                              : config.visual.grid_mode_content || content_layout_grid_forced(&config);
     if (theme.grid.enabled && use_grid) {
-        lv_obj_add_flag(ui_pnl_content, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(ui_pnl_grid, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(ui_pnl_content);
+        mux_show(ui_pnl_grid);
         init_grid_static(sample_count, sample_labels, sample_labels, sample_glyphs);
     } else {
-        lv_obj_add_flag(ui_pnl_grid, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(ui_pnl_grid_current_item, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(ui_pnl_content, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(ui_pnl_grid);
+        mux_hide(ui_pnl_grid_current_item);
+        mux_show(ui_pnl_content);
 
         for (int i = 0; i < sample_count; i++) {
             const int folder = strcmp(sample_glyphs[i], "folder") == 0;
@@ -391,11 +391,11 @@ static void sample_build(void) {
     sample_focus();
     content_strip_sync();
 
-    adjust_panel_priority((lv_obj_t *[]) {ui_pnl_footer, ui_pnl_header, ui_pnl_help, NULL});
-    if (panel) lv_obj_move_foreground(panel);
+    adjust_panel_priority((mux_item_t *[]) {ui_pnl_footer, ui_pnl_header, ui_pnl_help, NULL});
+    if (panel) mux_to_front(panel);
 }
 
-static void rebuild_settle(lv_timer_t *timer);
+static void rebuild_settle(mux_timer_t *timer);
 static void panel_colours(void);
 static void panel_paint(void);
 
@@ -408,12 +408,12 @@ static void rebuild_now(void) {
         panel_paint();
     }
 
-    rebuild_timer = lv_timer_create(rebuild_settle, 120, NULL);
-    lv_timer_set_repeat_count(rebuild_timer, 1);
+    rebuild_timer = mux_timer_new(120, rebuild_settle, NULL);
+    mux_timer_set_times(rebuild_timer, 1);
 }
 
-static void rebuild_settle(lv_timer_t *timer) {
-    LV_UNUSED(timer);
+static void rebuild_settle(mux_timer_t *timer) {
+    (void) timer;
     rebuild_timer = NULL;
     if (rebuild_pending) rebuild_now();
 }
@@ -430,7 +430,7 @@ static void rebuild_queue(void) {
 static void rebuild_flush(void) {
     if (!rebuild_timer) return;
 
-    lv_timer_del(rebuild_timer);
+    mux_timer_stop(rebuild_timer);
     rebuild_timer = NULL;
     if (rebuild_pending) {
         rebuild_pending = 0;
@@ -439,7 +439,7 @@ static void rebuild_flush(void) {
 }
 
 static int panel_shown(void) {
-    return panel && !lv_obj_has_flag(panel, LV_OBJ_FLAG_HIDDEN);
+    return panel && !mux_is_hidden(panel);
 }
 
 static void panel_paint(void) {
@@ -450,44 +450,42 @@ static void panel_paint(void) {
 
         char value[MAX_BUFFER_SIZE];
         option_text(value, sizeof(value), row_ids[i]);
-        lv_label_set_text(panel_values[slot], value);
+        mux_text_set(panel_values[slot], value);
 
-        lv_obj_set_style_bg_opa(
-            panel_rows[slot], selected ? (lv_opa_t) theme.dialogue.selection_alpha : LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT
+        mux_look_back_alpha(
+            panel_rows[slot], selected ? (mux_alpha_t) theme.dialogue.selection_alpha : MUX_ALPHA_NONE, MUX_BODY
         );
 
-        const lv_color_t text = lv_color_hex(selected ? theme.dialogue.option : theme.dialogue.content);
-        lv_obj_t *labels[] = {lv_obj_get_child(panel_rows[slot], 0), panel_values[slot]};
+        const mux_colour_t text = mux_hex(selected ? theme.dialogue.option : theme.dialogue.content);
+        mux_item_t *labels[] = {mux_get_child(panel_rows[slot], 0), panel_values[slot]};
         for (size_t j = 0; j < A_SIZE(labels); j++) {
-            lv_obj_set_style_text_color(labels[j], text, MU_OBJ_MAIN_DEFAULT);
+            mux_look_text_colour(labels[j], text, MUX_BODY);
             if (selected) {
-                lv_obj_add_state(labels[j], LV_STATE_CHECKED);
+                mux_set_state(labels[j], MUX_CHECKED);
             } else {
-                lv_obj_clear_state(labels[j], LV_STATE_CHECKED);
+                mux_clear_state(labels[j], MUX_CHECKED);
             }
         }
     }
 
-    const int top = LV_CLAMP(0, option_selected - PANEL_VISIBLE / 2, LV_MAX(0, row_total - PANEL_VISIBLE));
-    lv_obj_scroll_to_y(panel_list, (lv_coord_t) (top * row_height), LV_ANIM_OFF);
+    const int top = MUX_LIMIT(option_selected - PANEL_VISIBLE / 2, 0, MUX_MAX(0, row_total - PANEL_VISIBLE));
+    mux_scroll_to_y(panel_list, (mux_px_t) (top * row_height), MUX_JUMP);
 }
 
 static void panel_colours(void) {
     if (!panel) return;
 
-    lv_obj_set_style_bg_color(panel, lv_color_hex(theme.dialogue.background), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(panel, (lv_opa_t) theme.dialogue.background_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(panel, lv_color_hex(theme.dialogue.border), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(panel, (lv_opa_t) theme.dialogue.border_alpha, MU_OBJ_MAIN_DEFAULT);
+    mux_look_back_colour(panel, mux_hex(theme.dialogue.background), MUX_BODY);
+    mux_look_back_alpha(panel, (mux_alpha_t) theme.dialogue.background_alpha, MUX_BODY);
+    mux_look_border_colour(panel, mux_hex(theme.dialogue.border), MUX_BODY);
+    mux_look_border_alpha(panel, (mux_alpha_t) theme.dialogue.border_alpha, MUX_BODY);
 
-    lv_obj_set_style_text_color(panel_heading, lv_color_hex(theme.dialogue.title), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(panel_heading, lv_color_hex(theme.dialogue.border), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(panel_heading, (lv_opa_t) theme.dialogue.border_alpha, MU_OBJ_MAIN_DEFAULT);
+    mux_look_text_colour(panel_heading, mux_hex(theme.dialogue.title), MUX_BODY);
+    mux_look_border_colour(panel_heading, mux_hex(theme.dialogue.border), MUX_BODY);
+    mux_look_border_alpha(panel_heading, (mux_alpha_t) theme.dialogue.border_alpha, MUX_BODY);
 
     for (int field = folder_mode ? ROW_COLOUR : content_field_style; field < content_field_count; field++)
-        lv_obj_set_style_bg_color(
-            panel_rows[field - ROW_COLOUR], lv_color_hex(theme.dialogue.selection), MU_OBJ_MAIN_DEFAULT
-        );
+        mux_look_back_colour(panel_rows[field - ROW_COLOUR], mux_hex(theme.dialogue.selection), MUX_BODY);
 }
 
 static void panel_create(void) {
@@ -495,62 +493,62 @@ static void panel_create(void) {
         lang.muxadjust.explore_title, lang.muxadjust.collection_title, lang.muxadjust.history_title
     };
 
-    panel = lv_obj_create(ui_screen);
-    lv_obj_remove_style_all(panel);
-    lv_obj_set_size(panel, (lv_coord_t) (device.mux.width * 0.8), LV_SIZE_CONTENT);
-    lv_obj_align(panel, LV_ALIGN_CENTER, 0, 0);
-    lv_obj_set_flex_flow(panel, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_hor(panel, 16, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_top(panel, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_bottom(panel, 12, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_row(panel, 2, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_radius(panel, theme.dialogue.radius.main, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(panel, 2, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_clear_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
-    lv_shadow_zone_register(
-        panel, lv_color_hex(theme.dialogue.shadow_colour), (lv_opa_t) theme.dialogue.shadow_alpha,
+    panel = mux_box_new(ui_screen);
+    mux_clear_looks(panel);
+    mux_set_size(panel, (mux_px_t) (device.mux.width * 0.8), MUX_HUG);
+    mux_place(panel, MUX_AT_CENTRE, 0, 0);
+    mux_set_flow(panel, MUX_FLOW_DOWN);
+    mux_look_padding_x(panel, 16, MUX_BODY);
+    mux_look_padding_top(panel, 0, MUX_BODY);
+    mux_look_padding_bottom(panel, 12, MUX_BODY);
+    mux_look_row_gap(panel, 2, MUX_BODY);
+    mux_look_corner(panel, theme.dialogue.radius.main, MUX_BODY);
+    mux_look_border_width(panel, 2, MUX_BODY);
+    mux_clear_trait(panel, MUX_SCROLLS);
+    mux_shadow_zone_add(
+        panel, mux_hex(theme.dialogue.shadow_colour), (mux_alpha_t) theme.dialogue.shadow_alpha,
         (int8_t) theme.dialogue.shadow_x_offset, (int8_t) theme.dialogue.shadow_y_offset,
-        lv_color_hex(theme.dialogue.shadow_colour_focus), (lv_opa_t) theme.dialogue.shadow_alpha_focus,
+        mux_hex(theme.dialogue.shadow_colour_focus), (mux_alpha_t) theme.dialogue.shadow_alpha_focus,
         (int8_t) theme.dialogue.shadow_x_offset_focus, (int8_t) theme.dialogue.shadow_y_offset_focus
     );
 
-    panel_heading = lv_label_create(panel);
-    lv_obj_set_width(panel_heading, LV_PCT(100));
-    lv_obj_set_style_text_align(panel_heading, LV_TEXT_ALIGN_CENTER, MU_OBJ_MAIN_DEFAULT);
-    lv_label_set_text(panel_heading, folder_mode ? lang.generic.customise : titles[adjust_screen]);
-    lv_obj_set_style_pad_ver(panel_heading, 8, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_side(panel_heading, LV_BORDER_SIDE_BOTTOM, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(panel_heading, 1, MU_OBJ_MAIN_DEFAULT);
+    panel_heading = mux_text_new(panel);
+    mux_set_width(panel_heading, MUX_PERCENT(100));
+    mux_look_text_side(panel_heading, MUX_TEXT_CENTRE, MUX_BODY);
+    mux_text_set(panel_heading, folder_mode ? lang.generic.customise : titles[adjust_screen]);
+    mux_look_padding_y(panel_heading, 8, MUX_BODY);
+    mux_look_border_edges(panel_heading, MUX_EDGE_BOTTOM, MUX_BODY);
+    mux_look_border_width(panel_heading, 1, MUX_BODY);
 
-    lv_obj_t *gap = lv_obj_create(panel);
-    lv_obj_remove_style_all(gap);
-    lv_obj_set_size(gap, LV_PCT(100), 6);
+    mux_item_t *gap = mux_box_new(panel);
+    mux_clear_looks(gap);
+    mux_set_size(gap, MUX_PERCENT(100), 6);
 
-    const lv_font_t *font = lv_obj_get_style_text_font(panel, LV_PART_MAIN);
-    row_height = lv_font_get_line_height(font) + 10;
+    const mux_font_t *font = mux_get_look_font(panel, MUX_BODY);
+    row_height = font->height + 10;
 
-    panel_list = lv_obj_create(panel);
-    lv_obj_remove_style_all(panel_list);
-    lv_obj_set_width(panel_list, LV_PCT(100));
-    lv_obj_set_flex_flow(panel_list, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(panel_list, 2, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_scrollbar_mode(panel_list, LV_SCROLLBAR_MODE_OFF);
+    panel_list = mux_box_new(panel);
+    mux_clear_looks(panel_list);
+    mux_set_width(panel_list, MUX_PERCENT(100));
+    mux_set_flow(panel_list, MUX_FLOW_DOWN);
+    mux_look_row_gap(panel_list, 2, MUX_BODY);
+    mux_set_scrollbar(panel_list, MUX_SCROLLBAR_OFF);
 
     for (int field = folder_mode ? ROW_COLOUR : content_field_style; field < content_field_count; field++) {
         const int i = field - ROW_COLOUR;
-        lv_obj_t *row = lv_obj_create(panel_list);
-        lv_obj_remove_style_all(row);
-        lv_obj_set_size(row, LV_PCT(100), (lv_coord_t) (row_height - 2));
-        lv_obj_set_style_pad_hor(row, 10, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_radius(row, theme.dialogue.radius.selected, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+        mux_item_t *row = mux_box_new(panel_list);
+        mux_clear_looks(row);
+        mux_set_size(row, MUX_PERCENT(100), (mux_px_t) (row_height - 2));
+        mux_look_padding_x(row, 10, MUX_BODY);
+        mux_look_corner(row, theme.dialogue.radius.selected, MUX_BODY);
+        mux_clear_trait(row, MUX_SCROLLS);
 
-        lv_obj_t *name = lv_label_create(row);
-        lv_label_set_text(name, option_name(field));
-        lv_obj_align(name, LV_ALIGN_LEFT_MID, 0, 0);
+        mux_item_t *name = mux_text_new(row);
+        mux_text_set(name, option_name(field));
+        mux_place(name, MUX_AT_LEFT, 0, 0);
 
-        panel_values[i] = lv_label_create(row);
-        lv_obj_align(panel_values[i], LV_ALIGN_RIGHT_MID, 0, 0);
+        panel_values[i] = mux_text_new(row);
+        mux_place(panel_values[i], MUX_AT_RIGHT, 0, 0);
         panel_rows[i] = row;
     }
 
@@ -562,35 +560,26 @@ static void update_nav(void) {
     nav_hide_all();
 
     if (!panel_shown()) {
-        setup_nav((struct nav_bar[]) {{ui_lbl_nav_y_glyph, "", 0},
-                                      {ui_lbl_nav_y, lang.muxlaunch.layout.show, 0},
-                                      {ui_lbl_nav_b_glyph, "", 0},
-                                      {ui_lbl_nav_b, lang.generic.back, 0},
-                                      {NULL, NULL, 0}});
+        setup_nav((struct nav_bar[]) {{nav_btn_y, lang.muxlaunch.layout.show}, {nav_btn_b, lang.generic.back}, {0}});
         return;
     }
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.muxlaunch.layout.change, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.muxlaunch.layout.reset, 0},
-                                  {ui_lbl_nav_y_glyph, "", 0},
-                                  {ui_lbl_nav_y, lang.muxlaunch.layout.preview, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.save, 0},
-                                  {ui_lbl_nav_start_glyph, "", 0},
-                                  {ui_lbl_nav_start, lang.muxlaunch.layout.discard, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change},
+                                  {nav_btn_x, lang.generic.reset},
+                                  {nav_btn_y, lang.generic.switch_image},
+                                  {nav_btn_b, lang.generic.save},
+                                  {nav_btn_start, lang.generic.discard},
+                                  {0}});
 }
 
 static void panel_toggle(void) {
     rebuild_flush();
 
     if (panel_shown()) {
-        lv_obj_add_flag(panel, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(panel);
         preview_swap_axis();
     } else {
-        lv_obj_clear_flag(panel, LV_OBJ_FLAG_HIDDEN);
+        mux_show(panel);
         swap_axis = 0;
     }
 
@@ -859,8 +848,8 @@ int muxadjustscreen_main(void) {
     );
     header_and_footer_setup();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
     init_fonts();
@@ -904,7 +893,7 @@ int muxadjustscreen_main(void) {
 
     mux_input_task(&input_opts);
 
-    if (rebuild_timer) lv_timer_del(rebuild_timer);
+    if (rebuild_timer) mux_timer_stop(rebuild_timer);
     rebuild_timer = NULL;
     content_strip_end();
     content_layout_folder_use(0);

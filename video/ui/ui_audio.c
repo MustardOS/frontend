@@ -9,39 +9,35 @@
 #include <common/ui/glyph.h>
 #include <common/ui/image.h>
 
-static lv_obj_t *audio_panel;
+static mux_item_t *audio_panel;
 static wasabi_progress audio_progress;
-static lv_obj_t *audio_elapsed;
-static lv_obj_t *audio_remaining;
-static lv_obj_t *audio_modes;
-static lv_obj_t *audio_shuffle;
-static lv_obj_t *audio_repeat;
-static lv_obj_t *audio_repeat_badge;
+static mux_item_t *audio_elapsed;
+static mux_item_t *audio_remaining;
+static mux_item_t *audio_modes;
+static mux_item_t *audio_shuffle;
+static mux_item_t *audio_repeat;
+static mux_item_t *audio_repeat_badge;
 static int shown_second = -1;
-static void mode_glyph(lv_obj_t *image, const char *name) {
+static void mode_glyph(mux_item_t *image, const char *name) {
     char path[MAX_BUFFER_SIZE];
     if (!get_glyph_path(mux_module, name, path, sizeof(path))) {
-        lv_obj_add_flag(image, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(image);
         return;
     }
     set_footer_glyph_image(image, path);
-    lv_obj_set_style_img_opa(image, (lv_opa_t) theme.list_default.glyph_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_img_recolor(image, lv_color_hex(theme.list_default.glyph_recolour), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_img_recolor_opa(image, (lv_opa_t) theme.list_default.glyph_recolour_alpha, MU_OBJ_MAIN_DEFAULT);
+    mux_look_image_alpha(image, (mux_alpha_t) theme.list_default.glyph_alpha, MUX_BODY);
+    mux_look_image_tint(image, mux_hex(theme.list_default.glyph_recolour), MUX_BODY);
+    mux_look_image_tint_alpha(image, (mux_alpha_t) theme.list_default.glyph_recolour_alpha, MUX_BODY);
 }
 
-static lv_obj_t *audio_label(lv_obj_t *parent, const char *text, const int primary, const int centred) {
-    lv_obj_t *label = lv_label_create(parent);
-    lv_obj_set_width(label, LV_PCT(100));
-    lv_label_set_long_mode(label, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_label_set_text(label, text && text[0] ? text : "");
-    lv_obj_set_style_text_align(label, centred ? LV_TEXT_ALIGN_CENTER : LV_TEXT_ALIGN_LEFT, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_color(
-        label, lv_color_hex(primary ? theme.list_focus.background : theme.list_default.text), MU_OBJ_MAIN_DEFAULT
-    );
-    lv_obj_set_style_text_opa(
-        label, primary ? theme.list_focus.background_alpha : theme.list_default.text_alpha, MU_OBJ_MAIN_DEFAULT
-    );
+static mux_item_t *audio_label(mux_item_t *parent, const char *text, const int primary, const int centred) {
+    mux_item_t *label = mux_text_new(parent);
+    mux_set_width(label, MUX_PERCENT(100));
+    mux_text_set_fit(label, MUX_FIT_LOOP);
+    mux_text_set(label, text && text[0] ? text : "");
+    mux_look_text_side(label, centred ? MUX_TEXT_CENTRE : MUX_TEXT_LEFT, MUX_BODY);
+    mux_look_text_colour(label, mux_hex(primary ? theme.list_focus.background : theme.list_default.text), MUX_BODY);
+    mux_look_text_alpha(label, primary ? theme.list_focus.background_alpha : theme.list_default.text_alpha, MUX_BODY);
     return label;
 }
 
@@ -73,12 +69,12 @@ int wasabi_audio_ui_init(const wasabi_audio_info *information) {
     if (!information || !ui_screen) return 0;
     wasabi_audio_ui_shutdown();
 
-    audio_panel = lv_obj_create(ui_screen);
-    lv_obj_remove_style_all(audio_panel);
-    lv_obj_set_size(audio_panel, device.mux.width, device.mux.height);
-    lv_obj_center(audio_panel);
-    lv_obj_clear_flag(audio_panel, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_move_background(audio_panel);
+    audio_panel = mux_box_new(ui_screen);
+    mux_clear_looks(audio_panel);
+    mux_set_size(audio_panel, device.mux.width, device.mux.height);
+    mux_place_centre(audio_panel);
+    mux_clear_trait(audio_panel, MUX_SCROLLS);
+    mux_to_back(audio_panel);
     load_font_section(FONT_PANEL_DIR, audio_panel);
 
     const int padding = device.mux.width / 32 > 8 ? device.mux.width / 32 : 8;
@@ -94,17 +90,14 @@ int wasabi_audio_ui_init(const wasabi_audio_info *information) {
         !artwork_enabled ? device.mux.width - padding * 4 : device.mux.width - art_size - padding * 3;
     const int content_y = media_top + (media_height - art_size) / 2;
 
-    lv_obj_t *details = lv_obj_create(audio_panel);
-    lv_obj_remove_style_all(details);
-    lv_obj_set_pos(details, details_x, content_y);
-    lv_obj_set_size(details, details_width, art_size);
-    lv_obj_set_flex_flow(details, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(
-        details, LV_FLEX_ALIGN_CENTER, artwork_enabled ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_CENTER,
-        LV_FLEX_ALIGN_CENTER
-    );
-    lv_obj_set_style_pad_row(details, 6, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_clear_flag(details, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    mux_item_t *details = mux_box_new(audio_panel);
+    mux_clear_looks(details);
+    mux_set_position(details, details_x, content_y);
+    mux_set_size(details, details_width, art_size);
+    mux_set_flow(details, MUX_FLOW_DOWN);
+    mux_set_pack(details, MUX_PACK_CENTRE, artwork_enabled ? MUX_PACK_START : MUX_PACK_CENTRE, MUX_PACK_CENTRE);
+    mux_look_row_gap(details, 6, MUX_BODY);
+    mux_clear_trait(details, MUX_SCROLLS);
 
     audio_label(details, information->title, 1, !artwork_enabled);
     audio_label(
@@ -120,25 +113,26 @@ int wasabi_audio_ui_init(const wasabi_audio_info *information) {
     }
 
     if (artwork_enabled) {
-        lv_obj_t *art_panel = lv_obj_create(audio_panel);
-        lv_obj_set_pos(art_panel, artwork_left ? padding : device.mux.width - art_size - padding, content_y);
-        lv_obj_set_size(art_panel, art_size, art_size);
-        lv_obj_set_style_radius(art_panel, theme.list_default.radius, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_bg_color(art_panel, lv_color_hex(theme.list_default.background), MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_bg_opa(art_panel, 160, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_border_width(art_panel, 2, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_border_color(art_panel, lv_color_hex(theme.list_focus.background), MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_border_opa(
-            art_panel, theme.list_focus.background_alpha > LV_OPA_50 ? theme.list_focus.background_alpha : LV_OPA_50,
-            MU_OBJ_MAIN_DEFAULT
+        mux_item_t *art_panel = mux_box_new(audio_panel);
+        mux_set_position(art_panel, artwork_left ? padding : device.mux.width - art_size - padding, content_y);
+        mux_set_size(art_panel, art_size, art_size);
+        mux_look_corner(art_panel, theme.list_default.radius, MUX_BODY);
+        mux_look_back_colour(art_panel, mux_hex(theme.list_default.background), MUX_BODY);
+        mux_look_back_alpha(art_panel, 160, MUX_BODY);
+        mux_look_border_width(art_panel, 2, MUX_BODY);
+        mux_look_border_colour(art_panel, mux_hex(theme.list_focus.background), MUX_BODY);
+        mux_look_border_alpha(
+            art_panel,
+            theme.list_focus.background_alpha > MUX_ALPHA(50) ? theme.list_focus.background_alpha : MUX_ALPHA(50),
+            MUX_BODY
         );
-        lv_obj_clear_flag(art_panel, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+        mux_clear_trait(art_panel, MUX_SCROLLS);
 
         if (information->artwork[0]) {
-            lv_obj_t *art = lv_img_create(art_panel);
+            mux_item_t *art = mux_image_new(art_panel);
             const struct image_settings settings = {
                 .image_path = information->artwork,
-                .align = LV_ALIGN_CENTER,
+                .align = MUX_AT_CENTRE,
                 .max_width = (int16_t) (art_size - 8),
                 .max_height = (int16_t) (art_size - 8),
             };
@@ -146,83 +140,79 @@ int wasabi_audio_ui_init(const wasabi_audio_info *information) {
         } else {
             char glyph[MAX_BUFFER_SIZE];
             if (get_glyph_path(mux_module, "audio", glyph, sizeof(glyph))) {
-                lv_obj_t *placeholder = lv_img_create(art_panel);
+                mux_item_t *placeholder = mux_image_new(art_panel);
                 append_glyph_size_hint(glyph, sizeof(glyph), art_size / 3);
-                lv_img_set_src(placeholder, glyph);
+                mux_image_set(placeholder, glyph);
                 apply_glyph_scale(placeholder, glyph, art_size / 3, art_size / 3);
-                lv_obj_set_style_img_opa(placeholder, (lv_opa_t) theme.list_default.glyph_alpha, MU_OBJ_MAIN_DEFAULT);
-                lv_obj_set_style_img_recolor(
-                    placeholder, lv_color_hex(theme.list_default.glyph_recolour), MU_OBJ_MAIN_DEFAULT
-                );
-                lv_obj_set_style_img_recolor_opa(
-                    placeholder, (lv_opa_t) theme.list_default.glyph_recolour_alpha, MU_OBJ_MAIN_DEFAULT
-                );
-                lv_obj_center(placeholder);
+                mux_look_image_alpha(placeholder, (mux_alpha_t) theme.list_default.glyph_alpha, MUX_BODY);
+                mux_look_image_tint(placeholder, mux_hex(theme.list_default.glyph_recolour), MUX_BODY);
+                mux_look_image_tint_alpha(placeholder, (mux_alpha_t) theme.list_default.glyph_recolour_alpha, MUX_BODY);
+                mux_place_centre(placeholder);
             }
         }
     }
 
-    lv_obj_t *progress_panel = lv_obj_create(audio_panel);
-    lv_obj_remove_style_all(progress_panel);
-    lv_obj_set_pos(progress_panel, padding, progress_y);
-    lv_obj_set_size(progress_panel, device.mux.width - padding * 2, progress_height);
-    lv_obj_clear_flag(progress_panel, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    mux_item_t *progress_panel = mux_box_new(audio_panel);
+    mux_clear_looks(progress_panel);
+    mux_set_position(progress_panel, padding, progress_y);
+    mux_set_size(progress_panel, device.mux.width - padding * 2, progress_height);
+    mux_clear_trait(progress_panel, MUX_SCROLLS);
 
     wasabi_progress_init(&audio_progress, progress_panel, device.mux.width - padding * 2);
 
-    audio_elapsed = lv_label_create(progress_panel);
-    audio_remaining = lv_label_create(progress_panel);
+    audio_elapsed = mux_text_new(progress_panel);
+    audio_remaining = mux_text_new(progress_panel);
     const int time_y = 34;
-    lv_obj_align(audio_elapsed, LV_ALIGN_TOP_LEFT, 0, time_y);
-    lv_obj_align(audio_remaining, LV_ALIGN_TOP_RIGHT, 0, time_y);
-    lv_obj_set_style_text_color(audio_elapsed, lv_color_hex(theme.list_default.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_color(audio_remaining, lv_color_hex(theme.list_default.text), MU_OBJ_MAIN_DEFAULT);
-    lv_label_set_text(audio_elapsed, "00:00");
-    lv_label_set_text(audio_remaining, "00:00");
+    mux_place(audio_elapsed, MUX_AT_TOP_LEFT, 0, time_y);
+    mux_place(audio_remaining, MUX_AT_TOP_RIGHT, 0, time_y);
+    mux_look_text_colour(audio_elapsed, mux_hex(theme.list_default.text), MUX_BODY);
+    mux_look_text_colour(audio_remaining, mux_hex(theme.list_default.text), MUX_BODY);
+    mux_text_set(audio_elapsed, "00:00");
+    mux_text_set(audio_remaining, "00:00");
 
-    audio_modes = lv_obj_create(progress_panel);
-    lv_obj_remove_style_all(audio_modes);
-    lv_obj_set_size(audio_modes, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(audio_modes, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(audio_modes, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(audio_modes, 4, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_align(audio_modes, LV_ALIGN_TOP_MID, 0, time_y - 4);
-    lv_obj_clear_flag(audio_modes, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    audio_shuffle = lv_img_create(audio_modes);
-    audio_repeat = lv_img_create(audio_modes);
-    audio_repeat_badge = lv_label_create(audio_modes);
-    lv_obj_set_style_text_color(audio_repeat_badge, lv_color_hex(theme.list_default.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_opa(audio_repeat_badge, theme.list_default.text_alpha, MU_OBJ_MAIN_DEFAULT);
+    audio_modes = mux_box_new(progress_panel);
+    mux_clear_looks(audio_modes);
+    mux_set_size(audio_modes, MUX_HUG, MUX_HUG);
+    mux_set_flow(audio_modes, MUX_FLOW_ACROSS);
+    mux_set_pack(audio_modes, MUX_PACK_CENTRE, MUX_PACK_CENTRE, MUX_PACK_CENTRE);
+    mux_look_column_gap(audio_modes, 4, MUX_BODY);
+    mux_place(audio_modes, MUX_AT_TOP, 0, time_y - 4);
+    mux_clear_trait(audio_modes, MUX_SCROLLS);
+    audio_shuffle = mux_image_new(audio_modes);
+    audio_repeat = mux_image_new(audio_modes);
+    audio_repeat_badge = mux_text_new(audio_modes);
+    mux_look_text_colour(audio_repeat_badge, mux_hex(theme.list_default.text), MUX_BODY);
+    mux_look_text_alpha(audio_repeat_badge, theme.list_default.text_alpha, MUX_BODY);
     wasabi_audio_ui_modes_changed();
     shown_second = -1;
     return 1;
 }
 
 void wasabi_audio_ui_modes_changed(void) {
-    if (!audio_modes || !lv_obj_is_valid(audio_modes)) return;
+    if (!audio_modes || !mux_exists(audio_modes)) return;
     if (config.video.shuffle) {
         mode_glyph(audio_shuffle, "shuffle");
-        lv_obj_clear_flag(audio_shuffle, LV_OBJ_FLAG_HIDDEN);
+        mux_show(audio_shuffle);
     } else {
-        lv_obj_add_flag(audio_shuffle, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(audio_shuffle);
     }
     if (config.video.repeat_mode) {
         mode_glyph(audio_repeat, "repeat");
-        lv_obj_clear_flag(audio_repeat, LV_OBJ_FLAG_HIDDEN);
-        lv_label_set_text(audio_repeat_badge, config.video.repeat_mode == 1 ? "1" : "A");
-        lv_obj_clear_flag(audio_repeat_badge, LV_OBJ_FLAG_HIDDEN);
+        mux_show(audio_repeat);
+        mux_text_set(audio_repeat_badge, config.video.repeat_mode == 1 ? "1" : "A");
+        mux_show(audio_repeat_badge);
     } else {
-        lv_obj_add_flag(audio_repeat, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(audio_repeat_badge, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(audio_repeat);
+        mux_hide(audio_repeat_badge);
     }
     if (config.video.shuffle || config.video.repeat_mode)
-        lv_obj_clear_flag(audio_modes, LV_OBJ_FLAG_HIDDEN);
+        mux_show(audio_modes);
     else
-        lv_obj_add_flag(audio_modes, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(audio_modes);
 }
 
 int wasabi_audio_ui_update(const double position, const double duration, const int paused __attribute__((unused))) {
-    if (!audio_panel || !lv_obj_is_valid(audio_panel)) return 0;
+    if (!audio_panel || !mux_exists(audio_panel)) return 0;
     const int progress = duration > 0.0 ? (int) (position * 1000.0 / duration) : 0;
     int changed = wasabi_progress_update(&audio_progress, progress);
     const int second = position > 0.0 ? (int) position : 0;
@@ -232,15 +222,15 @@ int wasabi_audio_ui_update(const double position, const double duration, const i
         char total[24];
         audio_time(position, elapsed, sizeof(elapsed));
         audio_time(duration, total, sizeof(total));
-        lv_label_set_text(audio_elapsed, elapsed);
-        lv_label_set_text(audio_remaining, total);
+        mux_text_set(audio_elapsed, elapsed);
+        mux_text_set(audio_remaining, total);
         changed = 1;
     }
     return changed;
 }
 
 void wasabi_audio_ui_shutdown(void) {
-    if (audio_panel && lv_obj_is_valid(audio_panel)) lv_obj_del(audio_panel);
+    if (audio_panel && mux_exists(audio_panel)) mux_remove(audio_panel);
     audio_panel = NULL;
     wasabi_progress_reset(&audio_progress);
     audio_elapsed = NULL;
@@ -253,9 +243,9 @@ void wasabi_audio_ui_shutdown(void) {
 }
 
 void wasabi_audio_ui_set_hidden(const int hidden) {
-    if (!audio_panel || !lv_obj_is_valid(audio_panel)) return;
+    if (!audio_panel || !mux_exists(audio_panel)) return;
     if (hidden)
-        lv_obj_add_flag(audio_panel, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(audio_panel);
     else
-        lv_obj_clear_flag(audio_panel, LV_OBJ_FLAG_HIDDEN);
+        mux_show(audio_panel);
 }

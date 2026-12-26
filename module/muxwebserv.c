@@ -18,10 +18,10 @@ enum web_service {
 
 enum web_field { web_field_none, web_field_local_name, web_field_port, web_field_username, web_field_password };
 
-static lv_obj_t *ui_objects[ui_count_dynamic];
-static lv_obj_t *ui_objects_value[ui_count_dynamic];
-static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+static mux_item_t *ui_objects[ui_count_dynamic];
+static mux_item_t *ui_objects_value[ui_count_dynamic];
+static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
 static enum web_service selected_service = web_service_none;
 static enum web_field editing_field = web_field_none;
@@ -48,8 +48,6 @@ static char editing_port[6];
 static char editing_username[33];
 static char editing_password[129];
 static char editing_local_name[64];
-
-static mux_dialogue save_dlg;
 
 static const char *service_key(const enum web_service service) {
     static const char *keys[web_service_count] = {"mdns", "landing", "sshd", "sftp", "ttyd"};
@@ -135,14 +133,14 @@ static int service_has_local_name(const enum web_service service) {
 }
 
 static void set_row_visible(const int index, const int visible) {
-    lv_obj_t *objects[] = {
+    mux_item_t *objects[] = {
         ui_objects[index], ui_objects_value[index], ui_objects_glyph[index], ui_objects_panel[index]
     };
     for (size_t i = 0; i < A_SIZE(objects); i++) {
         if (visible)
-            lv_obj_clear_flag(objects[i], MU_OBJ_FLAG_HIDE_FLOAT);
+            mux_show(objects[i]);
         else
-            lv_obj_add_flag(objects[i], MU_OBJ_FLAG_HIDE_FLOAT);
+            mux_hide(objects[i]);
     }
 }
 
@@ -155,9 +153,9 @@ static void rebuild_groups(int count, const int target_index) {
     for (int i = 0; i < ui_count_dynamic; i++)
         set_row_visible(i, i < count);
 
-    lv_obj_update_layout(ui_pnl_content);
-    lv_obj_set_scroll_snap_y(ui_pnl_content, LV_SCROLL_SNAP_START);
-    lv_obj_scroll_to_y(ui_pnl_content, 0, LV_ANIM_OFF);
+    mux_layout_now(ui_pnl_content);
+    mux_set_snap(ui_pnl_content, MUX_SNAP_START);
+    mux_scroll_to_y(ui_pnl_content, 0, MUX_JUMP);
 
     add_ui_groups(ui_objects, ui_objects_value, ui_objects_glyph, ui_objects_panel, 0);
     gen_step_movement(target_index >= 0 && target_index < count ? target_index : 0, +1, 2, 0, 0);
@@ -169,19 +167,15 @@ static void rebuild_groups(int count, const int target_index) {
 static void set_row(const int index, const char *label, const char *glyph, const char *value, const char *help_key) {
     if (index < 0 || index >= ui_count_dynamic) return;
 
-    lv_label_set_text(ui_objects[index], label);
-    lv_label_set_text(ui_objects_value[index], value);
+    mux_text_set(ui_objects[index], label);
+    mux_text_set(ui_objects_value[index], value);
     apply_theme_list_glyph(&theme, ui_objects_glyph[index], mux_module, glyph);
-    lv_obj_set_user_data(ui_objects[index], (void *) help_key);
+    mux_set_data(ui_objects[index], (void *) help_key);
 }
 
 static void setup_service_nav(void) {
-    nav_show_lr(0);
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
+    nav_show(nav_btn_lr, 0);
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {0}});
 }
 
 static void show_main_view(void) {
@@ -189,7 +183,7 @@ static void show_main_view(void) {
     fields_modified = 0;
     editing_field = web_field_none;
 
-    lv_label_set_text(ui_lbl_title, lang.muxconnect.services);
+    mux_text_set(ui_lbl_title, lang.muxconnect.services);
     set_row(0, lang.muxwebserv.mdns, "mdns", config.web.mdns ? lang.generic.enabled : lang.generic.disabled, "mdns");
     set_row(
         1, lang.muxwebserv.landing, "landing", config.web.landing ? lang.generic.enabled : lang.generic.disabled,
@@ -391,7 +385,7 @@ static void show_detail_view(const enum web_service service) {
     editing_field = web_field_none;
     load_service_values();
 
-    lv_label_set_text(ui_lbl_title, service_title(service));
+    mux_text_set(ui_lbl_title, service_title(service));
     build_detail_rows(service, 0);
 }
 
@@ -551,14 +545,14 @@ static void show_help(void) {
 
 static void cycle_enabled(void) {
     editing_enabled = !editing_enabled;
-    lv_label_set_text(ui_objects_value[0], editing_enabled ? lang.generic.enabled : lang.generic.disabled);
+    mux_text_set(ui_objects_value[0], editing_enabled ? lang.generic.enabled : lang.generic.disabled);
     play_sound(snd_option);
     fields_modified = service_changed();
 }
 
 static void cycle_auth(void) {
     editing_auth = !editing_auth;
-    lv_label_set_text(ui_objects_value[auth_row_index], editing_auth ? lang.generic.enabled : lang.generic.disabled);
+    mux_text_set(ui_objects_value[auth_row_index], editing_auth ? lang.generic.enabled : lang.generic.disabled);
     play_sound(snd_option);
     fields_modified = service_changed();
 }
@@ -573,26 +567,26 @@ static void cycle_remote_view(const int direction) {
         build_detail_rows(selected_service, 1);
         return;
     }
-    lv_label_set_text(ui_objects_value[remote_row_index], remote_view_name(editing_remote_view));
+    mux_text_set(ui_objects_value[remote_row_index], remote_view_name(editing_remote_view));
 }
 
 static void cycle_live_fps(const int direction) {
     editing_live_fps = step_value(editing_live_fps, direction, 5, 60);
-    lv_label_set_text(ui_objects_value[fps_row_index], live_fps_text());
+    mux_text_set(ui_objects_value[fps_row_index], live_fps_text());
     play_sound(snd_option);
     fields_modified = service_changed();
 }
 
 static void cycle_live_quality(const int direction) {
     editing_live_quality = step_value(editing_live_quality, direction, 20, 100);
-    lv_label_set_text(ui_objects_value[quality_row_index], live_quality_text());
+    mux_text_set(ui_objects_value[quality_row_index], live_quality_text());
     play_sound(snd_option);
     fields_modified = service_changed();
 }
 
 static void cycle_remote_privacy(void) {
     editing_remote_privacy = !editing_remote_privacy;
-    lv_label_set_text(
+    mux_text_set(
         ui_objects_value[privacy_row_index], editing_remote_privacy ? lang.generic.enabled : lang.generic.disabled
     );
     play_sound(snd_option);
@@ -601,14 +595,14 @@ static void cycle_remote_privacy(void) {
 
 static void cycle_remote_control(const int direction) {
     editing_remote_control = (editing_remote_control + (direction < 0 ? 2 : 1)) % 3;
-    lv_label_set_text(ui_objects_value[control_row_index], remote_control_text());
+    mux_text_set(ui_objects_value[control_row_index], remote_control_text());
     play_sound(snd_option);
     fields_modified = service_changed();
 }
 
 static void cycle_remote_local_priority(void) {
     editing_remote_local_priority = !editing_remote_local_priority;
-    lv_label_set_text(
+    mux_text_set(
         ui_objects_value[local_priority_row_index],
         editing_remote_local_priority ? lang.generic.enabled : lang.generic.disabled
     );
@@ -618,7 +612,7 @@ static void cycle_remote_local_priority(void) {
 
 static void cycle_remote_sound(const int direction) {
     editing_remote_sound = (editing_remote_sound + (direction < 0 ? 3 : 1)) % 4;
-    lv_label_set_text(ui_objects_value[sound_row_index], remote_sound_text());
+    mux_text_set(ui_objects_value[sound_row_index], remote_sound_text());
     play_sound(snd_option);
     fields_modified = service_changed();
 }
@@ -648,36 +642,36 @@ static void cycle_current_toggle(const int direction) {
 }
 
 static void handle_keyboard_ok_press(void) {
-    const char *text = lv_textarea_get_text(ui_txt_entry_webserv);
+    const char *text = mux_field_get(ui_txt_entry_webserv);
 
     switch (editing_field) {
         case web_field_local_name: {
             snprintf(editing_local_name, sizeof(editing_local_name), "%s", text);
             char local_address[72];
             snprintf(local_address, sizeof(local_address), "%s.local", editing_local_name);
-            lv_label_set_text(ui_objects_value[1], local_address);
+            mux_text_set(ui_objects_value[1], local_address);
             break;
         }
         case web_field_port:
             snprintf(editing_port, sizeof(editing_port), "%s", text);
-            lv_label_set_text(ui_objects_value[1], editing_port);
+            mux_text_set(ui_objects_value[1], editing_port);
             break;
         case web_field_username:
             snprintf(editing_username, sizeof(editing_username), "%s", text);
-            lv_label_set_text(ui_objects_value[2], editing_username[0] ? editing_username : lang.muxwebserv.not_set);
+            mux_text_set(ui_objects_value[2], editing_username[0] ? editing_username : lang.muxwebserv.not_set);
             break;
         case web_field_password:
             snprintf(editing_password, sizeof(editing_password), "%s", text);
-            lv_label_set_text(ui_objects_value[3], editing_password[0] ? "********" : lang.muxwebserv.not_set);
+            mux_text_set(ui_objects_value[3], editing_password[0] ? "********" : lang.muxwebserv.not_set);
             break;
         default:
             break;
     }
 
-    lv_obj_t *active = key_show == 2 ? num_entry : key_entry;
+    mux_item_t *active = key_show == 2 ? num_entry : key_entry;
     reset_osk(active);
-    lv_textarea_set_text(ui_txt_entry_webserv, "");
-    lv_group_set_focus_cb(ui_group, NULL);
+    mux_field_set(ui_txt_entry_webserv, "");
+    mux_focus_list_watch(ui_group, NULL);
     osk_hide(ui_pnl_entry_webserv);
     key_show = 0;
     editing_field = web_field_none;
@@ -690,12 +684,12 @@ static void handle_keyboard_press(void) {
     else
         play_sound(snd_keypress);
 
-    lv_obj_t *active = key_show == 2 ? num_entry : key_entry;
-    const char *key = lv_btnmatrix_get_btn_text(active, key_curr);
+    mux_item_t *active = key_show == 2 ? num_entry : key_entry;
+    const char *key = mux_keys_get_text(active, key_curr);
     if (key && strcasecmp(key, OSK_DONE) == 0)
         handle_keyboard_ok_press();
     else
-        lv_event_send(active, LV_EVENT_CLICKED, &key_curr);
+        mux_send(active, MUX_ON_PRESS, &key_curr);
 }
 
 static void open_editor(const enum web_field field) {
@@ -703,8 +697,8 @@ static void open_editor(const enum web_field field) {
     key_curr = 0;
 
     const int numeric = field == web_field_port;
-    lv_textarea_set_password_mode(ui_txt_entry_webserv, field == web_field_password);
-    lv_textarea_set_max_length(
+    mux_field_set_secret(ui_txt_entry_webserv, field == web_field_password);
+    mux_field_set_limit(
         ui_txt_entry_webserv, numeric                         ? 5
                               : field == web_field_local_name ? 63
                               : field == web_field_username   ? 32
@@ -712,19 +706,19 @@ static void open_editor(const enum web_field field) {
     );
 
     if (numeric) {
-        lv_obj_add_flag(key_entry, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_state(key_entry, LV_STATE_DISABLED);
-        lv_obj_clear_flag(num_entry, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_state(num_entry, LV_STATE_DISABLED);
+        mux_hide(key_entry);
+        mux_set_state(key_entry, MUX_DISABLED);
+        mux_show(num_entry);
+        mux_clear_state(num_entry, MUX_DISABLED);
         key_show = 2;
-        lv_textarea_set_text(ui_txt_entry_webserv, editing_port);
+        mux_field_set(ui_txt_entry_webserv, editing_port);
     } else {
-        lv_obj_clear_flag(key_entry, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_state(key_entry, LV_STATE_DISABLED);
-        lv_obj_add_flag(num_entry, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_state(num_entry, LV_STATE_DISABLED);
+        mux_show(key_entry);
+        mux_clear_state(key_entry, MUX_DISABLED);
+        mux_hide(num_entry);
+        mux_set_state(num_entry, MUX_DISABLED);
         key_show = 1;
-        lv_textarea_set_text(
+        mux_field_set(
             ui_txt_entry_webserv, field == web_field_local_name ? editing_local_name
                                   : field == web_field_username ? editing_username
                                                                 : editing_password
@@ -803,41 +797,24 @@ static void handle_confirm(void) {
     }
 }
 
-static void leave_detail(void) {
-    fields_modified = service_changed();
-    if (fields_modified && !config.settings.advanced.trust_modify) {
-        play_sound(snd_confirm);
-        dialogue_open(&save_dlg, &theme);
-        return;
-    }
+static void leave(const int save) {
+    if (save && fields_modified && !save_service()) return;
 
-    if (fields_modified && !save_service()) return;
-    play_sound(snd_back);
     show_main_view();
 }
 
+static void leave_detail(void) {
+    fields_modified = service_changed();
+    leave_settings(fields_modified, leave);
+}
+
 static void handle_a(void) {
-    if (dialogue_active(&save_dlg)) {
-        const mux_unsaved_opt option = (mux_unsaved_opt) save_dlg.selected;
-        dialogue_dismiss(&save_dlg);
-
-        if (option == mux_unsaved_save && !save_service()) return;
-        show_main_view();
-        return;
-    }
-
     if (msgbox_active || hold_call) return;
     key_show ? handle_keyboard_press() : handle_confirm();
 }
 
 static void handle_b(void) {
     if (hold_call) return;
-
-    if (dialogue_active(&save_dlg)) {
-        dialogue_mark_cancelled(&save_dlg);
-        dialogue_dismiss(&save_dlg);
-        return;
-    }
 
     if (msgbox_active) {
         handle_msgbox_dismiss();
@@ -860,62 +837,45 @@ static void handle_b(void) {
 }
 
 static void handle_b_hold(void) {
-    if (!dialogue_active(&save_dlg) && key_show) key_backspace(ui_txt_entry_webserv);
+    if (key_show) key_backspace(ui_txt_entry_webserv);
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
-    if (dialogue_active(&save_dlg) || msgbox_active || hold_call || !key_show) return;
+    if (msgbox_active || hold_call || !key_show) return;
 
     close_osk(key_show == 2 ? num_entry : key_entry, ui_group, ui_txt_entry_webserv, ui_pnl_entry_webserv);
     editing_field = web_field_none;
 }
 
 static void handle_y(void) {
-    if (!dialogue_active(&save_dlg) && !msgbox_active && !hold_call && key_show == 1) key_space(ui_txt_entry_webserv);
+    if (!msgbox_active && !hold_call && key_show == 1) key_space(ui_txt_entry_webserv);
 }
 
 static void handle_select(void) {
-    if (!dialogue_active(&save_dlg) && !msgbox_active && !hold_call && key_show) key_clear(ui_txt_entry_webserv);
+    if (!msgbox_active && !hold_call && key_show) key_clear(ui_txt_entry_webserv);
 }
 
 static void handle_start(void) {
-    if (!dialogue_active(&save_dlg) && !msgbox_active && !hold_call && key_show) handle_keyboard_ok_press();
+    if (!msgbox_active && !hold_call && key_show) handle_keyboard_ok_press();
 }
 
 static void handle_up(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, -1, !swap_axis);
-        return;
-    }
     key_show ? key_up() : handle_list_nav_up();
 }
 
 static void handle_down(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, +1, !swap_axis);
-        return;
-    }
     key_show ? key_down() : handle_list_nav_down();
 }
 
 static void handle_up_hold(void) {
-    if (dialogue_active(&save_dlg)) return;
-
     key_show ? key_up() : handle_list_nav_up_hold();
 }
 
 static void handle_down_hold(void) {
-    if (dialogue_active(&save_dlg)) return;
-
     key_show ? key_down() : handle_list_nav_down_hold();
 }
 
 static void handle_left(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, -1, swap_axis);
-        return;
-    }
     if (key_show) {
         key_left();
         return;
@@ -924,10 +884,6 @@ static void handle_left(void) {
 }
 
 static void handle_right(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, +1, swap_axis);
-        return;
-    }
     if (key_show) {
         key_right();
         return;
@@ -950,17 +906,15 @@ static void handle_r1(void) {
 }
 
 static void handle_help(void) {
-    if (msgbox_active || progress_onscreen != -1 || !ui_count_static || key_show || hold_call
-        || dialogue_active(&save_dlg))
-        return;
+    if (msgbox_active || progress_onscreen != -1 || !ui_count_static || key_show || hold_call) return;
 
     play_sound(snd_info_open);
     show_help();
 }
 
 static void adjust_panels(void) {
-    adjust_panel_priority((lv_obj_t *[]) {ui_pnl_footer, ui_pnl_header, ui_pnl_help, ui_pnl_entry_webserv,
-                                          ui_pnl_progress_brightness, ui_pnl_progress_volume, ui_pnl_message, NULL});
+    adjust_panel_priority((mux_item_t *[]) {ui_pnl_footer, ui_pnl_header, ui_pnl_help, ui_pnl_entry_webserv,
+                                            ui_pnl_progress_brightness, ui_pnl_progress_volume, ui_pnl_message, NULL});
 }
 
 static void init_navigation_group(void) {
@@ -994,7 +948,6 @@ int muxwebserv_main(void) {
     editing_field = web_field_none;
     main_service_index = 0;
     fields_modified = 0;
-    save_dlg.active = 0;
 
     init_module(__func__);
     init_theme(1, 0);
@@ -1003,19 +956,14 @@ int muxwebserv_main(void) {
     init_muxwebserv(ui_screen, ui_pnl_content, &theme);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
     init_fonts();
     init_navigation_group();
     init_osk(ui_pnl_entry_webserv, ui_txt_entry_webserv, 1, 0, 128);
-
-    dialogue_init_unsaved(
-        &save_dlg, &theme, ui_screen, lang.generic.unsaved, NULL, lang.generic.save, lang.generic.discard,
-        lang.generic.select, lang.generic.cancel
-    );
 
     init_timer(ui_gen_refresh_task, NULL);
 

@@ -117,7 +117,7 @@ typedef enum {
 typedef struct {
     uint32_t cap_bit;
     const char *code;
-    lv_obj_t *zone_pnl, *zone_lbl, *zone_ico;
+    mux_item_t *zone_pnl, *zone_lbl, *zone_ico;
     const char *label;
 } zone_entry_t;
 
@@ -233,21 +233,21 @@ static void build_zone_table(void) {
     };
 }
 
-static void hide_static_obj(lv_obj_t *pnl, lv_obj_t *lbl, lv_obj_t *ico) {
-    if (lv_obj_has_flag(pnl, MU_OBJ_FLAG_HIDE_FLOAT)) return;
+static void hide_static_item(mux_item_t *pnl, mux_item_t *lbl, mux_item_t *ico) {
+    if (mux_is_hidden(pnl)) return;
 
-    lv_obj_add_flag(pnl, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(lbl, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ico, MU_OBJ_FLAG_HIDE_FLOAT);
+    mux_hide(pnl);
+    mux_hide(lbl);
+    mux_hide(ico);
     ui_count_static--;
 }
 
-static void show_static_obj(lv_obj_t *pnl, lv_obj_t *lbl, lv_obj_t *ico) {
-    if (!lv_obj_has_flag(pnl, MU_OBJ_FLAG_HIDE_FLOAT)) return;
+static void show_static_item(mux_item_t *pnl, mux_item_t *lbl, mux_item_t *ico) {
+    if (!mux_is_hidden(pnl)) return;
 
-    lv_obj_clear_flag(pnl, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_clear_flag(lbl, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_clear_flag(ico, MU_OBJ_FLAG_HIDE_FLOAT);
+    mux_show(pnl);
+    mux_show(lbl);
+    mux_show(ico);
 
     ui_count_static++;
 }
@@ -268,9 +268,9 @@ static int zone_at_visible_position(const int pos) {
 static void show_zone_list(void) {
     for (int i = 0; i < zone_count; i++) {
         if (zone_visible(&zones[i])) {
-            show_static_obj(zones[i].zone_pnl, zones[i].zone_lbl, zones[i].zone_ico);
+            show_static_item(zones[i].zone_pnl, zones[i].zone_lbl, zones[i].zone_ico);
         } else {
-            hide_static_obj(zones[i].zone_pnl, zones[i].zone_lbl, zones[i].zone_ico);
+            hide_static_item(zones[i].zone_pnl, zones[i].zone_lbl, zones[i].zone_ico);
         }
     }
 }
@@ -314,51 +314,41 @@ static void randomise_all_zones(void) {
 }
 
 static void update_reset_nav_visibility(void) {
-    if (current_mode == RGB_MODE_STATIC) {
-        lv_obj_clear_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
+    nav_show(nav_btn_x, current_mode == RGB_MODE_STATIC);
 }
 
 static void check_focus(void) {
     const int on_zone_row = zone_at_visible_position(current_item_index) >= 0;
 
     if (on_zone_row) {
-        lv_obj_clear_flag(ui_lbl_nav_a, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_a_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_lr, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_lr_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_a, 1);
+        nav_show(nav_btn_lr, 0);
     } else {
-        lv_obj_add_flag(ui_lbl_nav_a, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_a_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_lr, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_lr_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_a, 0);
+        nav_show(nav_btn_lr, 1);
     }
 
     const int on_mode_row = current_item_index == 0;
     const int on_bright_row = !on_zone_row && !on_mode_row;
 
     if (on_mode_row) {
-        lv_obj_add_state(ui_dro_mode_rgb, LV_STATE_FOCUSED);
+        mux_set_state(ui_dro_mode_rgb, MUX_FOCUSED);
     } else {
-        lv_obj_clear_state(ui_dro_mode_rgb, LV_STATE_FOCUSED);
+        mux_clear_state(ui_dro_mode_rgb, MUX_FOCUSED);
     }
 
     if (on_bright_row) {
-        lv_obj_add_state(ui_dro_bright_rgb, LV_STATE_FOCUSED);
+        mux_set_state(ui_dro_bright_rgb, MUX_FOCUSED);
     } else {
-        lv_obj_clear_state(ui_dro_bright_rgb, LV_STATE_FOCUSED);
+        mux_clear_state(ui_dro_bright_rgb, MUX_FOCUSED);
     }
 }
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_value[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_value[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
     build_zone_table();
 
@@ -391,8 +381,8 @@ static void init_navigation_group(void) {
     apply_theme_list_drop_down(&theme, ui_lbl_mode_rgb, ui_dro_mode_rgb, NULL);
     apply_theme_list_drop_down(&theme, ui_lbl_bright_rgb, ui_dro_bright_rgb, NULL);
 
-    lv_dropdown_set_selected(ui_dro_mode_rgb, mode_raw_to_dropdown(current_mode));
-    lv_dropdown_set_selected(ui_dro_bright_rgb, int_to_pct(config.settings.rgb.bright_theme, 0, 255));
+    mux_option_set(ui_dro_mode_rgb, mode_raw_to_dropdown(current_mode));
+    mux_option_set(ui_dro_bright_rgb, int_to_pct(config.settings.rgb.bright_theme, 0, 255));
 
     if (!rgb_caps) LOG_WARN(mux_module, "No led/zones entry for board '%s'; showing all rows", device.board.name);
 
@@ -466,7 +456,7 @@ static void handle_page_down(void) {
 
 static void apply_option_change(void) {
     if (current_item_index == 0) {
-        const int new_mode = mode_dropdown_to_raw(lv_dropdown_get_selected(ui_dro_mode_rgb));
+        const int new_mode = mode_dropdown_to_raw(mux_option_get(ui_dro_mode_rgb));
         if (new_mode == current_mode) return;
 
         current_mode = new_mode;
@@ -481,7 +471,7 @@ static void apply_option_change(void) {
         }
         update_reset_nav_visibility();
     } else if (current_mode == RGB_MODE_THEME_SUPPLIED) {
-        const int bright_val = pct_to_int(lv_dropdown_get_selected(ui_dro_bright_rgb), 0, 255);
+        const int bright_val = pct_to_int(mux_option_get(ui_dro_bright_rgb), 0, 255);
         write_text_to_file_atomic(CONF_CONFIG_PATH "settings/rgb/bright_theme", INT, bright_val);
         refresh_config = 1;
     } else {
@@ -501,7 +491,7 @@ static void handle_option_prev(void) {
     if (msgbox_active || block_input) return;
     if (zone_at_visible_position(current_item_index) >= 0) return;
 
-    move_option(lv_group_get_focused(ui_group_value), -1);
+    move_option(mux_get_focused(ui_group_value), -1);
     apply_option_change();
 }
 
@@ -514,7 +504,7 @@ static void handle_option_next(void) {
     if (msgbox_active || block_input) return;
     if (zone_at_visible_position(current_item_index) >= 0) return;
 
-    move_option(lv_group_get_focused(ui_group_value), +1);
+    move_option(mux_get_focused(ui_group_value), +1);
     apply_option_change();
 }
 
@@ -540,7 +530,7 @@ static void handle_a(void) {
 
     write_text_to_file(RGBZONE_SEL_PATH, "w", CHAR, zones[zone_idx].code);
     load_mux("rgbzone");
-    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, (char *) lv_obj_get_user_data(zones[zone_idx].zone_lbl));
+    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, (char *) mux_get_data(zones[zone_idx].zone_lbl));
 
     mux_input_stop();
 }
@@ -565,8 +555,6 @@ static void handle_b(void) {
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
-
     if (current_mode != RGB_MODE_STATIC || dialogue_active(&reset_dlg) || msgbox_active || block_input || hold_call)
         return;
 
@@ -602,20 +590,16 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.reset, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change},
+                                  {nav_btn_a, lang.generic.select},
+                                  {nav_btn_b, lang.generic.back},
+                                  {nav_btn_x, lang.generic.reset},
+                                  {0}});
 
-#define RGB(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_rgb, UDATA);
+#define RGB(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_rgb, UDATA);
     RGB_ELEMENTS
 #undef RGB
-#define RGBMODE(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_rgb, UDATA);
+#define RGBMODE(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_rgb, UDATA);
     RGBMODE_ELEMENTS
 #undef RGBMODE
 
@@ -638,8 +622,8 @@ int muxrgb_main(void) {
     init_muxrgb(ui_pnl_content);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 

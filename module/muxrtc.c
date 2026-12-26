@@ -29,8 +29,6 @@ static rtc_state_t rtc_original;
 
 static const char *notation[NOTATION_COUNT];
 
-static mux_dialogue save_dlg;
-
 static int any_rtc_modified(void) {
     return rtc.year != rtc_original.year || rtc.month != rtc_original.month || rtc.day != rtc_original.day
            || rtc.hour != rtc_original.hour || rtc.minute != rtc_original.minute
@@ -138,11 +136,11 @@ static void restore_clock_settings(void) {
         rtc.minute = tm_now->tm_min;
     }
 
-    lv_label_set_text_fmt(ui_val_year_rtc, "%04d", rtc.year);
-    lv_label_set_text_fmt(ui_val_month_rtc, "%02d", rtc.month);
-    lv_label_set_text_fmt(ui_val_day_rtc, "%02d", rtc.day);
-    lv_label_set_text_fmt(ui_val_hour_rtc, "%02d", rtc.hour);
-    lv_label_set_text_fmt(ui_val_minute_rtc, "%02d", rtc.minute);
+    mux_text_print(ui_val_year_rtc, "%04d", rtc.year);
+    mux_text_print(ui_val_month_rtc, "%02d", rtc.month);
+    mux_text_print(ui_val_day_rtc, "%02d", rtc.day);
+    mux_text_print(ui_val_hour_rtc, "%02d", rtc.hour);
+    mux_text_print(ui_val_minute_rtc, "%02d", rtc.minute);
 
     if (config.clock.notation < 0 || config.clock.notation >= NOTATION_COUNT) {
         LOG_WARN(mux_module, "Invalid notation value, defaulting to 24-hour format");
@@ -153,9 +151,9 @@ static void restore_clock_settings(void) {
 
     snprintf(rtc.custom_fmt, sizeof(rtc.custom_fmt), "%s", *config.clock.custom ? config.clock.custom : TIME_STRING_24);
 
-    lv_label_set_text(ui_val_notation_rtc, notation[rtc.notation]);
-    lv_label_set_text(ui_val_custom_rtc, rtc.custom_fmt);
-    lv_label_set_text(ui_val_timezone_rtc, current_timezone());
+    mux_text_set(ui_val_notation_rtc, notation[rtc.notation]);
+    mux_text_set(ui_val_custom_rtc, rtc.custom_fmt);
+    mux_text_set(ui_val_timezone_rtc, current_timezone());
 
     toggle_custom_format(rtc.notation == NOTATION_CUSTOM);
 }
@@ -204,10 +202,10 @@ save_clock_settings(const int year, const int month, const int day, const int ho
 }
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_value[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_value[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
     INIT_VALUE_ITEM(-1, rtc, timezone, lang.muxrtc.timezone, "timezone", "");
     INIT_VALUE_ITEM(-1, rtc, year, lang.muxrtc.year, "year", "");
@@ -225,26 +223,20 @@ static void init_navigation_group(void) {
 }
 
 static void check_focus(void) {
-    const struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
+    const mux_item_t *e_focused = mux_get_focused(ui_group);
 
     const int show_a = e_focused == ui_lbl_timezone_rtc || e_focused == ui_lbl_custom_rtc;
     const int show_lr = !show_a;
 
     if (show_a) {
-        lv_obj_clear_flag(ui_lbl_nav_a, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_a_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_lr, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_lr_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_a, 1);
+        nav_show(nav_btn_lr, 0);
     } else if (show_lr) {
-        lv_obj_add_flag(ui_lbl_nav_a, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_a_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_lr, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_lr_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_a, 0);
+        nav_show(nav_btn_lr, 1);
     } else {
-        lv_obj_add_flag(ui_lbl_nav_a, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_a_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_lr, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_lr_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_a, 0);
+        nav_show(nav_btn_lr, 0);
     }
 }
 
@@ -335,19 +327,19 @@ static void adjust_notation(const int direction) {
 }
 
 static void check_rtc_state(const rtc_state_t *r, const rtc_state_t *old) {
-    if (r->year != old->year) lv_label_set_text_fmt(ui_val_year_rtc, "%04d", r->year);
-    if (r->month != old->month) lv_label_set_text_fmt(ui_val_month_rtc, "%02d", r->month);
-    if (r->day != old->day) lv_label_set_text_fmt(ui_val_day_rtc, "%02d", r->day);
-    if (r->hour != old->hour) lv_label_set_text_fmt(ui_val_hour_rtc, "%02d", r->hour);
-    if (r->minute != old->minute) lv_label_set_text_fmt(ui_val_minute_rtc, "%02d", r->minute);
-    if (r->notation != old->notation) lv_label_set_text(ui_val_notation_rtc, notation[r->notation]);
-    if (strcmp(r->custom_fmt, old->custom_fmt) != 0) lv_label_set_text(ui_val_custom_rtc, r->custom_fmt);
+    if (r->year != old->year) mux_text_print(ui_val_year_rtc, "%04d", r->year);
+    if (r->month != old->month) mux_text_print(ui_val_month_rtc, "%02d", r->month);
+    if (r->day != old->day) mux_text_print(ui_val_day_rtc, "%02d", r->day);
+    if (r->hour != old->hour) mux_text_print(ui_val_hour_rtc, "%02d", r->hour);
+    if (r->minute != old->minute) mux_text_print(ui_val_minute_rtc, "%02d", r->minute);
+    if (r->notation != old->notation) mux_text_set(ui_val_notation_rtc, notation[r->notation]);
+    if (strcmp(r->custom_fmt, old->custom_fmt) != 0) mux_text_set(ui_val_custom_rtc, r->custom_fmt);
 }
 
 static void adjust_option(const int direction) {
     if (msgbox_active || hold_call) return;
 
-    const struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
+    const mux_item_t *e_focused = mux_get_focused(ui_group);
     if (e_focused == ui_lbl_timezone_rtc || e_focused == ui_lbl_custom_rtc) return;
 
     const rtc_state_t old_rtc = rtc;
@@ -401,48 +393,29 @@ static void handle_keyboard_press(void) {
         play_sound(snd_keypress);
     }
 
-    const char *is_key = lv_btnmatrix_get_btn_text(key_entry, key_curr);
+    const char *is_key = mux_keys_get_text(key_entry, key_curr);
     if (is_key && strcasecmp(is_key, OSK_DONE) == 0) {
         handle_keyboard_ok_press();
     } else {
-        lv_event_send(key_entry, LV_EVENT_CLICKED, &key_curr);
+        mux_send(key_entry, MUX_ON_PRESS, &key_curr);
     }
 }
 
 static void handle_keyboard_ok_press(void) {
-    const char *val = lv_textarea_get_text(ui_txt_entry_rtc);
+    const char *val = mux_field_get(ui_txt_entry_rtc);
     if (val && *val) {
         snprintf(rtc.custom_fmt, sizeof(rtc.custom_fmt), "%s", val);
-        lv_label_set_text(ui_val_custom_rtc, rtc.custom_fmt);
+        mux_text_set(ui_val_custom_rtc, rtc.custom_fmt);
     }
 
     key_show = 0;
     reset_osk(key_entry);
-    lv_textarea_set_text(ui_txt_entry_rtc, "");
-    lv_group_set_focus_cb(ui_group, NULL);
+    mux_field_set(ui_txt_entry_rtc, "");
+    mux_focus_list_watch(ui_group, NULL);
     osk_hide(ui_pnl_entry_rtc);
 }
 
 static void handle_a(void) {
-    if (dialogue_active(&save_dlg)) {
-        const mux_unsaved_opt opt = (mux_unsaved_opt) save_dlg.selected;
-        dialogue_dismiss(&save_dlg);
-
-        if (config.boot.factory_reset) {
-            write_text_to_file_atomic(CONF_CONFIG_PATH "boot/clock_setup", INT, 0);
-        } else {
-            write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "clock");
-        }
-
-        if (opt == mux_unsaved_save) {
-            save_and_exit(lang.generic.saving);
-        } else {
-            mux_input_stop();
-        }
-
-        return;
-    }
-
     if (key_show) {
         handle_keyboard_press();
         return;
@@ -450,7 +423,7 @@ static void handle_a(void) {
 
     if (msgbox_active || hold_call) return;
 
-    const struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
+    const mux_item_t *e_focused = mux_get_focused(ui_group);
 
     if (e_focused == ui_lbl_timezone_rtc) {
         if (is_ksk(kiosk.datetime.timezone)) return;
@@ -463,15 +436,27 @@ static void handle_a(void) {
         play_sound(snd_confirm);
         key_curr = 0;
         first_open = 1;
-        lv_textarea_set_text(ui_txt_entry_rtc, rtc.custom_fmt);
-        lv_obj_clear_flag(key_entry, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_state(key_entry, LV_STATE_DISABLED);
+        mux_field_set(ui_txt_entry_rtc, rtc.custom_fmt);
+        mux_show(key_entry);
+        mux_clear_state(key_entry, MUX_DISABLED);
         key_show = 1;
         osk_show(ui_pnl_entry_rtc);
         osk_refresh_labels();
     } else {
         adjust_option(+1);
     }
+}
+
+static void leave(const int save) {
+    if (config.boot.factory_reset)
+        write_text_to_file_atomic(CONF_CONFIG_PATH "boot/clock_setup", INT, 0);
+    else
+        write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "clock");
+
+    if (save)
+        save_and_exit(lang.generic.saving);
+    else
+        mux_input_stop();
 }
 
 static void handle_b(void) {
@@ -482,35 +467,17 @@ static void handle_b(void) {
         return;
     }
 
-    if (dialogue_active(&save_dlg)) {
-        dialogue_mark_cancelled(&save_dlg);
-        dialogue_dismiss(&save_dlg);
-        return;
-    }
-
     if (msgbox_active) {
         handle_msgbox_dismiss();
         return;
     }
 
-    if (dialogue_guard_unsaved(&save_dlg, &theme, any_rtc_modified())) return;
-
-    play_sound(snd_back);
-
-    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "clock");
-    if (config.boot.factory_reset) write_text_to_file_atomic(CONF_CONFIG_PATH "boot/clock_setup", INT, 0);
-
-    save_and_exit(lang.generic.saving);
+    leave_settings(any_rtc_modified(), leave);
 }
 
 static void handle_left(void) {
     if (key_show) {
         key_left();
-        return;
-    }
-
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, -1, swap_axis);
         return;
     }
 
@@ -523,22 +490,12 @@ static void handle_right(void) {
         return;
     }
 
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, +1, swap_axis);
-        return;
-    }
-
     adjust_option(+1);
 }
 
 static void handle_dpad_up(void) {
     if (key_show) {
         key_up();
-        return;
-    }
-
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, -1, !swap_axis);
         return;
     }
 
@@ -551,11 +508,6 @@ static void handle_dpad_down(void) {
         return;
     }
 
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, +1, !swap_axis);
-        return;
-    }
-
     handle_list_nav_down();
 }
 
@@ -565,22 +517,12 @@ static void handle_dpad_up_hold(void) {
         return;
     }
 
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad_hold(&save_dlg, &theme, -1, !swap_axis);
-        return;
-    }
-
     handle_list_nav_up_hold();
 }
 
 static void handle_dpad_down_hold(void) {
     if (key_show) {
         key_down();
-        return;
-    }
-
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad_hold(&save_dlg, &theme, +1, !swap_axis);
         return;
     }
 
@@ -606,8 +548,6 @@ static void handle_r1(void) {
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
-
     if (!key_show) return;
 
     close_osk(key_entry, ui_group, ui_txt_entry_rtc, ui_pnl_entry_rtc);
@@ -632,9 +572,7 @@ static void handle_start(void) {
 }
 
 static void handle_help(void) {
-    if (msgbox_active || progress_onscreen != -1 || !ui_count_static || hold_call || dialogue_active(&save_dlg)
-        || key_show)
-        return;
+    if (msgbox_active || progress_onscreen != -1 || !ui_count_static || hold_call || key_show) return;
 
     play_sound(snd_info_open);
     show_help();
@@ -648,15 +586,11 @@ static void on_key_event(const struct input_event ev) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {
+        {nav_btn_lr, lang.generic.change}, {nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {0}
+    });
 
-#define RTC(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_rtc, UDATA);
+#define RTC(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_rtc, UDATA);
     RTC_ELEMENTS
 #undef RTC
 
@@ -671,8 +605,8 @@ int muxrtc_main(void) {
     init_muxrtc(ui_screen, ui_pnl_content);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -693,10 +627,6 @@ int muxrtc_main(void) {
     init_osk(ui_pnl_entry_rtc, ui_txt_entry_rtc, 0, 0, OSK_MAX);
     register_key_event_callback(on_key_event);
 
-    dialogue_init_unsaved(
-        &save_dlg, &theme, ui_screen, lang.generic.unsaved, NULL, lang.generic.save, lang.generic.discard,
-        lang.generic.select, lang.generic.cancel
-    );
     init_timer(ui_gen_refresh_task, NULL);
 
     mux_input_options input_opts = {

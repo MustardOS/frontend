@@ -29,11 +29,8 @@ typedef struct {
 } stick_sample_t;
 
 typedef struct {
-    lv_obj_t *static_canvas;
-    lv_obj_t *dynamic_canvas;
-    lv_obj_t *label;
-    uint8_t *static_buf;
-    uint8_t *dynamic_buf;
+    mux_item_t *target;
+    mux_item_t *label;
 
     int16_t x;
     int16_t y;
@@ -45,20 +42,20 @@ typedef struct {
     int trail_index;
 } stick_state_t;
 
-static lv_coord_t stick_radius_px;
-static lv_coord_t stick_deadzone_px;
-static lv_coord_t stick_dot_px;
-static lv_coord_t stick_edge_gap_px;
-static lv_coord_t stick_target_px;
-static lv_coord_t stick_label_gap_px;
-static lv_coord_t stick_panel_y_offset_px;
-static lv_coord_t stick_square_radius_px;
+static mux_px_t stick_radius_px;
+static mux_px_t stick_deadzone_px;
+static mux_px_t stick_dot_px;
+static mux_px_t stick_edge_gap_px;
+static mux_px_t stick_target_px;
+static mux_px_t stick_label_gap_px;
+static mux_px_t stick_panel_y_offset_px;
+static mux_px_t stick_square_radius_px;
 
-lv_obj_t *ui_img_button;
+mux_item_t *ui_img_button;
 
-static lv_obj_t *ui_pnl_input_preview = NULL;
-static lv_obj_t *ui_pnl_stick_l = NULL;
-static lv_obj_t *ui_pnl_stick_r = NULL;
+static mux_item_t *ui_pnl_input_preview = NULL;
+static mux_item_t *ui_pnl_stick_l = NULL;
+static mux_item_t *ui_pnl_stick_r = NULL;
 
 static stick_state_t stick_l = {0};
 static stick_state_t stick_r = {0};
@@ -131,7 +128,7 @@ static int axis_pct_abs(const int16_t value) {
     return clamp_int(pct, 0, 100);
 }
 
-static lv_coord_t axis_to_px(const int16_t value) {
+static mux_px_t axis_to_px(const int16_t value) {
     int32_t px = (int32_t) value * stick_radius_px / STICK_AXE_MAX;
 
     if (px > stick_radius_px) px = stick_radius_px;
@@ -246,18 +243,18 @@ static void show_icon(const char *name) {
     generate_image_embed(mux_dim, mux_module, name, path, sizeof(path), embed, sizeof(embed));
 
     if (file_exist(path)) {
-        lv_img_set_src(ui_img_button, embed);
+        mux_image_set(ui_img_button, embed);
     } else {
-        lv_img_set_src(ui_img_button, &ui_img_blank);
+        mux_image_set(ui_img_button, &ui_img_blank);
     }
 
-    if (ui_pnl_input_preview) lv_obj_clear_flag(ui_pnl_input_preview, LV_OBJ_FLAG_HIDDEN);
+    if (ui_pnl_input_preview) mux_show(ui_pnl_input_preview);
 }
 
 static void clear_icon(void) {
-    lv_img_set_src(ui_img_button, &ui_img_blank);
+    mux_image_set(ui_img_button, &ui_img_blank);
 
-    if (ui_pnl_input_preview) lv_obj_add_flag(ui_pnl_input_preview, LV_OBJ_FLAG_HIDDEN);
+    if (ui_pnl_input_preview) mux_hide(ui_pnl_input_preview);
 }
 
 static void handle_volume_input(void) {
@@ -265,10 +262,10 @@ static void handle_volume_input(void) {
     const int down = file_exist(INPUT_TEST_VOL_DOWN);
 
     if (up && !volume_up_active) {
-        lv_obj_add_flag(ui_lbl_screen_message, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(ui_lbl_screen_message);
         show_icon("vol_up");
     } else if (down && !volume_down_active) {
-        lv_obj_add_flag(ui_lbl_screen_message, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(ui_lbl_screen_message);
         show_icon("vol_down");
     } else if (!up && !down && (volume_up_active || volume_down_active)) {
         clear_icon();
@@ -278,115 +275,87 @@ static void handle_volume_input(void) {
     volume_down_active = down;
 }
 
-static void draw_outer_guides(lv_obj_t *canvas, const int target, const lv_color_t ring_col) {
-    lv_draw_rect_dsc_t rect_dsc;
+typedef struct {
+    mux_painter_t *ctx;
+    mux_px_t x, y;
+    mux_shadow_t shadow;
+} board_t;
 
-    lv_draw_rect_dsc_init(&rect_dsc);
-    rect_dsc.bg_opa = LV_OPA_TRANSP;
-    rect_dsc.border_width = 2;
-    rect_dsc.border_color = ring_col;
-    rect_dsc.border_opa = STICK_OPA_OUT_SQR;
-    rect_dsc.radius = stick_square_radius_px;
-    lv_canvas_draw_rect(canvas, 1, 1, target - 2, target - 2, &rect_dsc);
-
-    lv_draw_rect_dsc_init(&rect_dsc);
-    rect_dsc.bg_opa = LV_OPA_TRANSP;
-    rect_dsc.border_width = 2;
-    rect_dsc.border_color = ring_col;
-    rect_dsc.border_opa = STICK_OPA_OUT_CIR;
-    rect_dsc.radius = LV_RADIUS_CIRCLE;
-    lv_canvas_draw_rect(canvas, 1, 1, target - 2, target - 2, &rect_dsc);
+static void
+draw_box(const board_t *board, const int x, const int y, const int w, const int h, const mux_box_look_t *look) {
+    const mux_rect_t area = {board->x + x, board->y + y, board->x + x + w - 1, board->y + y + h - 1};
+    mux_box_look_t box = *look;
+    if (board->shadow.enabled) {
+        box.back_colour = box.border_colour = board->shadow.colour;
+        box.back_alpha = (mux_alpha_t) (box.back_alpha * board->shadow.alpha / MUX_ALPHA_FULL);
+        box.border_alpha = (mux_alpha_t) (box.border_alpha * board->shadow.alpha / MUX_ALPHA_FULL);
+    }
+    mux_draw_box(board->ctx, &box, &area);
 }
 
-static void draw_stick_crosshair(lv_obj_t *canvas, const int target, const int centre, const lv_color_t ring_col) {
-    lv_draw_line_dsc_t line_dsc;
-    lv_draw_line_dsc_init(&line_dsc);
-    line_dsc.color = ring_col;
-    line_dsc.opa = STICK_OPA_AXIS;
-    line_dsc.width = 1;
-
-    const lv_point_t h_line[] = {
-        {0, (lv_coord_t) centre},
-        {(target - 1), (lv_coord_t) centre},
-    };
-    lv_canvas_draw_line(canvas, h_line, 2, &line_dsc);
-
-    const lv_point_t v_line[] = {
-        {(lv_coord_t) centre, 0},
-        {(lv_coord_t) centre, (target - 1)},
-    };
-    lv_canvas_draw_line(canvas, v_line, 2, &line_dsc);
+static void draw_cross(
+    const board_t *board, const int centre, const int reach, const mux_colour_t colour, const mux_alpha_t alpha
+) {
+    mux_box_look_t line;
+    mux_box_look_init(&line);
+    line.back_colour = colour;
+    line.back_alpha = alpha;
+    draw_box(board, centre - reach, centre, reach * 2, 1, &line);
+    draw_box(board, centre, centre - reach, 1, reach * 2, &line);
 }
 
-static void draw_deadzone_guides(lv_obj_t *canvas, int centre, int deadzone, lv_color_t ring_col) {
+static void draw_outer_guides(const board_t *board, const int target, const mux_colour_t ring_col) {
+    mux_box_look_t box_look;
+
+    mux_box_look_init(&box_look);
+    box_look.back_alpha = MUX_ALPHA_NONE;
+    box_look.border_width = 2;
+    box_look.border_colour = ring_col;
+    box_look.border_alpha = STICK_OPA_OUT_SQR;
+    box_look.corner = stick_square_radius_px;
+    draw_box(board, 1, 1, target - 2, target - 2, &box_look);
+
+    mux_box_look_init(&box_look);
+    box_look.back_alpha = MUX_ALPHA_NONE;
+    box_look.border_width = 2;
+    box_look.border_colour = ring_col;
+    box_look.border_alpha = STICK_OPA_OUT_CIR;
+    box_look.corner = MUX_ROUND;
+    draw_box(board, 1, 1, target - 2, target - 2, &box_look);
+}
+
+static void draw_deadzone_guides(const board_t *board, int centre, int deadzone, mux_colour_t ring_col) {
     int inner = deadzone * 2;
     int inner_pos = centre - deadzone;
 
-    lv_draw_rect_dsc_t rect_dsc;
+    mux_box_look_t box_look;
 
-    lv_draw_rect_dsc_init(&rect_dsc);
-    rect_dsc.bg_color = ring_col;
-    rect_dsc.bg_opa = STICK_OPA_DZ_FILL;
-    rect_dsc.border_width = 1;
-    rect_dsc.border_color = ring_col;
-    rect_dsc.border_opa = STICK_OPA_DZ_SQR;
-    rect_dsc.radius = stick_square_radius_px;
-    lv_canvas_draw_rect(canvas, inner_pos, inner_pos, inner, inner, &rect_dsc);
+    mux_box_look_init(&box_look);
+    box_look.back_colour = ring_col;
+    box_look.back_alpha = STICK_OPA_DZ_FILL;
+    box_look.border_width = 1;
+    box_look.border_colour = ring_col;
+    box_look.border_alpha = STICK_OPA_DZ_SQR;
+    box_look.corner = stick_square_radius_px;
+    draw_box(board, inner_pos, inner_pos, inner, inner, &box_look);
 
-    lv_draw_rect_dsc_init(&rect_dsc);
-    rect_dsc.bg_color = ring_col;
-    rect_dsc.bg_opa = STICK_OPA_DZ_FILL;
-    rect_dsc.border_width = 1;
-    rect_dsc.border_color = ring_col;
-    rect_dsc.border_opa = STICK_OPA_DZ_CIR;
-    rect_dsc.radius = LV_RADIUS_CIRCLE;
-    lv_canvas_draw_rect(canvas, inner_pos, inner_pos, inner, inner, &rect_dsc);
+    mux_box_look_init(&box_look);
+    box_look.back_colour = ring_col;
+    box_look.back_alpha = STICK_OPA_DZ_FILL;
+    box_look.border_width = 1;
+    box_look.border_colour = ring_col;
+    box_look.border_alpha = STICK_OPA_DZ_CIR;
+    box_look.corner = MUX_ROUND;
+    draw_box(board, inner_pos, inner_pos, inner, inner, &box_look);
 
     int centre_mark = deadzone / 3;
     if (centre_mark < 8) centre_mark = 8;
 
-    lv_draw_line_dsc_t line_dsc;
-    lv_draw_line_dsc_init(&line_dsc);
-    line_dsc.color = ring_col;
-    line_dsc.opa = STICK_OPA_CENTRE;
-    line_dsc.width = 1;
-
-    lv_point_t dz_h_line[] = {
-        {(centre - centre_mark), centre},
-        {(centre + centre_mark), centre},
-    };
-    lv_canvas_draw_line(canvas, dz_h_line, 2, &line_dsc);
-
-    lv_point_t dz_v_line[] = {
-        {centre, (centre - centre_mark)},
-        {centre, (centre + centre_mark)},
-    };
-    lv_canvas_draw_line(canvas, dz_v_line, 2, &line_dsc);
-}
-
-static void draw_stick_static(const stick_state_t *stick) {
-    if (!stick->static_canvas) return;
-
-    const int target = stick_target_px;
-    const int deadzone = stick_deadzone_px;
-    const int centre = target / 2;
-
-    if (target <= 0 || deadzone <= 0) return;
-
-    const lv_color_t ring_col = lv_color_hex(theme.message.border);
-
-    lv_canvas_fill_bg(stick->static_canvas, lv_color_hex(0x000000), LV_OPA_TRANSP);
-
-    draw_outer_guides(stick->static_canvas, target, ring_col);
-    draw_stick_crosshair(stick->static_canvas, target, centre, ring_col);
-    draw_deadzone_guides(stick->static_canvas, centre, deadzone, ring_col);
-
-    canvas_invalidate_gpu_texture(stick->static_canvas);
-    lv_obj_invalidate(stick->static_canvas);
+    draw_cross(board, centre, centre_mark, ring_col, STICK_OPA_CENTRE);
 }
 
 static void draw_stick_trail(
-    lv_obj_t *canvas, const stick_state_t *stick, const int centre, const int dot, const lv_color_t dot_col
+    const board_t *board, const stick_state_t *stick, const int centre, const int dot, const mux_colour_t dot_col
 ) {
     if (stick->trail_count <= 1) return;
 
@@ -397,35 +366,35 @@ static void draw_stick_trail(
 
     for (int i = 0; i < stick->trail_count; i++) {
         const int idx = (start + i) % STICK_TRL_NUM;
-        const int opa = STICK_TRAIL_OPA_BASE + (i + 1) * STICK_TRAIL_OPA_RANGE / stick->trail_count;
+        const int alpha = STICK_TRAIL_OPA_BASE + (i + 1) * STICK_TRAIL_OPA_RANGE / stick->trail_count;
 
         const int x = centre + axis_to_px(stick->trail[idx].x) - trail_dot / 2;
         const int y = centre + axis_to_px(stick->trail[idx].y) - trail_dot / 2;
 
-        lv_draw_rect_dsc_t rect_dsc;
-        lv_draw_rect_dsc_init(&rect_dsc);
+        mux_box_look_t box_look;
+        mux_box_look_init(&box_look);
 
-        rect_dsc.bg_color = dot_col;
-        rect_dsc.bg_opa = (lv_opa_t) opa;
-        rect_dsc.border_width = 0;
-        rect_dsc.radius = LV_RADIUS_CIRCLE;
+        box_look.back_colour = dot_col;
+        box_look.back_alpha = (mux_alpha_t) alpha;
+        box_look.border_width = 0;
+        box_look.corner = MUX_ROUND;
 
-        lv_canvas_draw_rect(canvas, x, y, trail_dot, trail_dot, &rect_dsc);
+        draw_box(board, x, y, trail_dot, trail_dot, &box_look);
     }
 }
 
 static void draw_peak_markers(
-    lv_obj_t *canvas, const stick_state_t *stick, const int centre, const int radius, const lv_color_t peak_col
+    const board_t *board, const stick_state_t *stick, const int centre, const int radius, const mux_colour_t peak_col
 ) {
     if (stick->peak_x_pct < STICK_PEAK_MIN_PCT && stick->peak_y_pct < STICK_PEAK_MIN_PCT) return;
 
-    lv_draw_rect_dsc_t marker;
-    lv_draw_rect_dsc_init(&marker);
+    mux_box_look_t marker;
+    mux_box_look_init(&marker);
 
-    marker.bg_color = peak_col;
-    marker.bg_opa = LV_OPA_60;
+    marker.back_colour = peak_col;
+    marker.back_alpha = MUX_ALPHA(60);
     marker.border_width = 0;
-    marker.radius = LV_RADIUS_CIRCLE;
+    marker.corner = MUX_ROUND;
 
     const int sz = STICK_PEAK_MARKER;
     const int half = sz / 2;
@@ -433,25 +402,25 @@ static void draw_peak_markers(
     if (stick->peak_x_pct >= STICK_PEAK_MIN_PCT) {
         const int px = centre + radius * stick->peak_x_pct / 100 - half;
         const int py = centre - half;
-        lv_canvas_draw_rect(canvas, px, py, sz, sz, &marker);
+        draw_box(board, px, py, sz, sz, &marker);
 
         const int px_neg = centre - radius * stick->peak_x_pct / 100 - half;
-        lv_canvas_draw_rect(canvas, px_neg, py, sz, sz, &marker);
+        draw_box(board, px_neg, py, sz, sz, &marker);
     }
 
     if (stick->peak_y_pct >= STICK_PEAK_MIN_PCT) {
         const int px = centre - half;
         const int py = centre + radius * stick->peak_y_pct / 100 - half;
-        lv_canvas_draw_rect(canvas, px, py, sz, sz, &marker);
+        draw_box(board, px, py, sz, sz, &marker);
 
         const int py_neg = centre - radius * stick->peak_y_pct / 100 - half;
-        lv_canvas_draw_rect(canvas, px, py_neg, sz, sz, &marker);
+        draw_box(board, px, py_neg, sz, sz, &marker);
     }
 }
 
 static void draw_stick_dot(
-    lv_obj_t *canvas, const int target, const int centre, const int dot, const int16_t x, const int16_t y,
-    const lv_color_t dot_col
+    const board_t *board, const int target, const int centre, const int dot, const int16_t x, const int16_t y,
+    const mux_colour_t dot_col
 ) {
     int dot_x = centre + axis_to_px(x) - dot / 2;
     int dot_y = centre + axis_to_px(y) - dot / 2;
@@ -462,38 +431,41 @@ static void draw_stick_dot(
     if (dot_x > target - dot) dot_x = target - dot;
     if (dot_y > target - dot) dot_y = target - dot;
 
-    lv_draw_rect_dsc_t rect_dsc;
-    lv_draw_rect_dsc_init(&rect_dsc);
+    mux_box_look_t box_look;
+    mux_box_look_init(&box_look);
 
-    rect_dsc.bg_color = dot_col;
-    rect_dsc.bg_opa = LV_OPA_COVER;
-    rect_dsc.border_width = 0;
-    rect_dsc.radius = LV_RADIUS_CIRCLE;
+    box_look.back_colour = dot_col;
+    box_look.back_alpha = MUX_ALPHA_FULL;
+    box_look.border_width = 0;
+    box_look.corner = MUX_ROUND;
 
-    lv_canvas_draw_rect(canvas, dot_x, dot_y, dot, dot, &rect_dsc);
+    draw_box(board, dot_x, dot_y, dot, dot, &box_look);
 }
 
-static void draw_stick_dynamic(const stick_state_t *stick) {
-    if (!stick->dynamic_canvas) return;
-
+static void draw_board(const board_t *board, const stick_state_t *stick) {
     const int target = stick_target_px;
-    const int radius = stick_radius_px;
-    const int dot = stick_dot_px;
     const int centre = target / 2;
+    const mux_colour_t ring_col = mux_hex(theme.message.border);
+    const mux_colour_t dot_col = mux_hex(theme.list_default.text);
 
-    if (target <= 0 || radius <= 0 || dot <= 0) return;
+    draw_outer_guides(board, target, ring_col);
+    draw_cross(board, centre, centre, ring_col, STICK_OPA_AXIS);
+    draw_deadzone_guides(board, centre, stick_deadzone_px, ring_col);
+    draw_stick_trail(board, stick, centre, stick_dot_px, dot_col);
+    draw_peak_markers(board, stick, centre, stick_radius_px, ring_col);
+    draw_stick_dot(board, target, centre, stick_dot_px, stick->x, stick->y, dot_col);
+}
 
-    const lv_color_t dot_col = lv_color_hex(theme.list_default.text);
-    const lv_color_t peak_col = lv_color_hex(theme.message.border);
+static void draw_stick(mux_signal_t *event) {
+    const stick_state_t *stick = event->data;
+    if (stick_target_px <= 0 || stick_deadzone_px <= 0 || stick_dot_px <= 0) return;
 
-    lv_canvas_fill_bg(stick->dynamic_canvas, lv_color_hex(0x000000), LV_OPA_TRANSP);
-
-    draw_stick_trail(stick->dynamic_canvas, stick, centre, dot, dot_col);
-    draw_peak_markers(stick->dynamic_canvas, stick, centre, radius, peak_col);
-    draw_stick_dot(stick->dynamic_canvas, target, centre, dot, stick->x, stick->y, dot_col);
-
-    canvas_invalidate_gpu_texture(stick->dynamic_canvas);
-    lv_obj_invalidate(stick->dynamic_canvas);
+    mux_rect_t area;
+    mux_get_rect(event->item, &area);
+    mux_painter_t *ctx = mux_signal_painter(event);
+    const mux_shadow_t shadow = mux_get_image_shadow(event->item);
+    if (shadow.enabled) draw_board(&(board_t) {ctx, area.left + shadow.x, area.top + shadow.y, shadow}, stick);
+    draw_board(&(board_t) {.ctx = ctx, .x = area.left, .y = area.top}, stick);
 }
 
 static void set_stick_value_label(const stick_state_t *stick) {
@@ -511,11 +483,11 @@ static void set_stick_value_label(const stick_state_t *stick) {
         stick->peak_y_pct
     );
 
-    lv_label_set_text(stick->label, value);
+    mux_text_set(stick->label, value);
 }
 
 static void update_stick_canvas(stick_state_t *stick, const int16_t x, const int16_t y) {
-    if (!stick || !stick->dynamic_canvas) return;
+    if (!stick || !stick->target) return;
 
     const int dx = (int) x - (int) stick->x;
     const int dy = (int) y - (int) stick->y;
@@ -529,7 +501,7 @@ static void update_stick_canvas(stick_state_t *stick, const int16_t x, const int
     update_stick_peak(stick);
     push_stick_sample(stick);
 
-    draw_stick_dynamic(stick);
+    mux_repaint(stick->target);
     set_stick_value_label(stick);
 }
 
@@ -537,7 +509,7 @@ static void handle_input(const mux_input_type type, const mux_input_action actio
     if (action == mux_input_press) {
         if (!glyph[type]) return;
 
-        lv_obj_add_flag(ui_lbl_screen_message, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(ui_lbl_screen_message);
         show_icon(glyph[type]);
     } else if (action == mux_input_release) {
         if (glyph[type]) clear_icon();
@@ -571,109 +543,53 @@ static void handle_quit(void) {
     mux_input_stop();
 }
 
-static void create_input_preview_panel(lv_obj_t *parent, const int shorter) {
+static void create_input_preview_panel(mux_item_t *parent, const int shorter) {
     int preview = shorter / 4;
 
     if (preview < 96) preview = 96;
     if (preview > 240) preview = 240;
 
-    ui_pnl_input_preview = lv_obj_create(parent);
-    lv_obj_remove_style_all(ui_pnl_input_preview);
-    lv_obj_set_size(ui_pnl_input_preview, preview, preview);
-    lv_obj_align(ui_pnl_input_preview, LV_ALIGN_CENTER, 0, -32);
-    lv_obj_set_style_radius(ui_pnl_input_preview, stick_square_radius_px * 2, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_color(ui_pnl_input_preview, lv_color_hex(0x000000), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_pnl_input_preview, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(ui_pnl_input_preview, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(ui_pnl_input_preview, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_clear_flag(ui_pnl_input_preview, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(ui_pnl_input_preview, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_flag(ui_pnl_input_preview, LV_OBJ_FLAG_HIDDEN);
+    ui_pnl_input_preview = mux_box_new(parent);
+    mux_clear_looks(ui_pnl_input_preview);
+    mux_set_size(ui_pnl_input_preview, preview, preview);
+    mux_place(ui_pnl_input_preview, MUX_AT_CENTRE, 0, -32);
+    mux_look_corner(ui_pnl_input_preview, stick_square_radius_px * 2, MUX_BODY);
+    mux_look_back_colour(ui_pnl_input_preview, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_alpha(ui_pnl_input_preview, 0, MUX_BODY);
+    mux_look_border_width(ui_pnl_input_preview, 0, MUX_BODY);
+    mux_look_border_alpha(ui_pnl_input_preview, MUX_ALPHA_NONE, MUX_BODY);
+    mux_clear_trait(ui_pnl_input_preview, MUX_SCROLLS);
+    mux_hide(ui_pnl_input_preview);
 }
 
-static int alloc_stick_buffers(stick_state_t *stick) {
-    const size_t buf_size = (size_t) LV_CANVAS_BUF_SIZE_TRUE_COLOR_ALPHA(stick_target_px, stick_target_px);
-
-    stick->static_buf = lv_mem_alloc(buf_size);
-    stick->dynamic_buf = lv_mem_alloc(buf_size);
-
-    if (!stick->static_buf || !stick->dynamic_buf) {
-        if (stick->static_buf) {
-            lv_mem_free(stick->static_buf);
-            stick->static_buf = NULL;
-        }
-        if (stick->dynamic_buf) {
-            lv_mem_free(stick->dynamic_buf);
-            stick->dynamic_buf = NULL;
-        }
-        return -1;
-    }
-
-    return 0;
-}
-
-static void free_stick_buffers(stick_state_t *stick) {
-    if (stick->static_canvas) {
-        canvas_invalidate_gpu_texture(stick->static_canvas);
-        stick->static_canvas = NULL;
-    }
-    if (stick->dynamic_canvas) {
-        canvas_invalidate_gpu_texture(stick->dynamic_canvas);
-        stick->dynamic_canvas = NULL;
-    }
-    if (stick->static_buf) {
-        lv_mem_free(stick->static_buf);
-        stick->static_buf = NULL;
-    }
-    if (stick->dynamic_buf) {
-        lv_mem_free(stick->dynamic_buf);
-        stick->dynamic_buf = NULL;
-    }
-}
-
-static lv_obj_t *
-create_stick_target(lv_obj_t *parent, const lv_align_t align, const lv_coord_t x_offset, stick_state_t *stick) {
+static mux_item_t *
+create_stick_target(mux_item_t *parent, const mux_anchor_t align, const mux_px_t x_offset, stick_state_t *stick) {
     if (!stick) return NULL;
-    if (alloc_stick_buffers(stick) != 0) return NULL;
 
-    const lv_coord_t panel_h = stick_target_px + stick_label_gap_px;
+    const mux_px_t panel_h = stick_target_px + stick_label_gap_px;
 
-    lv_obj_t *panel = lv_obj_create(parent);
-    lv_obj_remove_style_all(panel);
-    lv_obj_set_size(panel, stick_target_px, panel_h);
-    lv_obj_align(panel, align, x_offset, stick_panel_y_offset_px);
-    lv_obj_set_style_bg_opa(panel, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_clear_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(panel, LV_OBJ_FLAG_CLICKABLE);
+    mux_item_t *panel = mux_box_new(parent);
+    mux_clear_looks(panel);
+    mux_set_size(panel, stick_target_px, panel_h);
+    mux_place(panel, align, x_offset, stick_panel_y_offset_px);
+    mux_look_back_alpha(panel, MUX_ALPHA_NONE, MUX_BODY);
+    mux_clear_trait(panel, MUX_SCROLLS);
 
-    stick->static_canvas = lv_canvas_create(panel);
-    lv_canvas_set_buffer(
-        stick->static_canvas, stick->static_buf, stick_target_px, stick_target_px, LV_IMG_CF_TRUE_COLOR_ALPHA
-    );
-    lv_obj_align(stick->static_canvas, LV_ALIGN_TOP_MID, 0, 0);
-    lv_obj_clear_flag(stick->static_canvas, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(stick->static_canvas, LV_OBJ_FLAG_CLICKABLE);
+    stick->target = mux_box_new(panel);
+    mux_clear_looks(stick->target);
+    mux_set_size(stick->target, stick_target_px, stick_target_px);
+    mux_clear_trait(stick->target, MUX_SCROLLS);
+    mux_listen(stick->target, MUX_ON_PAINT, draw_stick, stick);
 
-    stick->dynamic_canvas = lv_canvas_create(panel);
-    lv_canvas_set_buffer(
-        stick->dynamic_canvas, stick->dynamic_buf, stick_target_px, stick_target_px, LV_IMG_CF_TRUE_COLOR_ALPHA
-    );
-    lv_obj_align(stick->dynamic_canvas, LV_ALIGN_TOP_MID, 0, 0);
-    lv_obj_clear_flag(stick->dynamic_canvas, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(stick->dynamic_canvas, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_move_foreground(stick->dynamic_canvas);
+    stick->label = mux_text_new(panel);
+    mux_set_width(stick->label, stick_target_px);
+    mux_text_set_fit(stick->label, MUX_FIT_WRAP);
+    mux_look_text_side(stick->label, MUX_TEXT_CENTRE, MUX_BODY);
+    mux_look_line_gap(stick->label, 0, MUX_BODY);
+    mux_look_text_colour(stick->label, mux_hex(theme.list_default.text), MUX_BODY);
+    mux_look_text_alpha(stick->label, theme.list_default.text_alpha, MUX_BODY);
+    mux_place(stick->label, MUX_AT_BOTTOM, 0, 0);
 
-    stick->label = lv_label_create(panel);
-    lv_obj_set_width(stick->label, stick_target_px);
-    lv_label_set_long_mode(stick->label, LV_LABEL_LONG_WRAP);
-    lv_obj_set_style_text_align(stick->label, LV_TEXT_ALIGN_CENTER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_line_space(stick->label, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_color(stick->label, lv_color_hex(theme.list_default.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_opa(stick->label, theme.list_default.text_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_align(stick->label, LV_ALIGN_BOTTOM_MID, 0, 0);
-
-    draw_stick_static(stick);
-    draw_stick_dynamic(stick);
     set_stick_value_label(stick);
 
     return panel;
@@ -719,37 +635,37 @@ static void init_elements(void) {
 
     create_input_preview_panel(ui_screen, shorter);
 
-    ui_img_button = lv_img_create(ui_screen);
-    lv_img_set_src(ui_img_button, &ui_img_blank);
-    lv_obj_align(ui_img_button, LV_ALIGN_CENTER, 0, -32);
-    lv_obj_set_style_img_recolor(ui_img_button, lv_color_hex(theme.list_default.glyph_recolour), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_img_recolor_opa(ui_img_button, theme.list_default.glyph_recolour_alpha, MU_OBJ_MAIN_DEFAULT);
+    ui_img_button = mux_image_new(ui_screen);
+    mux_image_set(ui_img_button, &ui_img_blank);
+    mux_place(ui_img_button, MUX_AT_CENTRE, 0, -32);
+    mux_look_image_tint(ui_img_button, mux_hex(theme.list_default.glyph_recolour), MUX_BODY);
+    mux_look_image_tint_alpha(ui_img_button, theme.list_default.glyph_recolour_alpha, MUX_BODY);
 
     if (device.board.has_stick == 1) {
         reset_stick_state(&stick_l);
 
-        ui_pnl_stick_l = create_stick_target(ui_screen, LV_ALIGN_LEFT_MID, stick_edge_gap_px, &stick_l);
+        ui_pnl_stick_l = create_stick_target(ui_screen, MUX_AT_LEFT, stick_edge_gap_px, &stick_l);
 
-        if (ui_pnl_stick_l) lv_obj_move_foreground(ui_pnl_stick_l);
+        if (ui_pnl_stick_l) mux_to_front(ui_pnl_stick_l);
     } else if (device.board.has_stick >= 2) {
         reset_stick_state(&stick_l);
         reset_stick_state(&stick_r);
 
-        ui_pnl_stick_l = create_stick_target(ui_screen, LV_ALIGN_LEFT_MID, stick_edge_gap_px, &stick_l);
-        ui_pnl_stick_r = create_stick_target(ui_screen, LV_ALIGN_RIGHT_MID, -stick_edge_gap_px, &stick_r);
+        ui_pnl_stick_l = create_stick_target(ui_screen, MUX_AT_LEFT, stick_edge_gap_px, &stick_l);
+        ui_pnl_stick_r = create_stick_target(ui_screen, MUX_AT_RIGHT, -stick_edge_gap_px, &stick_r);
 
-        if (ui_pnl_stick_l) lv_obj_move_foreground(ui_pnl_stick_l);
-        if (ui_pnl_stick_r) lv_obj_move_foreground(ui_pnl_stick_r);
+        if (ui_pnl_stick_l) mux_to_front(ui_pnl_stick_l);
+        if (ui_pnl_stick_r) mux_to_front(ui_pnl_stick_r);
     }
 
-    if (ui_pnl_input_preview) lv_obj_move_foreground(ui_pnl_input_preview);
-    lv_obj_move_foreground(ui_img_button);
+    if (ui_pnl_input_preview) mux_to_front(ui_pnl_input_preview);
+    mux_to_front(ui_img_button);
 
-    lv_label_set_text(ui_lbl_message, config.settings.remap.layout ? lang.muxtester.quit_alt : lang.muxtester.quit);
-    lv_obj_clear_flag(ui_pnl_message, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_y(ui_pnl_message, -12);
+    mux_text_set(ui_lbl_message, config.settings.remap.layout ? lang.muxtester.quit_alt : lang.muxtester.quit);
+    mux_show(ui_pnl_message);
+    mux_set_y(ui_pnl_message, -12);
 
-    lv_obj_add_flag(ui_pnl_footer, LV_OBJ_FLAG_HIDDEN);
+    mux_hide(ui_pnl_footer);
 
     overlay_display();
 }
@@ -760,8 +676,8 @@ int muxtester_main(void) {
 
     init_ui_common_screen(&theme, &device, &lang, lang.muxinfo.tester);
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -793,8 +709,8 @@ int muxtester_main(void) {
     remove(INPUT_TEST_VOL_UP);
     remove(INPUT_TEST_VOL_DOWN);
 
-    free_stick_buffers(&stick_l);
-    free_stick_buffers(&stick_r);
+    stick_l.target = NULL;
+    stick_r.target = NULL;
 
     return 0;
 }

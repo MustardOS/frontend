@@ -210,65 +210,64 @@ void update_grid_image_paths(const int index) {
     store_grid_images(index, grid_image, grid_image_focused, 0);
 }
 
-static void grid_cell_size(lv_obj_t *panel, int *w, int *h) {
+static void grid_cell_size(mux_item_t *panel, int *w, int *h) {
     *w = theme.grid.cell.width;
     *h = theme.grid.cell.height;
-    if (!panel || !lv_obj_has_flag(panel, LV_OBJ_FLAG_IGNORE_LAYOUT)) return;
+    if (!panel || !mux_has_trait(panel, MUX_LOOSE)) return;
 
-    const grid_layout_entry layout =
-        find_grid_layout((int) IFU(lv_obj_get_user_data(panel)), (int) lv_obj_get_index(panel));
-    *w = layout.found ? layout.w : lv_obj_get_style_width(panel, LV_PART_MAIN);
-    *h = layout.found ? layout.h : lv_obj_get_style_height(panel, LV_PART_MAIN);
+    const grid_layout_entry layout = find_grid_layout((int) IFU(mux_get_data(panel)), (int) mux_get_order(panel));
+    *w = layout.found ? layout.w : mux_get_look_width(panel, MUX_BODY);
+    *h = layout.found ? layout.h : mux_get_look_height(panel, MUX_BODY);
 }
 
-static void grid_image_style(lv_obj_t *cell, const int cover, const int recolour) {
-    lv_obj_t *panel = lv_obj_get_parent(cell);
-    lv_obj_set_style_outline_width(panel, cover ? 3 : 0, MU_OBJ_MAIN_FOCUS);
-    lv_obj_set_style_outline_pad(panel, 2, MU_OBJ_MAIN_FOCUS);
-    lv_obj_set_style_outline_color(panel, lv_color_hex(theme.grid.cell_focus.background), MU_OBJ_MAIN_FOCUS);
-    lv_obj_set_style_outline_opa(panel, LV_OPA_COVER, MU_OBJ_MAIN_FOCUS);
+static void grid_image_style(mux_item_t *cell, const int cover, const int recolour) {
+    mux_item_t *panel = mux_get_parent(cell);
+    mux_look_outline_width(panel, cover ? 3 : 0, MUX_BODY | MUX_FOCUSED);
+    mux_look_outline_gap(panel, 2, MUX_BODY | MUX_FOCUSED);
+    mux_look_outline_colour(panel, mux_hex(theme.grid.cell_focus.background), MUX_BODY | MUX_FOCUSED);
+    mux_look_outline_alpha(panel, MUX_ALPHA_FULL, MUX_BODY | MUX_FOCUSED);
 
-    lv_obj_set_style_img_recolor_opa(
-        cell, recolour ? (lv_opa_t) theme.grid.cell_default.image_recolour_alpha : LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT
+    mux_look_image_tint_alpha(
+        cell, recolour ? (mux_alpha_t) theme.grid.cell_default.image_recolour_alpha : MUX_ALPHA_NONE, MUX_BODY
     );
-    lv_obj_set_style_img_recolor_opa(
-        cell, recolour ? (lv_opa_t) theme.grid.cell_focus.image_recolour_alpha : LV_OPA_TRANSP, MU_OBJ_MAIN_FOCUS
+    mux_look_image_tint_alpha(
+        cell, recolour ? (mux_alpha_t) theme.grid.cell_focus.image_recolour_alpha : MUX_ALPHA_NONE,
+        MUX_BODY | MUX_FOCUSED
     );
 
     const int named = theme.grid.cell_default.text_alpha != 0 || theme.grid.cell_focus.text_alpha != 0;
     if (cover || !named) {
-        lv_obj_align(cell, LV_ALIGN_CENTER, 0, cover ? 0 : theme.grid.cell.image_padding_top);
+        mux_place(cell, MUX_AT_CENTRE, 0, cover ? 0 : theme.grid.cell.image_padding_top);
     } else {
-        lv_obj_align(cell, LV_ALIGN_TOP_MID, 0, theme.grid.cell.image_padding_top);
+        mux_place(cell, MUX_AT_TOP, 0, theme.grid.cell.image_padding_top);
     }
 }
 
-static void update_grid_cover(lv_obj_t *cell, const char *image_path) {
+static void update_grid_cover(mux_item_t *cell, const char *image_path) {
     char embed[MAX_BUFFER_SIZE];
-    snprintf(embed, sizeof(embed), "M:%s", image_path);
-    lv_img_set_src(cell, embed);
-    lv_img_set_antialias(cell, true);
+    snprintf(embed, sizeof(embed), "%s", image_path);
+    mux_image_set(cell, embed);
     grid_image_style(cell, 1, 0);
 
     int w, h;
-    grid_cell_size(lv_obj_get_parent(cell), &w, &h);
+    grid_cell_size(mux_get_parent(cell), &w, &h);
 
-    lv_img_header_t header;
-    if (w <= 0 || h <= 0 || lv_img_decoder_get_info(embed, &header) != LV_RES_OK || !header.w || !header.h) {
-        lv_img_set_zoom(cell, LV_IMG_ZOOM_NONE);
+    mux_image_info_t header;
+    if (w <= 0 || h <= 0 || !mux_image_probe(embed, &header) || !header.width || !header.height) {
+        mux_image_set_zoom(cell, MUX_FULL_SIZE);
         return;
     }
 
-    const long zoom_w = (long) w * LV_IMG_ZOOM_NONE / header.w + 1;
-    const long zoom_h = (long) h * LV_IMG_ZOOM_NONE / header.h + 1;
-    lv_img_set_zoom(cell, (uint16_t) LV_CLAMP(1, zoom_w > zoom_h ? zoom_w : zoom_h, 0xFFFF));
+    const long zoom_w = (long) w * MUX_FULL_SIZE / header.width + 1;
+    const long zoom_h = (long) h * MUX_FULL_SIZE / header.height + 1;
+    mux_image_set_zoom(cell, (uint16_t) MUX_LIMIT(zoom_w > zoom_h ? zoom_w : zoom_h, 1, 0xFFFF));
 }
 
-static void update_grid_image(lv_obj_t *cell, const char *image_path, const int cover, const int recolour) {
+static void update_grid_image(mux_item_t *cell, const char *image_path, const int cover, const int recolour) {
     if (!cell) return;
 
     if (!image_path || !image_path[0] || !file_exist(image_path)) {
-        lv_img_set_src(cell, &ui_img_blank);
+        mux_image_set(cell, &ui_img_blank);
         return;
     }
 
@@ -281,14 +280,12 @@ static void update_grid_image(lv_obj_t *cell, const char *image_path, const int 
 
     const struct theme_config *glyph_theme = &theme;
     static struct theme_config sized_theme;
-    lv_obj_t *panel = lv_obj_get_parent(cell);
-    if (panel && lv_obj_has_flag(panel, LV_OBJ_FLAG_IGNORE_LAYOUT)) {
-        const grid_layout_entry layout =
-            find_grid_layout((int) IFU(lv_obj_get_user_data(panel)), (int) lv_obj_get_index(panel));
+    mux_item_t *panel = mux_get_parent(cell);
+    if (panel && mux_has_trait(panel, MUX_LOOSE)) {
+        const grid_layout_entry layout = find_grid_layout((int) IFU(mux_get_data(panel)), (int) mux_get_order(panel));
         sized_theme = theme;
-        sized_theme.grid.cell.width = (int16_t) (layout.found ? layout.w : lv_obj_get_style_width(panel, LV_PART_MAIN));
-        sized_theme.grid.cell.height =
-            (int16_t) (layout.found ? layout.h : lv_obj_get_style_height(panel, LV_PART_MAIN));
+        sized_theme.grid.cell.width = (int16_t) (layout.found ? layout.w : mux_get_look_width(panel, MUX_BODY));
+        sized_theme.grid.cell.height = (int16_t) (layout.found ? layout.h : mux_get_look_height(panel, MUX_BODY));
         if (layout.found && layout.glyph > 0) sized_theme.glyph.grid = (int16_t) layout.glyph;
         glyph_theme = &sized_theme;
     }
@@ -299,7 +296,7 @@ static void update_grid_image(lv_obj_t *cell, const char *image_path, const int 
     char grid_image[MAX_BUFFER_SIZE];
     build_embed_path(grid_image, sizeof(grid_image), image_path, grid_hint_w, grid_hint_h);
 
-    lv_img_set_src(cell, grid_image);
+    mux_image_set(cell, grid_image);
     apply_glyph_scale(cell, grid_image, grid_box_w, grid_box_h);
 }
 
@@ -313,9 +310,9 @@ static const char *grid_image_or_glyph(const int index, const char *image, char 
     return name && get_glyph_file(mux_module, name, glyph, size) ? glyph : image;
 }
 
-static void update_grid_item_images(lv_obj_t *ui_pnl_item, const int index) {
-    lv_obj_t *cell_image = lv_obj_get_child(ui_pnl_item, 0);
-    lv_obj_t *cell_image_focused = lv_obj_get_child(ui_pnl_item, 2);
+static void update_grid_item_images(mux_item_t *ui_pnl_item, const int index) {
+    mux_item_t *cell_image = mux_get_child(ui_pnl_item, 0);
+    mux_item_t *cell_image_focused = mux_get_child(ui_pnl_item, 2);
     const int cover = items[index].grid_cover;
 
     char glyph[MAX_BUFFER_SIZE];
@@ -328,28 +325,28 @@ static void update_grid_item_images(lv_obj_t *ui_pnl_item, const int index) {
     if (items[index].glyph_icon) cell_art_item(ui_pnl_item, items[index].glyph_icon);
 }
 
-static void update_grid_item(lv_obj_t *ui_pnl_item, const int index) {
+static void update_grid_item(mux_item_t *ui_pnl_item, const int index) {
     if (!ui_pnl_item) return;
 
-    lv_obj_set_user_data(ui_pnl_item, UFI(index));
+    mux_set_data(ui_pnl_item, UFI(index));
 
-    lv_obj_t *cell_image = lv_obj_get_child(ui_pnl_item, 0);
-    lv_obj_t *ui_lbl_item = lv_obj_get_child(ui_pnl_item, 1);
-    lv_obj_t *cell_image_focused = lv_obj_get_child(ui_pnl_item, 2);
+    mux_item_t *cell_image = mux_get_child(ui_pnl_item, 0);
+    mux_item_t *ui_lbl_item = mux_get_child(ui_pnl_item, 1);
+    mux_item_t *cell_image_focused = mux_get_child(ui_pnl_item, 2);
 
     if (index < 0 || (size_t) index >= item_count) {
-        lv_obj_add_flag(ui_pnl_item, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(ui_pnl_item);
 
-        if (ui_lbl_item) lv_obj_add_flag(ui_lbl_item, LV_OBJ_FLAG_HIDDEN);
-        if (cell_image) lv_obj_add_flag(cell_image, LV_OBJ_FLAG_HIDDEN);
-        if (cell_image_focused) lv_obj_add_flag(cell_image_focused, LV_OBJ_FLAG_HIDDEN);
+        if (ui_lbl_item) mux_hide(ui_lbl_item);
+        if (cell_image) mux_hide(cell_image);
+        if (cell_image_focused) mux_hide(cell_image_focused);
 
         return;
     }
 
-    if (ui_lbl_item && strcmp(lv_label_get_text(ui_lbl_item), items[index].display_name) != 0)
-        lv_label_set_text(ui_lbl_item, items[index].display_name);
-    if (ui_lbl_item && items[index].glyph_icon) lv_obj_set_user_data(ui_lbl_item, items[index].glyph_icon);
+    if (ui_lbl_item && strcmp(mux_text_get(ui_lbl_item), items[index].display_name) != 0)
+        mux_text_set(ui_lbl_item, items[index].display_name);
+    if (ui_lbl_item && items[index].glyph_icon) mux_set_data(ui_lbl_item, items[index].glyph_icon);
 
     if (!items[index].grid_image || !items[index].grid_image_focused) {
         update_grid_image_paths(index);
@@ -357,18 +354,18 @@ static void update_grid_item(lv_obj_t *ui_pnl_item, const int index) {
 
     update_grid_item_images(ui_pnl_item, index);
 
-    lv_obj_clear_flag(ui_pnl_item, LV_OBJ_FLAG_HIDDEN);
+    mux_show(ui_pnl_item);
 
-    if (ui_lbl_item) lv_obj_clear_flag(ui_lbl_item, LV_OBJ_FLAG_HIDDEN);
-    if (cell_image) lv_obj_clear_flag(cell_image, LV_OBJ_FLAG_HIDDEN);
-    if (cell_image_focused) lv_obj_clear_flag(cell_image_focused, LV_OBJ_FLAG_HIDDEN);
+    if (ui_lbl_item) mux_show(ui_lbl_item);
+    if (cell_image) mux_show(cell_image);
+    if (cell_image_focused) mux_show(cell_image_focused);
 
     if (current_item_index == index) {
-        lv_group_focus_obj(ui_pnl_item);
+        mux_focus(ui_pnl_item);
 
         if (!is_carousel_grid_mode()) {
-            if (ui_lbl_item) lv_group_focus_obj(ui_lbl_item);
-            if (cell_image) lv_group_focus_obj(cell_image);
+            if (ui_lbl_item) mux_focus(ui_lbl_item);
+            if (cell_image) mux_focus(cell_image);
         }
     }
 }
@@ -387,7 +384,7 @@ void update_grid_items(const int direction) {
             const size_t raw_index = ((size_t) current_item_index + offset + item_count) % item_count;
             const int index = (int) raw_index;
 
-            lv_obj_t *panel_item = lv_obj_get_child(ui_pnl_grid, i);
+            mux_item_t *panel_item = mux_get_child(ui_pnl_grid, i);
             if (!panel_item) continue;
 
             update_grid_item(panel_item, index);
@@ -420,18 +417,18 @@ void update_grid_items(const int direction) {
     const int start_index = start_row_index * cols;
 
     for (int index = 0; index < total_visible; index++) {
-        lv_obj_t *panel_item = lv_obj_get_child(ui_pnl_grid, index);
+        mux_item_t *panel_item = mux_get_child(ui_pnl_grid, index);
         if (!panel_item) continue;
 
         update_grid_item(panel_item, start_index + index);
     }
 }
 
-static lv_obj_t *gen_grid_item_common(int item_index, int panel_index, int focus_index, int ghost);
+static mux_item_t *gen_grid_item_common(int item_index, int panel_index, int focus_index, int ghost);
 
 static int get_grid_item_index(const int index) {
-    lv_obj_t *panel_item = lv_obj_get_child(ui_pnl_grid, index);
-    const int item_index = IFU(lv_obj_get_user_data(panel_item));
+    mux_item_t *panel_item = mux_get_child(ui_pnl_grid, index);
+    const int item_index = IFU(mux_get_data(panel_item));
     return item_index;
 }
 
@@ -489,7 +486,7 @@ void update_grid(const int direction) {
     update_grid_scroll_position(theme.grid.row_count, row_pitch, virtual_row * theme.grid.column_count, ui_pnl_grid);
 }
 
-static lv_obj_t *
+static mux_item_t *
 gen_grid_item_common(const int item_index, const int panel_index, const int focus_index, const int ghost) {
     if (item_index < 0 || (size_t) item_index >= item_count) return NULL;
 
@@ -508,15 +505,15 @@ gen_grid_item_common(const int item_index, const int panel_index, const int focu
         row = (uint8_t) (item_index / theme.grid.column_count);
     }
 
-    lv_obj_t *cell_panel = lv_obj_create(ui_pnl_grid);
+    mux_item_t *cell_panel = mux_box_new(ui_pnl_grid);
     if (!cell_panel) return NULL;
 
-    lv_obj_set_user_data(cell_panel, UFI(item_index));
+    mux_set_data(cell_panel, UFI(item_index));
 
-    lv_obj_t *cell_image = lv_img_create(cell_panel);
-    lv_obj_t *cell_label = lv_label_create(cell_panel);
+    mux_item_t *cell_image = mux_image_new(cell_panel);
+    mux_item_t *cell_label = mux_text_new(cell_panel);
 
-    if (cell_label && items[item_index].glyph_icon) lv_obj_set_user_data(cell_label, items[item_index].glyph_icon);
+    if (cell_label && items[item_index].glyph_icon) mux_set_data(cell_label, items[item_index].glyph_icon);
 
     static struct theme_config layout_theme;
     const grid_layout_entry layout = find_grid_layout(item_index, panel_index);
@@ -543,22 +540,22 @@ gen_grid_item_common(const int item_index, const int panel_index, const int focu
         int keep = 100 - theme.grid.carousel_fade * distance;
         if (keep < 0) keep = 0;
 
-        const lv_opa_t base = cell_opa(cell_panel);
-        cell_set_opa(cell_panel, (lv_opa_t) (base * keep / 100));
+        const mux_alpha_t base = cell_alpha(cell_panel);
+        cell_set_alpha(cell_panel, (mux_alpha_t) (base * keep / 100));
     }
 
     if (ghost) return cell_panel;
 
-    if (cell_label) lv_group_add_obj(ui_group, cell_label);
-    if (cell_image) lv_group_add_obj(ui_group_glyph, cell_image);
+    if (cell_label) mux_focus_list_add(ui_group, cell_label);
+    if (cell_image) mux_focus_list_add(ui_group_glyph, cell_image);
 
-    lv_group_add_obj(ui_group_panel, cell_panel);
+    mux_focus_list_add(ui_group_panel, cell_panel);
 
     if (is_carousel_grid_mode() && focus_index == panel_index) {
-        lv_group_focus_obj(cell_panel);
+        mux_focus(cell_panel);
 
-        if (cell_label) lv_group_focus_obj(cell_label);
-        if (cell_image) lv_group_focus_obj(cell_image);
+        if (cell_label) mux_focus(cell_label);
+        if (cell_image) mux_focus(cell_image);
     }
     return cell_panel;
 }

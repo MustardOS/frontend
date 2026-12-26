@@ -107,36 +107,36 @@ static SDL_Rect failed_dst;
 static uint32_t failed_format = 0;
 
 typedef struct {
-    uint32_t objs[4];
+    uint32_t items[4];
     uint32_t counts[4];
     uint32_t props[4 * scanout_max_props];
     uint64_t values[4 * scanout_max_props];
-    int obj_count;
+    int item_total;
     int prop_count;
 } atomic_req;
 
-static void req_add(atomic_req *req, const uint32_t obj, const uint32_t prop, const uint64_t value) {
+static void req_add(atomic_req *req, const uint32_t item, const uint32_t prop, const uint64_t value) {
     if (!prop) return;
 
-    if (req->obj_count == 0 || req->objs[req->obj_count - 1] != obj) {
-        if (req->obj_count == 4) return;
-        req->objs[req->obj_count] = obj;
-        req->counts[req->obj_count] = 0;
-        req->obj_count++;
+    if (req->item_total == 0 || req->items[req->item_total - 1] != item) {
+        if (req->item_total == 4) return;
+        req->items[req->item_total] = item;
+        req->counts[req->item_total] = 0;
+        req->item_total++;
     }
 
     if (req->prop_count == 4 * scanout_max_props) return;
     req->props[req->prop_count] = prop;
     req->values[req->prop_count] = value;
     req->prop_count++;
-    req->counts[req->obj_count - 1]++;
+    req->counts[req->item_total - 1]++;
 }
 
 static int req_commit(const atomic_req *req, const uint32_t flags, const uint64_t user_data) {
     struct drm_mode_atomic atomic = {
         .flags = flags,
-        .count_objs = (uint32_t) req->obj_count,
-        .objs_ptr = (uint64_t) (uintptr_t) req->objs,
+        .count_objs = (uint32_t) req->item_total,
+        .objs_ptr = (uint64_t) (uintptr_t) req->items,
         .count_props_ptr = (uint64_t) (uintptr_t) req->counts,
         .props_ptr = (uint64_t) (uintptr_t) req->props,
         .prop_values_ptr = (uint64_t) (uintptr_t) req->values,
@@ -146,8 +146,8 @@ static int req_commit(const atomic_req *req, const uint32_t flags, const uint64_
     return ioctl(drm_fd, DRM_IOCTL_MODE_ATOMIC, &atomic) == 0 ? 0 : -errno;
 }
 
-static int object_props(const uint32_t obj, const uint32_t type, uint32_t *ids, uint64_t *values, uint32_t max) {
-    struct drm_mode_obj_get_properties get = {.obj_id = obj, .obj_type = type};
+static int object_props(const uint32_t item, const uint32_t type, uint32_t *ids, uint64_t *values, uint32_t max) {
+    struct drm_mode_obj_get_properties get = {.obj_id = item, .obj_type = type};
     if (ioctl(drm_fd, DRM_IOCTL_MODE_OBJ_GETPROPERTIES, &get) != 0) return -1;
     if (get.count_props > max) get.count_props = max;
 
@@ -158,10 +158,10 @@ static int object_props(const uint32_t obj, const uint32_t type, uint32_t *ids, 
     return (int) get.count_props;
 }
 
-static uint32_t find_obj_prop(const uint32_t obj, const uint32_t type, const char *name, uint64_t *value) {
+static uint32_t find_obj_prop(const uint32_t item, const uint32_t type, const char *name, uint64_t *value) {
     uint32_t ids[64];
     uint64_t values[64];
-    const int count = object_props(obj, type, ids, values, 64);
+    const int count = object_props(item, type, ids, values, 64);
 
     for (int i = 0; i < count; i++) {
         struct drm_mode_get_property prop = {.prop_id = ids[i]};
@@ -174,8 +174,8 @@ static uint32_t find_obj_prop(const uint32_t obj, const uint32_t type, const cha
     return 0;
 }
 
-static uint32_t find_prop(const uint32_t obj, const char *name, uint64_t *value) {
-    return find_obj_prop(obj, DRM_MODE_OBJECT_PLANE, name, value);
+static uint32_t find_prop(const uint32_t item, const char *name, uint64_t *value) {
+    return find_obj_prop(item, DRM_MODE_OBJECT_PLANE, name, value);
 }
 
 static int load_plane_props(const uint32_t plane, plane_props *props) {

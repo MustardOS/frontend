@@ -194,25 +194,25 @@ static void populate_wired_connection(void) {
 
     ui_count_static++;
 
-    lv_obj_t *panel = lv_obj_create(ui_pnl_content);
+    mux_item_t *panel = mux_box_new(ui_pnl_content);
     apply_theme_list_panel(panel);
     set_owned_user_data(panel, strdup("__wired__"));
 
-    lv_obj_t *label = lv_label_create(panel);
+    mux_item_t *label = mux_text_new(panel);
     apply_theme_option_item_label(&theme, label, lang.muxnetwork.wired, 1);
 
-    lv_obj_t *status = lv_label_create(panel);
+    mux_item_t *status = mux_text_new(panel);
     apply_theme_list_value(&theme, status, value);
 
-    lv_obj_t *glyph = lv_img_create(panel);
+    mux_item_t *glyph = mux_image_new(panel);
     apply_theme_list_glyph(&theme, glyph, mux_module, "ethernet");
 
-    lv_group_add_obj(ui_group, label);
-    lv_group_add_obj(ui_group_value, status);
-    lv_group_add_obj(ui_group_glyph, glyph);
-    lv_group_add_obj(ui_group_panel, panel);
+    mux_focus_list_add(ui_group, label);
+    mux_focus_list_add(ui_group_value, status);
+    mux_focus_list_add(ui_group_glyph, glyph);
+    mux_focus_list_add(ui_group_panel, panel);
 
-    lv_obj_update_layout(ui_pnl_content);
+    mux_layout_now(ui_pnl_content);
 }
 
 static void populate_profile_list(void) {
@@ -285,26 +285,26 @@ static void populate_profile_list(void) {
 
         ui_count_static++;
 
-        lv_obj_t *ui_pnl_profile = lv_obj_create(ui_pnl_content);
+        mux_item_t *ui_pnl_profile = mux_box_new(ui_pnl_content);
         apply_theme_list_panel(ui_pnl_profile);
         set_owned_user_data(ui_pnl_profile, strdup(profile_store));
 
-        lv_obj_t *ui_lbl_profile = lv_label_create(ui_pnl_profile);
+        mux_item_t *ui_lbl_profile = mux_text_new(ui_pnl_profile);
         apply_theme_option_item_label(&theme, ui_lbl_profile, profile_store, 1);
 
-        lv_obj_t *ui_lbl_profile_status = lv_label_create(ui_pnl_profile);
+        mux_item_t *ui_lbl_profile_status = mux_text_new(ui_pnl_profile);
         apply_theme_list_value(&theme, ui_lbl_profile_status, status);
 
-        lv_obj_t *ui_ico_profile = lv_img_create(ui_pnl_profile);
+        mux_item_t *ui_ico_profile = mux_image_new(ui_pnl_profile);
         apply_theme_list_glyph(&theme, ui_ico_profile, mux_module, "profile");
 
-        lv_group_add_obj(ui_group, ui_lbl_profile);
-        lv_group_add_obj(ui_group_value, ui_lbl_profile_status);
-        lv_group_add_obj(ui_group_glyph, ui_ico_profile);
-        lv_group_add_obj(ui_group_panel, ui_pnl_profile);
+        mux_focus_list_add(ui_group, ui_lbl_profile);
+        mux_focus_list_add(ui_group_value, ui_lbl_profile_status);
+        mux_focus_list_add(ui_group_glyph, ui_ico_profile);
+        mux_focus_list_add(ui_group_panel, ui_pnl_profile);
     }
 
-    if (ui_count_static > 0) lv_obj_update_layout(ui_pnl_content);
+    if (ui_count_static > 0) mux_layout_now(ui_pnl_content);
     free(entries);
 }
 
@@ -313,10 +313,10 @@ static void handle_a(void) {
 
     if (msgbox_active || !ui_count_static) return;
 
-    lv_obj_t *panel = lv_group_get_focused(ui_group_panel);
+    mux_item_t *panel = mux_get_focused(ui_group_panel);
     if (!panel) return;
 
-    const char *profile_name = lv_obj_get_user_data(panel);
+    const char *profile_name = mux_get_data(panel);
     if (!profile_name) return;
 
     play_sound(snd_confirm);
@@ -339,8 +339,6 @@ static void handle_b(void) {
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
-
     if (wired_network() || msgbox_active || hold_call) return;
 
     play_sound(snd_confirm);
@@ -370,10 +368,10 @@ static void handle_y(void) {
 static void toggle_focused_autoconnect(void) {
     if (wired_network() || msgbox_active || !ui_count_static || hold_call) return;
 
-    lv_obj_t *panel = lv_group_get_focused(ui_group_panel);
+    mux_item_t *panel = mux_get_focused(ui_group_panel);
     if (!panel) return;
 
-    const char *profile_name = lv_obj_get_user_data(panel);
+    const char *profile_name = mux_get_data(panel);
     if (!profile_name) return;
 
     char profile_file[MAX_BUFFER_SIZE];
@@ -400,7 +398,7 @@ static void toggle_focused_autoconnect(void) {
 
     play_sound(snd_option);
 
-    lv_obj_t *val = lv_group_get_focused(ui_group_value);
+    mux_item_t *val = mux_get_focused(ui_group_value);
     if (!val) return;
 
     if (priority < 1) priority = 1;
@@ -413,7 +411,7 @@ static void toggle_focused_autoconnect(void) {
     const int connected = *active_profile && strcmp(profile_name, active_profile) == 0;
     format_profile_status(status, autoconnect, priority, connected);
 
-    lv_label_set_text(val, status);
+    mux_text_set(val, status);
 }
 
 static void handle_option_prev(void) {
@@ -451,10 +449,10 @@ static void init_navigation_group(void) {
         if (saved_name && *saved_name) {
             net_trim(saved_name);
 
-            const uint32_t count = lv_obj_get_child_cnt(ui_pnl_content);
+            const uint32_t count = mux_get_child_count(ui_pnl_content);
             for (uint32_t i = 0; i < count; i++) {
-                lv_obj_t *child = lv_obj_get_child(ui_pnl_content, (int32_t) i);
-                const char *data = lv_obj_get_user_data(child);
+                mux_item_t *child = mux_get_child(ui_pnl_content, (int32_t) i);
+                const char *data = mux_get_data(child);
                 if (data && strcmp(data, saved_name) == 0) {
                     target = (int) i;
                     break;
@@ -470,25 +468,17 @@ static void init_navigation_group(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 1},
-                                  {ui_lbl_nav_lr, lang.generic.change, 1},
-                                  {ui_lbl_nav_a_glyph, "", 1},
-                                  {ui_lbl_nav_a, lang.generic.select, 1},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.scan, 0},
-                                  {ui_lbl_nav_y_glyph, "", 0},
-                                  {ui_lbl_nav_y, lang.generic.new, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change, 1},
+                                  {nav_btn_a, lang.generic.select, 1},
+                                  {nav_btn_b, lang.generic.back},
+                                  {nav_btn_x, lang.generic.scan},
+                                  {nav_btn_y, lang.generic.new},
+                                  {0}});
 
     if (wired_network()) {
-        lv_obj_add_flag(ui_lbl_nav_lr, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_lr_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_lr, 0);
+        nav_show(nav_btn_x, 0);
+        nav_show(nav_btn_y, 0);
     }
 
     overlay_display();
@@ -500,8 +490,8 @@ int muxnetwork_main(void) {
 
     init_ui_common_screen(&theme, &device, &lang, lang.muxconnect.network);
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -510,7 +500,7 @@ int muxnetwork_main(void) {
     init_elements();
 
     if (!wired_network() && ui_count_static == 0)
-        empty_state_show_action(lang.muxnetwork.none, lang.muxnetwork.none_hint, "x", lang.generic.scan);
+        empty_state_show_action(lang.muxnetwork.none, lang.muxnetwork.none_hint, nav_btn_x, lang.generic.scan);
 
     init_timer(ui_gen_refresh_task, NULL);
 

@@ -7,11 +7,8 @@
 #include "ui/ui_muxcustom.h"
 #include <common/config/capability.h>
 
-static mux_dialogue save_dlg;
-
 static mux_dialogue msg_dlg;
 
-static int pending_submenu = 0;
 static char pending_pdi[64];
 static char pending_pik[MAX_BUFFER_SIZE];
 static char pending_mux_load[32];
@@ -102,27 +99,27 @@ static int has_theme_overlay;
 
 static int any_custom_modified(void) {
 #define CUSTOM(NAME, UDATA)                                                                                            \
-    if (lv_dropdown_get_selected(ui_dro_##NAME##_custom) != NAME##_original) return 1;
+    if (mux_option_get(ui_dro_##NAME##_custom) != NAME##_original) return 1;
     CUSTOM_ELEMENTS
 #undef CUSTOM
 #define VISUAL(NAME, UDATA)                                                                                            \
-    if ((int) lv_dropdown_get_selected(ui_dro_##NAME##_visual) != NAME##_original) return 1;
+    if ((int) mux_option_get(ui_dro_##NAME##_visual) != NAME##_original) return 1;
     VISUAL_ELEMENTS
 #undef VISUAL
 #define FONT(NAME, UDATA)                                                                                              \
-    if ((int) lv_dropdown_get_selected(ui_dro_##NAME##_font) != NAME##_original) return 1;
+    if ((int) mux_option_get(ui_dro_##NAME##_font) != NAME##_original) return 1;
     FONT_ELEMENTS
 #undef FONT
     return 0;
 }
 
 static void list_nav_move(int steps, int direction);
-static int init_custom_menu_schema(lv_obj_t **panels, lv_obj_t **labels, lv_obj_t **glyphs, lv_obj_t **values);
+static int init_custom_menu_schema(mux_item_t **panels, mux_item_t **labels, mux_item_t **glyphs, mux_item_t **values);
 static void apply_custom_menu_nav(void);
 
 static const int16_t glyph_size_values[] = {-2, 0, -1, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 56, 64, 80, 96, 128};
 
-static void restore_glyph_dropdown(lv_obj_t *dropdown, const int16_t stored) {
+static void restore_glyph_dropdown(mux_item_t *dropdown, const int16_t stored) {
     uint32_t idx = 0;
 
     for (size_t i = 0; i < A_SIZE(glyph_size_values); i++) {
@@ -132,12 +129,12 @@ static void restore_glyph_dropdown(lv_obj_t *dropdown, const int16_t stored) {
         }
     }
 
-    lv_dropdown_set_selected(dropdown, idx);
+    mux_option_set(dropdown, idx);
 }
 
 static void
-save_glyph_dropdown(const lv_obj_t *dropdown, const int original, const char *key, int16_t *cfg, int *is_modified) {
-    const uint32_t sel = lv_dropdown_get_selected(dropdown);
+save_glyph_dropdown(const mux_item_t *dropdown, const int original, const char *key, int16_t *cfg, int *is_modified) {
+    const uint32_t sel = mux_option_get(dropdown);
     if ((int) sel == original) return;
 
     int16_t val = 0;
@@ -149,15 +146,15 @@ save_glyph_dropdown(const lv_obj_t *dropdown, const int original, const char *ke
     (*is_modified)++;
 }
 
-static void restore_width_dropdown(lv_obj_t *dropdown, const int16_t stored) {
+static void restore_width_dropdown(mux_item_t *dropdown, const int16_t stored) {
     uint32_t idx = 0;
     if (stored >= 10 && stored <= 100) idx = (uint32_t) (stored - 9);
-    lv_dropdown_set_selected(dropdown, idx);
+    mux_option_set(dropdown, idx);
 }
 
 static void
-save_width_dropdown(const lv_obj_t *dropdown, const int original, const char *key, int16_t *cfg, int *is_modified) {
-    const uint32_t sel = lv_dropdown_get_selected(dropdown);
+save_width_dropdown(const mux_item_t *dropdown, const int original, const char *key, int16_t *cfg, int *is_modified) {
+    const uint32_t sel = mux_option_get(dropdown);
     if ((int) sel == original) return;
 
     const int16_t val = (int16_t) (sel >= 1 ? (int) sel + 9 : 0);
@@ -169,18 +166,18 @@ save_width_dropdown(const lv_obj_t *dropdown, const int original, const char *ke
 
 #define CONTENT_ITEM_COUNT_MIN 3
 
-static void restore_count_dropdown(lv_obj_t *dropdown, const int16_t stored) {
+static void restore_count_dropdown(mux_item_t *dropdown, const int16_t stored) {
     uint32_t idx = 0;
 
     // A stored count below the minimum predates the minimum being raised.
     if (stored > 0) idx = (uint32_t) (stored > CONTENT_ITEM_COUNT_MIN ? stored - CONTENT_ITEM_COUNT_MIN + 1 : 1);
 
-    lv_dropdown_set_selected(dropdown, idx);
+    mux_option_set(dropdown, idx);
 }
 
 static void
-save_count_dropdown(const lv_obj_t *dropdown, const int original, const char *key, int16_t *cfg, int *is_modified) {
-    const uint32_t sel = lv_dropdown_get_selected(dropdown);
+save_count_dropdown(const mux_item_t *dropdown, const int original, const char *key, int16_t *cfg, int *is_modified) {
+    const uint32_t sel = mux_option_get(dropdown);
     if ((int) sel == original) return;
 
     const int16_t val = (int16_t) (sel >= 1 ? (int) sel + CONTENT_ITEM_COUNT_MIN - 1 : 0);
@@ -398,16 +395,16 @@ static void selected_font_directory(char *out, const size_t out_size) {
     out[0] = '\0';
     if (!font_directory_visible) return;
 
-    if (font_directory_has_root && lv_dropdown_get_selected(ui_dro_font_directory_font) == 0) return;
-    lv_dropdown_get_selected_str(ui_dro_font_directory_font, out, out_size);
+    if (font_directory_has_root && mux_option_get(ui_dro_font_directory_font) == 0) return;
+    mux_option_get_text(ui_dro_font_directory_font, out, out_size);
 }
 
 static void populate_font_directories(const char *preferred) {
-    lv_dropdown_clear_options(ui_dro_font_directory_font);
+    mux_option_clear(ui_dro_font_directory_font);
     font_directory_visible = 0;
     font_directory_has_root = 0;
 
-    const int canonical_type = type_to_canonical(lv_dropdown_get_selected(ui_dro_type_font));
+    const int canonical_type = type_to_canonical(mux_option_get(ui_dro_type_font));
     if (canonical_type != 0 && canonical_type != 3) return;
 
     font_directory_list directories = {0};
@@ -433,19 +430,18 @@ static void populate_font_directories(const char *preferred) {
         return;
     }
 
-    if (font_directory_has_root)
-        lv_dropdown_add_option(ui_dro_font_directory_font, lang.muxfont.directory_root, LV_DROPDOWN_POS_LAST);
+    if (font_directory_has_root) mux_option_add(ui_dro_font_directory_font, lang.muxfont.directory_root);
 
     qsort(directories.names, directories.count, sizeof(*directories.names), font_directory_compare);
     for (size_t i = 0; i < directories.count; i++)
-        lv_dropdown_add_option(ui_dro_font_directory_font, directories.names[i], LV_DROPDOWN_POS_LAST);
+        mux_option_add(ui_dro_font_directory_font, directories.names[i]);
 
     const char *wanted = preferred;
     if ((!wanted || !*wanted) && canonical_type == 0) wanted = config.settings.general.language;
 
-    int32_t selected = wanted && *wanted ? lv_dropdown_get_option_index(ui_dro_font_directory_font, wanted) : -1;
+    int32_t selected = wanted && *wanted ? mux_option_find(ui_dro_font_directory_font, wanted) : -1;
     if (selected < 0 && font_directory_has_root && (!preferred || !*preferred)) selected = 0;
-    lv_dropdown_set_selected(ui_dro_font_directory_font, selected >= 0 ? (uint32_t) selected : 0);
+    mux_option_set(ui_dro_font_directory_font, selected >= 0 ? (uint32_t) selected : 0);
 
     font_directory_list_free(&directories);
 }
@@ -510,7 +506,7 @@ static void render_font_options(void) {
         } else
             snprintf(label, sizeof(label), "%s", font_options[i].label);
 
-        lv_dropdown_add_option(ui_dro_font_name_font, label, LV_DROPDOWN_POS_LAST);
+        mux_option_add(ui_dro_font_name_font, label);
     }
 }
 
@@ -528,7 +524,7 @@ static int font_option_index(const char *name, const unsigned int face_index) {
 static void select_font_name(const char *wanted, const unsigned int face_index) {
     int idx = font_option_index(wanted, face_index);
     if (idx < 0) idx = font_option_index(DEFAULT_FONT_NAME, 0);
-    lv_dropdown_set_selected(ui_dro_font_name_font, idx >= 0 ? (uint32_t) idx : 0);
+    mux_option_set(ui_dro_font_name_font, idx >= 0 ? (uint32_t) idx : 0);
 }
 
 static void populate_font_names(const char *preferred, unsigned int preferred_face);
@@ -538,7 +534,7 @@ static void remember_font_selection(const int canonical_type) {
 
     font_selection_state *selection = &font_selection[canonical_type];
     selected_font_directory(selection->directory, sizeof(selection->directory));
-    const uint32_t selected = lv_dropdown_get_selected(ui_dro_font_name_font);
+    const uint32_t selected = mux_option_get(ui_dro_font_name_font);
     if (selected < font_option_count) {
         snprintf(selection->name, sizeof(selection->name), "%s", font_options[selected].name);
         selection->face = font_options[selected].face_index;
@@ -550,13 +546,13 @@ static void remember_font_selection(const int canonical_type) {
 }
 
 static void populate_selected_font_type(void) {
-    const int canonical_type = type_to_canonical(lv_dropdown_get_selected(ui_dro_type_font));
+    const int canonical_type = type_to_canonical(mux_option_get(ui_dro_type_font));
     const font_selection_state *selection = &font_selection[canonical_type];
     populate_font_directories(selection->valid ? selection->directory : NULL);
     populate_font_names(selection->valid ? selection->name : "", selection->valid ? selection->face : 0);
 }
 
-static lv_obj_t *font_axis_dropdown(const enum font_axis_id axis) {
+static mux_item_t *font_axis_dropdown(const enum font_axis_id axis) {
     switch (axis) {
         case FONT_AXIS_WIDTH:
             return ui_dro_width_font;
@@ -567,7 +563,7 @@ static lv_obj_t *font_axis_dropdown(const enum font_axis_id axis) {
     }
 }
 
-static lv_obj_t *font_axis_label(const enum font_axis_id axis) {
+static mux_item_t *font_axis_label(const enum font_axis_id axis) {
     switch (axis) {
         case FONT_AXIS_WIDTH:
             return ui_lbl_width_font;
@@ -617,21 +613,21 @@ static int font_axis_step(const enum font_axis_id axis, const int minimum, const
 
 static void populate_font_axis(const enum font_axis_id axis_id, const font_option *font) {
     font_axis_option *axis = &font_axes[axis_id];
-    lv_obj_t *dropdown = font_axis_dropdown(axis_id);
-    lv_dropdown_clear_options(dropdown);
-    lv_dropdown_add_option(dropdown, lang.muxfont.size_default, LV_DROPDOWN_POS_LAST);
+    mux_item_t *dropdown = font_axis_dropdown(axis_id);
+    mux_option_clear(dropdown);
+    mux_option_add(dropdown, lang.muxfont.size_default);
     axis->values[0] = 0;
     axis->value_count = 1;
     axis->visible = 0;
 
     if (!font) {
-        lv_dropdown_set_selected(dropdown, 0);
+        mux_option_set(dropdown, 0);
         return;
     }
 
     font_axis_info_t info;
     if (!font_info_axis(font->path, font->face_index, axis->tag, &info)) {
-        lv_dropdown_set_selected(dropdown, 0);
+        mux_option_set(dropdown, 0);
         return;
     }
 
@@ -658,7 +654,7 @@ static void populate_font_axis(const enum font_axis_id axis_id, const font_optio
             snprintf(value, sizeof(value), "%s", lang.generic.enabled);
         else
             snprintf(value, sizeof(value), "%d", axis->values[i]);
-        lv_dropdown_add_option(dropdown, value, LV_DROPDOWN_POS_LAST);
+        mux_option_add(dropdown, value);
     }
 
     int selected = 0;
@@ -666,12 +662,12 @@ static void populate_font_axis(const enum font_axis_id axis_id, const font_optio
     for (int i = 1; i < axis->value_count; i++)
         if (axis->values[i] == configured) selected = i;
     if (configured && !selected) font_axis_set_config(axis_id, 0);
-    lv_dropdown_set_selected(dropdown, (uint32_t) selected);
+    mux_option_set(dropdown, (uint32_t) selected);
 }
 
 static void populate_font_axes(void) {
-    const uint32_t selected = lv_dropdown_get_selected(ui_dro_font_name_font);
-    const int canonical_type = type_to_canonical(lv_dropdown_get_selected(ui_dro_type_font));
+    const uint32_t selected = mux_option_get(ui_dro_font_name_font);
+    const int canonical_type = type_to_canonical(mux_option_get(ui_dro_type_font));
     const font_option *font = canonical_type != 1 && selected < font_option_count ? &font_options[selected] : NULL;
     for (int axis = 0; axis < FONT_AXIS_COUNT; axis++)
         populate_font_axis((enum font_axis_id) axis, font);
@@ -686,17 +682,17 @@ static void apply_font_axis_visibility(void) {
 
 static void apply_font_axis_settings(void) {
     for (int axis = 0; axis < FONT_AXIS_COUNT; axis++) {
-        const uint32_t selected = lv_dropdown_get_selected(font_axis_dropdown((enum font_axis_id) axis));
+        const uint32_t selected = mux_option_get(font_axis_dropdown((enum font_axis_id) axis));
         const int value = selected < (uint32_t) font_axes[axis].value_count ? font_axes[axis].values[selected] : 0;
         font_axis_set_config((enum font_axis_id) axis, (int16_t) value);
     }
 }
 
 static void populate_font_names(const char *preferred, const unsigned int preferred_face) {
-    lv_dropdown_clear_options(ui_dro_font_name_font);
+    mux_option_clear(ui_dro_font_name_font);
     clear_font_options();
 
-    const int canonical_type = type_to_canonical(lv_dropdown_get_selected(ui_dro_type_font));
+    const int canonical_type = type_to_canonical(mux_option_get(ui_dro_type_font));
     char directory[MAX_BUFFER_SIZE];
     selected_font_directory(directory, sizeof(directory));
 
@@ -713,22 +709,22 @@ static void populate_font_names(const char *preferred, const unsigned int prefer
     }
 
     render_font_options();
-    if (!font_option_count) lv_dropdown_add_option(ui_dro_font_name_font, lang.muxfont.none, LV_DROPDOWN_POS_LAST);
+    if (!font_option_count) mux_option_add(ui_dro_font_name_font, lang.muxfont.none);
     select_font_name(preferred, preferred_face);
     populate_font_axes();
 }
 
-static int selected_font_size_value(lv_obj_t *dropdown, const int fallback) {
+static int selected_font_size_value(mux_item_t *dropdown, const int fallback) {
     if (active_font_size_count <= 0) return fallback;
-    const uint32_t selected = lv_dropdown_get_selected(dropdown);
+    const uint32_t selected = mux_option_get(dropdown);
     return selected < (uint32_t) active_font_size_count ? active_font_size_values[selected] : 0;
 }
 
-static void select_font_size_value(lv_obj_t *dropdown, const int value) {
+static void select_font_size_value(mux_item_t *dropdown, const int value) {
     int selected = 0;
     for (int i = 0; i < active_font_size_count; i++)
         if (active_font_size_values[i] == value) selected = i;
-    lv_dropdown_set_selected(dropdown, (uint32_t) selected);
+    mux_option_set(dropdown, (uint32_t) selected);
 }
 
 static void populate_font_size_options(void) {
@@ -742,8 +738,8 @@ static void populate_font_size_options(void) {
     active_font_size_values[0] = 0;
     active_font_size_count = 1;
 
-    const int canonical_type = type_to_canonical(lv_dropdown_get_selected(ui_dro_type_font));
-    const uint32_t selected_font = lv_dropdown_get_selected(ui_dro_font_name_font);
+    const int canonical_type = type_to_canonical(mux_option_get(ui_dro_type_font));
+    const uint32_t selected_font = mux_option_get(ui_dro_font_name_font);
     const int fixed_theme = canonical_type == 1 && !theme_font_is_scalable();
     if (!fixed_theme && selected_font < font_option_count && bitmap_font_extension(font_options[selected_font].path)) {
         int sizes[FONT_SIZE_OPTION_MAX - 1];
@@ -760,16 +756,16 @@ static void populate_font_size_options(void) {
 
     font_size_options_visible = active_font_size_count > 2;
 
-    lv_obj_t *const dropdowns[] = {
+    mux_item_t *const dropdowns[] = {
         ui_dro_list_size_font, ui_dro_header_size_font, ui_dro_footer_size_font, ui_dro_panel_size_font
     };
     for (size_t d = 0; d < A_SIZE(dropdowns); d++) {
-        lv_dropdown_clear_options(dropdowns[d]);
-        lv_dropdown_add_option(dropdowns[d], lang.muxfont.size_default, LV_DROPDOWN_POS_LAST);
+        mux_option_clear(dropdowns[d]);
+        mux_option_add(dropdowns[d], lang.muxfont.size_default);
         for (int i = 1; i < active_font_size_count; i++) {
             char value[16];
             snprintf(value, sizeof(value), "%d", active_font_size_values[i]);
-            lv_dropdown_add_option(dropdowns[d], value, LV_DROPDOWN_POS_LAST);
+            mux_option_add(dropdowns[d], value);
         }
         select_font_size_value(dropdowns[d], selected_values[d]);
     }
@@ -782,7 +778,7 @@ static int text_scale_index(const int scale) {
 }
 
 static void apply_font_size_visibility(void) {
-    lv_obj_t *const labels[] = {
+    mux_item_t *const labels[] = {
         ui_lbl_list_size_font, ui_lbl_header_size_font, ui_lbl_footer_size_font, ui_lbl_panel_size_font,
         ui_lbl_text_scale_font
     };
@@ -791,39 +787,39 @@ static void apply_font_size_visibility(void) {
 }
 
 static void apply_font_name_visibility(void) {
-    const int canonical_type = type_to_canonical(lv_dropdown_get_selected(ui_dro_type_font));
+    const int canonical_type = type_to_canonical(mux_option_get(ui_dro_type_font));
     const int compiled_theme = canonical_type == 1 && !theme_font_is_scalable() && theme_font_is_compiled();
     list_frame_set_suppressed(list_frame_row_of(ui_lbl_font_name_font), compiled_theme);
 }
 
 static void apply_current_font_settings(void) {
-    config.settings.advanced.font = (int16_t) type_to_canonical(lv_dropdown_get_selected(ui_dro_type_font));
+    config.settings.advanced.font = (int16_t) type_to_canonical(mux_option_get(ui_dro_type_font));
 
     if (config.settings.advanced.font == 0 || config.settings.advanced.font == 3)
         selected_font_directory(config.settings.font.directory, sizeof(config.settings.font.directory));
     else
         config.settings.font.directory[0] = '\0';
 
-    uint32_t idx = lv_dropdown_get_selected(ui_dro_list_size_font);
+    uint32_t idx = mux_option_get(ui_dro_list_size_font);
     config.settings.font.list_size =
         (int16_t) (idx < (uint32_t) active_font_size_count ? active_font_size_values[idx] : 0);
 
-    idx = lv_dropdown_get_selected(ui_dro_header_size_font);
+    idx = mux_option_get(ui_dro_header_size_font);
     config.settings.font.header_size =
         (int16_t) (idx < (uint32_t) active_font_size_count ? active_font_size_values[idx] : 0);
 
-    idx = lv_dropdown_get_selected(ui_dro_footer_size_font);
+    idx = mux_option_get(ui_dro_footer_size_font);
     config.settings.font.footer_size =
         (int16_t) (idx < (uint32_t) active_font_size_count ? active_font_size_values[idx] : 0);
 
-    idx = lv_dropdown_get_selected(ui_dro_panel_size_font);
+    idx = mux_option_get(ui_dro_panel_size_font);
     config.settings.font.panel_size =
         (int16_t) (idx < (uint32_t) active_font_size_count ? active_font_size_values[idx] : 0);
 
-    idx = lv_dropdown_get_selected(ui_dro_text_scale_font);
+    idx = mux_option_get(ui_dro_text_scale_font);
     config.settings.font.scale = (int16_t) (idx < A_SIZE(text_scale_values) ? text_scale_values[idx] : 100);
 
-    const uint32_t selected_font = lv_dropdown_get_selected(ui_dro_font_name_font);
+    const uint32_t selected_font = mux_option_get(ui_dro_font_name_font);
     if (selected_font < font_option_count) {
         snprintf(config.settings.font.name, sizeof(config.settings.font.name), "%s", font_options[selected_font].name);
         config.settings.font.face = (int16_t) font_options[selected_font].face_index;
@@ -833,14 +829,14 @@ static void apply_current_font_settings(void) {
     }
     apply_font_axis_settings();
 
-    lv_obj_remove_local_style_prop(ui_screen, LV_STYLE_TEXT_FONT, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_remove_local_style_prop(ui_pnl_content, LV_STYLE_TEXT_FONT, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_remove_local_style_prop(ui_pnl_header, LV_STYLE_TEXT_FONT, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_remove_local_style_prop(ui_pnl_footer, LV_STYLE_TEXT_FONT, MU_OBJ_MAIN_DEFAULT);
+    mux_clear_look(ui_screen, MUX_PROP_FONT, MUX_BODY);
+    mux_clear_look(ui_pnl_content, MUX_PROP_FONT, MUX_BODY);
+    mux_clear_look(ui_pnl_header, MUX_PROP_FONT, MUX_BODY);
+    mux_clear_look(ui_pnl_footer, MUX_PROP_FONT, MUX_BODY);
 
     init_fonts_preview();
     list_frame_refresh_text_geometry();
-    lv_obj_invalidate(ui_screen);
+    mux_repaint(ui_screen);
 }
 
 static void revert_font_settings(void) {
@@ -856,36 +852,35 @@ static void revert_font_settings(void) {
     config.settings.font.width = font_width_saved;
     config.settings.font.italic = font_italic_saved;
 
-    lv_obj_remove_local_style_prop(ui_screen, LV_STYLE_TEXT_FONT, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_remove_local_style_prop(ui_pnl_content, LV_STYLE_TEXT_FONT, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_remove_local_style_prop(ui_pnl_header, LV_STYLE_TEXT_FONT, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_remove_local_style_prop(ui_pnl_footer, LV_STYLE_TEXT_FONT, MU_OBJ_MAIN_DEFAULT);
+    mux_clear_look(ui_screen, MUX_PROP_FONT, MUX_BODY);
+    mux_clear_look(ui_pnl_content, MUX_PROP_FONT, MUX_BODY);
+    mux_clear_look(ui_pnl_header, MUX_PROP_FONT, MUX_BODY);
+    mux_clear_look(ui_pnl_footer, MUX_PROP_FONT, MUX_BODY);
 
     init_fonts_preview();
     list_frame_refresh_text_geometry();
-    lv_obj_invalidate(ui_screen);
+    mux_repaint(ui_screen);
 }
 
 // Shows the overlay change straight away without committing it
 static void refresh_overlay_preview(void) {
-    const struct _lv_obj_t *focused = lv_group_get_focused(ui_group);
+    const mux_item_t *focused = mux_get_focused(ui_group);
 
     if (focused == ui_lbl_overlay_image_visual) {
         const int16_t saved_image = config.visual.overlay_image;
-        const int16_t saved_opa = config.visual.overlay_transparency;
+        const int16_t saved_alpha = config.visual.overlay_transparency;
 
-        config.visual.overlay_image =
-            (int16_t) overlay_dropdown_to_config(lv_dropdown_get_selected(ui_dro_overlay_image_visual));
+        config.visual.overlay_image = (int16_t) overlay_dropdown_to_config(mux_option_get(ui_dro_overlay_image_visual));
         config.visual.overlay_transparency =
-            (int16_t) pct_to_int(lv_dropdown_get_selected(ui_dro_overlay_transparency_visual), 0, 255);
+            (int16_t) pct_to_int(mux_option_get(ui_dro_overlay_transparency_visual), 0, 255);
 
         load_overlay_image_sdl();
 
         config.visual.overlay_image = saved_image;
-        config.visual.overlay_transparency = saved_opa;
+        config.visual.overlay_transparency = saved_alpha;
     } else if (focused == ui_lbl_overlay_transparency_visual) {
-        const int opa = pct_to_int(lv_dropdown_get_selected(ui_dro_overlay_transparency_visual), 0, 255);
-        display_update_overlay_opacity((uint8_t) opa);
+        const int alpha = pct_to_int(mux_option_get(ui_dro_overlay_transparency_visual), 0, 255);
+        display_update_overlay_opacity((uint8_t) alpha);
     }
 }
 
@@ -893,15 +888,15 @@ static int font_locked = 0;
 
 // A compiled theme font renders at one fixed size, so its settings are shown but dimmed
 static void font_apply_lock(void) {
-    font_locked = type_to_canonical(lv_dropdown_get_selected(ui_dro_type_font)) == 1 && !theme_font_is_scalable();
+    font_locked = type_to_canonical(mux_option_get(ui_dro_type_font)) == 1 && !theme_font_is_scalable();
 
-    const lv_opa_t opa = font_locked ? LV_OPA_50 : LV_OPA_COVER;
+    const mux_alpha_t alpha = font_locked ? MUX_ALPHA(50) : MUX_ALPHA_FULL;
 
 #define LOCK_ROW(NAME)                                                                                                 \
     do {                                                                                                               \
-        lv_obj_set_style_text_opa(ui_lbl_##NAME##_font, opa, MU_OBJ_MAIN_DEFAULT);                                     \
-        lv_obj_set_style_text_opa(ui_dro_##NAME##_font, opa, MU_OBJ_MAIN_DEFAULT);                                     \
-        lv_obj_set_style_img_opa(ui_ico_##NAME##_font, opa, MU_OBJ_MAIN_DEFAULT);                                      \
+        mux_look_text_alpha(ui_lbl_##NAME##_font, alpha, MUX_BODY);                                                    \
+        mux_look_text_alpha(ui_dro_##NAME##_font, alpha, MUX_BODY);                                                    \
+        mux_look_image_alpha(ui_ico_##NAME##_font, alpha, MUX_BODY);                                                   \
     } while (0)
 
     LOCK_ROW(font_directory);
@@ -914,15 +909,15 @@ static void font_apply_lock(void) {
 #undef LOCK_ROW
 
     // A dimmed row stays on screen but drops out of navigation
-    lv_obj_t *const rows[] = {ui_lbl_font_directory_font, ui_lbl_font_name_font,   ui_lbl_list_size_font,
-                              ui_lbl_header_size_font,    ui_lbl_footer_size_font, ui_lbl_panel_size_font,
-                              ui_lbl_text_scale_font};
+    mux_item_t *const rows[] = {ui_lbl_font_directory_font, ui_lbl_font_name_font,   ui_lbl_list_size_font,
+                                ui_lbl_header_size_font,    ui_lbl_footer_size_font, ui_lbl_panel_size_font,
+                                ui_lbl_text_scale_font};
     for (size_t i = 0; i < A_SIZE(rows); i++)
         list_frame_set_inert(list_frame_row_of(rows[i]), font_locked);
 }
 
 // A dimmed row is inert rather than merely faded
-static int font_row_locked(const lv_obj_t *focused) {
+static int font_row_locked(const mux_item_t *focused) {
     if (!font_locked) return 0;
 
     return focused == ui_dro_font_directory_font || focused == ui_dro_font_name_font || focused == ui_dro_list_size_font
@@ -930,7 +925,7 @@ static int font_row_locked(const lv_obj_t *focused) {
            || focused == ui_dro_panel_size_font || focused == ui_dro_text_scale_font;
 }
 
-static int font_row(const lv_obj_t *focused) {
+static int font_row(const mux_item_t *focused) {
 #define FONT(NAME, UDATA)                                                                                              \
     if (focused == ui_dro_##NAME##_font) return 1;
     FONT_ELEMENTS
@@ -985,16 +980,14 @@ static const theme_resolution_option theme_resolutions[] = {
 };
 
 static void populate_theme_resolutions(void) {
-    lv_dropdown_clear_options(ui_dro_theme_resolution_custom);
-    lv_dropdown_add_option(ui_dro_theme_resolution_custom, lang.muxcustom.screen, LV_DROPDOWN_POS_LAST);
+    mux_option_clear(ui_dro_theme_resolution_custom);
+    mux_option_add(ui_dro_theme_resolution_custom, lang.muxcustom.screen);
 
     char folder[MAX_BUFFER_SIZE];
     for (size_t i = 0; i < A_SIZE(theme_resolutions); i++) {
         snprintf(folder, sizeof(folder), "%s/%s", theme_base, theme_resolutions[i].resolution);
         if (dir_exist(folder)) {
-            lv_dropdown_add_option(
-                ui_dro_theme_resolution_custom, theme_resolutions[i].resolution, LV_DROPDOWN_POS_LAST
-            );
+            mux_option_add(ui_dro_theme_resolution_custom, theme_resolutions[i].resolution);
         }
     }
 }
@@ -1003,8 +996,7 @@ static uint32_t theme_resolution_index(void) {
     for (size_t i = 0; i < A_SIZE(theme_resolutions); i++) {
         if (theme_resolutions[i].value != config.settings.general.theme_resolution) continue;
 
-        const int32_t index =
-            lv_dropdown_get_option_index(ui_dro_theme_resolution_custom, theme_resolutions[i].resolution);
+        const int32_t index = mux_option_find(ui_dro_theme_resolution_custom, theme_resolutions[i].resolution);
         return index > 0 ? (uint32_t) index : 0;
     }
 
@@ -1013,7 +1005,7 @@ static uint32_t theme_resolution_index(void) {
 
 static int selected_theme_resolution(void) {
     char selected[MAX_BUFFER_SIZE];
-    lv_dropdown_get_selected_str(ui_dro_theme_resolution_custom, selected, sizeof(selected));
+    mux_option_get_text(ui_dro_theme_resolution_custom, selected, sizeof(selected));
 
     for (size_t i = 0; i < A_SIZE(theme_resolutions); i++) {
         if (strcmp(selected, theme_resolutions[i].resolution) == 0) return theme_resolutions[i].value;
@@ -1023,11 +1015,11 @@ static int selected_theme_resolution(void) {
 }
 
 static int visible_theme_alternate(void) {
-    return alt_theme_count > 0 && !lv_obj_has_flag(ui_pnl_theme_alternate_custom, LV_OBJ_FLAG_HIDDEN);
+    return alt_theme_count > 0 && !mux_is_hidden(ui_pnl_theme_alternate_custom);
 }
 
 static void populate_theme_alternates(void) {
-    lv_dropdown_clear_options(ui_dro_theme_alternate_custom);
+    mux_option_clear(ui_dro_theme_alternate_custom);
 
     char alt_path[MAX_BUFFER_SIZE];
     snprintf(alt_path, sizeof(alt_path), "%s/alternate", theme_base);
@@ -1047,25 +1039,25 @@ static void populate_theme_alternates(void) {
         sort_items(items, item_count);
 
         for (int i = 0; i < item_count; i++) {
-            lv_dropdown_add_option(ui_dro_theme_alternate_custom, items[i].display_name, LV_DROPDOWN_POS_LAST);
+            mux_option_add(ui_dro_theme_alternate_custom, items[i].display_name);
         }
 
         free_items(&items, &item_count);
     }
 
-    alt_theme_count = lv_dropdown_get_option_cnt(ui_dro_theme_alternate_custom);
+    alt_theme_count = mux_option_get_count(ui_dro_theme_alternate_custom);
 }
 
 static void check_focus(void);
 
 static void init_dropdown_settings(void) {
-#define CUSTOM(NAME, UDATA) NAME##_original = lv_dropdown_get_selected(ui_dro_##NAME##_custom);
+#define CUSTOM(NAME, UDATA) NAME##_original = mux_option_get(ui_dro_##NAME##_custom);
     CUSTOM_ELEMENTS
 #undef CUSTOM
-#define VISUAL(NAME, UDATA) NAME##_original = lv_dropdown_get_selected(ui_dro_##NAME##_visual);
+#define VISUAL(NAME, UDATA) NAME##_original = mux_option_get(ui_dro_##NAME##_visual);
     VISUAL_ELEMENTS
 #undef VISUAL
-#define FONT(NAME, UDATA) NAME##_original = lv_dropdown_get_selected(ui_dro_##NAME##_font);
+#define FONT(NAME, UDATA) NAME##_original = mux_option_get(ui_dro_##NAME##_font);
     FONT_ELEMENTS
 #undef FONT
 
@@ -1081,12 +1073,12 @@ static void init_dropdown_settings(void) {
     font_scale_saved = config.settings.font.scale;
 
     memset(font_selection, 0, sizeof(font_selection));
-    remember_font_selection(type_to_canonical(lv_dropdown_get_selected(ui_dro_type_font)));
+    remember_font_selection(type_to_canonical(mux_option_get(ui_dro_type_font)));
 
     font_apply_lock();
 
-    music_volume_original = pct_to_int(lv_dropdown_get_selected(ui_dro_music_volume_custom), 0, 100);
-    sound_volume_original = pct_to_int(lv_dropdown_get_selected(ui_dro_sound_volume_custom), 0, 100);
+    music_volume_original = pct_to_int(mux_option_get(ui_dro_music_volume_custom), 0, 100);
+    sound_volume_original = pct_to_int(mux_option_get(ui_dro_sound_volume_custom), 0, 100);
 }
 
 static void init_navigation_group(void) {
@@ -1098,10 +1090,10 @@ static void init_navigation_group(void) {
         lang.muxcustom.scaling.no_scale, lang.muxcustom.scaling.scale, lang.muxcustom.scaling.stretch
     };
 
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_value[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_value[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
     char *visual_names[] = {
         lang.muxvisual.name.full, lang.muxvisual.name.rem_sq, lang.muxvisual.name.rem_pa, lang.muxvisual.name.rem_sqpa
@@ -1376,7 +1368,7 @@ static void init_navigation_group(void) {
         add_drop_down_options(ui_dro_selection_animation_visual, ludicrous_options, 7);
     }
 
-    const char *program = lv_obj_get_user_data(ui_screen);
+    const char *program = mux_get_data(ui_screen);
     char tmp_path[MAX_BUFFER_SIZE];
     has_theme_overlay = load_image_specifics(mux_dim, program, "overlay", "png", tmp_path, sizeof(tmp_path))
                         || load_image_specifics("", program, "overlay", "png", tmp_path, sizeof(tmp_path));
@@ -1479,7 +1471,7 @@ static void init_navigation_group(void) {
 static void check_focus(void) {
     list_frame_reposition();
     apply_custom_menu_nav();
-    footer_nav_check_scroll();
+    footer_check_scroll();
 }
 
 static void list_nav_move(const int steps, const int direction) {
@@ -1495,13 +1487,8 @@ static void list_nav_next(const int steps) {
     list_nav_move(steps, +1);
 }
 
-static mux_dialogue *choice_dialogue(void) {
-    if (dialogue_active(&save_dlg)) return &save_dlg;
-    return NULL;
-}
-
 static void handle_frame_prev(void) {
-    if (msgbox_active || choice_dialogue()) return;
+    if (msgbox_active) return;
 
     if (list_frame_move(-1)) {
         play_sound(snd_option);
@@ -1510,7 +1497,7 @@ static void handle_frame_prev(void) {
 }
 
 static void handle_frame_next(void) {
-    if (msgbox_active || choice_dialogue()) return;
+    if (msgbox_active) return;
 
     if (list_frame_move(+1)) {
         play_sound(snd_option);
@@ -1522,14 +1509,6 @@ static int option_kiosk_locked(void);
 
 static void handle_option_prev(void) {
     if (msgbox_active) return;
-    if (choice_dialogue()) {
-        if (swap_axis) {
-            dialogue_navigate(choice_dialogue(), &theme, -1);
-            play_sound(snd_navigate);
-        }
-        return;
-    }
-
     if (list_frame_focused()) {
         if (list_frame_move(-1)) {
             play_sound(snd_option);
@@ -1539,12 +1518,12 @@ static void handle_option_prev(void) {
         return;
     }
 
-    lv_obj_t *focused = lv_group_get_focused(ui_group_value);
+    mux_item_t *focused = mux_get_focused(ui_group_value);
     if (font_row_locked(focused) || option_kiosk_locked()) return;
     const int focused_row = list_frame_current_row();
 
     const int previous_font_type =
-        focused == ui_dro_type_font ? type_to_canonical(lv_dropdown_get_selected(ui_dro_type_font)) : -1;
+        focused == ui_dro_type_font ? type_to_canonical(mux_option_get(ui_dro_type_font)) : -1;
     if (previous_font_type >= 0) remember_font_selection(previous_font_type);
     move_option(focused, -1);
 
@@ -1555,7 +1534,7 @@ static void handle_option_prev(void) {
         font_apply_lock();
     } else if (focused == ui_dro_font_directory_font) {
         char previous[MAX_BUFFER_SIZE];
-        const uint32_t selected = lv_dropdown_get_selected(ui_dro_font_name_font);
+        const uint32_t selected = mux_option_get(ui_dro_font_name_font);
         const unsigned int previous_face = selected < font_option_count ? font_options[selected].face_index : 0;
         snprintf(previous, sizeof(previous), "%s", selected < font_option_count ? font_options[selected].name : "");
         populate_font_names(previous, previous_face);
@@ -1575,21 +1554,13 @@ static void handle_option_prev(void) {
 
     if (font_row(focused)) {
         apply_current_font_settings();
-        remember_font_selection(type_to_canonical(lv_dropdown_get_selected(ui_dro_type_font)));
+        remember_font_selection(type_to_canonical(mux_option_get(ui_dro_type_font)));
     }
     refresh_overlay_preview();
 }
 
 static void handle_option_next(void) {
     if (msgbox_active) return;
-    if (choice_dialogue()) {
-        if (swap_axis) {
-            dialogue_navigate(choice_dialogue(), &theme, +1);
-            play_sound(snd_navigate);
-        }
-        return;
-    }
-
     if (list_frame_focused()) {
         if (list_frame_move(+1)) {
             play_sound(snd_option);
@@ -1599,12 +1570,12 @@ static void handle_option_next(void) {
         return;
     }
 
-    lv_obj_t *focused = lv_group_get_focused(ui_group_value);
+    mux_item_t *focused = mux_get_focused(ui_group_value);
     if (font_row_locked(focused) || option_kiosk_locked()) return;
     const int focused_row = list_frame_current_row();
 
     const int previous_font_type =
-        focused == ui_dro_type_font ? type_to_canonical(lv_dropdown_get_selected(ui_dro_type_font)) : -1;
+        focused == ui_dro_type_font ? type_to_canonical(mux_option_get(ui_dro_type_font)) : -1;
     if (previous_font_type >= 0) remember_font_selection(previous_font_type);
     move_option(focused, +1);
 
@@ -1615,7 +1586,7 @@ static void handle_option_next(void) {
         font_apply_lock();
     } else if (focused == ui_dro_font_directory_font) {
         char previous[MAX_BUFFER_SIZE];
-        const uint32_t selected = lv_dropdown_get_selected(ui_dro_font_name_font);
+        const uint32_t selected = mux_option_get(ui_dro_font_name_font);
         const unsigned int previous_face = selected < font_option_count ? font_options[selected].face_index : 0;
         snprintf(previous, sizeof(previous), "%s", selected < font_option_count ? font_options[selected].name : "");
         populate_font_names(previous, previous_face);
@@ -1635,7 +1606,7 @@ static void handle_option_next(void) {
 
     if (font_row(focused)) {
         apply_current_font_settings();
-        remember_font_selection(type_to_canonical(lv_dropdown_get_selected(ui_dro_type_font)));
+        remember_font_selection(type_to_canonical(mux_option_get(ui_dro_type_font)));
     }
     refresh_overlay_preview();
 }
@@ -1645,7 +1616,7 @@ static void restore_custom_options(void) {
     if (!has_theme_type && canonical == 1) canonical = 2;
 
     config.settings.advanced.font = (int16_t) canonical;
-    lv_dropdown_set_selected(ui_dro_type_font, type_to_dropdown(canonical));
+    mux_option_set(ui_dro_type_font, type_to_dropdown(canonical));
 
     char directory[MAX_BUFFER_SIZE];
     snprintf(directory, sizeof(directory), "%s", config.settings.font.directory);
@@ -1684,9 +1655,9 @@ static void restore_custom_options(void) {
     map_drop_down_to_index(
         ui_dro_panel_size_font, config.settings.font.panel_size, active_font_size_values, active_font_size_count, 0
     );
-    lv_dropdown_set_selected(ui_dro_text_scale_font, (uint32_t) text_scale_index(config.settings.font.scale));
+    mux_option_set(ui_dro_text_scale_font, (uint32_t) text_scale_index(config.settings.font.scale));
 
-#define VISUAL(NAME, UDATA) lv_dropdown_set_selected(ui_dro_##NAME##_visual, config.visual.NAME);
+#define VISUAL(NAME, UDATA) mux_option_set(ui_dro_##NAME##_visual, config.visual.NAME);
     VISUAL_CONFIG_ELEMENTS
 #undef VISUAL
     map_drop_down_to_index(
@@ -1698,21 +1669,17 @@ static void restore_custom_options(void) {
 
     {
         const int ddr = overlay_config_to_dropdown(config.visual.overlay_image);
-        lv_dropdown_set_selected(ui_dro_overlay_image_visual, ddr < 0 || ddr >= overlay_count ? 0 : ddr);
+        mux_option_set(ui_dro_overlay_image_visual, ddr < 0 || ddr >= overlay_count ? 0 : ddr);
     }
 
-    lv_dropdown_set_selected(
-        ui_dro_overlay_transparency_visual, int_to_pct(config.visual.overlay_transparency, 0, 255)
-    );
+    mux_option_set(ui_dro_overlay_transparency_visual, int_to_pct(config.visual.overlay_transparency, 0, 255));
 
-    lv_dropdown_set_selected(ui_dro_box_art_visual, config.visual.box_art);
-    lv_dropdown_set_selected(
-        ui_dro_box_art_align_visual, config.visual.box_art_align > 0 ? config.visual.box_art_align - 1 : 0
-    );
-    lv_dropdown_set_selected(ui_dro_content_width_visual, config.visual.content_width);
-    lv_dropdown_set_selected(ui_dro_launchsplash_visual, config.visual.launchsplash);
-    lv_dropdown_set_selected(ui_dro_grid_mode_content_visual, config.visual.grid_mode_content);
-    lv_dropdown_set_selected(ui_dro_box_art_hide_visual, 1 - config.visual.box_art_hide);
+    mux_option_set(ui_dro_box_art_visual, config.visual.box_art);
+    mux_option_set(ui_dro_box_art_align_visual, config.visual.box_art_align > 0 ? config.visual.box_art_align - 1 : 0);
+    mux_option_set(ui_dro_content_width_visual, config.visual.content_width);
+    mux_option_set(ui_dro_launchsplash_visual, config.visual.launchsplash);
+    mux_option_set(ui_dro_grid_mode_content_visual, config.visual.grid_mode_content);
+    mux_option_set(ui_dro_box_art_hide_visual, 1 - config.visual.box_art_hide);
 
     char theme_active_txt_path[MAX_BUFFER_SIZE];
     snprintf(theme_active_txt_path, sizeof(theme_active_txt_path), "%s/active.txt", theme_base);
@@ -1723,27 +1690,27 @@ static void restore_custom_options(void) {
 
     snprintf(theme_alt_original, sizeof(theme_alt_original), "%s", trimmed_line ? trimmed_line : "");
     free(trimmed_line);
-    const int32_t option_index = lv_dropdown_get_option_index(ui_dro_theme_alternate_custom, theme_alt_original);
-    if (option_index >= 0) lv_dropdown_set_selected(ui_dro_theme_alternate_custom, option_index);
+    const int32_t option_index = mux_option_find(ui_dro_theme_alternate_custom, theme_alt_original);
+    if (option_index >= 0) mux_option_set(ui_dro_theme_alternate_custom, option_index);
 
     map_drop_down_to_index(
         ui_dro_video_wallpaper_custom, config.visual.video_wallpaper, video_wallpaper_values,
         A_SIZE(video_wallpaper_values), 0
     );
-    lv_dropdown_set_selected(ui_dro_background_scale_custom, config.visual.background_scale);
-    lv_dropdown_set_selected(ui_dro_black_fade_custom, config.visual.blackfade);
-    lv_dropdown_set_selected(ui_dro_music_custom, config.settings.general.bgm);
-    lv_dropdown_set_selected(ui_dro_music_volume_custom, int_to_pct(config.settings.general.bgmvol, 0, 100));
-    lv_dropdown_set_selected(ui_dro_sound_custom, config.settings.general.sound);
-    lv_dropdown_set_selected(ui_dro_sound_volume_custom, int_to_pct(config.settings.general.soundvol, 0, 100));
-    lv_dropdown_set_selected(ui_dro_chime_custom, config.settings.general.chime);
-    lv_dropdown_set_selected(ui_dro_track_notice_custom, config.settings.general.track_notice);
-    lv_dropdown_set_selected(ui_dro_random_theme_custom, config.settings.advanced.random_theme);
-    lv_dropdown_set_selected(ui_dro_theme_resolution_custom, theme_resolution_index());
-    lv_dropdown_set_selected(ui_dro_theme_scaling_custom, config.settings.general.theme_scaling);
+    mux_option_set(ui_dro_background_scale_custom, config.visual.background_scale);
+    mux_option_set(ui_dro_black_fade_custom, config.visual.blackfade);
+    mux_option_set(ui_dro_music_custom, config.settings.general.bgm);
+    mux_option_set(ui_dro_music_volume_custom, int_to_pct(config.settings.general.bgmvol, 0, 100));
+    mux_option_set(ui_dro_sound_custom, config.settings.general.sound);
+    mux_option_set(ui_dro_sound_volume_custom, int_to_pct(config.settings.general.soundvol, 0, 100));
+    mux_option_set(ui_dro_chime_custom, config.settings.general.chime);
+    mux_option_set(ui_dro_track_notice_custom, config.settings.general.track_notice);
+    mux_option_set(ui_dro_random_theme_custom, config.settings.advanced.random_theme);
+    mux_option_set(ui_dro_theme_resolution_custom, theme_resolution_index());
+    mux_option_set(ui_dro_theme_scaling_custom, config.settings.general.theme_scaling);
 
-    lv_dropdown_set_selected(ui_dro_header_height_custom, (uint32_t) (config.settings.themeopt.header_height + 1));
-    lv_dropdown_set_selected(ui_dro_footer_height_custom, (uint32_t) (config.settings.themeopt.footer_height + 1));
+    mux_option_set(ui_dro_header_height_custom, (uint32_t) (config.settings.themeopt.header_height + 1));
+    mux_option_set(ui_dro_footer_height_custom, (uint32_t) (config.settings.themeopt.footer_height + 1));
     restore_count_dropdown(ui_dro_content_item_count_custom, config.settings.themeopt.content_item_count);
 
     restore_glyph_dropdown(ui_dro_glyph_list_custom, config.settings.themeopt.glyph_size_list);
@@ -1792,7 +1759,7 @@ static int save_custom_options(void) {
     CHECK_AND_SAVE_STD(visual, notify_time, "visual/notifytime", INT, 0);
 
     {
-        const int oi_current = lv_dropdown_get_selected(ui_dro_overlay_image_visual);
+        const int oi_current = mux_option_get(ui_dro_overlay_image_visual);
         if (oi_current != overlay_image_original) {
             is_modified++;
             if (!write_text_to_file(
@@ -1803,7 +1770,7 @@ static int save_custom_options(void) {
     }
 
     {
-        const int ot_current = lv_dropdown_get_selected(ui_dro_overlay_transparency_visual);
+        const int ot_current = mux_option_get(ui_dro_overlay_transparency_visual);
         if (ot_current != overlay_transparency_original) {
             is_modified++;
             if (!write_text_to_file(
@@ -1827,11 +1794,10 @@ static int save_custom_options(void) {
     CHECK_AND_SAVE_STD(visual, grid_mode_content, "visual/gridmodecontent", INT, 0);
 
     // Stored the other way round to how it reads on screen
-    if ((int) lv_dropdown_get_selected(ui_dro_box_art_hide_visual) != box_art_hide_original) {
+    if ((int) mux_option_get(ui_dro_box_art_hide_visual) != box_art_hide_original) {
         is_modified++;
         if (!write_text_to_file(
-                CONF_CONFIG_PATH "visual/boxarthide", "w", INT,
-                1 - (int) lv_dropdown_get_selected(ui_dro_box_art_hide_visual)
+                CONF_CONFIG_PATH "visual/boxarthide", "w", INT, 1 - (int) mux_option_get(ui_dro_box_art_hide_visual)
             ))
             save_failed++;
     }
@@ -1919,7 +1885,7 @@ static int save_custom_options(void) {
     CHECK_AND_SAVE_STD(custom, random_theme, "settings/advanced/random_theme", INT, 0);
 
     const int modified_before_resolution = is_modified;
-    if ((int) lv_dropdown_get_selected(ui_dro_theme_resolution_custom) != theme_resolution_original) {
+    if ((int) mux_option_get(ui_dro_theme_resolution_custom) != theme_resolution_original) {
         is_modified++;
         if (!write_text_to_file_atomic(
                 CONF_CONFIG_PATH "settings/general/theme_resolution", INT, selected_theme_resolution()
@@ -1958,7 +1924,7 @@ static int save_custom_options(void) {
 
     if (alt_theme_count > 0 && capable(cap_theme)) {
         char theme_alt[MAX_BUFFER_SIZE];
-        lv_dropdown_get_selected_str(ui_dro_theme_alternate_custom, theme_alt, sizeof(theme_alt));
+        mux_option_get_text(ui_dro_theme_alternate_custom, theme_alt, sizeof(theme_alt));
 
         if (strcasecmp(theme_alt, theme_alt_original) != 0) {
             is_modified++;
@@ -1988,10 +1954,10 @@ static int save_custom_options(void) {
         }
     }
 
-    if (lv_dropdown_get_selected(ui_dro_music_custom) != music_original) {
+    if (mux_option_get(ui_dro_music_custom) != music_original) {
         is_modified++;
 
-        const int idx_music = lv_dropdown_get_selected(ui_dro_music_custom);
+        const int idx_music = mux_option_get(ui_dro_music_custom);
         if (!idx_music) {
             if (!is_silence_playing) play_silence_bgm();
         } else {
@@ -1999,19 +1965,19 @@ static int save_custom_options(void) {
         }
     }
 
-    if (lv_dropdown_get_selected(ui_dro_music_volume_custom) != music_volume_original) {
-        set_bgm_volume(lv_dropdown_get_selected(ui_dro_music_volume_custom));
+    if (mux_option_get(ui_dro_music_volume_custom) != music_volume_original) {
+        set_bgm_volume(mux_option_get(ui_dro_music_volume_custom));
     }
 
-    if (lv_dropdown_get_selected(ui_dro_sound_custom) != sound_original) {
+    if (mux_option_get(ui_dro_sound_custom) != sound_original) {
         is_modified++;
 
-        const int idx_sound = lv_dropdown_get_selected(ui_dro_sound_custom);
+        const int idx_sound = mux_option_get(ui_dro_sound_custom);
         init_fe_snd(&fe_snd, idx_sound, idx_sound);
     }
 
-    if (lv_dropdown_get_selected(ui_dro_sound_volume_custom) != sound_volume_original) {
-        set_nav_volume(lv_dropdown_get_selected(ui_dro_sound_volume_custom));
+    if (mux_option_get(ui_dro_sound_volume_custom) != sound_volume_original) {
+        set_nav_volume(mux_option_get(ui_dro_sound_volume_custom));
     }
 
     if (is_modified > 0) {
@@ -2250,9 +2216,9 @@ static const char *custom_menu_section_label(const menu_section section) {
     }
 }
 
-static int init_custom_menu_schema(lv_obj_t **panels, lv_obj_t **labels, lv_obj_t **glyphs, lv_obj_t **values) {
+static int init_custom_menu_schema(mux_item_t **panels, mux_item_t **labels, mux_item_t **glyphs, mux_item_t **values) {
 #define MENU_LABEL(MODULE, NAME, ID, SECTION, ACTION, MUX, PATH, KIOSK, VISIBLE, NAV) ui_lbl_##NAME##_##MODULE,
-    lv_obj_t *const expected_labels[] = {CUSTOM_MENU_SCHEMA(MENU_LABEL)};
+    mux_item_t *const expected_labels[] = {CUSTOM_MENU_SCHEMA(MENU_LABEL)};
 #undef MENU_LABEL
 
     list_frame frames[menu_section_count];
@@ -2265,7 +2231,7 @@ static int init_custom_menu_schema(lv_obj_t **panels, lv_obj_t **labels, lv_obj_
             return 0;
         }
 
-        lv_obj_set_user_data(labels[i], (void *) custom_menu_entries[i].id);
+        mux_set_data(labels[i], (void *) custom_menu_entries[i].id);
 
         const int boundary =
             i + 1 == ui_count_dynamic || custom_menu_entries[i + 1].section != custom_menu_entries[i].section;
@@ -2293,22 +2259,33 @@ static void apply_custom_menu_nav(void) {
     const int show_a = nav == menu_nav_select || nav == menu_nav_change_set;
     const int show_lr = nav == menu_nav_change || nav == menu_nav_change_set;
 
-    if (show_a) {
-        lv_label_set_text(ui_lbl_nav_a, nav == menu_nav_select ? lang.generic.select : lang.generic.set);
-        lv_obj_clear_flag(ui_lbl_nav_a, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_a_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_a, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_a_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+    nav_show_text(nav_btn_a, show_a ? nav == menu_nav_select ? lang.generic.select : lang.generic.set : NULL);
+
+    nav_show(nav_btn_lr, show_lr);
+}
+
+static void leave(const int save) {
+    if (!save) revert_font_settings();
+
+    if (save && save_custom_options() < 0) {
+        dialogue_open(&msg_dlg, &theme);
+        return;
     }
 
-    if (show_lr) {
-        lv_obj_clear_flag(ui_lbl_nav_lr, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_lr_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+    if (pending_mux_load[0]) {
+        toast_message(lang.generic.loading, tst_wait_f);
+
+        list_frame_remember(mux_get_focused(ui_group));
+        write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, pending_pdi);
+        if (pending_pik[0]) write_text_to_file(MUOS_PIK_LOAD, "w", CHAR, pending_pik);
+
+        load_mux(pending_mux_load);
     } else {
-        lv_obj_add_flag(ui_lbl_nav_lr, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_lr_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+        list_frame_remember_section();
+        write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "custom");
     }
+
+    mux_input_stop();
 }
 
 static void navigate_to_submenu(const menu_entry *entry, const char *target_mux) {
@@ -2317,84 +2294,18 @@ static void navigate_to_submenu(const menu_entry *entry, const char *target_mux)
         return;
     }
 
-    if (!config.settings.advanced.trust_modify && any_custom_modified()) {
-        snprintf(pending_pdi, sizeof(pending_pdi), "%s", entry->mux_name);
+    snprintf(pending_pdi, sizeof(pending_pdi), "%s", entry->mux_name);
+    snprintf(pending_pik, sizeof(pending_pik), "%s", entry->launch_path ? entry->launch_path : "");
+    snprintf(pending_mux_load, sizeof(pending_mux_load), "%s", target_mux);
 
-        if (entry->launch_path) {
-            snprintf(pending_pik, sizeof(pending_pik), "%s", entry->launch_path);
-        } else {
-            pending_pik[0] = '\0';
-        }
-
-        snprintf(pending_mux_load, sizeof(pending_mux_load), "%s", target_mux);
-        pending_submenu = 1;
-        dialogue_open(&save_dlg, &theme);
-
-        return;
-    }
-
-    save_custom_options();
-
-    list_frame_remember(lv_group_get_focused(ui_group));
-    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, entry->mux_name);
-    if (entry->launch_path) write_text_to_file(MUOS_PIK_LOAD, "w", CHAR, entry->launch_path);
+    if (ask_unsaved(any_custom_modified(), NULL, leave)) return;
 
     play_sound(snd_confirm);
-    toast_message(lang.generic.loading, tst_wait_f);
-
-    load_mux(target_mux);
-
-    mux_input_stop();
+    leave(1);
 }
 
 static void handle_a(void) {
     if (dialogue_active(&msg_dlg) || msgbox_active || hold_call) return;
-
-    if (dialogue_active(&save_dlg)) {
-        const mux_unsaved_opt opt = (mux_unsaved_opt) save_dlg.selected;
-
-        dialogue_mark_silent(&save_dlg);
-        dialogue_dismiss(&save_dlg);
-
-        if (pending_submenu) {
-            pending_submenu = 0;
-
-            if (opt != mux_unsaved_save) revert_font_settings();
-
-            if (opt == mux_unsaved_save && save_custom_options() < 0) {
-                dialogue_open(&msg_dlg, &theme);
-                return;
-            }
-
-            play_sound(opt == mux_unsaved_save ? snd_confirm : snd_back);
-            toast_message(lang.generic.loading, tst_wait_f);
-
-            list_frame_remember(lv_group_get_focused(ui_group));
-            write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, pending_pdi);
-
-            if (pending_pik[0]) write_text_to_file(MUOS_PIK_LOAD, "w", CHAR, pending_pik);
-
-            load_mux(pending_mux_load);
-            mux_input_stop();
-
-            return;
-        }
-
-        if (opt != mux_unsaved_save) revert_font_settings();
-
-        if (opt == mux_unsaved_save && save_custom_options() < 0) {
-            dialogue_open(&msg_dlg, &theme);
-            return;
-        }
-
-        play_sound(opt == mux_unsaved_save ? snd_confirm : snd_back);
-        list_frame_remember_section();
-        write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "custom");
-
-        mux_input_stop();
-
-        return;
-    }
 
     const int row = list_frame_current_row();
     if (row < 0 || row >= (int) A_SIZE(custom_menu_entries)) return;
@@ -2425,17 +2336,17 @@ static void handle_a(void) {
             break;
         case menu_music_volume:
             toast_message(lang.muxcustom.music.set, tst_wait_s);
-            set_bgm_volume(pct_to_int(lv_dropdown_get_selected(ui_dro_music_volume_custom), 0, 100));
-            music_volume_original = pct_to_int(lv_dropdown_get_selected(ui_dro_music_volume_custom), 0, 100);
+            set_bgm_volume(pct_to_int(mux_option_get(ui_dro_music_volume_custom), 0, 100));
+            music_volume_original = pct_to_int(mux_option_get(ui_dro_music_volume_custom), 0, 100);
             break;
         case menu_sound_volume:
             toast_message(lang.muxcustom.sound.set, tst_wait_s);
-            set_nav_volume(pct_to_int(lv_dropdown_get_selected(ui_dro_sound_volume_custom), 0, 100));
-            sound_volume_original = pct_to_int(lv_dropdown_get_selected(ui_dro_sound_volume_custom), 0, 100);
+            set_nav_volume(pct_to_int(mux_option_get(ui_dro_sound_volume_custom), 0, 100));
+            sound_volume_original = pct_to_int(mux_option_get(ui_dro_sound_volume_custom), 0, 100);
             break;
         case menu_theme_alternate: {
             char theme_alt[MAX_BUFFER_SIZE];
-            lv_dropdown_get_selected_str(ui_dro_theme_alternate_custom, theme_alt, sizeof(theme_alt));
+            mux_option_get_text(ui_dro_theme_alternate_custom, theme_alt, sizeof(theme_alt));
             if (strcasecmp(theme_alt, theme_alt_original) == 0) break;
 
             if (save_custom_options() < 0) {
@@ -2461,10 +2372,6 @@ static void handle_a(void) {
     }
 }
 
-static void handle_x(void) {
-    orientation_handle_skip();
-}
-
 static void handle_b(void) {
     if (hold_call) return;
 
@@ -2474,79 +2381,17 @@ static void handle_b(void) {
         return;
     }
 
-    if (dialogue_active(&save_dlg)) {
-        dialogue_mark_cancelled(&save_dlg);
-        dialogue_dismiss(&save_dlg);
-        return;
-    }
-
     if (msgbox_active) {
         handle_msgbox_dismiss();
         return;
     }
 
-    if (!config.settings.advanced.trust_modify && any_custom_modified()) {
-        dialogue_open(&save_dlg, &theme);
-        return;
-    }
-
-    play_sound(snd_back);
-
-    list_frame_remember_section();
-    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "custom");
-
-    if (save_custom_options() < 0) {
-        dialogue_open(&msg_dlg, &theme);
-        return;
-    }
-
-    mux_input_stop();
-}
-
-static void handle_dpad_up(void) {
-    if (choice_dialogue()) {
-        if (!swap_axis) {
-            dialogue_navigate(choice_dialogue(), &theme, -1);
-            play_sound(snd_navigate);
-        }
-        return;
-    }
-
-    handle_list_nav_up();
-}
-
-static void handle_dpad_down(void) {
-    if (choice_dialogue()) {
-        if (!swap_axis) {
-            dialogue_navigate(choice_dialogue(), &theme, +1);
-            play_sound(snd_navigate);
-        }
-        return;
-    }
-
-    handle_list_nav_down();
-}
-
-static void handle_dpad_up_hold(void) {
-    if (choice_dialogue()) {
-        dialogue_handle_dpad_hold(choice_dialogue(), &theme, -1, !swap_axis);
-        return;
-    }
-
-    handle_list_nav_up_hold();
-}
-
-static void handle_dpad_down_hold(void) {
-    if (choice_dialogue()) {
-        dialogue_handle_dpad_hold(choice_dialogue(), &theme, +1, !swap_axis);
-        return;
-    }
-
-    handle_list_nav_down_hold();
+    pending_mux_load[0] = '\0';
+    leave_settings(any_custom_modified(), leave);
 }
 
 static void handle_help(void) {
-    if (msgbox_active || progress_onscreen != -1 || !ui_count_static || hold_call || choice_dialogue()) return;
+    if (msgbox_active || progress_onscreen != -1 || !ui_count_static || hold_call) return;
 
     play_sound(snd_info_open);
     show_help();
@@ -2555,17 +2400,13 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {
+        {nav_btn_lr, lang.generic.change}, {nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {0}
+    });
 
     check_focus();
 
-#define CUSTOM(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_custom, UDATA);
+#define CUSTOM(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_custom, UDATA);
     CUSTOM_ELEMENTS
 #undef CUSTOM
 
@@ -2580,8 +2421,8 @@ int muxcustom_main(void) {
     init_muxcustom(ui_pnl_content);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -2594,10 +2435,6 @@ int muxcustom_main(void) {
     init_dropdown_settings();
     list_nav_move(list_frame_restore(), +1);
 
-    dialogue_init_unsaved(
-        &save_dlg, &theme, ui_screen, lang.generic.unsaved, NULL, lang.generic.save, lang.generic.discard,
-        lang.generic.select, lang.generic.cancel
-    );
     dialogue_init_message(
         &msg_dlg, &theme, ui_screen, lang.generic.warning, NULL, lang.generic.unsafe_archive, lang.generic.cancel
     );
@@ -2609,11 +2446,10 @@ int muxcustom_main(void) {
             {
                 [mux_input_a] = handle_a,
                 [mux_input_b] = handle_b,
-                [mux_input_x] = handle_x,
                 [mux_input_dpad_left] = handle_option_prev,
                 [mux_input_dpad_right] = handle_option_next,
-                [mux_input_dpad_up] = handle_dpad_up,
-                [mux_input_dpad_down] = handle_dpad_down,
+                [mux_input_dpad_up] = handle_list_nav_up,
+                [mux_input_dpad_down] = handle_list_nav_down,
                 [mux_input_l1] = handle_frame_prev,
                 [mux_input_r1] = handle_frame_next,
             },
@@ -2622,8 +2458,8 @@ int muxcustom_main(void) {
                 [mux_input_menu] = handle_help,
             },
         .hold_handler = {
-            [mux_input_dpad_up] = handle_dpad_up_hold,
-            [mux_input_dpad_down] = handle_dpad_down_hold,
+            [mux_input_dpad_up] = handle_list_nav_up_hold,
+            [mux_input_dpad_down] = handle_list_nav_down_hold,
             [mux_input_dpad_left] = handle_option_prev,
             [mux_input_dpad_right] = handle_option_next,
             [mux_input_l1] = handle_frame_prev,

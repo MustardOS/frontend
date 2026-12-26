@@ -623,11 +623,11 @@ char *battery_get_capacity_glyph(void) {
     return capacity;
 }
 
-void battery_capacity_task(const lv_timer_t *timer) {
-    LV_UNUSED(timer);
+void battery_capacity_task(const mux_timer_t *timer) {
+    (void) timer;
 
     if (!battery_is_available()) return;
-    if (!ui_sta_capacity || !lv_obj_is_valid(ui_sta_capacity)) return;
+    if (!ui_sta_capacity || !mux_exists(ui_sta_capacity)) return;
 
     const int percent = battery_get_capacity();
     const int charging = battery_is_charging();

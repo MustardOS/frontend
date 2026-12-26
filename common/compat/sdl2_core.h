@@ -100,6 +100,7 @@ static inline bool mu_sdl2_positive(const int value) {
 #define SDL_GetCurrentRenderOutputSize(...) mu_sdl2_ok(SDL_GetRendererOutputSize(__VA_ARGS__))
 #define SDL_GetGamepadJoystick              SDL_GameControllerGetJoystick
 #define SDL_GetGamepadMapping               SDL_GameControllerMapping
+#define SDL_GetGamepadMappingForGUID        SDL_GameControllerMappingForGUID
 #define SDL_GetGamepadName                  SDL_GameControllerName
 #define SDL_GetJoystickGUID                 SDL_JoystickGetGUID
 #define SDL_GetJoystickID                   SDL_JoystickInstanceID
@@ -395,9 +396,18 @@ static inline bool mu_sdl2_convert_audio_samples(
 #define SDL_ConvertAudioSamples mu_sdl2_convert_audio_samples
 
 #define mu_vertex_colour(...) (__VA_ARGS__)
+#define mu_draw_colour(renderer, colour)                                                                               \
+    SDL_SetRenderDrawColor(renderer, (colour).r, (colour).g, (colour).b, (colour).a)
 #define mu_render_read_pixels(renderer, rect, format, pixels, pitch)                                                   \
     mu_sdl2_ok(SDL_RenderReadPixels(renderer, rect, format, pixels, pitch))
 #define SDL_MapSurfaceRGBA(surface, r, g, b, a) SDL_MapRGBA((surface)->format, r, g, b, a)
+
+static inline SDL_BlendMode mu_premultiplied_blend(void) {
+    return SDL_ComposeCustomBlendMode(
+        SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ONE,
+        SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD
+    );
+}
 
 #include <SDL2/SDL_syswm.h>
 

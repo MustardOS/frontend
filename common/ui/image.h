@@ -34,31 +34,37 @@ int load_image_specifics(
     size_t path_size
 );
 
-char *get_wallpaper_path(lv_obj_t *ui_screen, lv_group_t *ui_group, int wall_type);
+char *get_wallpaper_path(mux_item_t *ui_screen, mux_focus_list_t *ui_group, int wall_type);
 
-void load_wallpaper(lv_obj_t *ui_screen, lv_group_t *ui_group, lv_obj_t *ui_img_wall, int wall_type);
+void load_wallpaper(mux_item_t *ui_screen, mux_focus_list_t *ui_group, mux_item_t *ui_img_wall, int wall_type);
 
-char *load_static_image(lv_obj_t *ui_screen, lv_group_t *ui_group, int wall_type);
+char *load_static_image(mux_item_t *ui_screen, mux_focus_list_t *ui_group, int wall_type);
 
-void load_overlay_image(lv_obj_t *ui_screen, lv_obj_t *overlay_image);
+void load_overlay_image(mux_item_t *ui_screen, mux_item_t *overlay_image);
 
 void load_overlay_image_sdl(void);
 
 int resolve_overlay_pattern_image(int value, char *path, size_t path_size);
 
-void load_kiosk_image(lv_obj_t *ui_screen, lv_obj_t *kiosk_image);
+void load_kiosk_image(mux_item_t *ui_screen, mux_item_t *kiosk_image);
 
 int load_terminal_resource(const char *resource, const char *extension, char *buffer, size_t size);
 
 void unload_image_animation(void);
 
-void clear_image(lv_obj_t *ui_img_obj);
+void clear_image(mux_item_t *ui_img_item);
 
-void image_take_raster(lv_obj_t *from, lv_obj_t *to);
+void image_take_raster(mux_item_t *from, mux_item_t *to);
 
-void image_release_raster(lv_obj_t *ui_img_obj);
+void image_release_raster(mux_item_t *ui_img_item);
 
-void update_image(lv_obj_t *ui_img_obj, struct image_settings image_settings);
+mux_item_t *canvas_create(mux_item_t *parent);
+
+void canvas_set_pixels(mux_item_t *canvas, const void *pixels, int width, int height, mux_pixels_t format);
+
+void canvas_changed(mux_item_t *canvas);
+
+void update_image(mux_item_t *ui_img_item, struct image_settings image_settings);
 void image_async_tick(void);
 
 void image_async_shutdown(void);

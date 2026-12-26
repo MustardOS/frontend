@@ -5,12 +5,12 @@
 
 #define EMPTY_STATE_WIDTH_PCT 80
 
-static lv_obj_t *panel = NULL;
-static lv_obj_t *lbl_headline = NULL;
-static lv_obj_t *lbl_guidance = NULL;
-static lv_obj_t *action_row = NULL;
-static lv_obj_t *action_glyph = NULL;
-static lv_obj_t *action_label = NULL;
+static mux_item_t *panel = NULL;
+static mux_item_t *lbl_headline = NULL;
+static mux_item_t *lbl_guidance = NULL;
+static mux_item_t *action_row = NULL;
+static mux_item_t *action_glyph = NULL;
+static mux_item_t *action_label = NULL;
 
 void empty_state_reset(void) {
     panel = NULL;
@@ -24,14 +24,14 @@ void empty_state_reset(void) {
 }
 
 static int usable(void) {
-    if (panel && lv_obj_is_valid(panel)) return 1;
-    if (!ui_screen || !lv_obj_is_valid(ui_screen)) return 0;
+    if (panel && mux_exists(panel)) return 1;
+    if (!ui_screen || !mux_exists(ui_screen)) return 0;
 
     empty_state_init(&theme, &device, ui_screen);
     return panel != NULL;
 }
 
-void empty_state_init(struct theme_config *t, struct mux_device *d, lv_obj_t *parent) {
+void empty_state_init(struct theme_config *t, struct mux_device *d, mux_item_t *parent) {
     panel = NULL;
 
     lbl_headline = NULL;
@@ -41,87 +41,86 @@ void empty_state_init(struct theme_config *t, struct mux_device *d, lv_obj_t *pa
     action_glyph = NULL;
     action_label = NULL;
 
-    panel = lv_obj_create(parent);
-    lv_obj_set_width(panel, d->mux.width * EMPTY_STATE_WIDTH_PCT / 100);
-    lv_obj_set_height(panel, LV_SIZE_CONTENT);
-    lv_obj_set_align(panel, LV_ALIGN_CENTER);
-    lv_obj_clear_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(panel, MU_OBJ_FLAG_HIDE_FLOAT);
+    panel = mux_box_new(parent);
+    mux_set_width(panel, d->mux.width * EMPTY_STATE_WIDTH_PCT / 100);
+    mux_set_height(panel, MUX_HUG);
+    mux_set_anchor(panel, MUX_AT_CENTRE);
+    mux_clear_trait(panel, MUX_SCROLLS);
+    mux_hide(panel);
 
-    lv_obj_set_style_bg_opa(panel, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(panel, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_all(panel, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_row(panel, 10, MU_OBJ_MAIN_DEFAULT);
+    mux_look_back_alpha(panel, MUX_ALPHA_NONE, MUX_BODY);
+    mux_look_border_width(panel, 0, MUX_BODY);
+    mux_look_padding(panel, 0, MUX_BODY);
+    mux_look_row_gap(panel, 10, MUX_BODY);
 
-    lv_obj_set_layout(panel, LV_LAYOUT_FLEX);
-    lv_obj_set_flex_flow(panel, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(panel, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    mux_set_layout(panel, MUX_AS_FLOW);
+    mux_set_flow(panel, MUX_FLOW_DOWN);
+    mux_set_pack(panel, MUX_PACK_CENTRE, MUX_PACK_CENTRE, MUX_PACK_CENTRE);
 
-    lbl_headline = lv_label_create(panel);
-    lv_obj_set_width(lbl_headline, lv_pct(100));
-    lv_label_set_long_mode(lbl_headline, LV_LABEL_LONG_WRAP);
-    lv_obj_set_style_text_color(lbl_headline, lv_color_hex(t->list_default.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_opa(lbl_headline, t->list_default.text_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_align(lbl_headline, LV_TEXT_ALIGN_CENTER, MU_OBJ_MAIN_DEFAULT);
-    lv_label_set_text(lbl_headline, "");
+    lbl_headline = mux_text_new(panel);
+    mux_set_width(lbl_headline, MUX_PERCENT(100));
+    mux_text_set_fit(lbl_headline, MUX_FIT_WRAP);
+    mux_look_text_colour(lbl_headline, mux_hex(t->list_default.text), MUX_BODY);
+    mux_look_text_alpha(lbl_headline, t->list_default.text_alpha, MUX_BODY);
+    mux_look_text_side(lbl_headline, MUX_TEXT_CENTRE, MUX_BODY);
+    mux_text_set(lbl_headline, "");
 
     // TODO: Will eventually have to make this theme based - it's the helpful description
     // TODO: underneath the main "Content not found" messages etc.
-    lbl_guidance = lv_label_create(panel);
-    lv_obj_set_width(lbl_guidance, lv_pct(100));
-    lv_label_set_long_mode(lbl_guidance, LV_LABEL_LONG_WRAP);
-    lv_obj_set_style_text_color(lbl_guidance, lv_color_hex(t->list_default.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_opa(lbl_guidance, 150, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_align(lbl_guidance, LV_TEXT_ALIGN_CENTER, MU_OBJ_MAIN_DEFAULT);
-    lv_label_set_text(lbl_guidance, "");
+    lbl_guidance = mux_text_new(panel);
+    mux_set_width(lbl_guidance, MUX_PERCENT(100));
+    mux_text_set_fit(lbl_guidance, MUX_FIT_WRAP);
+    mux_look_text_colour(lbl_guidance, mux_hex(t->list_default.text), MUX_BODY);
+    mux_look_text_alpha(lbl_guidance, 150, MUX_BODY);
+    mux_look_text_side(lbl_guidance, MUX_TEXT_CENTRE, MUX_BODY);
+    mux_text_set(lbl_guidance, "");
 
-    action_row = lv_obj_create(panel);
-    lv_obj_set_width(action_row, LV_SIZE_CONTENT);
-    lv_obj_set_height(action_row, LV_SIZE_CONTENT);
-    lv_obj_clear_flag(action_row, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_bg_opa(action_row, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(action_row, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_all(action_row, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_flex_flow(action_row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(action_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_add_flag(action_row, MU_OBJ_FLAG_HIDE_FLOAT);
+    action_row = mux_box_new(panel);
+    mux_set_width(action_row, MUX_HUG);
+    mux_set_height(action_row, MUX_HUG);
+    mux_clear_trait(action_row, MUX_SCROLLS);
+    mux_look_back_alpha(action_row, MUX_ALPHA_NONE, MUX_BODY);
+    mux_look_border_width(action_row, 0, MUX_BODY);
+    mux_look_padding(action_row, 0, MUX_BODY);
+    mux_set_flow(action_row, MUX_FLOW_ACROSS);
+    mux_set_pack(action_row, MUX_PACK_CENTRE, MUX_PACK_CENTRE, MUX_PACK_CENTRE);
+    mux_hide(action_row);
 
-    action_glyph = create_footer_glyph(action_row, t, "x", t->nav.x, 0);
-    action_label = create_footer_text(action_row, t, t->nav.x.text, t->nav.x.text_alpha, 0);
-    lv_label_set_text(action_label, "");
+    action_glyph = create_button_glyph(action_row, nav_btn_x);
+    action_label = create_button_text(action_row, nav_btn_x, "");
+    mux_text_set(action_label, "");
 }
 
-void empty_state_show_action(const char *headline, const char *guidance, const char *glyph, const char *label) {
+void empty_state_show_action(const char *headline, const char *guidance, const nav_button button, const char *label) {
     empty_state_show(headline, guidance);
 
-    if (!usable() || !glyph || !label || !label[0]) return;
+    if (!usable() || !label || !label[0]) return;
 
-    char embed[MAX_BUFFER_SIZE];
-    if (get_glyph_path("footer", glyph, embed, sizeof(embed))) set_footer_glyph_image(action_glyph, embed);
+    set_button_glyph(action_glyph, button);
 
-    lv_label_set_text(action_label, label);
-    lv_obj_clear_flag(action_row, MU_OBJ_FLAG_HIDE_FLOAT);
+    mux_text_set(action_label, label);
+    mux_show(action_row);
 }
 
 void empty_state_show(const char *headline, const char *guidance) {
     if (!usable()) return;
 
-    lv_obj_add_flag(action_row, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_label_set_text(lbl_headline, headline ? headline : "");
+    mux_hide(action_row);
+    mux_text_set(lbl_headline, headline ? headline : "");
 
     if (guidance && guidance[0]) {
-        lv_label_set_text(lbl_guidance, guidance);
-        lv_obj_clear_flag(lbl_guidance, MU_OBJ_FLAG_HIDE_FLOAT);
+        mux_text_set(lbl_guidance, guidance);
+        mux_show(lbl_guidance);
     } else {
-        lv_obj_add_flag(lbl_guidance, MU_OBJ_FLAG_HIDE_FLOAT);
+        mux_hide(lbl_guidance);
     }
 
-    lv_obj_clear_flag(panel, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_move_foreground(panel);
+    mux_show(panel);
+    mux_to_front(panel);
 }
 
 void empty_state_hide(void) {
-    if (!panel || !lv_obj_is_valid(panel)) return;
+    if (!panel || !mux_exists(panel)) return;
 
-    lv_obj_add_flag(panel, MU_OBJ_FLAG_HIDE_FLOAT);
+    mux_hide(panel);
 }

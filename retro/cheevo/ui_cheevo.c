@@ -31,8 +31,8 @@ static submenu rankings;
 static submenu login;
 static int self_initialised;
 static int login_initialised;
-static lv_obj_t *entry_panel;
-static lv_obj_t *entry_text;
+static mux_item_t *entry_panel;
+static mux_item_t *entry_text;
 static entry_state entry_mode;
 static char login_username[128];
 static char login_password[128];
@@ -61,9 +61,9 @@ static int leaderboard_waiting;
 static int leaderboard_return_row;
 static uint64_t detail_previous_mask;
 static nav_repeat_t detail_up, detail_down;
-static lv_obj_t *detail_preview_panel;
-static lv_obj_t *detail_preview_label;
-static lv_obj_t *detail_preview_glyph;
+static mux_item_t *detail_preview_panel;
+static mux_item_t *detail_preview_label;
+static mux_item_t *detail_preview_glyph;
 static uint32_t detail_preview_due;
 static int detail_preview_pending;
 static char detail_loaded_preview[MAX_BUFFER_SIZE];
@@ -92,32 +92,9 @@ static const char *row_help[row_count] = {
     lang.muxretro.help.cheevo.account, lang.muxretro.help.cheevo.notifications, lang.muxretro.help.cheevo.refresh
 };
 
-static void detail_nav_show_x(const int show, const char *text) {
-    if (show) {
-        lv_label_set_text(ui_lbl_nav_x, text);
-        lv_obj_clear_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
-}
-
-static void detail_nav_show_y(const int show, const char *text) {
-    if (show) {
-        lv_label_set_text(ui_lbl_nav_y, text);
-        lv_obj_clear_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
-}
-
 static void detail_nav_show_modes(void) {
-    detail_nav_show_x(1, lang.muxretro.cheevo.mode);
-    detail_nav_show_y(current_detail_mode == cheevo_view_achievements, lang.muxretro.cheevo.sort);
-    pause_menu_fix_nav_order();
+    nav_show_text(nav_btn_x, lang.muxretro.cheevo.mode);
+    nav_show_text(nav_btn_y, current_detail_mode == cheevo_view_achievements ? lang.muxretro.cheevo.sort : NULL);
 }
 
 static void row_value_text(const int index, char *buffer, const size_t length) {
@@ -182,36 +159,36 @@ static uint64_t entry_nav_mask(void) {
 
 static void entry_create(void) {
     if (entry_panel) return;
-    entry_panel = lv_obj_create(ui_screen);
-    lv_obj_set_size(entry_panel, device.mux.width, device.mux.height);
-    lv_obj_center(entry_panel);
-    lv_obj_set_flex_flow(entry_panel, LV_FLEX_FLOW_COLUMN_WRAP);
-    lv_obj_set_flex_align(entry_panel, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_add_flag(entry_panel, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(entry_panel, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_radius(entry_panel, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_color(entry_panel, lv_color_hex(0x000000), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(entry_panel, 128, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(entry_panel, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_all(entry_panel, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_row(entry_panel, 5, MU_OBJ_MAIN_DEFAULT);
+    entry_panel = mux_box_new(ui_screen);
+    mux_set_size(entry_panel, device.mux.width, device.mux.height);
+    mux_place_centre(entry_panel);
+    mux_set_flow(entry_panel, MUX_FLOW_DOWN_WRAP);
+    mux_set_pack(entry_panel, MUX_PACK_CENTRE, MUX_PACK_CENTRE, MUX_PACK_CENTRE);
+    mux_hide(entry_panel);
+    mux_clear_trait(entry_panel, MUX_SCROLLS);
+    mux_look_corner(entry_panel, 0, MUX_BODY);
+    mux_look_back_colour(entry_panel, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_alpha(entry_panel, 128, MUX_BODY);
+    mux_look_border_width(entry_panel, 0, MUX_BODY);
+    mux_look_padding(entry_panel, 5, MUX_BODY);
+    mux_look_row_gap(entry_panel, 5, MUX_BODY);
 
-    entry_text = lv_textarea_create(entry_panel);
-    lv_obj_set_width(entry_text, device.mux.width * 5 / 6);
-    lv_obj_set_height(entry_text, LV_SIZE_CONTENT);
-    lv_obj_center(entry_text);
-    lv_textarea_set_one_line(entry_text, 1);
-    lv_obj_set_style_radius(entry_text, theme.osk.radius, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(entry_text, lv_color_hex(theme.osk.border), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(entry_text, theme.osk.border_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(entry_text, 2, MU_OBJ_MAIN_DEFAULT);
+    entry_text = mux_field_new(entry_panel);
+    mux_set_width(entry_text, device.mux.width * 5 / 6);
+    mux_set_height(entry_text, MUX_HUG);
+    mux_place_centre(entry_text);
+    mux_field_set_one_line(entry_text, 1);
+    mux_look_corner(entry_text, theme.osk.radius, MUX_BODY);
+    mux_look_border_colour(entry_text, mux_hex(theme.osk.border), MUX_BODY);
+    mux_look_border_alpha(entry_text, theme.osk.border_alpha, MUX_BODY);
+    mux_look_border_width(entry_text, 2, MUX_BODY);
 }
 
 static void entry_begin(const entry_state mode) {
     entry_create();
     login_submitted = 0;
     entry_mode = mode;
-    lv_textarea_set_text(entry_text, mode == entry_username ? login_username : "");
+    mux_field_set(entry_text, mode == entry_username ? login_username : "");
     init_osk(entry_panel, entry_text, 0, mode == entry_password, 127);
     key_show = 1;
     osk_show(entry_panel);
@@ -219,9 +196,9 @@ static void entry_begin(const entry_state mode) {
 }
 
 static void entry_wipe(void) {
-    const char *text = lv_textarea_get_text(entry_text);
+    const char *text = mux_field_get(entry_text);
     if (text) explicit_bzero((char *) text, strlen(text));
-    lv_textarea_set_text(entry_text, "");
+    mux_field_set(entry_text, "");
 }
 
 static int entry_row(void) {
@@ -237,7 +214,7 @@ static void entry_cancel(void) {
 }
 
 static void entry_finish(void) {
-    const char *text = lv_textarea_get_text(entry_text);
+    const char *text = mux_field_get(entry_text);
     if (entry_mode == entry_username) {
         snprintf(login_username, sizeof(login_username), "%s", text ? text : "");
     } else {
@@ -250,7 +227,7 @@ static void entry_finish(void) {
     entry_mode = entry_none;
     key_show = 0;
     reset_osk(key_entry);
-    lv_group_set_focus_cb(ui_group, NULL);
+    mux_focus_list_watch(ui_group, NULL);
     osk_hide(entry_panel);
     submenu_reopen_at(&login, row);
 }
@@ -266,11 +243,11 @@ static void entry_tick(void) {
         return;
     }
     if (edge & BIT(4)) {
-        const char *key = lv_btnmatrix_get_btn_text(key_entry, key_curr);
+        const char *key = mux_keys_get_text(key_entry, key_curr);
         if (key && strcasecmp(key, OSK_DONE) == 0)
             entry_finish();
         else
-            lv_event_send(key_entry, LV_EVENT_CLICKED, &key_curr);
+            mux_send(key_entry, MUX_ON_PRESS, &key_curr);
         return;
     }
     if (edge & BIT(6)) {
@@ -541,7 +518,7 @@ static void details_open(void) {
     detail_preview_mode = 0;
     submenu_open(&details);
     detail_previous_mask = entry_nav_mask();
-    lv_obj_clear_flag(ui_pnl_box, LV_OBJ_FLAG_HIDDEN);
+    mux_show(ui_pnl_box);
     detail_set_preview(0);
     detail_nav_show_modes();
 }
@@ -634,13 +611,12 @@ static void ranking_open(void) {
         submenu_init(&rankings, &ranking_definition);
         rankings_initialised = 1;
     }
-    detail_nav_show_x(0, NULL);
-    detail_nav_show_y(0, NULL);
+    nav_show(nav_btn_x, 0);
+    nav_show(nav_btn_y, 0);
     submenu_open(&rankings);
-    nav_show_a(0, NULL);
-    nav_show_lr(0);
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_b_glyph, "", 0}, {ui_lbl_nav_b, lang.generic.back, 0}, {NULL, NULL, 0}});
-    pause_menu_fix_nav_order();
+    nav_show(nav_btn_a, 0);
+    nav_show(nav_btn_lr, 0);
+    setup_nav((struct nav_bar[]) {{nav_btn_b, lang.generic.back}, {0}});
     char message[128];
     snprintf(
         message, sizeof(message), lang.muxretro.cheevo.leaderboard_total, (unsigned) ranking_definition.row_count,
@@ -732,7 +708,7 @@ static void detail_cycle_sort(void) {
 static void detail_refresh_preview(void) {
     if (current_item_index < 0 || current_item_index >= detail_definition.row_count) return;
     const cheevo_game_entry *entry = &detail_entries[current_item_index];
-    lv_label_set_text(detail_preview_label, entry->title);
+    mux_text_set(detail_preview_label, entry->title);
 
     char glyph_image_embed[MAX_BUFFER_SIZE];
     const char *glyph = entry->type == cheevo_game_entry_achievement ? "trophy" : "leaderboard";
@@ -740,7 +716,7 @@ static void detail_refresh_preview(void) {
         && get_glyph_path("muxretro", glyph, glyph_image_embed, sizeof(glyph_image_embed)))
         set_list_glyph_image(detail_preview_glyph, glyph_image_embed);
     else
-        lv_img_set_src(detail_preview_glyph, NULL);
+        mux_image_set(detail_preview_glyph, NULL);
 
     if (!entry->preview_path[0] || !file_exist(entry->preview_path)) {
         detail_preview_pending = 0;
@@ -775,7 +751,7 @@ static void detail_preview_tick(void) {
 
     const struct image_settings settings = {
         .image_path = (char *) entry->preview_path,
-        .align = LV_ALIGN_BOTTOM_MID,
+        .align = MUX_AT_BOTTOM,
         .max_width = (int16_t) (device.mux.width - 16),
         .max_height =
             (int16_t) (device.mux.height - theme.header.height - theme.footer.height - 4 - theme.mux.item.height - 12),
@@ -788,48 +764,34 @@ static void detail_set_preview(const int enabled) {
     detail_preview_mode = enabled;
     if (enabled) {
         detail_loaded_preview[0] = '\0';
-        detail_nav_show_x(0, NULL);
-        detail_nav_show_y(0, NULL);
-        lv_obj_add_flag(ui_pnl_content, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(detail_preview_panel, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(ui_img_box, LV_OBJ_FLAG_HIDDEN);
-        lv_label_set_text(ui_lbl_nav_lr, lang.muxretro.gamestate.list);
-        setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                      {ui_lbl_nav_lr, lang.muxretro.gamestate.list, 0},
-                                      {ui_lbl_nav_a_glyph, "", 0},
-                                      {ui_lbl_nav_a, lang.generic.details, 0},
-                                      {ui_lbl_nav_b_glyph, "", 0},
-                                      {ui_lbl_nav_b, lang.generic.back, 0},
-                                      {NULL, NULL, 0}});
+        nav_show(nav_btn_x, 0);
+        nav_show(nav_btn_y, 0);
+        mux_hide(ui_pnl_content);
+        mux_show(detail_preview_panel);
+        mux_show(ui_img_box);
+        setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.muxretro.gamestate.list},
+                                      {nav_btn_a, lang.generic.details},
+                                      {nav_btn_b, lang.generic.back},
+                                      {0}});
         detail_refresh_preview();
     } else {
         detail_preview_pending = 0;
         detail_loaded_preview[0] = '\0';
-        lv_obj_clear_flag(ui_pnl_content, LV_OBJ_FLAG_HIDDEN);
+        mux_show(ui_pnl_content);
         submenu_focus_at(&details, current_item_index);
-        lv_obj_add_flag(detail_preview_panel, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(detail_preview_panel);
         clear_image(ui_img_box);
         if (current_detail_mode == cheevo_view_achievements) {
-            nav_show_lr(1);
-            lv_label_set_text(ui_lbl_nav_lr, lang.generic.preview);
-            setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                          {ui_lbl_nav_lr, lang.generic.preview, 0},
-                                          {ui_lbl_nav_a_glyph, "", 0},
-                                          {ui_lbl_nav_a, lang.generic.details, 0},
-                                          {ui_lbl_nav_b_glyph, "", 0},
-                                          {ui_lbl_nav_b, lang.generic.back, 0},
-                                          {NULL, NULL, 0}});
+            setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.preview},
+                                          {nav_btn_a, lang.generic.details},
+                                          {nav_btn_b, lang.generic.back},
+                                          {0}});
         } else {
-            nav_show_lr(0);
-            setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                          {ui_lbl_nav_a, lang.generic.details, 0},
-                                          {ui_lbl_nav_b_glyph, "", 0},
-                                          {ui_lbl_nav_b, lang.generic.back, 0},
-                                          {NULL, NULL, 0}});
+            nav_show(nav_btn_lr, 0);
+            setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.details}, {nav_btn_b, lang.generic.back}, {0}});
         }
         detail_nav_show_modes();
     }
-    pause_menu_fix_nav_order();
 }
 
 static int detail_child_tick(void) {
@@ -906,11 +868,11 @@ static void detail_closed(void) {
     leaderboard_waiting = 0;
     cheevo_set_achievement_preferences(current_detail_sort, current_detail_mode);
     clear_image(ui_img_box);
-    lv_obj_add_flag(ui_pnl_box, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_pnl_content, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(detail_preview_panel, LV_OBJ_FLAG_HIDDEN);
-    detail_nav_show_x(0, NULL);
-    detail_nav_show_y(0, NULL);
+    mux_hide(ui_pnl_box);
+    mux_show(ui_pnl_content);
+    mux_hide(detail_preview_panel);
+    nav_show(nav_btn_x, 0);
+    nav_show(nav_btn_y, 0);
     pause_menu_rebuild();
     pause_menu_focus_cheevo_item();
     pause_menu_show_nav_hints();
@@ -956,20 +918,20 @@ void cheevo_menu_init(void) {
         lang.generic.reset, lang.generic.cancel, lang.generic.select, lang.generic.cancel
     );
 
-    detail_preview_panel = lv_obj_create(ui_screen);
-    detail_preview_label = lv_label_create(detail_preview_panel);
-    detail_preview_glyph = lv_img_create(detail_preview_panel);
+    detail_preview_panel = mux_box_new(ui_screen);
+    detail_preview_label = mux_text_new(detail_preview_panel);
+    detail_preview_glyph = mux_image_new(detail_preview_panel);
     apply_theme_list_panel(detail_preview_panel);
     apply_theme_list_item(&theme, detail_preview_label, "");
     apply_theme_list_glyph(&theme, detail_preview_glyph, "muxretro", "trophy");
     apply_text_long_dot(&theme, detail_preview_label);
-    lv_obj_align(detail_preview_panel, LV_ALIGN_TOP_MID, 0, theme.header.height + 2 + theme.misc.content.padding_top);
-    lv_obj_move_foreground(detail_preview_panel);
-    lv_obj_add_state(detail_preview_panel, LV_STATE_FOCUSED);
-    lv_obj_add_state(detail_preview_label, LV_STATE_FOCUSED);
-    lv_obj_add_state(detail_preview_glyph, LV_STATE_FOCUSED);
-    lv_obj_clear_flag(detail_preview_panel, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_flag(detail_preview_panel, LV_OBJ_FLAG_HIDDEN);
+    mux_place(detail_preview_panel, MUX_AT_TOP, 0, theme.header.height + 2 + theme.misc.content.padding_top);
+    mux_to_front(detail_preview_panel);
+    mux_set_state(detail_preview_panel, MUX_FOCUSED);
+    mux_set_state(detail_preview_label, MUX_FOCUSED);
+    mux_set_state(detail_preview_glyph, MUX_FOCUSED);
+    mux_clear_trait(detail_preview_panel, MUX_SCROLLS);
+    mux_hide(detail_preview_panel);
 
     login_definition = (submenu_def) {
         .labels = login_labels,

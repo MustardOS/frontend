@@ -12,7 +12,7 @@ enum fe_perf_stage {
     fe_perf_stage_image,
     fe_perf_stage_glyph,
     fe_perf_stage_font,
-    fe_perf_stage_lv_task,
+    fe_perf_stage_mux_task,
     fe_perf_stage_render,
     fe_perf_stage_idle,
     fe_perf_stage_saver_update,

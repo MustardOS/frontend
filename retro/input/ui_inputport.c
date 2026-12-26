@@ -42,8 +42,8 @@ typedef enum { deck_naming_off = 0, deck_naming_new, deck_naming_rename } deck_n
 static deck_naming_mode deck_naming = deck_naming_off;
 static mux_dialogue deck_manage_dlg;
 static mux_dialogue deck_delete_dlg;
-static lv_obj_t *deck_entry_panel;
-static lv_obj_t *deck_entry_text;
+static mux_item_t *deck_entry_panel;
+static mux_item_t *deck_entry_text;
 static uint64_t deck_modal_prev_mask;
 static nav_repeat_t rpt_deck_osk_up;
 static nav_repeat_t rpt_deck_osk_down;
@@ -223,32 +223,32 @@ static uint64_t deck_modal_nav_mask(void) {
 }
 
 static void deck_osk_objects(void) {
-    deck_entry_panel = lv_obj_create(ui_screen);
-    lv_obj_set_width(deck_entry_panel, device.mux.width);
-    lv_obj_set_height(deck_entry_panel, device.mux.height);
-    lv_obj_set_align(deck_entry_panel, LV_ALIGN_CENTER);
-    lv_obj_set_flex_flow(deck_entry_panel, LV_FLEX_FLOW_COLUMN_WRAP);
-    lv_obj_set_flex_align(deck_entry_panel, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_add_flag(deck_entry_panel, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(deck_entry_panel, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_radius(deck_entry_panel, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_color(deck_entry_panel, lv_color_hex(0x000000), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(deck_entry_panel, 128, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(deck_entry_panel, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_all(deck_entry_panel, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_row(deck_entry_panel, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_column(deck_entry_panel, 5, MU_OBJ_MAIN_DEFAULT);
+    deck_entry_panel = mux_box_new(ui_screen);
+    mux_set_width(deck_entry_panel, device.mux.width);
+    mux_set_height(deck_entry_panel, device.mux.height);
+    mux_set_anchor(deck_entry_panel, MUX_AT_CENTRE);
+    mux_set_flow(deck_entry_panel, MUX_FLOW_DOWN_WRAP);
+    mux_set_pack(deck_entry_panel, MUX_PACK_CENTRE, MUX_PACK_CENTRE, MUX_PACK_CENTRE);
+    mux_hide(deck_entry_panel);
+    mux_clear_trait(deck_entry_panel, MUX_SCROLLS);
+    mux_look_corner(deck_entry_panel, 0, MUX_BODY);
+    mux_look_back_colour(deck_entry_panel, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_alpha(deck_entry_panel, 128, MUX_BODY);
+    mux_look_border_width(deck_entry_panel, 0, MUX_BODY);
+    mux_look_padding(deck_entry_panel, 5, MUX_BODY);
+    mux_look_row_gap(deck_entry_panel, 5, MUX_BODY);
+    mux_look_column_gap(deck_entry_panel, 5, MUX_BODY);
 
-    deck_entry_text = lv_textarea_create(deck_entry_panel);
-    lv_obj_set_width(deck_entry_text, device.mux.width * 5 / 6);
-    lv_obj_set_height(deck_entry_text, LV_SIZE_CONTENT);
-    lv_obj_set_align(deck_entry_text, LV_ALIGN_CENTER);
-    lv_textarea_set_max_length(deck_entry_text, DECK_NAME_MAX - 1);
-    lv_textarea_set_one_line(deck_entry_text, 1);
-    lv_obj_set_style_radius(deck_entry_text, theme.osk.radius, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(deck_entry_text, lv_color_hex(theme.osk.border), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(deck_entry_text, theme.osk.border_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(deck_entry_text, 2, MU_OBJ_MAIN_DEFAULT);
+    deck_entry_text = mux_field_new(deck_entry_panel);
+    mux_set_width(deck_entry_text, device.mux.width * 5 / 6);
+    mux_set_height(deck_entry_text, MUX_HUG);
+    mux_set_anchor(deck_entry_text, MUX_AT_CENTRE);
+    mux_field_set_limit(deck_entry_text, DECK_NAME_MAX - 1);
+    mux_field_set_one_line(deck_entry_text, 1);
+    mux_look_corner(deck_entry_text, theme.osk.radius, MUX_BODY);
+    mux_look_border_colour(deck_entry_text, mux_hex(theme.osk.border), MUX_BODY);
+    mux_look_border_alpha(deck_entry_text, theme.osk.border_alpha, MUX_BODY);
+    mux_look_border_width(deck_entry_text, 2, MUX_BODY);
 }
 
 static void deck_open_osk(const deck_naming_mode mode, const char *seed) {
@@ -256,7 +256,7 @@ static void deck_open_osk(const deck_naming_mode mode, const char *seed) {
     init_osk(deck_entry_panel, deck_entry_text, 0, 0, DECK_NAME_MAX - 1);
     key_show = 1;
     osk_show(deck_entry_panel);
-    lv_textarea_set_text(deck_entry_text, seed ? seed : "");
+    mux_field_set(deck_entry_text, seed ? seed : "");
     deck_modal_prev_mask = deck_modal_nav_mask();
 }
 
@@ -264,8 +264,8 @@ static void deck_close_osk(void) {
     deck_naming = deck_naming_off;
     key_show = 0;
     reset_osk(key_entry);
-    lv_textarea_set_text(deck_entry_text, "");
-    lv_group_set_focus_cb(ui_group, NULL);
+    mux_field_set(deck_entry_text, "");
+    mux_focus_list_watch(ui_group, NULL);
     osk_hide(deck_entry_panel);
 }
 
@@ -315,7 +315,7 @@ static void deck_reopen_at_layout(void) {
 static void deck_finish_name(void) {
     const deck_naming_mode mode = deck_naming;
     char entered[DECK_NAME_MAX];
-    const char *text = lv_textarea_get_text(deck_entry_text);
+    const char *text = mux_field_get(deck_entry_text);
 
     snprintf(entered, sizeof(entered), "%s", text ? text : "");
     deck_trim(entered);
@@ -351,11 +351,11 @@ static void deck_tick_osk(const uint64_t edge, const uint64_t mask) {
 
     if (edge & BIT(4)) {
         play_sound(snd_keypress);
-        const char *key = lv_btnmatrix_get_btn_text(key_entry, key_curr);
+        const char *key = mux_keys_get_text(key_entry, key_curr);
         if (key && strcasecmp(key, OSK_DONE) == 0)
             deck_finish_name();
         else
-            lv_event_send(key_entry, LV_EVENT_CLICKED, &key_curr);
+            mux_send(key_entry, MUX_ON_PRESS, &key_curr);
         return;
     }
 

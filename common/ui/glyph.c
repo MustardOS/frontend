@@ -49,7 +49,7 @@ void resolve_grid_glyph_hint(const struct theme_config *theme, int *hint_w, int 
 }
 
 void build_embed_path(char *embed, const size_t embed_size, const char *path, const int hint_w, const int hint_h) {
-    const int written = snprintf(embed, embed_size, "M:%s", path);
+    const int written = snprintf(embed, embed_size, "%s", path);
     if (written < 0 || (size_t) written >= embed_size) {
         embed[0] = '\0';
         return;
@@ -62,36 +62,36 @@ void build_embed_path(char *embed, const size_t embed_size, const char *path, co
 }
 
 static void apply_glyph_scale_internal(
-    lv_obj_t *img, const char *embed, const int box_w, const int box_h, const int preserve_left
+    mux_item_t *img, const char *embed, const int box_w, const int box_h, const int preserve_left
 ) {
-    lv_img_set_zoom(img, LV_IMG_ZOOM_NONE);
+    mux_image_set_zoom(img, MUX_FULL_SIZE);
     if (!embed || box_w <= 0 || box_h <= 0) return;
 
     const char *q = strchr(embed, '?');
     const size_t len = q ? (size_t) (q - embed) : strlen(embed);
     if (len >= 4 && strncasecmp(embed + len - 4, ".svg", 4) == 0) return;
 
-    lv_img_header_t header;
-    if (lv_img_decoder_get_info(embed, &header) != LV_RES_OK) return;
-    if (header.w <= 0 || header.h <= 0) return;
+    mux_image_info_t header;
+    if (!mux_image_probe(embed, &header)) return;
+    if (header.width <= 0 || header.height <= 0) return;
 
-    const long zoom_w = (long) box_w * LV_IMG_ZOOM_NONE / header.w;
-    const long zoom_h = (long) box_h * LV_IMG_ZOOM_NONE / header.h;
+    const long zoom_w = (long) box_w * MUX_FULL_SIZE / header.width;
+    const long zoom_h = (long) box_h * MUX_FULL_SIZE / header.height;
     long zoom = zoom_w < zoom_h ? zoom_w : zoom_h;
 
     if (zoom < 1) zoom = 1;
     if (zoom > 0xFFFF) zoom = 0xFFFF;
 
-    lv_img_set_zoom(img, (uint16_t) zoom);
+    mux_image_set_zoom(img, (uint16_t) zoom);
 
     if (preserve_left) {
-        const int scaled_w = (int) header.w * zoom / LV_IMG_ZOOM_NONE;
-        const int offset_x = (scaled_w - (int) header.w) / 2;
-        lv_obj_set_x(img, theme.list_default.glyph_padding_left + offset_x);
+        const int scaled_w = (int) header.width * zoom / MUX_FULL_SIZE;
+        const int offset_x = (scaled_w - (int) header.width) / 2;
+        mux_set_x(img, theme.list_default.glyph_padding_left + offset_x);
     }
 }
 
-void apply_glyph_scale(lv_obj_t *img, const char *embed, const int box_w, const int box_h) {
+void apply_glyph_scale(mux_item_t *img, const char *embed, const int box_w, const int box_h) {
     apply_glyph_scale_internal(img, embed, box_w, box_h, 0);
 }
 
@@ -105,18 +105,18 @@ int glyph_explicit_px(const int16_t runtime_size, const int16_t section_size, co
     return size > 0 ? size : 0;
 }
 
-void set_list_glyph_image(lv_obj_t *img, const char *embed) {
+void set_list_glyph_image(mux_item_t *img, const char *embed) {
     const uint64_t glyph_start = fe_perf_begin();
 
-    lv_img_set_src(img, embed);
+    mux_image_set(img, embed);
     const int px = glyph_explicit_px(config.settings.themeopt.glyph_size_list, theme.glyph.list, theme.mux.item.height);
     apply_glyph_scale_internal(img, embed, px, px, 1);
 
     fe_perf_end(fe_perf_stage_glyph, glyph_start);
 }
 
-void set_footer_glyph_image(lv_obj_t *img, const char *embed) {
-    lv_img_set_src(img, embed);
+void set_footer_glyph_image(mux_item_t *img, const char *embed) {
+    mux_image_set(img, embed);
     const int px =
         glyph_explicit_px(config.settings.themeopt.glyph_size_footer, theme.glyph.footer, theme.footer.height);
     apply_glyph_scale(img, embed, px, px);
@@ -231,7 +231,7 @@ int get_glyph_path(
     char glyph_image_path[MAX_BUFFER_SIZE];
     if (!get_glyph_file(mux_module, glyph_name, glyph_image_path, sizeof(glyph_image_path))) return 0;
 
-    snprintf(glyph_image_embed, glyph_image_embed_size, "M:%s", glyph_image_path);
+    snprintf(glyph_image_embed, glyph_image_embed_size, "%s", glyph_image_path);
     append_glyph_size_hint(
         glyph_image_embed, glyph_image_embed_size,
         resolve_glyph_size(config.settings.themeopt.glyph_size_list, theme.glyph.list, theme.mux.item.height * 3 / 4)
@@ -240,7 +240,7 @@ int get_glyph_path(
     return 1;
 }
 
-void apply_app_glyph(const char *app_folder, const char *glyph_name, lv_obj_t *ui_lbl_item_glyph) {
+void apply_app_glyph(const char *app_folder, const char *glyph_name, mux_item_t *ui_lbl_item_glyph) {
     char cache_key[MAX_BUFFER_SIZE];
     snprintf(cache_key, sizeof(cache_key), "app_glyph:%s/%s", app_folder, glyph_name);
 
@@ -283,7 +283,7 @@ void apply_app_glyph(const char *app_folder, const char *glyph_name, lv_obj_t *u
     LOG_DEBUG(mux_module, "Application glyph found at: %s", glyph_image_path);
 
     char glyph_image_embed[MAX_BUFFER_SIZE];
-    snprintf(glyph_image_embed, sizeof(glyph_image_embed), "M:%s", glyph_image_path);
+    snprintf(glyph_image_embed, sizeof(glyph_image_embed), "%s", glyph_image_path);
     append_glyph_size_hint(
         glyph_image_embed, sizeof(glyph_image_embed),
         resolve_glyph_size(config.settings.themeopt.glyph_size_list, theme.glyph.list, theme.mux.item.height * 3 / 4)

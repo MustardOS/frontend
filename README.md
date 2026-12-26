@@ -101,6 +101,7 @@ Linking them statically means the version shipped in a device rootfs never matte
 * `input`: Input service and per device input drivers
 * `module`: Frontend menu system modules
 * `mugl`: 32-bit GLES2 forwarder for TrimUI devices
+* `mux`: Display library that draws every menu through SDL, see [`mux/README.md`](mux/README.md)
 * `retro`: LibRetro core host
 * `terminal`: Mustard Terminal emulator, settings menu and on-screen keyboard
 * `tooling`: Build and development helpers
@@ -212,6 +213,23 @@ source groups so adding a file does not silently alter `libmuxcom.so`.
 * `muxwebcode`: Web Dashboard Code
 * `muxwebserv`: Web Services
 
+### Shared parts of a screen
+
+These keep every screen working the same way, so use them in place of your own:
+
+| Function         | Header                 | What it does              |
+|------------------|------------------------|---------------------------|
+| `setup_nav`      | `common/ui/footer.h`   | Lists the footer buttons  |
+| `nav_show_text`  | `common/ui/footer.h`   | Changes one footer button |
+| `dialogue_ask`   | `common/ui/dialogue.h` | Asks a question           |
+| `leave_settings` | `module/muxshare.h`    | Closes a settings screen  |
+| `toast_message`  | `common/ui/common.h`   | Shows a short notice      |
+
+A acts, B goes back, X resets or removes and Y is the second action.
+
+Text on screen is listed in `common/display/language.c`. Labels and buttons use
+Title Case, notices use sentence case and neither ends with a full stop.
+
 ---
 
 ## SUSHI
@@ -223,7 +241,7 @@ SUSHI (System Usage, Statistics, and Hardware Insight) is a read-only process an
 - It installs to `/opt/muos/frontend/mutop`.
 - It is one C file with no library beyond the C library.
 - It needs a terminal, such as SSH or Mustard Terminal.
-- It does not draw to the framebuffer or the LVGL frontend.
+- It does not draw to the framebuffer or the frontend.
 - It never changes settings, sends signals or writes to `/proc`, `/sys` or MustardOS state files.
 
 ### Running
@@ -295,18 +313,10 @@ mutop -e /dev/input/event3
 
 ### Bundled In This Repository
 
-#### [LVGL](https://github.com/lvgl/lvgl)
-
-Embedded graphics library used as the core UI toolkit for all menus and widgets. Includes the TinyTTF font renderer for glyph rasterisation.
-
-- Version: 8.4.0
-- License: MIT
-- Location: `vendor/lvgl/`
-
 #### [PlutoSVG](https://github.com/sammycage/plutosvg)
 
-Compact SVG rendering library written in C. Used to parse and render SVG icons for list and grid view glyphs, with scaling driven by the LVGL custom image
-decoder pipeline. Bundles [PlutoVG](https://github.com/sammycage/plutovg), the 2D vector graphics canvas and rasteriser it is built on.
+Compact SVG rendering library written in C. Used to parse and render SVG icons for list and grid view glyphs, with scaling driven by the custom image
+decoder in `mux`. Bundles [PlutoVG](https://github.com/sammycage/plutovg), the 2D vector graphics canvas and rasteriser it is built on.
 
 - PlutoSVG Version: 0.0.8
 - PlutoVG Version: 1.3.3
@@ -338,6 +348,15 @@ Minimal C INI file parser. Used for reading and writing `.ini` configuration fil
 - License: BSD 2-Clause
 - Location: `vendor/mini/`
 
+#### [QR Code generator](https://www.nayuki.io/page/qr-code-generator-library)
+
+C library that turns text into QR codes. Used for the web dashboard login screen.
+
+- Version: 1.8.0
+- Author: Project Nayuki
+- License: MIT
+- Location: `vendor/qrcodegen/`
+
 #### [miniz](https://github.com/richgeldreich/miniz)
 
 Single-file C library for deflate/inflate, zlib-compatible compression, and ZIP archive reading and writing. Used to extract downloaded ZIP archives.
@@ -361,21 +380,12 @@ Extremely fast non-cryptographic hash algorithm. Used to compute file checksums 
 
 #### [stb_truetype](https://github.com/nothings/stb)
 
-Single-header C library for TrueType font parsing and glyph rasterisation. Used by the LVGL TinyTTF renderer to load and render custom TTF fonts at runtime.
+Single-header C library for TrueType font parsing and glyph rasterisation. Used by `mux` to load and draw the menu fonts.
 
 - Version: 1.26
 - Author: Sean Barrett
 - License: Public domain
 - Location: `vendor/stb/stb_truetype.h`
-
-#### [stb_rect_pack](https://github.com/nothings/stb)
-
-Single-header C library for rectangle packing. Used by the LVGL TinyTTF renderer to pack glyph bitmaps into atlas textures.
-
-- Version: 1.01
-- Author: Sean Barrett
-- License: Public domain
-- Location: `vendor/stb/stb_rect_pack.h`
 
 #### [stb_image_write](https://github.com/nothings/stb)
 

@@ -23,13 +23,13 @@ static const char *msg_display(const char *msg) {
 }
 
 static void update_value_labels(void) {
-    lv_label_set_text(ui_val_boot_code_passcfg, code_display(passcfg.code.boot));
-    lv_label_set_text(ui_val_boot_msg_passcfg, msg_display(passcfg.message.boot));
-    lv_label_set_text(ui_val_launch_code_passcfg, code_display(passcfg.code.launch));
-    lv_label_set_text(ui_val_launch_msg_passcfg, msg_display(passcfg.message.launch));
-    lv_label_set_text(ui_val_setting_code_passcfg, code_display(passcfg.code.setting));
-    lv_label_set_text(ui_val_setting_msg_passcfg, msg_display(passcfg.message.setting));
-    lv_label_set_text(ui_val_safety_code_passcfg, code_display(passcfg.code.safety));
+    mux_text_set(ui_val_boot_code_passcfg, code_display(passcfg.code.boot));
+    mux_text_set(ui_val_boot_msg_passcfg, msg_display(passcfg.message.boot));
+    mux_text_set(ui_val_launch_code_passcfg, code_display(passcfg.code.launch));
+    mux_text_set(ui_val_launch_msg_passcfg, msg_display(passcfg.message.launch));
+    mux_text_set(ui_val_setting_code_passcfg, code_display(passcfg.code.setting));
+    mux_text_set(ui_val_setting_msg_passcfg, msg_display(passcfg.message.setting));
+    mux_text_set(ui_val_safety_code_passcfg, code_display(passcfg.code.safety));
 }
 
 static void show_help(void) {
@@ -45,23 +45,23 @@ static void open_entry(const int idx) {
     edit_field = idx;
 
     if (is_code_field(idx)) {
-        lv_textarea_set_max_length(ui_txt_entry_passcfg, 6);
-        lv_textarea_set_password_mode(ui_txt_entry_passcfg, 0);
+        mux_field_set_limit(ui_txt_entry_passcfg, 6);
+        mux_field_set_secret(ui_txt_entry_passcfg, 0);
 
-        lv_obj_clear_flag(hex_entry, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_state(hex_entry, LV_STATE_DISABLED);
-        lv_obj_add_flag(key_entry, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_state(key_entry, LV_STATE_DISABLED);
+        mux_show(hex_entry);
+        mux_clear_state(hex_entry, MUX_DISABLED);
+        mux_hide(key_entry);
+        mux_set_state(key_entry, MUX_DISABLED);
         key_show = 3;
     } else {
-        lv_textarea_set_max_length(ui_txt_entry_passcfg, OSK_MAX);
-        lv_textarea_set_password_mode(ui_txt_entry_passcfg, 0);
+        mux_field_set_limit(ui_txt_entry_passcfg, OSK_MAX);
+        mux_field_set_secret(ui_txt_entry_passcfg, 0);
 
-        lv_obj_clear_flag(key_entry, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_state(key_entry, LV_STATE_DISABLED);
-        if (hex_entry && lv_obj_is_valid(hex_entry)) {
-            lv_obj_add_flag(hex_entry, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_state(hex_entry, LV_STATE_DISABLED);
+        mux_show(key_entry);
+        mux_clear_state(key_entry, MUX_DISABLED);
+        if (hex_entry && mux_exists(hex_entry)) {
+            mux_hide(hex_entry);
+            mux_set_state(hex_entry, MUX_DISABLED);
         }
         key_show = 1;
     }
@@ -95,12 +95,12 @@ static void open_entry(const int idx) {
 
     if (is_code_field(idx) && strcasecmp(current, "000000") == 0) current = "";
 
-    lv_textarea_set_text(ui_txt_entry_passcfg, current);
+    mux_field_set(ui_txt_entry_passcfg, current);
     osk_show(ui_pnl_entry_passcfg);
 }
 
 static int validate_and_save(void) {
-    const char *raw = lv_textarea_get_text(ui_txt_entry_passcfg);
+    const char *raw = mux_field_get(ui_txt_entry_passcfg);
 
     if (is_code_field(edit_field)) {
         const size_t len = strlen(raw);
@@ -173,8 +173,8 @@ static void handle_keyboard_ok_press(void) {
     edit_field = -1;
 
     reset_osk(was_code ? hex_entry : key_entry);
-    lv_textarea_set_text(ui_txt_entry_passcfg, "");
-    lv_group_set_focus_cb(ui_group, NULL);
+    mux_field_set(ui_txt_entry_passcfg, "");
+    mux_focus_list_watch(ui_group, NULL);
     osk_hide(ui_pnl_entry_passcfg);
 }
 
@@ -185,13 +185,13 @@ static void handle_keyboard_press(void) {
         play_sound(snd_keypress);
     }
 
-    lv_obj_t *active = key_show == 3 ? hex_entry : key_entry;
-    const char *is_key = lv_btnmatrix_get_btn_text(active, key_curr);
+    mux_item_t *active = key_show == 3 ? hex_entry : key_entry;
+    const char *is_key = mux_keys_get_text(active, key_curr);
 
     if (is_key && strcasecmp(is_key, OSK_DONE) == 0) {
         handle_keyboard_ok_press();
     } else {
-        lv_event_send(active, LV_EVENT_CLICKED, &key_curr);
+        mux_send(active, MUX_ON_PRESS, &key_curr);
     }
 }
 
@@ -229,15 +229,13 @@ static void handle_b_hold(void) {
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
-
     if (msgbox_active || hold_call) return;
 
     if (key_show) {
         key_show = 0;
         edit_field = -1;
-        lv_textarea_set_text(ui_txt_entry_passcfg, "");
-        lv_group_set_focus_cb(ui_group, NULL);
+        mux_field_set(ui_txt_entry_passcfg, "");
+        mux_focus_list_watch(ui_group, NULL);
         osk_hide(ui_pnl_entry_passcfg);
     }
 }
@@ -314,10 +312,10 @@ static void handle_y(void) {
 }
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_value[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_value[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
     INIT_VALUE_ITEM(-1, passcfg, boot_code, lang.muxpasscfg.bootcode, "boot_lock", code_display(passcfg.code.boot));
     INIT_VALUE_ITEM(-1, passcfg, boot_msg, lang.muxpasscfg.bootmsg, "boot_info", msg_display(passcfg.message.boot));
@@ -352,13 +350,9 @@ static void on_key_event(const struct input_event ev) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.edit, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.edit}, {nav_btn_b, lang.generic.back}, {0}});
 
-#define PASSCFG(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_passcfg, UDATA);
+#define PASSCFG(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_passcfg, UDATA);
     PASSCFG_ELEMENTS
 #undef PASSCFG
 
@@ -375,8 +369,8 @@ int muxpasscfg_main(void) {
     init_muxpasscfg(ui_screen, ui_pnl_content, &theme);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -384,9 +378,9 @@ int muxpasscfg_main(void) {
     init_navigation_group();
 
     init_osk(ui_pnl_entry_passcfg, ui_txt_entry_passcfg, 2, 0, OSK_MAX);
-    if (hex_entry && lv_obj_is_valid(hex_entry)) {
-        lv_obj_add_flag(hex_entry, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_state(hex_entry, LV_STATE_DISABLED);
+    if (hex_entry && mux_exists(hex_entry)) {
+        mux_hide(hex_entry);
+        mux_set_state(hex_entry, MUX_DISABLED);
     }
 
     init_timer(NULL, NULL);

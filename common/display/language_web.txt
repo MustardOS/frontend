@@ -11,7 +11,7 @@ Collections
 Library
 Catalogue
 Save States
-On the Website
+On the website
 Theme Lab
 Grand Tour
 Hotkeys
@@ -30,7 +30,7 @@ Summary
 Time
 Battery
 Uptime
-Playtime
+Play time
 Other MustardOS devices
 Now running
 Device
@@ -45,7 +45,6 @@ Secure Shell
 Secure File Transfer
 None enabled.
 Activity groups
-Play time
 Launches
 Titles
 Play style
@@ -171,6 +170,7 @@ this content
 Save
 Top level
 Add to collection
+Add to Collection
 Choose where %s should go.
 Choose where the selected items should go.
 %s item
@@ -194,22 +194,21 @@ Remove from collection
 Unlock to manage with the Web Dashboard Code shown on the device.
 Move or remove everything in this collection first
 Create another collection to move this into
-Reading the history…
-Reading the collections…
-Saving…
-Adding…
-Removing…
-Creating…
-Renaming…
+Reading the history...
+Reading the collections...
+Saving...
+Adding...
+Removing...
+Creating...
+Renaming...
 Unavailable content cannot be added to a collection.
-Moving…
+Moving...
 Path updated
 Removed from history
 Added to collection
 Selected entries will be removed from History. The content itself is not touched.
 Selected entries and empty collections will be removed. The content itself is not touched.
 Collection folders cannot be moved.
-Empty a collection before removing it.
 Empty a collection before removing it
 Collection created
 Collection renamed
@@ -355,19 +354,19 @@ Could not remove that entry
 A collection with that name already exists
 Request failed (%s)
 That code was not accepted
-Reading the card…
-Save as image
+Reading the card...
+Save as Image
 Problem Report
 Collecting...
 The report could not be saved
-Restart
-Restart the device?
+Reboot
+Reboot the device?
 Anything running is closed first. This page picks up again once the device is back.
-Restarting
+Rebooting...
 Shut Down
 Shut down the device?
 Anything running is closed first. Use the power button on the device to turn it back on.
-Shutting down
+Shutting down...
 Image saved
 Could not create the image
 Made with the MustardOS Web Dashboard
@@ -375,7 +374,7 @@ Remote View
 Refresh now
 Save image
 A private screen is open on the device, so it is not shown.
-Connecting to the live screen…
+Connecting to the live screen...
 This browser could not show the live stream, so pictures are used instead.
 Manual
 Live
@@ -456,14 +455,14 @@ Updates every %s while this page is open.
 Captured at %s.
 A private screen is open on the device, so it was not captured.
 The last capture failed.
-Waiting for the first capture…
+Waiting for the first capture...
 Unlock with the Web Dashboard Code to see the screen.
 Could not reach the device.
 Remote View is not available
 Remote View needs Authentication enabled on the device
 No capture yet
 Next refresh in about %s
-Refreshing…
+Refreshing...
 No collections yet.
 Nothing matches that search.
 This collection is empty.
@@ -488,8 +487,8 @@ Nothing on the card is named %s, so none of this is drawn.
 not on the card
 Pickles Saves
 All content
-Content Override: %s
-Directory Override: %s
+Content override: %s
+Folder override: %s
 Pickles will use the wider settings for %s again.
 Remove override
 %s overrides
@@ -506,7 +505,6 @@ Could not write that override
 Could not read the overrides
 No overrides yet. Use More Options on content or a folder in File Management to add one.
 Overrides
-Directory
 Preview image
 Preview save state
 Preview video
@@ -527,11 +525,10 @@ Show more (%s left)
 %s rotations back
 %s saved
 %s shown
-%s will be deleted.
 %s will be overwritten. Earlier copies are kept.
 Text files must be %s or smaller.
 The copy from %s will replace the current save.
-The %s for %s will be deleted.
+The %s for %s will be removed.
 This Folder
 %s files uploaded
 Replace %s?
@@ -613,7 +610,7 @@ Adding %s (%s of %s)
 Archive ready. Download starting...
 Could not prepare that archive
 Could not prepare that download
-Download Archive
+Download archive
 Choose an archive format
 ZIP (.zip)
 Gzip Tarball (.tar.gz)
@@ -634,7 +631,6 @@ All actions
 All results
 Failed
 No entries match that filter.
-%s items
 Listening in Wasabi
 Watching in Wasabi
 Channel %s of %s
@@ -666,7 +662,6 @@ Enter the full path to content on the device.
 Formatted preview
 Import
 Import save game
-Refreshing...
 MustardOS Dashboard
 Editors and Tools
 Overall activity
@@ -694,7 +689,7 @@ Add Layer
 Raise
 Lower
 Remove Layer
-Edit Video
+Edit video
 seconds
 End
 Fade In
@@ -703,7 +698,8 @@ Set Start to Current Frame
 Set End to Current Frame
 Mute audio
 Edits are non-destructive and are applied during playback.
-Edit Text
+Edit text
+Edit image
 Text formatting
 Bold
 Italic
@@ -848,6 +844,7 @@ That is not a supported save file
 That screen cannot be shown from the Theme Lab
 That setting cannot be changed from the Theme Lab
 The device did not accept that change
+The device could not start that
 The device input service is not running
 The device is being controlled locally
 The request could not be read
@@ -873,7 +870,7 @@ Session details are not available for this day.
 Nothing was played on this day.
 Play calendar
 Calendar measure
-Show all
+Show All
 Select a day to see what was played.
 Less
 More

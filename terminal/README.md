@@ -2,7 +2,7 @@
 
 Mustard Terminal is the native graphical terminal for MustardOS.
 
-The terminal surface is rendered with SDL while its menu and on-screen keyboard use the same LVGL, theme, language and controller infrastructure as the rest of
+The terminal surface is rendered with SDL while its menu and on-screen keyboard use the same widgets, theme, language and controller infrastructure as the rest of
 the frontend. This keeps terminal output efficient while making every interactive element feel consistent with muX and Pickles.
 
 ## Launching
@@ -119,7 +119,7 @@ through `system()`.
 - Terminal rows are marked dirty by the VT parser and unchanged rows are not redrawn.
 - Glyph textures are cached across frames.
 - PTY output is read in batches and processed without blocking the interface.
-- The compositor presents terminal and LVGL layers together, avoiding a second window or renderer.
+- The compositor presents terminal and interface layers together, avoiding a second window or renderer.
 - Idle rendering backs off when there is no terminal or interface activity.
 - ANSI colour, alternate-screen applications, UTF-8, box drawing, true colour and sixel images remain supported.
 

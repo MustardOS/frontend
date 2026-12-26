@@ -10,31 +10,29 @@ enum { ui_count_dynamic = E_SIZE(DISTEMP_ELEMENTS) };
 DISTEMP_ELEMENTS
 #undef DISTEMP
 
-static mux_dialogue save_dlg;
-
-static lv_obj_t *ui_objects[ui_count_dynamic];
-static lv_obj_t *ui_objects_value[ui_count_dynamic];
-static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+static mux_item_t *ui_objects[ui_count_dynamic];
+static mux_item_t *ui_objects_value[ui_count_dynamic];
+static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+static mux_item_t *ui_objects_panel[ui_count_dynamic];
 static int applied_temp_original;
 static int applied_temp_original_valid;
 
 static int any_distemp_modified(void) {
 #define DISTEMP(NAME, UDATA)                                                                                           \
-    if ((int) lv_dropdown_get_selected(ui_dro_##NAME##_distemp) != NAME##_original) return 1;
+    if ((int) mux_option_get(ui_dro_##NAME##_distemp) != NAME##_original) return 1;
     DISTEMP_ELEMENTS
 #undef DISTEMP
     return 0;
 }
 
 static int schedule_enabled(void) {
-    return (int) lv_dropdown_get_selected(ui_dro_schedule_distemp) == 0;
+    return (int) mux_option_get(ui_dro_schedule_distemp) == 0;
 }
 
 static int schedule_times_valid(void) {
     if (!schedule_enabled()) return 1;
-    const int sunrise = lv_dropdown_get_selected(ui_dro_sunrise_time_distemp);
-    const int sunset = lv_dropdown_get_selected(ui_dro_sunset_time_distemp);
+    const int sunrise = mux_option_get(ui_dro_sunrise_time_distemp);
+    const int sunset = mux_option_get(ui_dro_sunset_time_distemp);
     if (sunrise >= sunset) {
         toast_message(lang.muxdistemp.invalid_time, tst_wait_m);
         return 0;
@@ -61,7 +59,7 @@ static void show_help(void) {
 }
 
 static void init_dropdown_settings(void) {
-#define DISTEMP(NAME, UDATA) NAME##_original = lv_dropdown_get_selected(ui_dro_##NAME##_distemp);
+#define DISTEMP(NAME, UDATA) NAME##_original = mux_option_get(ui_dro_##NAME##_distemp);
     DISTEMP_ELEMENTS
 #undef DISTEMP
 }
@@ -92,12 +90,12 @@ static void capture_applied_colour_temp(void) {
 }
 
 static void restore_distemp_options(void) {
-    lv_dropdown_set_selected(ui_dro_schedule_distemp, config.settings.colour.schedule_mode);
-    lv_dropdown_set_selected(ui_dro_sunrise_temp_distemp, config.settings.colour.sunrise_temp + 255);
-    lv_dropdown_set_selected(ui_dro_sunset_temp_distemp, config.settings.colour.sunset_temp + 255);
-    lv_dropdown_set_selected(ui_dro_sunrise_time_distemp, config.settings.colour.sunrise_time);
-    lv_dropdown_set_selected(ui_dro_sunset_time_distemp, config.settings.colour.sunset_time);
-    lv_dropdown_set_selected(ui_dro_temp_distemp, config.settings.colour.sunrise_temp + 255);
+    mux_option_set(ui_dro_schedule_distemp, config.settings.colour.schedule_mode);
+    mux_option_set(ui_dro_sunrise_temp_distemp, config.settings.colour.sunrise_temp + 255);
+    mux_option_set(ui_dro_sunset_temp_distemp, config.settings.colour.sunset_temp + 255);
+    mux_option_set(ui_dro_sunrise_time_distemp, config.settings.colour.sunrise_time);
+    mux_option_set(ui_dro_sunset_time_distemp, config.settings.colour.sunset_time);
+    mux_option_set(ui_dro_temp_distemp, config.settings.colour.sunrise_temp + 255);
 }
 
 static void save_distemp_options(void) {
@@ -131,7 +129,7 @@ static void save_distemp_options(void) {
         }
 
         if (!schedule_enabled()) {
-            apply_colour_temp((int) lv_dropdown_get_selected(ui_dro_temp_distemp) - 255);
+            apply_colour_temp((int) mux_option_get(ui_dro_temp_distemp) - 255);
         }
     }
 
@@ -191,139 +189,68 @@ static void init_navigation_group(void) {
 }
 
 static int is_temp_row(void) {
-    const lv_obj_t *focused = lv_group_get_focused(ui_group_value);
+    const mux_item_t *focused = mux_get_focused(ui_group_value);
     return focused == ui_dro_sunrise_temp_distemp || focused == ui_dro_sunset_temp_distemp
            || focused == ui_dro_temp_distemp;
 }
 
 static void refresh_set_nav(void) {
-    const int show = is_temp_row();
-    const struct nav_flag nav_e[] = {
-        {ui_lbl_nav_a_glyph, show},
-        {ui_lbl_nav_a, show},
-    };
-    set_nav_flags(nav_e, A_SIZE(nav_e));
-    footer_nav_check_scroll();
+    nav_show(nav_btn_a, is_temp_row());
 }
 
 static void handle_option_prev(void) {
-    if (dialogue_active(&save_dlg)) {
-        if (swap_axis) {
-            dialogue_navigate(&save_dlg, &theme, -1);
-            play_sound(snd_navigate);
-        }
-        return;
-    }
-
     if (msgbox_active) return;
 
-    move_option(lv_group_get_focused(ui_group_value), -1);
+    move_option(mux_get_focused(ui_group_value), -1);
     if (current_item_index == 0) refresh_navigation();
 }
 
 static void handle_option_next(void) {
-    if (dialogue_active(&save_dlg)) {
-        if (swap_axis) {
-            dialogue_navigate(&save_dlg, &theme, +1);
-            play_sound(snd_navigate);
-        }
-        return;
-    }
-
     if (msgbox_active) return;
 
-    move_option(lv_group_get_focused(ui_group_value), +1);
+    move_option(mux_get_focused(ui_group_value), +1);
     if (current_item_index == 0) refresh_navigation();
 }
 
 static void handle_option_prev_multi(void) {
-    if (dialogue_active(&save_dlg) || msgbox_active || block_input) return;
+    if (msgbox_active || block_input) return;
 
-    move_option(lv_group_get_focused(ui_group_value), -25);
+    move_option(mux_get_focused(ui_group_value), -25);
     if (current_item_index == 0) refresh_navigation();
 }
 
 static void handle_option_next_multi(void) {
-    if (dialogue_active(&save_dlg) || msgbox_active || block_input) return;
+    if (msgbox_active || block_input) return;
 
-    move_option(lv_group_get_focused(ui_group_value), +25);
+    move_option(mux_get_focused(ui_group_value), +25);
     if (current_item_index == 0) refresh_navigation();
 }
 
 static void handle_dpad_up(void) {
-    if (dialogue_active(&save_dlg)) {
-        if (!swap_axis) {
-            dialogue_navigate(&save_dlg, &theme, -1);
-            play_sound(snd_navigate);
-        }
-        return;
-    }
-
     handle_list_nav_up();
     refresh_set_nav();
 }
 
 static void handle_dpad_down(void) {
-    if (dialogue_active(&save_dlg)) {
-        if (!swap_axis) {
-            dialogue_navigate(&save_dlg, &theme, +1);
-            play_sound(snd_navigate);
-        }
-        return;
-    }
-
     handle_list_nav_down();
     refresh_set_nav();
 }
 
 static void handle_dpad_up_hold(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad_hold(&save_dlg, &theme, -1, !swap_axis);
-        return;
-    }
-
     handle_list_nav_up_hold();
     refresh_set_nav();
 }
 
 static void handle_dpad_down_hold(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad_hold(&save_dlg, &theme, +1, !swap_axis);
-        return;
-    }
-
     handle_list_nav_down_hold();
     refresh_set_nav();
 }
 
 static void handle_a(void) {
-    if (dialogue_active(&save_dlg)) {
-        const mux_unsaved_opt opt = (mux_unsaved_opt) save_dlg.selected;
-
-        dialogue_mark_silent(&save_dlg);
-        dialogue_dismiss(&save_dlg);
-
-        if (opt == mux_unsaved_save) {
-            if (!schedule_times_valid()) {
-                play_sound(snd_error);
-                return;
-            }
-            save_distemp_options();
-        } else if (applied_temp_original_valid) {
-            apply_colour_temp(applied_temp_original);
-        }
-
-        play_sound(opt == mux_unsaved_save ? snd_confirm : snd_back);
-        write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "displaytemp");
-
-        mux_input_stop();
-        return;
-    }
-
     if (msgbox_active || hold_call) return;
 
     if (is_temp_row()) {
-        const int temp = (int) lv_dropdown_get_selected(lv_group_get_focused(ui_group_value)) - 255;
+        const int temp = (int) mux_option_get(mux_get_focused(ui_group_value)) - 255;
 
         play_sound(snd_confirm);
         apply_colour_temp(temp);
@@ -333,62 +260,49 @@ static void handle_a(void) {
     handle_option_next();
 }
 
+static void leave(const int save) {
+    if (save) {
+        if (any_distemp_modified() && !schedule_times_valid()) {
+            play_sound(snd_error);
+            return;
+        }
+
+        save_distemp_options();
+        if (!schedule_enabled()) apply_colour_temp((int) mux_option_get(ui_dro_temp_distemp) - 255);
+    } else if (applied_temp_original_valid) {
+        apply_colour_temp(applied_temp_original);
+    }
+
+    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "displaytemp");
+    mux_input_stop();
+}
+
 static void handle_b(void) {
     if (hold_call) return;
-
-    if (dialogue_active(&save_dlg)) {
-        dialogue_mark_cancelled(&save_dlg);
-        dialogue_dismiss(&save_dlg);
-        return;
-    }
 
     if (msgbox_active) {
         handle_msgbox_dismiss();
         return;
     }
 
-    if (!config.settings.advanced.trust_modify && any_distemp_modified()) {
-        dialogue_open(&save_dlg, &theme);
-        return;
-    }
-
-    if (any_distemp_modified() && !schedule_times_valid()) {
-        play_sound(snd_error);
-        return;
-    }
-
-    play_sound(snd_back);
-    save_distemp_options();
-    if (!schedule_enabled()) apply_colour_temp((int) lv_dropdown_get_selected(ui_dro_temp_distemp) - 255);
-
-    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "displaytemp");
-
-    mux_input_stop();
+    leave_settings(any_distemp_modified(), leave);
 }
 
 static void handle_help(void) {
-    if (msgbox_active || progress_onscreen != -1 || !ui_count_static || hold_call || dialogue_active(&save_dlg)) return;
+    if (msgbox_active || progress_onscreen != -1 || !ui_count_static || hold_call) return;
 
     play_sound(snd_info_open);
     show_help();
 }
 
-static void handle_x(void) {
-    orientation_handle_skip();
-}
-
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.set, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {
+        {nav_btn_lr, lang.generic.change}, {nav_btn_a, lang.generic.set}, {nav_btn_b, lang.generic.back}, {0}
+    });
 
-#define DISTEMP(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_distemp, UDATA);
+#define DISTEMP(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_distemp, UDATA);
     DISTEMP_ELEMENTS
 #undef DISTEMP
 
@@ -402,8 +316,8 @@ int muxdistemp_main(void) {
     init_ui_common_screen(&theme, &device, &lang, lang.muxtweakgen.displaytemp);
     init_muxdistemp(ui_pnl_content);
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -418,11 +332,6 @@ int muxdistemp_main(void) {
     refresh_navigation();
     refresh_set_nav();
 
-    dialogue_init_unsaved(
-        &save_dlg, &theme, ui_screen, lang.generic.unsaved, NULL, lang.generic.save, lang.generic.discard,
-        lang.generic.select, lang.generic.cancel
-    );
-
     init_timer(ui_gen_refresh_task, NULL);
     gen_step_movement(0, +1, 2, 0, 0);
 
@@ -432,7 +341,6 @@ int muxdistemp_main(void) {
             {
                 [mux_input_a] = handle_a,
                 [mux_input_b] = handle_b,
-                [mux_input_x] = handle_x,
                 [mux_input_dpad_left] = handle_option_prev,
                 [mux_input_dpad_right] = handle_option_next,
                 [mux_input_dpad_up] = handle_dpad_up,

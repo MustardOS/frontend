@@ -16,7 +16,7 @@ without changing the library ABI.
 | `saver`     | Screensaver framework and implementations                                        |
 | `storage`   | Files, archives, downloads, watches, unions and verification                     |
 | `tooling`   | Parsers shared by small standalone command-line tools                            |
-| `ui`        | Reusable LVGL widgets, navigation and interaction helpers                        |
+| `ui`        | Reusable widgets, navigation and interaction helpers                             |
 
 ## Adding or moving code
 

@@ -20,7 +20,7 @@ renderer, performing an optional warm-up, reading the state and deserialising it
 Poll input > handle idle and suspend signals (which may trigger an automatic save and toggle pause) > service the periodic status and SRAM-flush timers > when
 paused, tick the pause-menu UI; otherwise, run the hotkey dispatcher and determine the frame batch (a fast-forward batch or audio catch-up frames granted from
 measured headroom) > call `run_core_batch` (GL context bracket, per-frame Frame Delay wait, late input poll, optional run-ahead preparation and `retro_run`) >
-flush the video frame, refresh LVGL only when the HUD is dirty, composite and present > apply pacing sleeps for audio headroom, 50 Hz content and slow motion
+flush the video frame, refresh the interface only when the HUD is dirty, composite and present > apply pacing sleeps for audio headroom, 50 Hz content and slow motion
 _after_ presentation.
 
 The gameplay-governor policy monitors both core pressure and effective FPS. Four consecutive frames whose core-time EMA uses at least 75% of the frame budget
@@ -38,8 +38,8 @@ Half-rate pacing applies only to cores that drop to half the picture rate by des
 rate through a slow scene, so audio and pacing do not switch back and forth.
 
 Hidden frames (fast-forward intermediate frames, audio catch-up and run-ahead replays) skip the video path entirely and report video disabled via
-`RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE`, so cooperating cores skip their own rendering too. When the gameplay HUD is hidden, the compositor also omits LVGL,
-its shadow layer and theme chrome; explicit Pickles content overlays remain controlled by the session overlay settings. On the dedicated-context direct
+`RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE`, so cooperating cores skip their own rendering too. When the gameplay HUD is hidden, the compositor also omits the
+interface, its shadow layer and theme chrome; explicit Pickles content overlays remain controlled by the session overlay settings. On the dedicated-context direct
 presentation path, the hardware quad captures SDL's GL restore state once and reuses it without synchronous state queries. Render targets, rotation, mirroring,
 colour passes, overlays, animations, fades or visible UI automatically select the full state-preserving path and invalidate the cached state.
 

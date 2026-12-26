@@ -132,22 +132,22 @@ static void refresh_current_marker(void) {
     const unsigned current_index = mux_retro_disk_get_image_index();
     const int ejected = mux_retro_disk_get_eject_state();
 
-    const lv_obj_t *eject_panel = lv_obj_get_child(ui_pnl_content, ROW_EJECT);
+    const mux_item_t *eject_panel = mux_get_child(ui_pnl_content, ROW_EJECT);
     if (eject_panel) {
-        lv_obj_t *label = lv_obj_get_child(eject_panel, 0);
-        lv_obj_t *value = lv_obj_get_child(eject_panel, 2);
+        mux_item_t *label = mux_get_child(eject_panel, 0);
+        mux_item_t *value = mux_get_child(eject_panel, 2);
 
         if (label) {
-            lv_label_set_text(label, ejected ? lang.muxretro.diskcontrol.insert : lang.muxretro.diskcontrol.eject);
+            mux_text_set(label, ejected ? lang.muxretro.diskcontrol.insert : lang.muxretro.diskcontrol.eject);
         }
-        if (value) lv_label_set_text(value, ejected ? lang.muxretro.diskcontrol.ejected : "");
+        if (value) mux_text_set(value, ejected ? lang.muxretro.diskcontrol.ejected : "");
     }
 
     for (int i = 0; i < disc_count; i++) {
-        lv_obj_t *panel = lv_obj_get_child(ui_pnl_content, DISC_ROW(i));
+        mux_item_t *panel = mux_get_child(ui_pnl_content, DISC_ROW(i));
         if (!panel) continue;
 
-        lv_obj_t *value = lv_obj_get_child(panel, 2);
+        mux_item_t *value = mux_get_child(panel, 2);
         if (!value) continue;
 
         const int inserted = !ejected && (unsigned) i == current_index;
@@ -161,15 +161,15 @@ static void refresh_current_marker(void) {
         } else {
             snprintf(display_value, sizeof(display_value), "%s", inserted ? lang.muxretro.diskcontrol.inserted : "");
         }
-        lv_label_set_text(value, display_value);
+        mux_text_set(value, display_value);
     }
 }
 
 static void build_row(const char *label_text, const char *glyph_name) {
-    lv_obj_t *panel = lv_obj_create(ui_pnl_content);
-    lv_obj_t *label = lv_label_create(panel);
-    lv_obj_t *icon = lv_img_create(panel);
-    lv_obj_t *value = lv_label_create(panel);
+    mux_item_t *panel = mux_box_new(ui_pnl_content);
+    mux_item_t *label = mux_text_new(panel);
+    mux_item_t *icon = mux_image_new(panel);
+    mux_item_t *value = mux_text_new(panel);
 
     apply_theme_list_panel(panel);
     apply_theme_option_item_label(&theme, label, label_text, 1);
@@ -178,14 +178,14 @@ static void build_row(const char *label_text, const char *glyph_name) {
     apply_size_to_content(&theme, ui_pnl_content, label, icon, label_text);
     apply_text_long_dot(&theme, label);
 
-    lv_group_add_obj(ui_group, label);
-    lv_group_add_obj(ui_group_glyph, icon);
-    lv_group_add_obj(ui_group_panel, panel);
-    lv_group_add_obj(ui_group_value, value);
+    mux_focus_list_add(ui_group, label);
+    mux_focus_list_add(ui_group_glyph, icon);
+    mux_focus_list_add(ui_group_panel, panel);
+    mux_focus_list_add(ui_group_value, value);
 }
 
 static void rebuild_rows(void) {
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
 
     ui_count_static = 0;
@@ -209,7 +209,7 @@ static void rebuild_rows(void) {
 
 static void close_diskcontrol(void) {
     active = 0;
-    nav_show_a(0, NULL);
+    nav_show(nav_btn_a, 0);
 
     pause_menu_rebuild();
     pause_menu_focus_diskcontrol_item();
@@ -273,9 +273,8 @@ void diskcontrol_menu_open(void) {
 
     rebuild_rows();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_b_glyph, "", 0}, {ui_lbl_nav_b, lang.generic.back, 0}, {NULL, NULL, 0}});
-    nav_show_a(1, lang.generic.select);
-    pause_menu_fix_nav_order();
+    setup_nav((struct nav_bar[]) {{nav_btn_b, lang.generic.back}, {0}});
+    nav_show_text(nav_btn_a, lang.generic.select);
 }
 
 int diskcontrol_menu_is_active(void) {

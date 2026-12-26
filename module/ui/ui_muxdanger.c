@@ -2,15 +2,15 @@
 #include "ui_muxdanger.h"
 
 #define DANGER(NAME, UDATA)                                                                                            \
-    lv_obj_t *ui_pnl_##NAME##_danger;                                                                                  \
-    lv_obj_t *ui_lbl_##NAME##_danger;                                                                                  \
-    lv_obj_t *ui_ico_##NAME##_danger;                                                                                  \
-    lv_obj_t *ui_dro_##NAME##_danger;
+    mux_item_t *ui_pnl_##NAME##_danger;                                                                                \
+    mux_item_t *ui_lbl_##NAME##_danger;                                                                                \
+    mux_item_t *ui_ico_##NAME##_danger;                                                                                \
+    mux_item_t *ui_dro_##NAME##_danger;
 
 DANGER_ELEMENTS
 #undef DANGER
 
-void init_muxdanger(lv_obj_t *ui_pnl_content) {
+void init_muxdanger(mux_item_t *ui_pnl_content) {
 #define DANGER(NAME, UDATA) CREATE_OPTION_ITEM(danger, NAME);
     DANGER_ELEMENTS
 #undef DANGER

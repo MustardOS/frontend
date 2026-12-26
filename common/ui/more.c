@@ -47,8 +47,8 @@ static const char *more_label(const more_id id) {
 static void more_drop_dialogue(mux_dialogue *dlg) {
     if (!dlg->panel) return;
 
-    if (dlg->dim && lv_obj_is_valid(dlg->dim)) lv_obj_del(dlg->dim);
-    if (lv_obj_is_valid(dlg->panel)) lv_obj_del(dlg->panel);
+    if (dlg->dim && mux_exists(dlg->dim)) mux_remove(dlg->dim);
+    if (mux_exists(dlg->panel)) mux_remove(dlg->panel);
 
     dlg->dim = NULL;
     dlg->panel = NULL;
@@ -61,7 +61,7 @@ static void more_drop_dialogue(mux_dialogue *dlg) {
 }
 
 static void
-more_init(mux_dialogue *dlg, struct theme_config *t, lv_obj_t *parent, const more_entry *entries, const int count) {
+more_init(mux_dialogue *dlg, struct theme_config *t, mux_item_t *parent, const more_entry *entries, const int count) {
     if (!dlg || !entries) return;
 
     more_drop_dialogue(dlg);
@@ -91,7 +91,7 @@ more_init(mux_dialogue *dlg, struct theme_config *t, lv_obj_t *parent, const mor
         dlg->option_data[i] = packed[i];
 
         if (packed[i] >= more_count && dlg->options[i])
-            lv_obj_set_style_text_opa(dlg->options[i], MORE_DISABLED_OPA, MU_OBJ_MAIN_DEFAULT);
+            mux_look_text_alpha(dlg->options[i], MORE_DISABLED_OPA, MUX_BODY);
     }
 }
 
@@ -102,7 +102,7 @@ static more_id more_selected(const mux_dialogue *dlg) {
     return (more_id) (dlg->option_data[dlg->selected] % more_count);
 }
 
-void more_open(mux_more *m, struct theme_config *t, lv_obj_t *parent, const more_entry *entries, const int count) {
+void more_open(mux_more *m, struct theme_config *t, mux_item_t *parent, const more_entry *entries, const int count) {
     if (!m) return;
 
     more_init(&m->dlg, t, parent, entries, count);

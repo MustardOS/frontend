@@ -15,7 +15,11 @@
 
 #define MODAL_MASK_MENU_CLOSES (MODAL_MASK_DIALOGUE | MODAL_INPUT(mux_input_menu))
 
+typedef int (*modal_handler)(void *owner, mux_input_type type, mux_input_action action);
+
 void modal_claim(uint64_t allowed);
+
+void modal_claim_input(uint64_t allowed, modal_handler handler, void *owner);
 
 void modal_release(void);
 

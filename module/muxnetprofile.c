@@ -42,8 +42,6 @@ static int viewing_active_profile = 0;
 static int wired_mode = 0;
 static uint32_t next_connection_label_tick = 0;
 
-static mux_dialogue save_dlg;
-
 static mux_dialogue forget_dlg;
 
 static void reset_connect_state(void) {
@@ -190,15 +188,15 @@ static int sanitise_ssid_name(char *dest, const char *src) {
 static void set_connect_value(const char *value) {
     if (!ui_val_connect_network || !value) return;
 
-    const char *curr = lv_label_get_text(ui_val_connect_network);
-    if (!curr || strcmp(curr, value) != 0) lv_label_set_text(ui_val_connect_network, value);
+    const char *curr = mux_text_get(ui_val_connect_network);
+    if (!curr || strcmp(curr, value) != 0) mux_text_set(ui_val_connect_network, value);
 }
 
 static void set_status_value(const char *value) {
     if (!ui_val_status_network || !value) return;
 
-    const char *curr = lv_label_get_text(ui_val_status_network);
-    if (!curr || strcmp(curr, value) != 0) lv_label_set_text(ui_val_status_network, value);
+    const char *curr = mux_text_get(ui_val_status_network);
+    if (!curr || strcmp(curr, value) != 0) mux_text_set(ui_val_status_network, value);
 }
 
 static void set_active_connection_value(const int force) {
@@ -235,11 +233,9 @@ static void set_active_connection_value(const int force) {
 
 static void nav_scan_hide(const int hide) {
     if (hide) {
-        lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_x, 0);
     } else {
-        lv_obj_clear_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_x, 1);
     }
 }
 
@@ -325,7 +321,7 @@ static void show_connect_failure(const int exit_code) {
     set_connect_value(net_status_label(id));
     set_status_value(lang.generic.not_connected);
 
-    lv_label_set_text(ui_lbl_connect_network, wired_mode ? lang.generic.save : lang.muxnetprofile.connect);
+    mux_text_set(ui_lbl_connect_network, wired_mode ? lang.generic.save : lang.muxnetprofile.connect);
     nav_scan_hide(wired_mode);
     update_network_status(ui_sta_network, &theme, 2);
 }
@@ -333,7 +329,7 @@ static void show_connect_failure(const int exit_code) {
 static void can_scan_check(const int forced_disconnect) {
     if (wired_mode) {
         nav_scan_hide(1);
-        lv_label_set_text(ui_lbl_connect_network, lang.generic.save);
+        mux_text_set(ui_lbl_connect_network, lang.generic.save);
 
         char ip[IP_OCTET];
         if (read_ip(ip) && *ip && strcasecmp(ip, "0.0.0.0") != 0) {
@@ -348,7 +344,7 @@ static void can_scan_check(const int forced_disconnect) {
     }
 
     if (ui_network_locked && connecting_phase) {
-        lv_label_set_text(ui_lbl_connect_network, lang.muxnetprofile.disconnect);
+        mux_text_set(ui_lbl_connect_network, lang.muxnetprofile.disconnect);
         nav_scan_hide(1);
         update_network_status(ui_sta_network, &theme, 0);
         set_status_value(lang.muxnetprofile.status.internet_checking);
@@ -356,14 +352,14 @@ static void can_scan_check(const int forced_disconnect) {
     }
 
     if (!forced_disconnect && profile_is_active()) {
-        lv_label_set_text(ui_lbl_connect_network, lang.muxnetprofile.disconnect);
+        mux_text_set(ui_lbl_connect_network, lang.muxnetprofile.disconnect);
         nav_scan_hide(1);
         update_network_status(ui_sta_network, &theme, 0);
         set_active_connection_value(1);
         return;
     }
 
-    lv_label_set_text(ui_lbl_connect_network, lang.muxnetprofile.connect);
+    mux_text_set(ui_lbl_connect_network, lang.muxnetprofile.connect);
     nav_scan_hide(0);
 
     set_connect_value(lang.muxnetprofile.not_connected);
@@ -377,7 +373,7 @@ static int get_current_ip(void) {
     const int has_ip = read_ip(ip) && *ip && strcasecmp(ip, "0.0.0.0") != 0;
 
     if (wired_mode) {
-        lv_label_set_text(ui_lbl_connect_network, lang.generic.save);
+        mux_text_set(ui_lbl_connect_network, lang.generic.save);
         nav_scan_hide(1);
 
         if (has_ip) {
@@ -402,7 +398,7 @@ static int get_current_ip(void) {
         write_text_to_file_atomic(CONF_CONFIG_PATH "network/active", CHAR, current_profile);
 
         set_active_connection_value(1);
-        lv_label_set_text(ui_lbl_connect_network, lang.muxnetprofile.disconnect);
+        mux_text_set(ui_lbl_connect_network, lang.muxnetprofile.disconnect);
 
         nav_scan_hide(1);
         update_network_status(ui_sta_network, &theme, 1);
@@ -534,15 +530,15 @@ static void restore_network_values(void) {
         viewing_existing_profile = 1;
         viewing_active_profile = live_network_connected();
 
-        lv_label_set_text(ui_val_profile_name_network, lang.muxnetwork.wired);
-        lv_label_set_text(ui_val_identifier_network, "");
-        lv_label_set_text(ui_val_password_network, "");
-        lv_label_set_text(ui_val_priority_network, "");
-        lv_label_set_text(ui_val_type_network, is_static ? lang.muxnetprofile.statc : lang.muxnetprofile.dhcp);
-        lv_label_set_text(ui_val_address_network, address ? address : "");
-        lv_label_set_text(ui_val_subnet_network, subnet ? subnet : "");
-        lv_label_set_text(ui_val_gateway_network, gateway ? gateway : "");
-        lv_label_set_text(ui_val_dns_network, dns ? dns : "");
+        mux_text_set(ui_val_profile_name_network, lang.muxnetwork.wired);
+        mux_text_set(ui_val_identifier_network, "");
+        mux_text_set(ui_val_password_network, "");
+        mux_text_set(ui_val_priority_network, "");
+        mux_text_set(ui_val_type_network, is_static ? lang.muxnetprofile.statc : lang.muxnetprofile.dhcp);
+        mux_text_set(ui_val_address_network, address ? address : "");
+        mux_text_set(ui_val_subnet_network, subnet ? subnet : "");
+        mux_text_set(ui_val_gateway_network, gateway ? gateway : "");
+        mux_text_set(ui_val_dns_network, dns ? dns : "");
         ui_count_static = is_static ? UI_WIRED_STATIC : UI_WIRED_DHCP;
         pending_password[0] = '\0';
 
@@ -580,17 +576,17 @@ static void restore_network_values(void) {
         char priority_buf[4];
         snprintf(priority_buf, sizeof(priority_buf), "%d", priority);
 
-        lv_label_set_text(ui_val_profile_name_network, profile_name_buf);
-        lv_label_set_text(ui_val_type_network, is_static ? lang.muxnetprofile.statc : lang.muxnetprofile.dhcp);
-        lv_label_set_text(ui_val_priority_network, priority_buf);
+        mux_text_set(ui_val_profile_name_network, profile_name_buf);
+        mux_text_set(ui_val_type_network, is_static ? lang.muxnetprofile.statc : lang.muxnetprofile.dhcp);
+        mux_text_set(ui_val_priority_network, priority_buf);
         ui_count_static = is_static ? UI_STATIC : UI_DHCP;
-        lv_label_set_text(ui_val_identifier_network, ssid);
+        mux_text_set(ui_val_identifier_network, ssid);
         snprintf(pending_password, sizeof(pending_password), "%s", pass);
-        lv_label_set_text(ui_val_password_network, *pending_password ? PASS_ENCODE : "");
-        lv_label_set_text(ui_val_address_network, mini_get_string(net, "network", "address", ""));
-        lv_label_set_text(ui_val_subnet_network, mini_get_string(net, "network", "subnet", ""));
-        lv_label_set_text(ui_val_gateway_network, mini_get_string(net, "network", "gateway", ""));
-        lv_label_set_text(ui_val_dns_network, mini_get_string(net, "network", "dns", ""));
+        mux_text_set(ui_val_password_network, *pending_password ? PASS_ENCODE : "");
+        mux_text_set(ui_val_address_network, mini_get_string(net, "network", "address", ""));
+        mux_text_set(ui_val_subnet_network, mini_get_string(net, "network", "subnet", ""));
+        mux_text_set(ui_val_gateway_network, mini_get_string(net, "network", "gateway", ""));
+        mux_text_set(ui_val_dns_network, mini_get_string(net, "network", "dns", ""));
         mini_free(net);
     } else {
         char ssid_buf[MAX_BUFFER_SIZE];
@@ -598,17 +594,17 @@ static void restore_network_values(void) {
         snprintf(ssid_buf, sizeof(ssid_buf), "%s", pending_ssid && *pending_ssid ? pending_ssid : "");
         free(pending_ssid);
 
-        lv_label_set_text(ui_val_profile_name_network, ssid_buf);
-        lv_label_set_text(ui_val_type_network, lang.muxnetprofile.dhcp);
-        lv_label_set_text(ui_val_priority_network, "5");
+        mux_text_set(ui_val_profile_name_network, ssid_buf);
+        mux_text_set(ui_val_type_network, lang.muxnetprofile.dhcp);
+        mux_text_set(ui_val_priority_network, "5");
         ui_count_static = UI_DHCP;
-        lv_label_set_text(ui_val_identifier_network, ssid_buf);
+        mux_text_set(ui_val_identifier_network, ssid_buf);
         pending_password[0] = '\0';
-        lv_label_set_text(ui_val_password_network, "");
-        lv_label_set_text(ui_val_address_network, "");
-        lv_label_set_text(ui_val_subnet_network, "");
-        lv_label_set_text(ui_val_gateway_network, "");
-        lv_label_set_text(ui_val_dns_network, "");
+        mux_text_set(ui_val_password_network, "");
+        mux_text_set(ui_val_address_network, "");
+        mux_text_set(ui_val_subnet_network, "");
+        mux_text_set(ui_val_gateway_network, "");
+        mux_text_set(ui_val_dns_network, "");
     }
 
     viewing_active_profile = profile_is_active();
@@ -630,9 +626,9 @@ static int save_network_config(void) {
     int idx_type = 0;
     int save_failed = 0;
 
-    if (strcasecmp(lv_label_get_text(ui_val_type_network), lang.muxnetprofile.statc) == 0) idx_type = 1;
+    if (strcasecmp(mux_text_get(ui_val_type_network), lang.muxnetprofile.statc) == 0) idx_type = 1;
 
-    const char *ssid = wired_mode ? "" : lv_label_get_text(ui_val_identifier_network);
+    const char *ssid = wired_mode ? "" : mux_text_get(ui_val_identifier_network);
 
     char esc_ssid[MAX_BUFFER_SIZE];
     char pass_buf[MAX_BUFFER_SIZE];
@@ -648,19 +644,13 @@ static int save_network_config(void) {
     }
 
     if (idx_type) {
-        if (!write_text_to_file_atomic(
-                CONF_CONFIG_PATH "network/address", CHAR, lv_label_get_text(ui_val_address_network)
-            ))
+        if (!write_text_to_file_atomic(CONF_CONFIG_PATH "network/address", CHAR, mux_text_get(ui_val_address_network)))
             save_failed++;
-        if (!write_text_to_file_atomic(
-                CONF_CONFIG_PATH "network/subnet", CHAR, lv_label_get_text(ui_val_subnet_network)
-            ))
+        if (!write_text_to_file_atomic(CONF_CONFIG_PATH "network/subnet", CHAR, mux_text_get(ui_val_subnet_network)))
             save_failed++;
-        if (!write_text_to_file_atomic(
-                CONF_CONFIG_PATH "network/gateway", CHAR, lv_label_get_text(ui_val_gateway_network)
-            ))
+        if (!write_text_to_file_atomic(CONF_CONFIG_PATH "network/gateway", CHAR, mux_text_get(ui_val_gateway_network)))
             save_failed++;
-        if (!write_text_to_file_atomic(CONF_CONFIG_PATH "network/dns", CHAR, lv_label_get_text(ui_val_dns_network)))
+        if (!write_text_to_file_atomic(CONF_CONFIG_PATH "network/dns", CHAR, mux_text_get(ui_val_dns_network)))
             save_failed++;
     } else {
         if (!write_text_to_file_atomic(CONF_CONFIG_PATH "network/address", CHAR, "")) save_failed++;
@@ -679,10 +669,10 @@ static int save_network_config(void) {
 }
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_value[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_value[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
     INIT_VALUE_ITEM(-1, network, profile_name, lang.muxnetprofile.profile_name, "profile_name", "");
     INIT_VALUE_ITEM(-1, network, identifier, lang.muxnetprofile.identifier, "identifier", "");
@@ -706,18 +696,12 @@ static void init_navigation_group(void) {
 }
 
 static void check_focus() {
-    const struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
+    const mux_item_t *e_focused = mux_get_focused(ui_group);
     const int wireless_choice = e_focused == ui_lbl_priority_network;
     const int show_lr = (wired_mode || !viewing_active_profile)
                         && ((!wired_mode && wireless_choice) || e_focused == ui_lbl_type_network);
 
-    if (show_lr) {
-        lv_obj_clear_flag(ui_lbl_nav_lr, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_lr_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_lr, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_lr_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
+    nav_show(nav_btn_lr, show_lr);
 }
 
 static void list_nav_move(const int steps, const int direction) {
@@ -735,42 +719,42 @@ static void list_nav_next(const int steps) {
 
 static void handle_keyboard_ok_press(void) {
     key_show = 0;
-    const struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
+    const mux_item_t *e_focused = mux_get_focused(ui_group);
 
     if (e_focused == ui_lbl_profile_name_network) {
-        const char *new_profile = lv_textarea_get_text(ui_txt_entry_network);
-        if (!new_profile || !*new_profile) new_profile = lv_label_get_text(ui_val_identifier_network);
-        lv_label_set_text(ui_val_profile_name_network, new_profile);
+        const char *new_profile = mux_field_get(ui_txt_entry_network);
+        if (!new_profile || !*new_profile) new_profile = mux_text_get(ui_val_identifier_network);
+        mux_text_set(ui_val_profile_name_network, new_profile);
     } else if (e_focused == ui_lbl_identifier_network) {
-        const char *old_ssid = lv_label_get_text(ui_val_identifier_network);
-        const char *cur_profile = lv_label_get_text(ui_val_profile_name_network);
-        const char *new_ssid = lv_textarea_get_text(ui_txt_entry_network);
+        const char *old_ssid = mux_text_get(ui_val_identifier_network);
+        const char *cur_profile = mux_text_get(ui_val_profile_name_network);
+        const char *new_ssid = mux_field_get(ui_txt_entry_network);
 
         if (!cur_profile || !*cur_profile || strcmp(cur_profile, old_ssid) == 0)
-            lv_label_set_text(ui_val_profile_name_network, new_ssid);
-        lv_label_set_text(ui_val_identifier_network, new_ssid);
+            mux_text_set(ui_val_profile_name_network, new_ssid);
+        mux_text_set(ui_val_identifier_network, new_ssid);
     } else if (e_focused == ui_lbl_password_network) {
-        const char *typed = lv_textarea_get_text(ui_txt_entry_network);
+        const char *typed = mux_field_get(ui_txt_entry_network);
         snprintf(pending_password, sizeof(pending_password), "%s", typed ? typed : "");
-        lv_label_set_text(ui_val_password_network, *pending_password ? PASS_ENCODE : "");
+        mux_text_set(ui_val_password_network, *pending_password ? PASS_ENCODE : "");
     } else if (e_focused == ui_lbl_address_network) {
-        lv_label_set_text(ui_val_address_network, lv_textarea_get_text(ui_txt_entry_network));
+        mux_text_set(ui_val_address_network, mux_field_get(ui_txt_entry_network));
     } else if (e_focused == ui_lbl_subnet_network) {
-        lv_label_set_text(ui_val_subnet_network, lv_textarea_get_text(ui_txt_entry_network));
+        mux_text_set(ui_val_subnet_network, mux_field_get(ui_txt_entry_network));
     } else if (e_focused == ui_lbl_gateway_network) {
-        lv_label_set_text(ui_val_gateway_network, lv_textarea_get_text(ui_txt_entry_network));
+        mux_text_set(ui_val_gateway_network, mux_field_get(ui_txt_entry_network));
     } else if (e_focused == ui_lbl_dns_network) {
-        lv_label_set_text(ui_val_dns_network, lv_textarea_get_text(ui_txt_entry_network));
+        mux_text_set(ui_val_dns_network, mux_field_get(ui_txt_entry_network));
     }
 
-    if (lv_obj_has_state(key_entry, LV_STATE_DISABLED)) {
+    if (mux_has_state(key_entry, MUX_DISABLED)) {
         reset_osk(num_entry);
     } else {
         reset_osk(key_entry);
     }
 
-    lv_textarea_set_text(ui_txt_entry_network, "");
-    lv_group_set_focus_cb(ui_group, NULL);
+    mux_field_set(ui_txt_entry_network, "");
+    mux_focus_list_watch(ui_group, NULL);
 
     osk_hide(ui_pnl_entry_network);
     fields_modified = 1;
@@ -783,20 +767,20 @@ static void handle_keyboard_press(void) {
         play_sound(snd_keypress);
     }
 
-    lv_obj_t *active = lv_obj_has_flag(key_entry, LV_OBJ_FLAG_HIDDEN) ? num_entry : key_entry;
-    const char *is_key = lv_btnmatrix_get_btn_text(active, key_curr);
+    mux_item_t *active = mux_is_hidden(key_entry) ? num_entry : key_entry;
+    const char *is_key = mux_keys_get_text(active, key_curr);
 
     if (is_key && strcasecmp(is_key, OSK_DONE) == 0) {
         handle_keyboard_ok_press();
     } else {
-        lv_event_send(active, LV_EVENT_CLICKED, &key_curr);
+        mux_send(active, MUX_ON_PRESS, &key_curr);
     }
 }
 
 static void toggle_static_panels(const int hide) {
     const struct {
-        lv_obj_t *panel;
-        lv_obj_t *label;
+        mux_item_t *panel;
+        mux_item_t *label;
     } items[] = {
         {ui_pnl_address_network, ui_lbl_address_network},
         {ui_pnl_subnet_network, ui_lbl_subnet_network},
@@ -807,11 +791,11 @@ static void toggle_static_panels(const int hide) {
 
     for (int i = 0; items[i].panel; i++) {
         if (hide) {
-            lv_obj_add_flag(items[i].panel, MU_OBJ_FLAG_HIDE_FLOAT);
-            lv_obj_add_flag(items[i].label, MU_OBJ_FLAG_HIDE_FLOAT);
+            mux_hide(items[i].panel);
+            mux_hide(items[i].label);
         } else {
-            lv_obj_clear_flag(items[i].panel, MU_OBJ_FLAG_HIDE_FLOAT);
-            lv_obj_clear_flag(items[i].label, MU_OBJ_FLAG_HIDE_FLOAT);
+            mux_show(items[i].panel);
+            mux_show(items[i].label);
         }
     }
 }
@@ -825,25 +809,25 @@ static void handle_priority_change(const int delta) {
         return;
     }
 
-    int next = safe_atoi(lv_label_get_text(ui_val_priority_network), 5) + delta;
+    int next = safe_atoi(mux_text_get(ui_val_priority_network), 5) + delta;
 
     if (next < 1) next = 9;
     if (next > 9) next = 1;
 
     char buf[4];
     snprintf(buf, sizeof(buf), "%d", next);
-    lv_label_set_text(ui_val_priority_network, buf);
+    mux_text_set(ui_val_priority_network, buf);
 
     play_sound(snd_option);
     fields_modified = 1;
 }
 
 int handle_navigate(void) {
-    const struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
+    const mux_item_t *e_focused = mux_get_focused(ui_group);
     if (e_focused == ui_lbl_priority_network) return 1;
 
     if (e_focused == ui_lbl_type_network) {
-        if (!wired_mode && lv_obj_has_flag(ui_lbl_nav_x, LV_OBJ_FLAG_HIDDEN)) {
+        if (!wired_mode && !nav_shown(nav_btn_x)) {
             play_sound(snd_error);
             toast_message(lang.muxnetprofile.deny_modify, tst_wait_s);
 
@@ -852,8 +836,8 @@ int handle_navigate(void) {
 
         play_sound(snd_option);
 
-        const int is_static = strcasecmp(lv_label_get_text(ui_val_type_network), lang.muxnetprofile.statc) == 0;
-        lv_label_set_text(ui_val_type_network, is_static ? lang.muxnetprofile.dhcp : lang.muxnetprofile.statc);
+        const int is_static = strcasecmp(mux_text_get(ui_val_type_network), lang.muxnetprofile.statc) == 0;
+        mux_text_set(ui_val_type_network, is_static ? lang.muxnetprofile.dhcp : lang.muxnetprofile.statc);
         ui_count_static =
             is_static ? (wired_mode ? UI_WIRED_DHCP : UI_DHCP) : (wired_mode ? UI_WIRED_STATIC : UI_STATIC);
         toggle_static_panels(is_static);
@@ -876,12 +860,12 @@ static void handle_connect_toggle(void) {
 
 static int wired_config_valid(void) {
     if (!wired_mode) return 0;
-    if (strcasecmp(lv_label_get_text(ui_val_type_network), lang.muxnetprofile.statc) != 0) return 1;
+    if (strcasecmp(mux_text_get(ui_val_type_network), lang.muxnetprofile.statc) != 0) return 1;
 
-    const char *address = lv_label_get_text(ui_val_address_network);
-    const char *subnet = lv_label_get_text(ui_val_subnet_network);
-    const char *gateway = lv_label_get_text(ui_val_gateway_network);
-    const char *dns = lv_label_get_text(ui_val_dns_network);
+    const char *address = mux_text_get(ui_val_address_network);
+    const char *subnet = mux_text_get(ui_val_subnet_network);
+    const char *gateway = mux_text_get(ui_val_gateway_network);
+    const char *dns = mux_text_get(ui_val_dns_network);
 
     return *address && *subnet && *gateway && *dns;
 }
@@ -921,7 +905,7 @@ static void handle_profile_save(void) {
     }
 
     int valid_info = 0;
-    const char *cv_ssid = lv_label_get_text(ui_val_identifier_network);
+    const char *cv_ssid = mux_text_get(ui_val_identifier_network);
 
     char password_buf[MAX_BUFFER_SIZE];
     snprintf(password_buf, sizeof(password_buf), "%s", pending_password);
@@ -931,11 +915,11 @@ static void handle_profile_save(void) {
     // already-derived PSK hash carried over unchanged from a previously saved profile
     const int cv_pass_ok = cv_pass_len == 0 || cv_pass_len == 64 || (cv_pass_len >= 8 && cv_pass_len <= 63);
 
-    if (strcasecmp(lv_label_get_text(ui_val_type_network), lang.muxnetprofile.statc) == 0) {
-        const char *cv_address = lv_label_get_text(ui_val_address_network);
-        const char *cv_subnet = lv_label_get_text(ui_val_subnet_network);
-        const char *cv_gateway = lv_label_get_text(ui_val_gateway_network);
-        const char *cv_dns = lv_label_get_text(ui_val_dns_network);
+    if (strcasecmp(mux_text_get(ui_val_type_network), lang.muxnetprofile.statc) == 0) {
+        const char *cv_address = mux_text_get(ui_val_address_network);
+        const char *cv_subnet = mux_text_get(ui_val_subnet_network);
+        const char *cv_gateway = mux_text_get(ui_val_gateway_network);
+        const char *cv_dns = mux_text_get(ui_val_dns_network);
 
         if (strlen(cv_ssid) > 0 && cv_pass_ok && strlen(cv_address) > 0 && strlen(cv_subnet) > 0
             && strlen(cv_gateway) > 0 && strlen(cv_dns) > 0) {
@@ -962,14 +946,14 @@ static void handle_profile_save(void) {
     network_saved = 1;
 
     if (cv_pass_len > 0) {
-        lv_label_set_text(ui_val_connect_network, lang.muxnetprofile.encrypt_password);
+        mux_text_set(ui_val_connect_network, lang.muxnetprofile.encrypt_password);
     } else {
-        lv_label_set_text(ui_val_connect_network, lang.muxnetprofile.no_password);
+        mux_text_set(ui_val_connect_network, lang.muxnetprofile.no_password);
     }
 
-    lv_label_set_text(ui_val_password_network, PASS_ENCODE);
+    mux_text_set(ui_val_password_network, PASS_ENCODE);
     set_connect_value(lang.muxnetprofile.connect_try);
-    lv_task_handler();
+    mux_run_timers();
 
     viewing_active_profile = 0;
     write_text_to_file_atomic(CONF_CONFIG_PATH "network/active", CHAR, "");
@@ -988,39 +972,39 @@ static void handle_profile_save(void) {
     run_exec(pass_args, A_SIZE(pass_args), 0, 0, NULL, NULL);
 
     memset(password_buf, 0, sizeof(password_buf));
-    lv_textarea_set_text(ui_txt_entry_network, "");
+    mux_field_set(ui_txt_entry_network, "");
 
-    lv_task_handler();
+    mux_run_timers();
 
     // Connect the specific profile so the script tracks its active status independently!
     const char *net_c_prof_args[] = {OPT_PATH NET_SCRIPT, "connect", current_profile, NULL};
     run_exec(net_c_prof_args, A_SIZE(net_c_prof_args), 1, 0, NULL, net_connect_check);
-    lv_task_handler();
+    mux_run_timers();
 }
 
-static void handle_osk_dispatch(const struct _lv_obj_t *e_focused) {
-    if (wired_mode || !lv_obj_has_flag(ui_lbl_nav_x, LV_OBJ_FLAG_HIDDEN)) {
+static void handle_osk_dispatch(const mux_item_t *e_focused) {
+    if (wired_mode || nav_shown(nav_btn_x)) {
         play_sound(snd_confirm);
         key_curr = 0;
         if (e_focused == ui_lbl_profile_name_network || e_focused == ui_lbl_identifier_network
             || e_focused == ui_lbl_password_network) {
-            lv_textarea_set_password_mode(ui_txt_entry_network, e_focused == ui_lbl_password_network);
+            mux_field_set_secret(ui_txt_entry_network, e_focused == ui_lbl_password_network);
 
-            lv_obj_clear_flag(key_entry, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_state(key_entry, LV_STATE_DISABLED);
+            mux_show(key_entry);
+            mux_clear_state(key_entry, MUX_DISABLED);
 
-            lv_obj_add_flag(num_entry, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_state(num_entry, LV_STATE_DISABLED);
+            mux_hide(num_entry);
+            mux_set_state(num_entry, MUX_DISABLED);
 
             key_show = 1;
         } else {
-            lv_textarea_set_password_mode(ui_txt_entry_network, 0);
+            mux_field_set_secret(ui_txt_entry_network, 0);
 
-            lv_obj_clear_flag(num_entry, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_state(num_entry, LV_STATE_DISABLED);
+            mux_show(num_entry);
+            mux_clear_state(num_entry, MUX_DISABLED);
 
-            lv_obj_add_flag(key_entry, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_state(key_entry, LV_STATE_DISABLED);
+            mux_hide(key_entry);
+            mux_set_state(key_entry, MUX_DISABLED);
 
             key_show = 2;
         }
@@ -1028,9 +1012,9 @@ static void handle_osk_dispatch(const struct _lv_obj_t *e_focused) {
         osk_show(ui_pnl_entry_network);
         osk_refresh_labels();
 
-        lv_textarea_set_text(
+        mux_field_set(
             ui_txt_entry_network,
-            e_focused == ui_lbl_password_network ? "" : lv_label_get_text(lv_group_get_focused(ui_group_value))
+            e_focused == ui_lbl_password_network ? "" : mux_text_get(mux_get_focused(ui_group_value))
         );
     } else {
         play_sound(snd_error);
@@ -1041,7 +1025,7 @@ static void handle_osk_dispatch(const struct _lv_obj_t *e_focused) {
 static void handle_confirm(void) {
     if (handle_navigate()) return;
 
-    const struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
+    const mux_item_t *e_focused = mux_get_focused(ui_group);
     if (e_focused == ui_lbl_status_network) {
         if (get_network_reachability() != network_reachability_sign_in) return;
 
@@ -1053,7 +1037,7 @@ static void handle_confirm(void) {
     if (e_focused == ui_lbl_connect_network) {
         if (wired_mode) {
             handle_profile_save();
-        } else if (lv_obj_has_flag(ui_lbl_nav_x, LV_OBJ_FLAG_HIDDEN)) {
+        } else if (!nav_shown(nav_btn_x)) {
             handle_connect_toggle();
         } else {
             handle_profile_save();
@@ -1063,23 +1047,10 @@ static void handle_confirm(void) {
     }
 }
 
-static void handle_back(void) {
-    if (fields_modified && !network_saved) {
-        play_sound(snd_confirm);
-        dialogue_open(&save_dlg, &theme);
-        return;
-    }
-
-    play_sound(snd_back);
-    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "net_profile");
-
-    mux_input_stop();
-}
-
 static void handle_scan(void) {
     if (wired_mode || ui_network_locked) return;
 
-    if (!lv_obj_has_flag(ui_lbl_nav_x, LV_OBJ_FLAG_HIDDEN)) {
+    if (nav_shown(nav_btn_x)) {
         play_sound(snd_confirm);
 
         if (!save_network_config()) {
@@ -1089,7 +1060,7 @@ static void handle_scan(void) {
         }
         load_mux("net_scan");
 
-        write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, lv_obj_get_user_data(lv_group_get_focused(ui_group)));
+        write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, mux_get_data(mux_get_focused(ui_group)));
 
         mux_input_stop();
     }
@@ -1188,10 +1159,10 @@ static int derive_psk(const char *ssid, const char *pass, char *out) {
 }
 
 static int save_profile_ini(void) {
-    const char *ssid = lv_label_get_text(ui_val_identifier_network);
+    const char *ssid = mux_text_get(ui_val_identifier_network);
     if (!ssid || !*ssid) return 0;
 
-    const char *profile_name_raw = lv_label_get_text(ui_val_profile_name_network);
+    const char *profile_name_raw = mux_text_get(ui_val_profile_name_network);
     char profile_name[MAX_BUFFER_SIZE];
 
     int name_ok;
@@ -1222,7 +1193,7 @@ static int save_profile_ini(void) {
     const int pf_len = snprintf(profile_file, sizeof(profile_file), STORAGE_NETWORK "/%s.ini", profile_name);
     if (pf_len < 0 || (size_t) pf_len >= sizeof(profile_file)) return 0;
 
-    const int is_static = strcasecmp(lv_label_get_text(ui_val_type_network), lang.muxnetprofile.statc) == 0;
+    const int is_static = strcasecmp(mux_text_get(ui_val_type_network), lang.muxnetprofile.statc) == 0;
 
     mini_t *net = mini_try_load(profile_file);
 
@@ -1239,15 +1210,15 @@ static int save_profile_ini(void) {
     mini_set_string(net, "network", "type", is_static ? "static" : "dhcp");
 
     if (is_static) {
-        mini_set_string(net, "network", "address", lv_label_get_text(ui_val_address_network));
-        mini_set_string(net, "network", "subnet", lv_label_get_text(ui_val_subnet_network));
-        mini_set_string(net, "network", "gateway", lv_label_get_text(ui_val_gateway_network));
-        mini_set_string(net, "network", "dns", lv_label_get_text(ui_val_dns_network));
+        mini_set_string(net, "network", "address", mux_text_get(ui_val_address_network));
+        mini_set_string(net, "network", "subnet", mux_text_get(ui_val_subnet_network));
+        mini_set_string(net, "network", "gateway", mux_text_get(ui_val_gateway_network));
+        mini_set_string(net, "network", "dns", mux_text_get(ui_val_dns_network));
     }
 
     mini_set_int(net, "network", "autoconnect", (int) mini_get_int(net, "network", "autoconnect", 1));
 
-    int pri = safe_atoi(lv_label_get_text(ui_val_priority_network), 0);
+    int pri = safe_atoi(mux_text_get(ui_val_priority_network), 0);
     if (pri < 0) pri = 0;
     if (pri > 9) pri = 9;
 
@@ -1272,10 +1243,34 @@ static int save_profile_ini(void) {
     if (*old_file && remove(old_file) != 0 && errno != ENOENT)
         LOG_WARN(mux_module, "Saved renamed network profile but could not remove '%s': %s", old_file, strerror(errno));
 
-    lv_obj_clear_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_clear_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+    nav_show(nav_btn_y, 1);
 
     return 1;
+}
+
+static int save_changes(void) {
+    if (!fields_modified || network_saved) return 1;
+
+    if (wired_mode) {
+        if (!wired_config_valid() || !save_network_config()) return 0;
+        run_exec(net_r_args, A_SIZE(net_r_args), 1, 0, NULL, NULL);
+    } else if (!save_profile_ini() || (viewing_active_profile && !save_network_config())) {
+        return 0;
+    }
+
+    network_saved = 1;
+    return 1;
+}
+
+static void leave(const int save) {
+    if (save && !save_changes()) {
+        play_sound(snd_error);
+        toast_message(lang.generic.save_fail, tst_wait_m);
+        return;
+    }
+
+    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "net_profile");
+    mux_input_stop();
 }
 
 static void handle_a(void) {
@@ -1294,35 +1289,6 @@ static void handle_a(void) {
         return;
     }
 
-    if (dialogue_active(&save_dlg)) {
-        const mux_confirm_opt opt = (mux_confirm_opt) save_dlg.selected;
-        dialogue_dismiss(&save_dlg);
-
-        if (opt == mux_confirm_yep) {
-            int saved;
-            if (wired_mode) {
-                saved = wired_config_valid() && save_network_config();
-                if (saved) run_exec(net_r_args, A_SIZE(net_r_args), 1, 0, NULL, NULL);
-            } else {
-                const int profile_saved = save_profile_ini();
-                saved = profile_saved && (!viewing_active_profile || save_network_config());
-            }
-
-            if (!saved) {
-                play_sound(snd_error);
-                toast_message(lang.generic.save_fail, tst_wait_m);
-                return;
-            }
-            network_saved = 1;
-        }
-
-        write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "net_profile");
-
-        mux_input_stop();
-
-        return;
-    }
-
     if (msgbox_active || hold_call || ui_network_locked) return;
 
     key_show ? handle_keyboard_press() : handle_confirm();
@@ -1337,12 +1303,6 @@ static void handle_b(void) {
         return;
     }
 
-    if (dialogue_active(&save_dlg)) {
-        dialogue_cancel(&save_dlg);
-
-        return;
-    }
-
     if (msgbox_active) {
         handle_msgbox_dismiss();
         return;
@@ -1353,37 +1313,33 @@ static void handle_b(void) {
         return;
     }
 
-    handle_back();
+    leave_settings(fields_modified && !network_saved, leave);
 }
 
 static void handle_b_hold(void) {
-    if (dialogue_active(&forget_dlg) || dialogue_active(&save_dlg)) return;
+    if (dialogue_active(&forget_dlg)) return;
 
     if (key_show) key_backspace(ui_txt_entry_network);
 }
 
 static void handle_select(void) {
-    if (dialogue_active(&forget_dlg) || dialogue_active(&save_dlg) || msgbox_active || hold_call || ui_network_locked)
-        return;
+    if (dialogue_active(&forget_dlg) || msgbox_active || hold_call || ui_network_locked) return;
 
     if (key_show) key_clear(ui_txt_entry_network);
 }
 
 static void handle_start(void) {
-    if (dialogue_active(&forget_dlg) || dialogue_active(&save_dlg) || msgbox_active || hold_call || ui_network_locked)
-        return;
+    if (dialogue_active(&forget_dlg) || msgbox_active || hold_call || ui_network_locked) return;
 
     if (key_show) handle_keyboard_ok_press();
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
-
     if (dialogue_active(&forget_dlg) || msgbox_active || hold_call || ui_network_locked) return;
 
     if (key_show) {
         close_osk(
-            lv_obj_has_state(key_entry, LV_STATE_DISABLED) ? num_entry : key_entry, ui_group, ui_txt_entry_network,
+            mux_has_state(key_entry, MUX_DISABLED) ? num_entry : key_entry, ui_group, ui_txt_entry_network,
             ui_pnl_entry_network
         );
         return;
@@ -1426,16 +1382,11 @@ static void handle_up(void) {
         return;
     }
 
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, -1, !swap_axis);
-        return;
-    }
-
     key_show ? key_up() : handle_list_nav_up();
 }
 
 static void handle_up_hold(void) {
-    if (dialogue_active(&forget_dlg) || dialogue_active(&save_dlg)) return;
+    if (dialogue_active(&forget_dlg)) return;
 
     key_show ? key_up() : handle_list_nav_up_hold();
 }
@@ -1446,16 +1397,11 @@ static void handle_down(void) {
         return;
     }
 
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, +1, !swap_axis);
-        return;
-    }
-
     key_show ? key_down() : handle_list_nav_down();
 }
 
 static void handle_down_hold(void) {
-    if (dialogue_active(&forget_dlg) || dialogue_active(&save_dlg)) return;
+    if (dialogue_active(&forget_dlg)) return;
 
     key_show ? key_down() : handle_list_nav_down_hold();
 }
@@ -1466,14 +1412,9 @@ static void handle_left(void) {
         return;
     }
 
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, -1, swap_axis);
-        return;
-    }
-
     if (ui_network_locked) return;
 
-    if (!key_show && lv_group_get_focused(ui_group) == ui_lbl_priority_network) {
+    if (!key_show && mux_get_focused(ui_group) == ui_lbl_priority_network) {
         handle_priority_change(-1);
         return;
     }
@@ -1491,14 +1432,9 @@ static void handle_right(void) {
         return;
     }
 
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, +1, swap_axis);
-        return;
-    }
-
     if (ui_network_locked) return;
 
-    if (!key_show && lv_group_get_focused(ui_group) == ui_lbl_priority_network) {
+    if (!key_show && mux_get_focused(ui_group) == ui_lbl_priority_network) {
         handle_priority_change(+1);
         return;
     }
@@ -1511,9 +1447,9 @@ static void handle_right(void) {
 }
 
 static void handle_left_hold(void) {
-    if (dialogue_active(&forget_dlg) || dialogue_active(&save_dlg) || ui_network_locked) return;
+    if (dialogue_active(&forget_dlg) || ui_network_locked) return;
 
-    if (!key_show && lv_group_get_focused(ui_group) == ui_lbl_priority_network) {
+    if (!key_show && mux_get_focused(ui_group) == ui_lbl_priority_network) {
         handle_priority_change(-1);
         return;
     }
@@ -1522,9 +1458,9 @@ static void handle_left_hold(void) {
 }
 
 static void handle_right_hold(void) {
-    if (dialogue_active(&forget_dlg) || dialogue_active(&save_dlg) || ui_network_locked) return;
+    if (dialogue_active(&forget_dlg) || ui_network_locked) return;
 
-    if (!key_show && lv_group_get_focused(ui_group) == ui_lbl_priority_network) {
+    if (!key_show && mux_get_focused(ui_group) == ui_lbl_priority_network) {
         handle_priority_change(+1);
         return;
     }
@@ -1575,25 +1511,21 @@ static void check_connecting_state(void) {
 }
 
 static void adjust_panels(void) {
-    adjust_panel_priority((lv_obj_t *[]) {ui_pnl_footer, ui_pnl_header, ui_pnl_help, ui_pnl_entry_network,
-                                          ui_pnl_progress_brightness, ui_pnl_progress_volume, ui_pnl_message, NULL});
+    adjust_panel_priority((mux_item_t *[]) {ui_pnl_footer, ui_pnl_header, ui_pnl_help, ui_pnl_entry_network,
+                                            ui_pnl_progress_brightness, ui_pnl_progress_volume, ui_pnl_message, NULL});
 }
 
 static void init_elements(void) {
     adjust_panels();
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.scan, 0},
-                                  {ui_lbl_nav_y_glyph, "", 0},
-                                  {ui_lbl_nav_y, lang.muxnetprofile.forget, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change},
+                                  {nav_btn_b, lang.generic.back},
+                                  {nav_btn_x, lang.generic.scan},
+                                  {nav_btn_y, lang.generic.forget},
+                                  {0}});
 
-    lv_obj_t *connect_items[] = {
+    mux_item_t *connect_items[] = {
         ui_pnl_profile_name_network,
         ui_pnl_identifier_network,
         ui_pnl_password_network,
@@ -1603,33 +1535,31 @@ static void init_elements(void) {
         NULL
     };
     for (int i = 0; connect_items[i]; i++)
-        lv_obj_clear_flag(connect_items[i], LV_OBJ_FLAG_HIDDEN);
+        mux_show(connect_items[i]);
 
     if (wired_mode) {
-        lv_obj_t *wireless_items[] = {
+        mux_item_t *wireless_items[] = {
             ui_pnl_profile_name_network, ui_pnl_identifier_network, ui_pnl_password_network, ui_pnl_priority_network,
             NULL
         };
         for (int i = 0; wireless_items[i]; i++)
-            lv_obj_add_flag(wireless_items[i], MU_OBJ_FLAG_HIDE_FLOAT);
+            mux_hide(wireless_items[i]);
 
-        lv_label_set_text(ui_lbl_connect_network, lang.generic.save);
-        lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+        mux_text_set(ui_lbl_connect_network, lang.generic.save);
+        nav_show(nav_btn_x, 0);
+        nav_show(nav_btn_y, 0);
     }
 
     toggle_static_panels(!config.network.type);
 
-#define NETWORK(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_network, UDATA);
+#define NETWORK(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_network, UDATA);
     NETWORK_ELEMENTS
 #undef NETWORK
 
     overlay_display();
 }
 
-static void ui_refresh_task(lv_timer_t *timer __attribute__((unused))) {
+static void ui_refresh_task(mux_timer_t *timer __attribute__((unused))) {
     if (ui_network_locked) {
         exec_watch_task();
         update_network_label();
@@ -1638,12 +1568,12 @@ static void ui_refresh_task(lv_timer_t *timer __attribute__((unused))) {
     if (viewing_active_profile && !ui_network_locked) set_active_connection_value(0);
 
     if (nav_moved) {
-        if (lv_group_get_obj_count(ui_group) > 0) adjust_wallpaper_element(ui_group, 0, wall_general);
+        if (mux_focus_list_count(ui_group) > 0) adjust_wallpaper_element(ui_group, 0, wall_general);
         adjust_panels();
 
-        if (overlay_image) lv_obj_move_foreground(overlay_image);
+        if (overlay_image) mux_to_front(overlay_image);
 
-        lv_obj_invalidate(ui_pnl_content);
+        mux_repaint(ui_pnl_content);
         nav_moved = 0;
     }
 }
@@ -1656,7 +1586,6 @@ static void on_key_event(const struct input_event ev) {
 int muxnetprofile_main(void) {
     fields_modified = 0;
     network_saved = 0;
-    save_dlg.active = 0;
     forget_dlg.active = 0;
     reset_connect_state();
     ui_network_locked = 0;
@@ -1674,8 +1603,8 @@ int muxnetprofile_main(void) {
 
     snprintf(address_file, sizeof(address_file), CONF_CONFIG_PATH "/network/address");
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -1686,8 +1615,7 @@ int muxnetprofile_main(void) {
     check_connecting_state();
 
     if (wired_mode || !viewing_existing_profile) {
-        lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_y, 0);
     }
 
     init_osk(ui_pnl_entry_network, ui_txt_entry_network, 1, 1, OSK_MAX);
@@ -1701,11 +1629,6 @@ int muxnetprofile_main(void) {
             set_connect_value(lang.muxnetprofile.connected);
         }
     }
-
-    dialogue_init_confirm(
-        &save_dlg, &theme, ui_screen, lang.generic.confirm, NULL, lang.generic.save, lang.generic.cancel,
-        lang.generic.select, lang.generic.cancel
-    );
 
     dialogue_init_confirm(
         &forget_dlg, &theme, ui_screen, lang.generic.confirm, lang.muxnetprofile.forget_confirm,

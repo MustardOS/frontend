@@ -10,7 +10,7 @@ static mux_dialogue warn_dlg;
 static char warn_pending[64] = "";
 
 static int on_general_row(void) {
-    return lv_group_get_focused(ui_group) == ui_lbl_general_config;
+    return mux_get_focused(ui_group) == ui_lbl_general_config;
 }
 
 static void show_warn_dialog(const char *target) {
@@ -18,15 +18,13 @@ static void show_warn_dialog(const char *target) {
 
     if (warn_dlg.description_label) {
         const char *desc = strcmp(target, "danger") == 0 ? lang.muxtweakgen.warn_danger : lang.muxtweakgen.warn;
-        lv_label_set_text(warn_dlg.description_label, desc);
+        mux_text_set(warn_dlg.description_label, desc);
     }
 
     dialogue_open(&warn_dlg, &theme);
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
-
     if (msgbox_active || hold_call || dialogue_active(&warn_dlg)) return;
     if (!on_general_row() || is_ksk(kiosk.setting.advanced)) return;
 
@@ -41,16 +39,9 @@ static void handle_y_hold(void) {
 }
 
 static void check_focus(void) {
-    if (on_general_row() && !is_ksk(kiosk.setting.advanced)) {
-        lv_label_set_text(ui_lbl_nav_x, lang.muxtweakgen.advanced);
-        lv_obj_clear_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
+    nav_show_text(nav_btn_x, on_general_row() && !is_ksk(kiosk.setting.advanced) ? lang.muxtweakgen.advanced : NULL);
 
-    footer_nav_check_scroll();
+    footer_check_scroll();
 }
 
 static void handle_dpad_up(void) {
@@ -132,9 +123,9 @@ static int connectivity_available(void) {
 }
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
     INIT_STATIC_ITEM(-1, config, general, lang.muxconfig.general, "general", 0);
     INIT_STATIC_ITEM(-1, config, custom, lang.muxconfig.custom, "custom", 0);
@@ -242,15 +233,11 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.muxtweakgen.advanced, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {
+        {nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {nav_btn_x, lang.muxtweakgen.advanced}, {0}
+    });
 
-#define CONFIG(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_config, UDATA);
+#define CONFIG(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_config, UDATA);
     CONFIG_ELEMENTS
 #undef CONFIG
 
@@ -265,8 +252,8 @@ int muxconfig_main(void) {
     init_muxconfig(ui_pnl_content);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 

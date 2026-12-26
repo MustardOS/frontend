@@ -50,43 +50,29 @@ static int selected_is_removable(void) {
 
 static void refresh_nav(void) {
     const preset_browser_row *row = selected_row();
-    nav_show_lr(0);
-    lv_obj_add_flag(ui_lbl_nav_a, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_a_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+    nav_show(nav_btn_lr, 0);
+    nav_show(nav_btn_a, 0);
+    nav_show(nav_btn_x, 0);
+    nav_show(nav_btn_y, 0);
     if (!row || row->type == preset_browser_row_empty) {
-        setup_nav(
-            (struct nav_bar[]) {{ui_lbl_nav_b_glyph, "", 0}, {ui_lbl_nav_b, lang.generic.back, 0}, {NULL, NULL, 0}}
-        );
+        setup_nav((struct nav_bar[]) {{nav_btn_b, lang.generic.back}, {0}});
     } else if (!selected_is_item()) {
-        setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                      {ui_lbl_nav_a, lang.generic.select, 0},
-                                      {ui_lbl_nav_b_glyph, "", 0},
-                                      {ui_lbl_nav_b, lang.generic.back, 0},
-                                      {NULL, NULL, 0}});
+        setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {0}});
     } else {
         struct nav_bar items[9];
         int count = 0;
-        items[count++] = (struct nav_bar) {ui_lbl_nav_a_glyph, "", 0};
-        items[count++] = (struct nav_bar) {ui_lbl_nav_a, lang.generic.select, 0};
-        items[count++] = (struct nav_bar) {ui_lbl_nav_b_glyph, "", 0};
-        items[count++] = (struct nav_bar) {ui_lbl_nav_b, lang.generic.back, 0};
+        items[count++] = (struct nav_bar) {nav_btn_a, lang.generic.select};
+        items[count++] = (struct nav_bar) {nav_btn_b, lang.generic.back};
         if (selected_is_removable()) {
-            items[count++] = (struct nav_bar) {ui_lbl_nav_x_glyph, "", 0};
-            items[count++] = (struct nav_bar) {ui_lbl_nav_x, lang.muxretro.catalogue_screen.delete_label, 0};
+            items[count++] = (struct nav_bar) {nav_btn_x, lang.generic.remove};
         }
         if (browser.collection || !preset_browser_is_collected(preset_browser_overlay, row->key)) {
-            items[count++] = (struct nav_bar) {ui_lbl_nav_y_glyph, "", 0};
             items[count++] =
-                (struct nav_bar) {ui_lbl_nav_y, browser.collection ? lang.generic.remove : lang.generic.collect, 0};
+                (struct nav_bar) {nav_btn_y, browser.collection ? lang.generic.remove : lang.generic.collect};
         }
-        items[count] = (struct nav_bar) {NULL, NULL, 0};
+        items[count] = (struct nav_bar) {0};
         setup_nav(items);
     }
-    pause_menu_fix_nav_order();
 }
 
 static const char *row_text(const preset_browser_row *row) {
@@ -128,10 +114,10 @@ static const char *row_glyph_module(const preset_browser_row *row) {
 static void build_row(const int index) {
     const preset_browser_row *row = preset_browser_row_at(&browser, index);
     if (!row) return;
-    lv_obj_t *panel = lv_obj_create(ui_pnl_content);
-    lv_obj_t *label = lv_label_create(panel);
-    lv_obj_t *icon = lv_img_create(panel);
-    lv_obj_t *value = lv_label_create(panel);
+    mux_item_t *panel = mux_box_new(ui_pnl_content);
+    mux_item_t *label = mux_text_new(panel);
+    mux_item_t *icon = mux_image_new(panel);
+    mux_item_t *value = mux_text_new(panel);
     const char *text = row_text(row);
 
     apply_theme_list_panel(panel);
@@ -140,10 +126,10 @@ static void build_row(const int index) {
     apply_theme_list_value(&theme, value, row->value);
     apply_size_to_content(&theme, ui_pnl_content, label, icon, text);
     apply_text_long_dot(&theme, label);
-    lv_group_add_obj(ui_group, label);
-    lv_group_add_obj(ui_group_glyph, icon);
-    lv_group_add_obj(ui_group_panel, panel);
-    lv_group_add_obj(ui_group_value, value);
+    mux_focus_list_add(ui_group, label);
+    mux_focus_list_add(ui_group_glyph, icon);
+    mux_focus_list_add(ui_group_panel, panel);
+    mux_focus_list_add(ui_group_value, value);
 }
 
 static int refresh_browser(void) {
@@ -151,7 +137,7 @@ static int refresh_browser(void) {
 }
 
 static void rebuild_rows(void) {
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
     ui_count_static = 0;
     current_item_index = 0;
@@ -165,16 +151,16 @@ static void rebuild_rows(void) {
 static void focus_item(const int index) {
     if (index < 0 || index >= ui_count_static) return;
     current_item_index = index;
-    lv_obj_t *panel = lv_obj_get_child(ui_pnl_content, index);
+    mux_item_t *panel = mux_get_child(ui_pnl_content, index);
     if (!panel) return;
-    lv_obj_t *label = lv_obj_get_child(panel, 0);
-    lv_obj_t *glyph = lv_obj_get_child(panel, 1);
-    lv_obj_t *value = lv_obj_get_child(panel, 2);
+    mux_item_t *label = mux_get_child(panel, 0);
+    mux_item_t *glyph = mux_get_child(panel, 1);
+    mux_item_t *value = mux_get_child(panel, 2);
     nav_suppress_next_shake();
-    if (label) lv_group_focus_obj(label);
-    if (glyph) lv_group_focus_obj(glyph);
-    if (value) lv_group_focus_obj(value);
-    lv_group_focus_obj(panel);
+    if (label) mux_focus(label);
+    if (glyph) mux_focus(glyph);
+    if (value) mux_focus(value);
+    mux_focus(panel);
     update_scroll_position(
         theme.mux.item.count, theme.mux.item.panel, ui_count_static, current_item_index, ui_pnl_content
     );

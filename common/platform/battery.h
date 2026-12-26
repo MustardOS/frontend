@@ -1,6 +1,6 @@
 #pragma once
 
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 
 void battery_set_daemon_mode(int enable);
 
@@ -24,4 +24,4 @@ int battery_is_charging(void);
 
 char *battery_get_capacity_glyph(void);
 
-void battery_capacity_task(const lv_timer_t *timer);
+void battery_capacity_task(const mux_timer_t *timer);

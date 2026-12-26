@@ -84,36 +84,36 @@ static size_t playlist_focus_index;
 static int playback_playlist_channels;
 static int playback_playlist_audio;
 static int naming_active;
-static lv_obj_t *name_panel;
-static lv_obj_t *name_entry;
-static lv_obj_t *dim_overlay;
-static lv_obj_t *playtime_panel;
-static lv_obj_t *playtime_label;
-static lv_obj_t *status_panel;
-static lv_obj_t *status_glyph;
-static lv_obj_t *status_label;
-static lv_obj_t *mode_panel;
-static lv_obj_t *shuffle_glyph;
-static lv_obj_t *repeat_glyph;
-static lv_obj_t *repeat_badge;
-static lv_obj_t *timeline_panel;
-static lv_obj_t *timeline_track;
-static lv_obj_t *timeline_current;
-static lv_obj_t *timeline_total;
+static mux_item_t *name_panel;
+static mux_item_t *name_entry;
+static mux_item_t *dim_overlay;
+static mux_item_t *playtime_panel;
+static mux_item_t *playtime_label;
+static mux_item_t *status_panel;
+static mux_item_t *status_glyph;
+static mux_item_t *status_label;
+static mux_item_t *mode_panel;
+static mux_item_t *shuffle_glyph;
+static mux_item_t *repeat_glyph;
+static mux_item_t *repeat_badge;
+static mux_item_t *timeline_panel;
+static mux_item_t *timeline_track;
+static mux_item_t *timeline_current;
+static mux_item_t *timeline_total;
 static wasabi_progress timeline_progress;
 static int timeline_width;
 static int timeline_padding_x;
 static int timeline_padding_y;
-static lv_obj_t *setting_panels[wasabi_setting_count];
-static lv_obj_t *setting_labels[wasabi_setting_count];
-static lv_obj_t *setting_glyphs[wasabi_setting_count];
-static lv_obj_t *setting_values[wasabi_setting_count];
+static mux_item_t *setting_panels[wasabi_setting_count];
+static mux_item_t *setting_labels[wasabi_setting_count];
+static mux_item_t *setting_glyphs[wasabi_setting_count];
+static mux_item_t *setting_values[wasabi_setting_count];
 static list_frame setting_frames[7];
 enum { information_row_limit = 32, information_frame_limit = 4 };
-static lv_obj_t *information_panels[information_row_limit];
-static lv_obj_t *information_labels[information_row_limit];
-static lv_obj_t *information_glyphs[information_row_limit];
-static lv_obj_t *information_values[information_row_limit];
+static mux_item_t *information_panels[information_row_limit];
+static mux_item_t *information_labels[information_row_limit];
+static mux_item_t *information_glyphs[information_row_limit];
+static mux_item_t *information_values[information_row_limit];
 static char information_value_text[information_row_limit][128];
 static list_frame information_frames[information_frame_limit];
 static int information_count;
@@ -135,7 +135,7 @@ static int save_return_to_settings;
 static int save_return_to_equaliser;
 static int naming_equaliser;
 static int equaliser_selected;
-static lv_timer_t *equaliser_hold_timer;
+static mux_timer_t *equaliser_hold_timer;
 static int equaliser_hold_direction;
 static uint32_t equaliser_hold_seen;
 static uint32_t equaliser_hold_started;
@@ -143,11 +143,11 @@ static uint32_t equaliser_hold_stepped;
 static int equaliser_hold_count;
 
 static void equaliser_hold_stop(void);
-static lv_obj_t *equaliser_bar_label;
-static lv_obj_t *equaliser_info;
-static lv_obj_t *equaliser_fill[WASABI_EQ_GAINS];
-static lv_obj_t *equaliser_knob[WASABI_EQ_GAINS];
-static lv_obj_t *equaliser_name[WASABI_EQ_GAINS];
+static mux_item_t *equaliser_bar_label;
+static mux_item_t *equaliser_info;
+static mux_item_t *equaliser_fill[WASABI_EQ_GAINS];
+static mux_item_t *equaliser_knob[WASABI_EQ_GAINS];
+static mux_item_t *equaliser_name[WASABI_EQ_GAINS];
 static int equaliser_track_top;
 static int equaliser_track_height;
 
@@ -166,18 +166,18 @@ static wasabi_asset_kind current_asset_kind(void) {
     return wasabi_asset_overlay;
 }
 
-static void set_glyph(lv_obj_t *image, const char *name);
+static void set_glyph(mux_item_t *image, const char *name);
 static void populate_asset_page(int focus);
 static int hotkey_target(void);
 
 static void align_status_panel(void) {
     if (!status_panel) return;
     int offset = 4;
-    if (mode_panel && !lv_obj_has_flag(mode_panel, LV_OBJ_FLAG_HIDDEN)) {
-        lv_obj_update_layout(mode_panel);
-        offset += lv_obj_get_width(mode_panel) + 4;
+    if (mode_panel && !mux_is_hidden(mode_panel)) {
+        mux_layout_now(mode_panel);
+        offset += mux_get_width(mode_panel) + 4;
     }
-    lv_obj_align(status_panel, LV_ALIGN_BOTTOM_LEFT, offset, -4);
+    mux_place(status_panel, MUX_AT_BOTTOM_LEFT, offset, -4);
 }
 
 static void apply_session_preview(void) {
@@ -227,64 +227,42 @@ static void apply_asset_preview(void) {
     }
 }
 
-static void nav_show_x(const int show, const char *text) {
-    if (show) {
-        lv_label_set_text(ui_lbl_nav_x, text);
-        lv_obj_clear_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
-}
-
-static void nav_show_y(const int show, const char *text) {
-    if (show) {
-        lv_label_set_text(ui_lbl_nav_y, text);
-        lv_obj_clear_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
-}
-
 static void hide_bookmark_preview(void) {
     clear_image(ui_img_box);
-    lv_obj_add_flag(ui_pnl_box, LV_OBJ_FLAG_HIDDEN);
+    mux_hide(ui_pnl_box);
 }
 
 static void create_name_entry(void) {
-    if (name_panel && lv_obj_is_valid(name_panel)) return;
+    if (name_panel && mux_exists(name_panel)) return;
 
-    name_panel = lv_obj_create(ui_screen);
-    lv_obj_set_size(name_panel, device.mux.width, device.mux.height);
-    lv_obj_center(name_panel);
-    lv_obj_set_flex_flow(name_panel, LV_FLEX_FLOW_COLUMN_WRAP);
-    lv_obj_set_flex_align(name_panel, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_add_flag(name_panel, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(name_panel, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_radius(name_panel, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_color(name_panel, lv_color_hex(0x000000), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(name_panel, 128, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(name_panel, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_left(name_panel, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_right(name_panel, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_top(name_panel, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_bottom(name_panel, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_row(name_panel, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_column(name_panel, 5, MU_OBJ_MAIN_DEFAULT);
+    name_panel = mux_box_new(ui_screen);
+    mux_set_size(name_panel, device.mux.width, device.mux.height);
+    mux_place_centre(name_panel);
+    mux_set_flow(name_panel, MUX_FLOW_DOWN_WRAP);
+    mux_set_pack(name_panel, MUX_PACK_CENTRE, MUX_PACK_CENTRE, MUX_PACK_CENTRE);
+    mux_hide(name_panel);
+    mux_clear_trait(name_panel, MUX_SCROLLS);
+    mux_look_corner(name_panel, 0, MUX_BODY);
+    mux_look_back_colour(name_panel, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_alpha(name_panel, 128, MUX_BODY);
+    mux_look_border_width(name_panel, 0, MUX_BODY);
+    mux_look_padding_left(name_panel, 5, MUX_BODY);
+    mux_look_padding_right(name_panel, 5, MUX_BODY);
+    mux_look_padding_top(name_panel, 5, MUX_BODY);
+    mux_look_padding_bottom(name_panel, 5, MUX_BODY);
+    mux_look_row_gap(name_panel, 5, MUX_BODY);
+    mux_look_column_gap(name_panel, 5, MUX_BODY);
 
-    name_entry = lv_textarea_create(name_panel);
-    lv_obj_set_width(name_entry, device.mux.width * 5 / 6);
-    lv_obj_set_height(name_entry, LV_SIZE_CONTENT);
-    lv_obj_center(name_entry);
-    lv_textarea_set_one_line(name_entry, 1);
-    lv_textarea_set_placeholder_text(name_entry, lang.muxmedia.bookmark_name);
-    lv_obj_set_style_radius(name_entry, theme.osk.radius, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(name_entry, lv_color_hex(theme.osk.border), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(name_entry, theme.osk.border_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(name_entry, 2, MU_OBJ_MAIN_DEFAULT);
+    name_entry = mux_field_new(name_panel);
+    mux_set_width(name_entry, device.mux.width * 5 / 6);
+    mux_set_height(name_entry, MUX_HUG);
+    mux_place_centre(name_entry);
+    mux_field_set_one_line(name_entry, 1);
+    mux_field_set_hint(name_entry, lang.muxmedia.bookmark_name);
+    mux_look_corner(name_entry, theme.osk.radius, MUX_BODY);
+    mux_look_border_colour(name_entry, mux_hex(theme.osk.border), MUX_BODY);
+    mux_look_border_alpha(name_entry, theme.osk.border_alpha, MUX_BODY);
+    mux_look_border_width(name_entry, 2, MUX_BODY);
 }
 
 static void close_name_entry(const int cancel) {
@@ -296,8 +274,8 @@ static void close_name_entry(const int cancel) {
         key_show = 0;
         key_map = 0;
         reset_osk(key_entry);
-        lv_textarea_set_text(name_entry, "");
-        lv_group_set_focus_cb(ui_group, NULL);
+        mux_field_set(name_entry, "");
+        mux_focus_list_watch(ui_group, NULL);
         osk_hide(name_panel);
     }
     display_composite_frame();
@@ -315,14 +293,14 @@ static void update_bookmark_preview(void) {
         return;
     }
 
-    lv_img_cache_invalidate_src(NULL);
-    lv_obj_clear_flag(ui_pnl_box, LV_OBJ_FLAG_HIDDEN);
+    mux_image_forget(NULL);
+    mux_show(ui_pnl_box);
     static const int divisors[] = {3, 2, 3};
     const int divisor = divisors[config.video.thumbnail_size];
     const int multiplier = config.video.thumbnail_size == 2 ? 2 : 1;
     const struct image_settings settings = {
         .image_path = entry->thumbnail,
-        .align = LV_ALIGN_BOTTOM_RIGHT,
+        .align = MUX_AT_BOTTOM_RIGHT,
         .max_width = (int16_t) (device.mux.width * multiplier / divisor),
         .max_height =
             (int16_t) ((device.mux.height - theme.header.height - theme.footer.height - 8) * multiplier / divisor),
@@ -332,44 +310,44 @@ static void update_bookmark_preview(void) {
 
 static void show_paused_status(void) {
     set_glyph(status_glyph, "pause");
-    lv_obj_set_width(status_label, LV_SIZE_CONTENT);
-    lv_label_set_long_mode(status_label, LV_LABEL_LONG_WRAP);
-    lv_label_set_text(status_label, lang.muxretro.hotkeys_screen.paused);
+    mux_set_width(status_label, MUX_HUG);
+    mux_text_set_fit(status_label, MUX_FIT_WRAP);
+    mux_text_set(status_label, lang.muxretro.hotkeys_screen.paused);
     align_status_panel();
-    lv_obj_clear_flag(status_panel, LV_OBJ_FLAG_HIDDEN);
+    mux_show(status_panel);
     status_deadline = SDL_GetTicks() + 2000;
 }
 
-static void set_glyph(lv_obj_t *image, const char *name) {
+static void set_glyph(mux_item_t *image, const char *name) {
     char path[MAX_BUFFER_SIZE];
     if (!get_glyph_path(mux_module, name, path, sizeof(path))) {
-        lv_obj_add_flag(image, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(image);
         return;
     }
 
     set_footer_glyph_image(image, path);
-    lv_obj_set_style_img_opa(image, (lv_opa_t) theme.list_default.glyph_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_img_recolor(image, lv_color_hex(theme.list_default.glyph_recolour), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_img_recolor_opa(image, (lv_opa_t) theme.list_default.glyph_recolour_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_clear_flag(image, LV_OBJ_FLAG_HIDDEN);
+    mux_look_image_alpha(image, (mux_alpha_t) theme.list_default.glyph_alpha, MUX_BODY);
+    mux_look_image_tint(image, mux_hex(theme.list_default.glyph_recolour), MUX_BODY);
+    mux_look_image_tint_alpha(image, (mux_alpha_t) theme.list_default.glyph_recolour_alpha, MUX_BODY);
+    mux_show(image);
 }
 
-static lv_obj_t *create_indicator(const lv_align_t align, lv_obj_t **glyph) {
-    lv_obj_t *panel = lv_obj_create(ui_screen);
-    lv_obj_set_size(panel, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_style_bg_color(panel, lv_color_hex(0x000000), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(panel, 140, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_all(panel, 4, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_column(panel, 4, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_radius(panel, 4, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_clear_flag(panel, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_flex_flow(panel, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(panel, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_align(panel, align, align == LV_ALIGN_BOTTOM_LEFT ? 4 : -4, -4);
+static mux_item_t *create_indicator(const mux_anchor_t align, mux_item_t **glyph) {
+    mux_item_t *panel = mux_box_new(ui_screen);
+    mux_set_size(panel, MUX_HUG, MUX_HUG);
+    mux_look_back_colour(panel, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_alpha(panel, 140, MUX_BODY);
+    mux_look_padding(panel, 4, MUX_BODY);
+    mux_look_column_gap(panel, 4, MUX_BODY);
+    mux_look_corner(panel, 4, MUX_BODY);
+    mux_clear_trait(panel, MUX_SCROLLS);
+    mux_set_flow(panel, MUX_FLOW_ACROSS);
+    mux_set_pack(panel, MUX_PACK_CENTRE, MUX_PACK_CENTRE, MUX_PACK_CENTRE);
+    mux_place(panel, align, align == MUX_AT_BOTTOM_LEFT ? 4 : -4, -4);
     load_font_section(FONT_FOOTER_DIR, panel);
 
-    *glyph = lv_img_create(panel);
-    lv_obj_move_foreground(panel);
+    *glyph = mux_image_new(panel);
+    mux_to_front(panel);
     return panel;
 }
 
@@ -398,30 +376,30 @@ static void update_timeline(void) {
     char total[24];
     format_playback_time(playback_position > 0.0 ? (uint32_t) playback_position : 0, current, sizeof(current));
     format_playback_time((uint32_t) playback_duration, total, sizeof(total));
-    lv_label_set_text(timeline_current, current);
-    lv_label_set_text(timeline_total, total);
+    mux_text_set(timeline_current, current);
+    mux_text_set(timeline_total, total);
     const int value = (int) lround(playback_position * 1000.0 / playback_duration);
     wasabi_progress_update(&timeline_progress, value);
 }
 
 static void rebuild_timeline_progress(void) {
     if (!timeline_panel || timeline_width < 1) return;
-    if (timeline_track && lv_obj_is_valid(timeline_track)) lv_obj_del(timeline_track);
+    if (timeline_track && mux_exists(timeline_track)) mux_remove(timeline_track);
     wasabi_progress_reset(&timeline_progress);
-    timeline_track = lv_obj_create(timeline_panel);
-    lv_obj_remove_style_all(timeline_track);
-    lv_obj_set_pos(timeline_track, timeline_padding_x, timeline_padding_y);
-    lv_obj_set_size(timeline_track, timeline_width, 28);
-    lv_obj_clear_flag(timeline_track, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    timeline_track = mux_box_new(timeline_panel);
+    mux_clear_looks(timeline_track);
+    mux_set_position(timeline_track, timeline_padding_x, timeline_padding_y);
+    mux_set_size(timeline_track, timeline_width, 28);
+    mux_clear_trait(timeline_track, MUX_SCROLLS);
     wasabi_progress_init(&timeline_progress, timeline_track, timeline_width);
-    lv_obj_move_background(timeline_track);
+    mux_to_back(timeline_track);
     update_timeline();
 }
 
 static void show_timeline(void) {
     if (menu_active || wasabi_settings_audio_active() || playback_duration <= 0.0 || !timeline_panel) return;
     update_timeline();
-    lv_obj_clear_flag(timeline_panel, LV_OBJ_FLAG_HIDDEN);
+    mux_show(timeline_panel);
     timeline_deadline = SDL_GetTicks() + 2000;
 }
 
@@ -447,88 +425,87 @@ static void update_header_playback_time(void) {
     format_playback_time(playback_position > 0.0 ? (uint32_t) playback_position : 0, current, sizeof(current));
     format_playback_time(playback_duration > 0.0 ? (uint32_t) playback_duration : 0, total, sizeof(total));
     snprintf(value, sizeof(value), "%s / %s", current, total);
-    lv_label_set_text(ui_lbl_title, value);
+    mux_text_set(ui_lbl_title, value);
 }
 
 static void restore_header(void) {
-    lv_obj_set_style_opa(ui_pnl_header, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_pnl_header, theme.header.background_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_clear_flag(ui_pnl_header, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_lbl_title, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_sta_bluetooth, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_sta_network, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_lbl_datetime, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_sta_capacity, LV_OBJ_FLAG_HIDDEN);
+    mux_look_alpha(ui_pnl_header, MUX_ALPHA_FULL, MUX_BODY);
+    mux_look_back_alpha(ui_pnl_header, theme.header.background_alpha, MUX_BODY);
+    mux_show(ui_pnl_header);
+    mux_show(ui_lbl_title);
+    mux_show(ui_sta_bluetooth);
+    mux_show(ui_sta_network);
+    mux_show(ui_lbl_datetime);
+    mux_show(ui_sta_capacity);
     process_visual_element(vis_headertitle, ui_lbl_title);
     process_visual_element(vis_bluetooth, ui_sta_bluetooth);
     process_visual_element(vis_network, ui_sta_network);
     process_visual_element(vis_clock, ui_lbl_datetime);
     process_visual_element(vis_battery, ui_sta_capacity);
     if (config.visual.battery == 1 || config.visual.battery == 2)
-        lv_obj_clear_flag(ui_lbl_battery_percent, LV_OBJ_FLAG_HIDDEN);
+        mux_show(ui_lbl_battery_percent);
     else
-        lv_obj_add_flag(ui_lbl_battery_percent, LV_OBJ_FLAG_HIDDEN);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+        mux_hide(ui_lbl_battery_percent);
+    mux_text_set(ui_lbl_datetime, get_datetime());
     update_battery_capacity(ui_sta_capacity, &theme);
     update_battery_percent_label(ui_lbl_battery_percent, &theme);
 }
 
 static void apply_gameplay_header(void) {
     if (!config.video.header_visibility) {
-        lv_obj_add_flag(ui_pnl_header, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(ui_pnl_header);
         return;
     }
 
-    lv_obj_add_flag(ui_pnl_header, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_style_opa(ui_pnl_header, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_pnl_header, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_add_flag(ui_lbl_title, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_sta_bluetooth, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_sta_network, LV_OBJ_FLAG_HIDDEN);
+    mux_hide(ui_pnl_header);
+    mux_look_alpha(ui_pnl_header, MUX_ALPHA_FULL, MUX_BODY);
+    mux_look_back_alpha(ui_pnl_header, MUX_ALPHA_NONE, MUX_BODY);
+    mux_hide(ui_lbl_title);
+    mux_hide(ui_sta_bluetooth);
+    mux_hide(ui_sta_network);
 
     if (header_shows_clock())
-        lv_obj_clear_flag(ui_lbl_datetime, LV_OBJ_FLAG_HIDDEN);
+        mux_show(ui_lbl_datetime);
     else
-        lv_obj_add_flag(ui_lbl_datetime, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(ui_lbl_datetime);
 
     if (header_shows_duration())
-        lv_obj_clear_flag(ui_lbl_title, LV_OBJ_FLAG_HIDDEN);
+        mux_show(ui_lbl_title);
     else
-        lv_obj_add_flag(ui_lbl_title, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(ui_lbl_title);
 
     if (header_shows_battery()) {
         if (config.visual.battery == 0 || config.visual.battery == 2)
-            lv_obj_clear_flag(ui_sta_capacity, LV_OBJ_FLAG_HIDDEN);
+            mux_show(ui_sta_capacity);
         else
-            lv_obj_add_flag(ui_sta_capacity, LV_OBJ_FLAG_HIDDEN);
+            mux_hide(ui_sta_capacity);
         if (config.visual.battery == 1 || config.visual.battery == 2)
-            lv_obj_clear_flag(ui_lbl_battery_percent, LV_OBJ_FLAG_HIDDEN);
+            mux_show(ui_lbl_battery_percent);
         else
-            lv_obj_add_flag(ui_lbl_battery_percent, LV_OBJ_FLAG_HIDDEN);
+            mux_hide(ui_lbl_battery_percent);
     } else {
-        lv_obj_add_flag(ui_sta_capacity, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(ui_lbl_battery_percent, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(ui_sta_capacity);
+        mux_hide(ui_lbl_battery_percent);
     }
 
     update_header_playback_time();
     if (header_shows_clock()) datetime_task(NULL);
     if (header_shows_battery()) battery_capacity_task(NULL);
-    lv_obj_clear_flag(ui_pnl_header, LV_OBJ_FLAG_HIDDEN);
+    mux_show(ui_pnl_header);
 }
 
 static int transient_visible(void) {
-    if (mode_panel && !lv_obj_has_flag(mode_panel, LV_OBJ_FLAG_HIDDEN)) return 1;
-    if (status_panel && !lv_obj_has_flag(status_panel, LV_OBJ_FLAG_HIDDEN)) return 1;
-    if (timeline_panel && !lv_obj_has_flag(timeline_panel, LV_OBJ_FLAG_HIDDEN)) return 1;
-    if (ui_pnl_progress_volume && !lv_obj_has_flag(ui_pnl_progress_volume, LV_OBJ_FLAG_HIDDEN)) return 1;
-    if (ui_pnl_progress_brightness && !lv_obj_has_flag(ui_pnl_progress_brightness, LV_OBJ_FLAG_HIDDEN)) return 1;
-    if (ui_pnl_message && !lv_obj_has_flag(ui_pnl_message, LV_OBJ_FLAG_HIDDEN)) return 1;
+    if (mode_panel && !mux_is_hidden(mode_panel)) return 1;
+    if (status_panel && !mux_is_hidden(status_panel)) return 1;
+    if (timeline_panel && !mux_is_hidden(timeline_panel)) return 1;
+    if (ui_pnl_progress_volume && !mux_is_hidden(ui_pnl_progress_volume)) return 1;
+    if (ui_pnl_progress_brightness && !mux_is_hidden(ui_pnl_progress_brightness)) return 1;
+    if (ui_pnl_message && !mux_is_hidden(ui_pnl_message)) return 1;
     return 0;
 }
 
 static void apply_visibility(void) {
-    const int playtime =
-        config.video.show_playtime && playtime_panel && !lv_obj_has_flag(playtime_panel, LV_OBJ_FLAG_HIDDEN);
+    const int playtime = config.video.show_playtime && playtime_panel && !mux_is_hidden(playtime_panel);
     display_set_ui_hidden(
         menu_peeking
         || (!wasabi_settings_audio_active()
@@ -538,28 +515,28 @@ static void apply_visibility(void) {
 
 static void apply_playback_chrome(void) {
     hide_bookmark_preview();
-    lv_obj_add_flag(ui_lbl_counter_explore, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_pnl_content, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_pnl_footer, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(dim_overlay, LV_OBJ_FLAG_HIDDEN);
+    mux_hide(ui_lbl_counter_explore);
+    mux_hide(ui_pnl_content);
+    mux_hide(ui_pnl_footer);
+    mux_hide(dim_overlay);
     if (config.video.show_playtime)
-        lv_obj_clear_flag(playtime_panel, LV_OBJ_FLAG_HIDDEN);
+        mux_show(playtime_panel);
     else
-        lv_obj_add_flag(playtime_panel, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(playtime_panel);
     apply_gameplay_header();
     video_playback_ui_modes_changed();
     apply_visibility();
 }
 
 static void apply_menu_chrome(void) {
-    lv_obj_clear_flag(ui_pnl_header, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_pnl_content, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_pnl_footer, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(dim_overlay, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(playtime_panel, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(status_panel, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(mode_panel, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(timeline_panel, LV_OBJ_FLAG_HIDDEN);
+    mux_show(ui_pnl_header);
+    mux_show(ui_pnl_content);
+    mux_show(ui_pnl_footer);
+    mux_show(dim_overlay);
+    mux_hide(playtime_panel);
+    mux_hide(status_panel);
+    mux_hide(mode_panel);
+    mux_hide(timeline_panel);
     restore_header();
     display_set_ui_hidden(0);
 }
@@ -568,7 +545,7 @@ static void set_menu_peeking(const int peeking) {
     if (menu_peeking == peeking) return;
     menu_peeking = peeking;
     display_set_ui_hidden(peeking);
-    lv_obj_invalidate(ui_screen);
+    mux_repaint(ui_screen);
     display_composite_frame();
 }
 
@@ -579,16 +556,16 @@ static void add_row(const char *glyph, const char *label) {
 
 static void focus_pause_row(const int row) {
     if (row < 0 || row >= ui_count_static) return;
-    lv_obj_t *panel = lv_obj_get_child(ui_pnl_content, row);
+    mux_item_t *panel = mux_get_child(ui_pnl_content, row);
     if (!panel) return;
 
     current_item_index = row;
     nav_suppress_next_shake();
-    lv_obj_t *label = lv_obj_get_child(panel, 0);
-    lv_obj_t *glyph = lv_obj_get_child(panel, 1);
-    if (label) lv_group_focus_obj(label);
-    if (glyph) lv_group_focus_obj(glyph);
-    lv_group_focus_obj(panel);
+    mux_item_t *label = mux_get_child(panel, 0);
+    mux_item_t *glyph = mux_get_child(panel, 1);
+    if (label) mux_focus(label);
+    if (glyph) mux_focus(glyph);
+    mux_focus(panel);
     update_scroll_position(
         theme.mux.item.count, theme.mux.item.panel, ui_count_static, current_item_index, ui_pnl_content
     );
@@ -596,18 +573,18 @@ static void focus_pause_row(const int row) {
 
 static void add_setting_row(const char *glyph_name, const char *label_text, const char *value_text) {
     const int has_value = value_text && value_text[0];
-    lv_obj_t *panel = lv_obj_create(ui_pnl_content);
+    mux_item_t *panel = mux_box_new(ui_pnl_content);
     apply_theme_list_panel(panel);
-    lv_obj_t *label = lv_label_create(panel);
+    mux_item_t *label = mux_text_new(panel);
     apply_theme_option_item_label(&theme, label, label_text, has_value);
-    lv_obj_t *glyph = lv_img_create(panel);
+    mux_item_t *glyph = mux_image_new(panel);
     apply_theme_list_glyph(&theme, glyph, mux_module, glyph_name);
-    lv_obj_t *value = lv_label_create(panel);
+    mux_item_t *value = mux_text_new(panel);
     apply_theme_list_value(&theme, value, value_text);
-    lv_group_add_obj(ui_group, label);
-    lv_group_add_obj(ui_group_value, value);
-    lv_group_add_obj(ui_group_glyph, glyph);
-    lv_group_add_obj(ui_group_panel, panel);
+    mux_focus_list_add(ui_group, label);
+    mux_focus_list_add(ui_group_value, value);
+    mux_focus_list_add(ui_group_glyph, glyph);
+    mux_focus_list_add(ui_group_panel, panel);
     if (has_value) adjust_label_value_width(panel, label, value);
     apply_option_label_long_dot(label);
     apply_option_value_long_dot(value);
@@ -678,13 +655,12 @@ static void apply_overlay_row_visibility(void) {
 static void show_equaliser_nav(void) {
     nav_hide_all();
     setup_nav((struct nav_bar[]) {
-        {ui_lbl_nav_b_glyph, "", 0},
-        {ui_lbl_nav_b, lang.generic.back, 0},
-        {NULL, NULL, 0},
+        {nav_btn_b, lang.generic.back},
+        {0},
     });
-    nav_show_a(!live_content, video_player_paused() ? lang.muxmedia.play : lang.muxmedia.pause);
-    nav_show_x(wasabi_eq_profile_deletable(), lang.generic.remove);
-    nav_show_y(1, lang.generic.save);
+    nav_show_text(nav_btn_a, !live_content ? (video_player_paused() ? lang.muxmedia.play : lang.muxmedia.pause) : NULL);
+    nav_show_text(nav_btn_x, wasabi_eq_profile_deletable() ? lang.generic.remove : NULL);
+    nav_show_text(nav_btn_y, lang.generic.save);
 }
 
 static void show_nav(void) {
@@ -694,14 +670,11 @@ static void show_nav(void) {
     }
     nav_hide_all();
     setup_nav((struct nav_bar[]) {
-        {ui_lbl_nav_b_glyph, "", 0},
-        {ui_lbl_nav_b,
-         settings_active || bookmarks_active || playlist_active || information_active || content_switch_active
-                 || subtitles_active
-             ? lang.generic.back
-             : lang.muxmedia.continue_playback,
-         0},
-        {NULL, NULL, 0},
+        {nav_btn_b, settings_active || bookmarks_active || playlist_active || information_active
+                            || content_switch_active || subtitles_active
+                        ? lang.generic.back
+                        : lang.muxmedia.continue_playback},
+        {0},
     });
     int show_a = !information_active && (!bookmarks_active || bookmark_count > 0)
                  && (!content_switch_active || content_switch_items.count > 0);
@@ -711,10 +684,11 @@ static void show_nav(void) {
                  || (asset_page() && wasabi_asset_browser_type(current_item_index) != wasabi_asset_row_empty)
                  || (settings_page == wasabi_page_root && row >= 0 && wasabi_setting_is_action((wasabi_setting) row));
     }
-    nav_show_a(
-        show_a, bookmarks_active            ? lang.generic.load
-                : wasabi_catalogue_active() ? wasabi_catalogue_action(current_item_index)
-                                            : lang.generic.select
+    nav_show_text(
+        nav_btn_a, show_a ? (bookmarks_active            ? lang.generic.load
+                             : wasabi_catalogue_active() ? wasabi_catalogue_action(current_item_index)
+                                                         : lang.generic.select)
+                          : NULL
     );
     if (settings_active) {
         const int row = settings_page == wasabi_page_root ? list_frame_current_row() : current_item_index;
@@ -725,8 +699,7 @@ static void show_nav(void) {
                 ? list_frame_focused() || (row >= 0 && wasabi_setting_can_change((wasabi_setting) row))
             : settings_page == wasabi_page_shader_parameters ? row >= 0 && row < video_effects_parameter_count()
                                                              : row >= 0;
-        if (changeable) lv_label_set_text(ui_lbl_nav_lr, lang.generic.change);
-        nav_show_lr(changeable);
+        nav_show_text(nav_btn_lr, changeable ? lang.generic.change : NULL);
     }
     const int root_row = settings_active && settings_page == wasabi_page_root ? list_frame_current_row() : -1;
     const int hotkey_reset = root_row >= wasabi_setting_hotkey_pause && root_row <= wasabi_setting_hotkey_slow_motion;
@@ -740,27 +713,28 @@ static void show_nav(void) {
     const int bookmark_remove = bookmarks_active && bookmark_count > 0;
     const int asset_delete = settings_active && asset_page() && settings_page != wasabi_page_shader
                              && !wasabi_catalogue_active() && wasabi_asset_browser_removable(current_item_index);
-    nav_show_x(
-        hotkey_reset || shader_browser_adjust || root_clear || bookmark_remove || asset_delete,
-        hotkey_reset            ? lang.generic.reset
-        : shader_browser_adjust ? lang.muxretro.shader_screen.adjust
-        : root_clear            ? lang.generic.none
-        : asset_delete          ? lang.muxretro.catalogue_screen.delete_label
-                                : lang.generic.remove
+    nav_show_text(
+        nav_btn_x, hotkey_reset || shader_browser_adjust || root_clear || bookmark_remove || asset_delete
+                       ? (hotkey_reset            ? lang.generic.reset
+                          : shader_browser_adjust ? lang.muxretro.shader_screen.adjust
+                          : root_clear            ? lang.generic.clear
+                                                  : lang.generic.remove)
+                       : NULL
     );
     const int asset_collect = settings_active && asset_page() && !wasabi_catalogue_active()
                               && wasabi_asset_browser_type(current_item_index) == wasabi_asset_row_item;
     const int collected = asset_collect && wasabi_asset_browser_collected(current_item_index);
     const int removable_shader =
         asset_collect && settings_page == wasabi_page_shader && wasabi_asset_browser_removable(current_item_index);
-    const char *asset_action =
-        collected          ? (removable_shader ? lang.muxretro.catalogue_screen.delete_label : lang.generic.remove)
-        : removable_shader ? lang.generic.actions
-                           : lang.generic.collect;
-    nav_show_y(
-        bookmarks_active || asset_collect || root_adjust, bookmarks_active ? lang.generic.save
-                                                          : root_adjust    ? lang.muxretro.shader_screen.adjust
-                                                                           : asset_action
+    const char *asset_action = collected          ? lang.generic.remove
+                               : removable_shader ? lang.generic.actions
+                                                  : lang.generic.collect;
+    nav_show_text(
+        nav_btn_y, bookmarks_active || asset_collect || root_adjust
+                       ? (bookmarks_active ? lang.generic.save
+                          : root_adjust    ? lang.muxretro.shader_screen.adjust
+                                           : asset_action)
+                       : NULL
     );
 }
 
@@ -777,10 +751,10 @@ static void build_pause_at(const int focus_row) {
     content_switch_active = 0;
     subtitles_active = 0;
     content_switch_free(&content_switch_items);
-    lv_obj_add_flag(ui_lbl_counter_explore, LV_OBJ_FLAG_HIDDEN);
+    mux_hide(ui_lbl_counter_explore);
     hide_bookmark_preview();
     list_frame_reset();
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
     ui_count_static = 0;
     current_item_index = 0;
@@ -829,8 +803,8 @@ static void build_pause_at(const int focus_row) {
     add_row("restart", lang.muxretro.restart);
     stop_row = ui_count_static;
     add_row("exit", lang.muxretro.quit);
-    lv_label_set_text(ui_lbl_title, playback_title);
-    lv_label_set_text(ui_lbl_screen_message, "");
+    mux_text_set(ui_lbl_title, playback_title);
+    mux_text_set(ui_lbl_screen_message, "");
     show_nav();
     focus_pause_row(focus_row >= 0 && focus_row < ui_count_static ? focus_row : 0);
 }
@@ -842,10 +816,10 @@ static void build_content_switch(void) {
     information_active = 0;
     content_switch_active = 1;
     content_switch_load(&content_switch_items, playback_content_uri);
-    lv_obj_add_flag(ui_lbl_counter_explore, LV_OBJ_FLAG_HIDDEN);
+    mux_hide(ui_lbl_counter_explore);
     hide_bookmark_preview();
     list_frame_reset();
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
     ui_count_static = 0;
     current_item_index = 0;
@@ -855,8 +829,8 @@ static void build_content_switch(void) {
         const content_switch_entry *entry = &content_switch_items.entries[index];
         add_row(entry->native == content_switch_native_wasabi ? "wasabi" : "pickles", entry->title);
     }
-    lv_label_set_text(ui_lbl_title, lang.content_switch.title);
-    lv_label_set_text(ui_lbl_screen_message, content_switch_items.count ? "" : lang.content_switch.empty);
+    mux_text_set(ui_lbl_title, lang.content_switch.title);
+    mux_text_set(ui_lbl_screen_message, content_switch_items.count ? "" : lang.content_switch.empty);
     show_nav();
     if (content_switch_items.count) gen_step_movement((int) content_switch_items.selected, 1, 1, 0, 0);
 }
@@ -868,10 +842,10 @@ static void build_subtitles(void) {
     information_active = 0;
     content_switch_active = 0;
     subtitles_active = 1;
-    lv_obj_add_flag(ui_lbl_counter_explore, LV_OBJ_FLAG_HIDDEN);
+    mux_hide(ui_lbl_counter_explore);
     hide_bookmark_preview();
     list_frame_reset();
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
     ui_count_static = 0;
     current_item_index = 0;
@@ -881,8 +855,8 @@ static void build_subtitles(void) {
     add_row(chosen < 0 ? "star" : "subtitle", lang.muxmedia.subtitle_off);
     for (int index = 0; index < subtitle_track_count(); index++)
         add_row(index == chosen ? "star" : "subtitle", subtitle_track_label(index));
-    lv_label_set_text(ui_lbl_title, lang.muxmedia.subtitles);
-    lv_label_set_text(ui_lbl_screen_message, "");
+    mux_text_set(ui_lbl_title, lang.muxmedia.subtitles);
+    mux_text_set(ui_lbl_screen_message, "");
     show_nav();
     if (chosen >= 0) gen_step_movement(chosen + 1, 1, 1, 0, 0);
 }
@@ -911,10 +885,10 @@ static void build_settings_at(const int focus_row) {
     bookmarks_active = 0;
     playlist_active = 0;
     information_active = 0;
-    lv_obj_add_flag(ui_lbl_counter_explore, LV_OBJ_FLAG_HIDDEN);
+    mux_hide(ui_lbl_counter_explore);
     hide_bookmark_preview();
     list_frame_reset();
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
     ui_count_static = 0;
     current_item_index = 0;
@@ -930,10 +904,10 @@ static void build_settings_at(const int focus_row) {
         char value[128];
         wasabi_setting_value((wasabi_setting) row, value, sizeof(value));
         add_setting_row(wasabi_setting_glyph((wasabi_setting) row), wasabi_setting_label((wasabi_setting) row), value);
-        setting_panels[row] = lv_obj_get_child(ui_pnl_content, row);
-        setting_labels[row] = lv_obj_get_child(setting_panels[row], 0);
-        setting_glyphs[row] = lv_obj_get_child(setting_panels[row], 1);
-        setting_values[row] = lv_obj_get_child(setting_panels[row], 2);
+        setting_panels[row] = mux_get_child(ui_pnl_content, row);
+        setting_labels[row] = mux_get_child(setting_panels[row], 0);
+        setting_glyphs[row] = mux_get_child(setting_panels[row], 1);
+        setting_values[row] = mux_get_child(setting_panels[row], 2);
     }
 
     size_t section_count = 0;
@@ -954,7 +928,7 @@ static void build_settings_at(const int focus_row) {
         }
     }
 
-    lv_label_set_text(ui_lbl_title, lang.muxretro.settings);
+    mux_text_set(ui_lbl_title, lang.muxretro.settings);
     show_nav();
 }
 
@@ -967,11 +941,11 @@ static void build_settings_page(const wasabi_settings_page page) {
     bookmarks_active = 0;
     playlist_active = 0;
     information_active = 0;
-    lv_obj_add_flag(ui_lbl_counter_explore, LV_OBJ_FLAG_HIDDEN);
+    mux_hide(ui_lbl_counter_explore);
     settings_page = page;
     hide_bookmark_preview();
     list_frame_reset();
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
     ui_count_static = 0;
     current_item_index = 0;
@@ -987,34 +961,34 @@ static void build_settings_page(const wasabi_settings_page page) {
         char value[128];
         wasabi_page_value(page, row, value, sizeof(value));
         add_setting_row(wasabi_page_glyph(page, row), wasabi_page_label(page, row), value);
-        setting_panels[row] = lv_obj_get_child(ui_pnl_content, row);
-        setting_labels[row] = lv_obj_get_child(setting_panels[row], 0);
-        setting_glyphs[row] = lv_obj_get_child(setting_panels[row], 1);
-        setting_values[row] = lv_obj_get_child(setting_panels[row], 2);
+        setting_panels[row] = mux_get_child(ui_pnl_content, row);
+        setting_labels[row] = mux_get_child(setting_panels[row], 0);
+        setting_glyphs[row] = mux_get_child(setting_panels[row], 1);
+        setting_values[row] = mux_get_child(setting_panels[row], 2);
     }
-    lv_label_set_text(ui_lbl_title, wasabi_page_title(page));
+    mux_text_set(ui_lbl_title, wasabi_page_title(page));
     show_nav();
     if (rows) gen_step_movement(0, 1, 1, 0, 0);
 }
 
-static lv_obj_t *equaliser_rect(
-    lv_obj_t *parent, const int x, const int y, const int width, const int height, const uint32_t colour,
-    const lv_opa_t opacity
+static mux_item_t *equaliser_rect(
+    mux_item_t *parent, const int x, const int y, const int width, const int height, const uint32_t colour,
+    const mux_alpha_t opacity
 ) {
-    lv_obj_t *rect = lv_obj_create(parent);
-    lv_obj_remove_style_all(rect);
-    lv_obj_clear_flag(rect, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_pos(rect, x, y);
-    lv_obj_set_size(rect, width > 0 ? width : 1, height > 0 ? height : 1);
-    lv_obj_set_style_bg_color(rect, lv_color_hex(colour), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(rect, opacity, MU_OBJ_MAIN_DEFAULT);
+    mux_item_t *rect = mux_box_new(parent);
+    mux_clear_looks(rect);
+    mux_clear_trait(rect, MUX_SCROLLS);
+    mux_set_position(rect, x, y);
+    mux_set_size(rect, width > 0 ? width : 1, height > 0 ? height : 1);
+    mux_look_back_colour(rect, mux_hex(colour), MUX_BODY);
+    mux_look_back_alpha(rect, opacity, MUX_BODY);
     return rect;
 }
 
-static lv_obj_t *equaliser_text(lv_obj_t *parent, const char *text, const uint32_t colour) {
-    lv_obj_t *label = lv_label_create(parent);
-    lv_label_set_text(label, text);
-    lv_obj_set_style_text_color(label, lv_color_hex(colour), MU_OBJ_MAIN_DEFAULT);
+static mux_item_t *equaliser_text(mux_item_t *parent, const char *text, const uint32_t colour) {
+    mux_item_t *label = mux_text_new(parent);
+    mux_text_set(label, text);
+    mux_look_text_colour(label, mux_hex(colour), MUX_BODY);
     return label;
 }
 
@@ -1024,10 +998,10 @@ static int equaliser_gain_y(const int gain) {
 }
 
 static void update_equaliser_view(void) {
-    if (!equaliser_bar_label || !lv_obj_is_valid(equaliser_bar_label)) return;
+    if (!equaliser_bar_label || !mux_exists(equaliser_bar_label)) return;
     char text[128];
     wasabi_eq_profile_label(text, sizeof(text));
-    lv_label_set_text(equaliser_bar_label, text);
+    mux_text_set(equaliser_bar_label, text);
 
     const int zero = equaliser_gain_y(0);
     const int knob_height = equaliser_track_height / 24 > 6 ? equaliser_track_height / 24 : 6;
@@ -1038,18 +1012,18 @@ static void update_equaliser_view(void) {
         const int y = equaliser_gain_y(wasabi_eq_gain(index));
         const int top = y < zero ? y : zero;
         const int height = y < zero ? zero - y : y - zero;
-        lv_obj_set_y(equaliser_fill[index], top);
-        lv_obj_set_height(equaliser_fill[index], height > 0 ? height : 1);
-        lv_obj_set_style_bg_color(equaliser_fill[index], lv_color_hex(colour), MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_bg_opa(equaliser_fill[index], selected ? LV_OPA_COVER : LV_OPA_60, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_y(equaliser_knob[index], y - knob_height / 2);
-        lv_obj_set_style_bg_color(equaliser_knob[index], lv_color_hex(colour), MU_OBJ_MAIN_DEFAULT);
-        const lv_color_t label_colour = lv_color_hex(selected ? theme.list_focus.background : theme.list_default.text);
+        mux_set_y(equaliser_fill[index], top);
+        mux_set_height(equaliser_fill[index], height > 0 ? height : 1);
+        mux_look_back_colour(equaliser_fill[index], mux_hex(colour), MUX_BODY);
+        mux_look_back_alpha(equaliser_fill[index], selected ? MUX_ALPHA_FULL : MUX_ALPHA(60), MUX_BODY);
+        mux_set_y(equaliser_knob[index], y - knob_height / 2);
+        mux_look_back_colour(equaliser_knob[index], mux_hex(colour), MUX_BODY);
+        const mux_colour_t label_colour = mux_hex(selected ? theme.list_focus.background : theme.list_default.text);
         if (index) {
-            lv_obj_set_style_text_color(equaliser_name[index], label_colour, MU_OBJ_MAIN_DEFAULT);
+            mux_look_text_colour(equaliser_name[index], label_colour, MUX_BODY);
         } else {
-            lv_obj_set_style_img_recolor(equaliser_name[index], label_colour, MU_OBJ_MAIN_DEFAULT);
-            lv_obj_set_style_img_recolor_opa(equaliser_name[index], LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
+            mux_look_image_tint(equaliser_name[index], label_colour, MUX_BODY);
+            mux_look_image_tint_alpha(equaliser_name[index], MUX_ALPHA_FULL, MUX_BODY);
         }
     }
 
@@ -1059,7 +1033,7 @@ static void update_equaliser_view(void) {
         text, sizeof(text), "%s  %s dB",
         equaliser_selected ? wasabi_eq_band_label(equaliser_selected - 1) : lang.muxmedia.equaliser_preamp, gain
     );
-    lv_label_set_text(equaliser_info, text);
+    mux_text_set(equaliser_info, text);
 }
 
 static void build_equaliser(void) {
@@ -1071,48 +1045,48 @@ static void build_equaliser(void) {
     information_active = 0;
     content_switch_active = 0;
     settings_page = wasabi_page_equaliser;
-    lv_obj_add_flag(ui_lbl_counter_explore, LV_OBJ_FLAG_HIDDEN);
+    mux_hide(ui_lbl_counter_explore);
     hide_bookmark_preview();
     list_frame_reset();
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
     ui_count_static = 0;
     current_item_index = 0;
     first_open = 0;
     if (equaliser_selected < 0 || equaliser_selected >= WASABI_EQ_GAINS) equaliser_selected = 0;
 
-    lv_obj_update_layout(ui_pnl_content);
-    const int width = lv_obj_get_content_width(ui_pnl_content);
-    const int height = lv_obj_get_content_height(ui_pnl_content);
+    mux_layout_now(ui_pnl_content);
+    const int width = mux_get_inner_width(ui_pnl_content);
+    const int height = mux_get_inner_height(ui_pnl_content);
     const int bar_height = theme.mux.item.height > 0 ? theme.mux.item.height : height / 8;
 
-    lv_obj_t *root = lv_obj_create(ui_pnl_content);
-    lv_obj_remove_style_all(root);
-    lv_obj_clear_flag(root, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_size(root, width, height);
+    mux_item_t *root = mux_box_new(ui_pnl_content);
+    mux_clear_looks(root);
+    mux_clear_trait(root, MUX_SCROLLS);
+    mux_set_size(root, width, height);
 
-    lv_obj_t *bar = lv_obj_create(root);
+    mux_item_t *bar = mux_box_new(root);
     apply_theme_list_panel(bar);
-    lv_obj_clear_flag(bar, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_size(bar, width, bar_height);
-    lv_obj_set_pos(bar, 0, 0);
-    lv_obj_t *left = lv_img_create(bar);
+    mux_clear_trait(bar, MUX_SCROLLS);
+    mux_set_size(bar, width, bar_height);
+    mux_set_position(bar, 0, 0);
+    mux_item_t *left = mux_image_new(bar);
     apply_theme_list_glyph(&theme, left, "section", "left");
-    equaliser_bar_label = lv_label_create(bar);
+    equaliser_bar_label = mux_text_new(bar);
     apply_theme_list_item(&theme, equaliser_bar_label, "");
-    lv_obj_set_width(equaliser_bar_label, lv_pct(100));
-    lv_obj_set_align(equaliser_bar_label, LV_ALIGN_CENTER);
-    lv_label_set_long_mode(equaliser_bar_label, LV_LABEL_LONG_DOT);
-    lv_obj_set_style_text_align(equaliser_bar_label, LV_TEXT_ALIGN_CENTER, MU_OBJ_MAIN_DEFAULT);
-    const lv_coord_t inset = theme.list_default.glyph_padding_left + bar_height;
-    lv_obj_set_style_pad_left(equaliser_bar_label, inset, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_right(equaliser_bar_label, inset, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_t *right = lv_img_create(bar);
+    mux_set_width(equaliser_bar_label, MUX_PERCENT(100));
+    mux_set_anchor(equaliser_bar_label, MUX_AT_CENTRE);
+    mux_text_set_fit(equaliser_bar_label, MUX_FIT_DOTS);
+    mux_look_text_side(equaliser_bar_label, MUX_TEXT_CENTRE, MUX_BODY);
+    const mux_px_t inset = theme.list_default.glyph_padding_left + bar_height;
+    mux_look_padding_left(equaliser_bar_label, inset, MUX_BODY);
+    mux_look_padding_right(equaliser_bar_label, inset, MUX_BODY);
+    mux_item_t *right = mux_image_new(bar);
     apply_theme_list_glyph(&theme, right, "section", "right");
-    lv_obj_set_style_align(right, LV_ALIGN_RIGHT_MID, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_x(right, -theme.list_default.glyph_padding_left, MU_OBJ_MAIN_DEFAULT);
+    mux_look_anchor(right, MUX_AT_RIGHT, MUX_BODY);
+    mux_look_x(right, -theme.list_default.glyph_padding_left, MUX_BODY);
 
-    const int line = lv_font_get_line_height(lv_obj_get_style_text_font(equaliser_bar_label, LV_PART_MAIN));
+    const int line = (mux_get_look_font(equaliser_bar_label, MUX_BODY))->height;
     const int scale_width = line * 2;
     const int top = bar_height + line;
     const int bottom = height - line * 3;
@@ -1124,14 +1098,14 @@ static void build_equaliser(void) {
     for (size_t mark = 0; mark < sizeof(marks) / sizeof(marks[0]); mark++) {
         char value[8];
         snprintf(value, sizeof(value), marks[mark] > 0 ? "+%d" : "%d", marks[mark]);
-        lv_obj_t *label = equaliser_text(root, value, ink);
-        lv_obj_set_width(label, scale_width);
-        lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_RIGHT, MU_OBJ_MAIN_DEFAULT);
+        mux_item_t *label = equaliser_text(root, value, ink);
+        mux_set_width(label, scale_width);
+        mux_look_text_side(label, MUX_TEXT_RIGHT, MUX_BODY);
         const int mark_y = equaliser_gain_y(marks[mark] * WASABI_EQ_STEPS);
-        lv_obj_set_pos(label, 0, mark_y - line / 2);
+        mux_set_position(label, 0, mark_y - line / 2);
         equaliser_rect(
             root, scale_width + line / 2, mark_y, width - scale_width - line / 2, 1, ink,
-            marks[mark] ? LV_OPA_20 : LV_OPA_40
+            marks[mark] ? MUX_ALPHA(20) : MUX_ALPHA(40)
         );
     }
 
@@ -1142,20 +1116,20 @@ static void build_equaliser(void) {
     const int fill_width = column / 6 > 3 ? column / 6 : 3;
     for (int index = 0; index < WASABI_EQ_GAINS; index++) {
         const int centre = scale_width + line + column * index + column / 2;
-        equaliser_rect(root, centre - 1, equaliser_track_top, 2, equaliser_track_height, ink, LV_OPA_40);
-        equaliser_fill[index] = equaliser_rect(root, centre - fill_width / 2, 0, fill_width, 1, ink, LV_OPA_60);
+        equaliser_rect(root, centre - 1, equaliser_track_top, 2, equaliser_track_height, ink, MUX_ALPHA(40));
+        equaliser_fill[index] = equaliser_rect(root, centre - fill_width / 2, 0, fill_width, 1, ink, MUX_ALPHA(60));
         equaliser_knob[index] =
-            equaliser_rect(root, centre - knob_width / 2, 0, knob_width, knob_height, ink, LV_OPA_COVER);
-        lv_obj_set_style_radius(equaliser_knob[index], knob_height / 2, MU_OBJ_MAIN_DEFAULT);
+            equaliser_rect(root, centre - knob_width / 2, 0, knob_width, knob_height, ink, MUX_ALPHA_FULL);
+        mux_look_corner(equaliser_knob[index], knob_height / 2, MUX_BODY);
         const int label_y = equaliser_track_top + equaliser_track_height + line / 2;
         if (!index) {
-            equaliser_name[index] = lv_img_create(root);
+            equaliser_name[index] = mux_image_new(root);
             apply_theme_list_glyph(&theme, equaliser_name[index], mux_module, "volume");
-            lv_obj_set_style_align(equaliser_name[index], LV_ALIGN_TOP_LEFT, MU_OBJ_MAIN_DEFAULT);
-            lv_obj_update_layout(equaliser_name[index]);
-            const int glyph_width = lv_obj_get_width(equaliser_name[index]);
-            const int glyph_height = lv_obj_get_height(equaliser_name[index]);
-            lv_obj_set_pos(equaliser_name[index], centre - glyph_width / 2, label_y + (line - glyph_height) / 2);
+            mux_look_anchor(equaliser_name[index], MUX_AT_TOP_LEFT, MUX_BODY);
+            mux_layout_now(equaliser_name[index]);
+            const int glyph_width = mux_get_width(equaliser_name[index]);
+            const int glyph_height = mux_get_height(equaliser_name[index]);
+            mux_set_position(equaliser_name[index], centre - glyph_width / 2, label_y + (line - glyph_height) / 2);
             continue;
         }
         char short_name[16];
@@ -1164,19 +1138,19 @@ static void build_equaliser(void) {
         if (space) *space = '\0';
         if (space && space[1] == 'k') strcat(short_name, "K");
         equaliser_name[index] = equaliser_text(root, short_name, ink);
-        lv_obj_set_size(equaliser_name[index], column, line);
-        lv_label_set_long_mode(equaliser_name[index], LV_LABEL_LONG_CLIP);
-        lv_obj_set_style_text_align(equaliser_name[index], LV_TEXT_ALIGN_CENTER, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_pos(equaliser_name[index], centre - column / 2, label_y);
+        mux_set_size(equaliser_name[index], column, line);
+        mux_text_set_fit(equaliser_name[index], MUX_FIT_CUT);
+        mux_look_text_side(equaliser_name[index], MUX_TEXT_CENTRE, MUX_BODY);
+        mux_set_position(equaliser_name[index], centre - column / 2, label_y);
     }
 
     equaliser_info = equaliser_text(root, "", theme.list_focus.background);
-    lv_obj_set_width(equaliser_info, width);
-    lv_obj_set_style_text_align(equaliser_info, LV_TEXT_ALIGN_CENTER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_pos(equaliser_info, 0, height - line - line / 4);
+    mux_set_width(equaliser_info, width);
+    mux_look_text_side(equaliser_info, MUX_TEXT_CENTRE, MUX_BODY);
+    mux_set_position(equaliser_info, 0, height - line - line / 4);
 
-    lv_label_set_text(ui_lbl_title, lang.muxmedia.equaliser);
-    lv_label_set_text(ui_lbl_screen_message, "");
+    mux_text_set(ui_lbl_title, lang.muxmedia.equaliser);
+    mux_text_set(ui_lbl_screen_message, "");
     update_equaliser_view();
     show_nav();
 }
@@ -1218,12 +1192,12 @@ static void equaliser_adjust(const int direction) {
 }
 
 static void equaliser_hold_stop(void) {
-    if (equaliser_hold_timer) lv_timer_del(equaliser_hold_timer);
+    if (equaliser_hold_timer) mux_timer_stop(equaliser_hold_timer);
     equaliser_hold_timer = NULL;
     equaliser_hold_count = 0;
 }
 
-static void equaliser_hold_tick(lv_timer_t *timer __attribute__((unused))) {
+static void equaliser_hold_tick(mux_timer_t *timer __attribute__((unused))) {
     const uint32_t now = SDL_GetTicks();
     if (!equaliser_active() || now - equaliser_hold_seen > 180) {
         equaliser_hold_stop();
@@ -1249,7 +1223,7 @@ static void equaliser_hold(const int direction) {
     equaliser_hold_direction = direction;
     equaliser_hold_started = now;
     equaliser_hold_stepped = 0;
-    equaliser_hold_timer = lv_timer_create(equaliser_hold_tick, 10, NULL);
+    equaliser_hold_timer = mux_timer_new(10, equaliser_hold_tick, NULL);
 }
 
 static void equaliser_select(const int direction) {
@@ -1274,17 +1248,17 @@ static void equaliser_profile(const int direction) {
 
 static void begin_equaliser_name(void) {
     create_name_entry();
-    lv_textarea_set_placeholder_text(name_entry, lang.muxmedia.equaliser_name);
-    lv_textarea_set_text(name_entry, "");
+    mux_field_set_hint(name_entry, lang.muxmedia.equaliser_name);
+    mux_field_set(name_entry, "");
     init_osk(name_panel, name_entry, 0, 0, 63);
     key_show = 1;
     osk_show(name_panel);
     char default_name[RANDNAME_MAX_LEN];
     if (wasabi_eq_profile_deletable()) {
         wasabi_eq_profile_label(default_name, sizeof(default_name));
-        lv_textarea_set_text(name_entry, default_name);
+        mux_field_set(name_entry, default_name);
     } else if (randname_generate_with_separator(default_name, sizeof(default_name), " ") == 0) {
-        lv_textarea_set_text(name_entry, default_name);
+        mux_field_set(name_entry, default_name);
     }
     naming_equaliser = 1;
     naming_active = 1;
@@ -1292,7 +1266,7 @@ static void begin_equaliser_name(void) {
 }
 
 static void populate_asset_page(const int focus) {
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
     ui_count_static = 0;
     current_item_index = 0;
@@ -1309,7 +1283,7 @@ static void populate_asset_page(const int focus) {
 
 static void populate_catalogue_page(const int focus) {
     catalogue_revision = wasabi_catalogue_revision();
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
     ui_count_static = 0;
     current_item_index = 0;
@@ -1327,7 +1301,7 @@ static void build_asset_page(const wasabi_settings_page page) {
     settings_page = page;
     hide_bookmark_preview();
     list_frame_reset();
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
     ui_count_static = 0;
     current_item_index = 0;
@@ -1337,7 +1311,7 @@ static void build_asset_page(const wasabi_settings_page page) {
     wasabi_asset_browser_open(kind);
     snprintf(asset_entry_key, sizeof(asset_entry_key), "%s", wasabi_asset_key(kind, wasabi_asset_selected(kind)));
     asset_entry_overlay_mode = config.video.overlay_mode;
-    lv_label_set_text(
+    mux_text_set(
         ui_lbl_title, kind == wasabi_asset_filter   ? lang.muxretro.display_screen.filter
                       : kind == wasabi_asset_shader ? lang.muxretro.display_screen.shaders
                                                     : lang.muxretro.overlay_screen.image
@@ -1350,10 +1324,10 @@ static void add_information_row(const char *glyph, const char *label, const char
     const int row = information_count++;
     snprintf(information_value_text[row], sizeof(information_value_text[row]), "%s", value ? value : "");
     add_setting_row(glyph, label, information_value_text[row]);
-    information_panels[row] = lv_obj_get_child(ui_pnl_content, row);
-    information_labels[row] = lv_obj_get_child(information_panels[row], 0);
-    information_glyphs[row] = lv_obj_get_child(information_panels[row], 1);
-    information_values[row] = lv_obj_get_child(information_panels[row], 2);
+    information_panels[row] = mux_get_child(ui_pnl_content, row);
+    information_labels[row] = mux_get_child(information_panels[row], 0);
+    information_glyphs[row] = mux_get_child(information_panels[row], 1);
+    information_values[row] = mux_get_child(information_panels[row], 2);
 }
 
 static void build_information(void) {
@@ -1364,10 +1338,10 @@ static void build_information(void) {
     bookmarks_active = 0;
     playlist_active = 0;
     information_active = 1;
-    lv_obj_add_flag(ui_lbl_counter_explore, LV_OBJ_FLAG_HIDDEN);
+    mux_hide(ui_lbl_counter_explore);
     hide_bookmark_preview();
     list_frame_reset();
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
     ui_count_static = 0;
     current_item_index = 0;
@@ -1482,7 +1456,7 @@ static void build_information(void) {
         const int steps = list_frame_restore_key("muxmedia_information");
         if (steps > 0) gen_step_movement(steps, 1, 2, 0, 0);
     }
-    lv_label_set_text(ui_lbl_title, lang.muxretro.information);
+    mux_text_set(ui_lbl_title, lang.muxretro.information);
     show_nav();
 }
 
@@ -1490,15 +1464,15 @@ static void refresh_setting_value(const int row) {
     if (row < 0 || row >= wasabi_setting_count || !setting_values[row]) return;
     char value[128];
     wasabi_setting_value((wasabi_setting) row, value, sizeof(value));
-    lv_label_set_text(setting_values[row], value);
+    mux_text_set(setting_values[row], value);
     adjust_label_value_width(setting_panels[row], setting_labels[row], setting_values[row]);
 }
 
 #define HOTKEY_PICK_COLS 4
 #define HOTKEY_PICK_MAX  28
 
-static lv_obj_t *hotkey_pick_dim;
-static lv_obj_t *hotkey_pick_grid;
+static mux_item_t *hotkey_pick_dim;
+static mux_item_t *hotkey_pick_grid;
 static const char *hotkey_pick_map[HOTKEY_PICK_MAX + HOTKEY_PICK_MAX / HOTKEY_PICK_COLS + 1];
 static int hotkey_pick_buttons[HOTKEY_PICK_MAX];
 static int hotkey_pick_count;
@@ -1526,9 +1500,8 @@ static int hotkey_pick_active(void) {
 static void hotkey_pick_select(const int index) {
     if (index < 0 || index >= hotkey_pick_count) return;
     hotkey_pick_index = index;
-    if (!hotkey_pick_grid || !lv_obj_is_valid(hotkey_pick_grid)) return;
-    lv_btnmatrix_set_selected_btn(hotkey_pick_grid, (uint16_t) index);
-    lv_btnmatrix_set_btn_ctrl(hotkey_pick_grid, (uint16_t) index, LV_BTNMATRIX_CTRL_CHECKED);
+    if (!hotkey_pick_grid || !mux_exists(hotkey_pick_grid)) return;
+    mux_keys_set_picked(hotkey_pick_grid, (uint16_t) index);
 }
 
 static void hotkey_pick_move(const int dx, const int dy) {
@@ -1565,22 +1538,20 @@ static void hotkey_pick_open(const int target) {
     }
     hotkey_pick_map[slot] = "";
 
-    hotkey_pick_dim = lv_obj_create(ui_screen);
-    lv_obj_set_size(hotkey_pick_dim, LV_HOR_RES, LV_VER_RES);
-    lv_obj_set_pos(hotkey_pick_dim, 0, 0);
-    lv_obj_set_style_bg_color(hotkey_pick_dim, lv_color_hex(0x000000), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(hotkey_pick_dim, theme.dialogue.dim_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(hotkey_pick_dim, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_radius(hotkey_pick_dim, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_clear_flag(hotkey_pick_dim, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    hotkey_pick_dim = mux_box_new(ui_screen);
+    mux_set_size(hotkey_pick_dim, mux_screen_width(), mux_screen_height());
+    mux_set_position(hotkey_pick_dim, 0, 0);
+    mux_look_back_colour(hotkey_pick_dim, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_alpha(hotkey_pick_dim, theme.dialogue.dim_alpha, MUX_BODY);
+    mux_look_border_width(hotkey_pick_dim, 0, MUX_BODY);
+    mux_look_corner(hotkey_pick_dim, 0, MUX_BODY);
+    mux_clear_trait(hotkey_pick_dim, MUX_SCROLLS);
 
-    hotkey_pick_grid = lv_btnmatrix_create(hotkey_pick_dim);
-    lv_obj_set_width(hotkey_pick_grid, lv_pct(92));
-    lv_obj_set_height(hotkey_pick_grid, lv_pct(60));
-    lv_btnmatrix_set_one_checked(hotkey_pick_grid, 1);
-    lv_btnmatrix_set_map(hotkey_pick_grid, hotkey_pick_map);
-    lv_obj_clear_flag(hotkey_pick_grid, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_align(hotkey_pick_grid, LV_ALIGN_CENTER, 0, 0);
+    hotkey_pick_grid = mux_keys_new(hotkey_pick_dim);
+    mux_set_width(hotkey_pick_grid, MUX_PERCENT(92));
+    mux_set_height(hotkey_pick_grid, MUX_PERCENT(60));
+    mux_keys_set(hotkey_pick_grid, hotkey_pick_map);
+    mux_place(hotkey_pick_grid, MUX_AT_CENTRE, 0, 0);
     apply_osk_theme(hotkey_pick_grid);
 
     hotkey_pick_target = target;
@@ -1595,11 +1566,7 @@ static void hotkey_pick_open(const int target) {
     hotkey_pick_select(focus);
 
     nav_hide_all();
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {0}});
     display_composite_frame();
 }
 
@@ -1609,7 +1576,7 @@ static void refresh_hotkey_values(void) {
             if (!setting_values[row]) continue;
             char value[128];
             wasabi_page_value(settings_page, row, value, sizeof(value));
-            lv_label_set_text(setting_values[row], value);
+            mux_text_set(setting_values[row], value);
             adjust_label_value_width(setting_panels[row], setting_labels[row], setting_values[row]);
         }
         return;
@@ -1622,7 +1589,7 @@ static void hotkey_pick_close(const int apply) {
     const int target = hotkey_pick_target;
     hotkey_pick_target = -1;
 
-    if (hotkey_pick_dim && lv_obj_is_valid(hotkey_pick_dim)) lv_obj_del(hotkey_pick_dim);
+    if (hotkey_pick_dim && mux_exists(hotkey_pick_dim)) mux_remove(hotkey_pick_dim);
     hotkey_pick_dim = NULL;
     hotkey_pick_grid = NULL;
 
@@ -1654,13 +1621,13 @@ static void change_setting(const int direction) {
         }
         char value[128];
         wasabi_page_value(settings_page, current_item_index, value, sizeof(value));
-        lv_label_set_text(setting_values[current_item_index], value);
+        mux_text_set(setting_values[current_item_index], value);
         adjust_label_value_width(
             setting_panels[current_item_index], setting_labels[current_item_index], setting_values[current_item_index]
         );
         if (settings_page == wasabi_page_vignette && current_item_index == 0 && setting_values[7]) {
             wasabi_page_value(settings_page, 7, value, sizeof(value));
-            lv_label_set_text(setting_values[7], value);
+            mux_text_set(setting_values[7], value);
             adjust_label_value_width(setting_panels[7], setting_labels[7], setting_values[7]);
         }
         if (settings_page != wasabi_page_hotkeys) video_render_settings_changed();
@@ -1712,7 +1679,7 @@ static void build_bookmarks(void) {
     bookmarks_active = 1;
     playlist_active = 0;
     information_active = 0;
-    lv_obj_add_flag(ui_lbl_counter_explore, LV_OBJ_FLAG_HIDDEN);
+    mux_hide(ui_lbl_counter_explore);
     video_state_free(bookmark_entries, bookmark_entry_count);
     bookmark_entries = NULL;
     bookmark_entry_count = 0;
@@ -1724,7 +1691,7 @@ static void build_bookmarks(void) {
         bookmark_entry_count = 0;
     }
 
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
     ui_count_static = 0;
     current_item_index = 0;
@@ -1750,8 +1717,8 @@ static void build_bookmarks(void) {
         }
     }
 
-    lv_label_set_text(ui_lbl_title, lang.muxmedia.bookmarks);
-    lv_label_set_text(ui_lbl_screen_message, bookmark_count ? "" : lang.muxmedia.empty_bookmarks);
+    mux_text_set(ui_lbl_title, lang.muxmedia.bookmarks);
+    mux_text_set(ui_lbl_screen_message, bookmark_count ? "" : lang.muxmedia.empty_bookmarks);
     show_nav();
     if (bookmark_count) gen_step_movement(0, 1, 1, 0, 0);
     update_bookmark_preview();
@@ -1764,7 +1731,7 @@ static void build_playlist(void) {
     information_active = 0;
     hide_bookmark_preview();
     list_frame_reset();
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
     ui_count_static = 0;
     current_item_index = 0;
@@ -1788,12 +1755,12 @@ static void build_playlist(void) {
             playback_playlist[index].title
         );
 
-    lv_label_set_text(
+    mux_text_set(
         ui_lbl_title, playback_playlist_channels ? lang.muxmedia.channels
                       : playback_playlist_audio  ? lang.muxmedia.tracks
                                                  : lang.muxmedia.episodes
     );
-    lv_label_set_text(ui_lbl_screen_message, "");
+    mux_text_set(ui_lbl_screen_message, "");
     show_nav();
     if (capacity) gen_step_movement((int) (playlist_focus_index - playlist_window_start), 1, 1, 0, 0);
     update_item_counter(
@@ -1878,39 +1845,39 @@ int video_playback_ui_init(
     menu_combo_consumed = 0;
     menu_pressed_at = 0;
 
-    lv_obj_set_style_bg_opa(ui_screen, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
+    mux_look_back_alpha(ui_screen, MUX_ALPHA_NONE, MUX_BODY);
     set_gradient_visible(0);
-    lv_obj_add_flag(ui_pnl_wall, LV_OBJ_FLAG_HIDDEN);
+    mux_hide(ui_pnl_wall);
 
-    dim_overlay = lv_obj_create(ui_screen);
-    lv_obj_remove_style_all(dim_overlay);
-    lv_obj_set_size(dim_overlay, device.mux.width, device.mux.height);
-    lv_obj_center(dim_overlay);
-    lv_obj_set_style_bg_color(dim_overlay, lv_color_hex(0x000000), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(dim_overlay, 200, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_clear_flag(dim_overlay, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_move_background(dim_overlay);
+    dim_overlay = mux_box_new(ui_screen);
+    mux_clear_looks(dim_overlay);
+    mux_set_size(dim_overlay, device.mux.width, device.mux.height);
+    mux_place_centre(dim_overlay);
+    mux_look_back_colour(dim_overlay, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_alpha(dim_overlay, 200, MUX_BODY);
+    mux_clear_trait(dim_overlay, MUX_SCROLLS);
+    mux_to_back(dim_overlay);
 
-    lv_obj_t *playtime_glyph = NULL;
-    playtime_panel = create_indicator(LV_ALIGN_BOTTOM_RIGHT, &playtime_glyph);
+    mux_item_t *playtime_glyph = NULL;
+    playtime_panel = create_indicator(MUX_AT_BOTTOM_RIGHT, &playtime_glyph);
     set_glyph(playtime_glyph, "playtime");
-    playtime_label = lv_label_create(playtime_panel);
-    lv_obj_set_style_text_color(playtime_label, lv_color_hex(theme.footer.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_opa(playtime_label, theme.footer.text_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_label_set_text(playtime_label, "00:00");
+    playtime_label = mux_text_new(playtime_panel);
+    mux_look_text_colour(playtime_label, mux_hex(theme.footer.text), MUX_BODY);
+    mux_look_text_alpha(playtime_label, theme.footer.text_alpha, MUX_BODY);
+    mux_text_set(playtime_label, "00:00");
 
-    status_panel = create_indicator(LV_ALIGN_BOTTOM_LEFT, &status_glyph);
-    status_label = lv_label_create(status_panel);
-    lv_obj_set_style_text_color(status_label, lv_color_hex(theme.footer.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_opa(status_label, theme.footer.text_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_add_flag(status_panel, LV_OBJ_FLAG_HIDDEN);
+    status_panel = create_indicator(MUX_AT_BOTTOM_LEFT, &status_glyph);
+    status_label = mux_text_new(status_panel);
+    mux_look_text_colour(status_label, mux_hex(theme.footer.text), MUX_BODY);
+    mux_look_text_alpha(status_label, theme.footer.text_alpha, MUX_BODY);
+    mux_hide(status_panel);
 
-    mode_panel = create_indicator(LV_ALIGN_BOTTOM_LEFT, &shuffle_glyph);
-    repeat_glyph = lv_img_create(mode_panel);
-    repeat_badge = lv_label_create(mode_panel);
-    lv_obj_set_style_text_color(repeat_badge, lv_color_hex(theme.footer.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_opa(repeat_badge, theme.footer.text_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_add_flag(mode_panel, LV_OBJ_FLAG_HIDDEN);
+    mode_panel = create_indicator(MUX_AT_BOTTOM_LEFT, &shuffle_glyph);
+    repeat_glyph = mux_image_new(mode_panel);
+    repeat_badge = mux_text_new(mode_panel);
+    mux_look_text_colour(repeat_badge, mux_hex(theme.footer.text), MUX_BODY);
+    mux_look_text_alpha(repeat_badge, theme.footer.text_alpha, MUX_BODY);
+    mux_hide(mode_panel);
     video_playback_ui_modes_changed();
 
     const int timeline_edge = 4;
@@ -1923,36 +1890,36 @@ int video_playback_ui_init(
     const int timeline_height = 58 + timeline_padding_y * 2;
     const int timeline_panel_width = device.mux.width - timeline_edge * 2;
     timeline_width = timeline_panel_width - timeline_padding_x * 2;
-    timeline_panel = lv_obj_create(ui_screen);
-    lv_obj_set_size(timeline_panel, timeline_panel_width, timeline_height);
-    lv_obj_set_style_bg_color(timeline_panel, lv_color_hex(0x000000), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(timeline_panel, 140, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(timeline_panel, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_all(timeline_panel, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_radius(timeline_panel, 4, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_clear_flag(timeline_panel, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    timeline_panel = mux_box_new(ui_screen);
+    mux_set_size(timeline_panel, timeline_panel_width, timeline_height);
+    mux_look_back_colour(timeline_panel, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_alpha(timeline_panel, 140, MUX_BODY);
+    mux_look_border_width(timeline_panel, 0, MUX_BODY);
+    mux_look_padding(timeline_panel, 0, MUX_BODY);
+    mux_look_corner(timeline_panel, 4, MUX_BODY);
+    mux_clear_trait(timeline_panel, MUX_SCROLLS);
     load_font_section(FONT_FOOTER_DIR, timeline_panel);
-    lv_obj_update_layout(playtime_panel);
-    lv_obj_align_to(timeline_panel, playtime_panel, LV_ALIGN_OUT_TOP_RIGHT, 0, -timeline_edge);
+    mux_layout_now(playtime_panel);
+    mux_place_by(timeline_panel, playtime_panel, MUX_AT_ABOVE_RIGHT, 0, -timeline_edge);
 
     rebuild_timeline_progress();
 
-    timeline_current = lv_label_create(timeline_panel);
-    timeline_total = lv_label_create(timeline_panel);
-    lv_obj_set_style_text_color(timeline_current, lv_color_hex(theme.footer.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_opa(timeline_current, theme.footer.text_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_color(timeline_total, lv_color_hex(theme.footer.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_opa(timeline_total, theme.footer.text_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_label_set_text(timeline_current, "00:00");
-    lv_label_set_text(timeline_total, "00:00");
-    lv_obj_align(timeline_current, LV_ALIGN_TOP_LEFT, timeline_padding_x, timeline_padding_y + 29);
-    lv_obj_align(timeline_total, LV_ALIGN_TOP_RIGHT, -timeline_padding_x, timeline_padding_y + 29);
-    lv_obj_add_flag(timeline_panel, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_move_foreground(timeline_panel);
+    timeline_current = mux_text_new(timeline_panel);
+    timeline_total = mux_text_new(timeline_panel);
+    mux_look_text_colour(timeline_current, mux_hex(theme.footer.text), MUX_BODY);
+    mux_look_text_alpha(timeline_current, theme.footer.text_alpha, MUX_BODY);
+    mux_look_text_colour(timeline_total, mux_hex(theme.footer.text), MUX_BODY);
+    mux_look_text_alpha(timeline_total, theme.footer.text_alpha, MUX_BODY);
+    mux_text_set(timeline_current, "00:00");
+    mux_text_set(timeline_total, "00:00");
+    mux_place(timeline_current, MUX_AT_TOP_LEFT, timeline_padding_x, timeline_padding_y + 29);
+    mux_place(timeline_total, MUX_AT_TOP_RIGHT, -timeline_padding_x, timeline_padding_y + 29);
+    mux_hide(timeline_panel);
+    mux_to_front(timeline_panel);
 
     static const char *asset_actions[] = {NULL, NULL, NULL};
     asset_actions[asset_action_collect] = lang.generic.collect;
-    asset_actions[asset_action_delete] = lang.muxretro.catalogue_screen.delete_label;
+    asset_actions[asset_action_delete] = lang.generic.remove;
     asset_actions[asset_action_cancel] = lang.generic.cancel;
     dialogue_init(
         &asset_actions_dialogue, &theme, ui_screen, lang.generic.actions, NULL, asset_actions, 3, lang.generic.select,
@@ -1980,8 +1947,8 @@ int video_playback_ui_init(
         lang.generic.remove, lang.generic.cancel, lang.generic.select, lang.generic.cancel
     );
     dialogue_init_confirm(
-        &equaliser_delete_dialogue, &theme, ui_screen, lang.muxmedia.equaliser_delete, NULL,
-        lang.muxretro.catalogue_screen.delete_label, lang.generic.cancel, lang.generic.select, lang.generic.cancel
+        &equaliser_delete_dialogue, &theme, ui_screen, lang.muxmedia.equaliser_delete, NULL, lang.generic.remove,
+        lang.generic.cancel, lang.generic.select, lang.generic.cancel
     );
     equaliser_delete_dialogue.safe_default = mux_confirm_nah;
     settings_reset_dialogue.safe_default = mux_confirm_nah;
@@ -2001,39 +1968,36 @@ void video_playback_ui_shutdown(void) {
     bookmark_count = 0;
     naming_active = 0;
     key_show = 0;
-    if (name_panel && lv_obj_is_valid(name_panel)) lv_obj_del(name_panel);
+    if (name_panel && mux_exists(name_panel)) mux_remove(name_panel);
     name_panel = NULL;
     name_entry = NULL;
     osk_screen_reset();
     list_frame_reset();
     hide_bookmark_preview();
-    if (dim_overlay && lv_obj_is_valid(dim_overlay)) lv_obj_del(dim_overlay);
-    if (playtime_panel && lv_obj_is_valid(playtime_panel)) lv_obj_del(playtime_panel);
-    if (status_panel && lv_obj_is_valid(status_panel)) lv_obj_del(status_panel);
-    if (mode_panel && lv_obj_is_valid(mode_panel)) lv_obj_del(mode_panel);
-    if (timeline_panel && lv_obj_is_valid(timeline_panel)) lv_obj_del(timeline_panel);
-    if (asset_actions_dialogue.panel && lv_obj_is_valid(asset_actions_dialogue.panel))
-        lv_obj_del(asset_actions_dialogue.panel);
-    if (asset_actions_dialogue.dim && lv_obj_is_valid(asset_actions_dialogue.dim))
-        lv_obj_del(asset_actions_dialogue.dim);
-    if (asset_delete_dialogue.panel && lv_obj_is_valid(asset_delete_dialogue.panel))
-        lv_obj_del(asset_delete_dialogue.panel);
-    if (asset_delete_dialogue.dim && lv_obj_is_valid(asset_delete_dialogue.dim)) lv_obj_del(asset_delete_dialogue.dim);
-    if (settings_save_dialogue.panel && lv_obj_is_valid(settings_save_dialogue.panel))
-        lv_obj_del(settings_save_dialogue.panel);
-    if (settings_save_dialogue.dim && lv_obj_is_valid(settings_save_dialogue.dim))
-        lv_obj_del(settings_save_dialogue.dim);
-    if (bookmark_delete_dialogue.panel && lv_obj_is_valid(bookmark_delete_dialogue.panel))
-        lv_obj_del(bookmark_delete_dialogue.panel);
-    if (bookmark_delete_dialogue.dim && lv_obj_is_valid(bookmark_delete_dialogue.dim))
-        lv_obj_del(bookmark_delete_dialogue.dim);
+    if (dim_overlay && mux_exists(dim_overlay)) mux_remove(dim_overlay);
+    if (playtime_panel && mux_exists(playtime_panel)) mux_remove(playtime_panel);
+    if (status_panel && mux_exists(status_panel)) mux_remove(status_panel);
+    if (mode_panel && mux_exists(mode_panel)) mux_remove(mode_panel);
+    if (timeline_panel && mux_exists(timeline_panel)) mux_remove(timeline_panel);
+    if (asset_actions_dialogue.panel && mux_exists(asset_actions_dialogue.panel))
+        mux_remove(asset_actions_dialogue.panel);
+    if (asset_actions_dialogue.dim && mux_exists(asset_actions_dialogue.dim)) mux_remove(asset_actions_dialogue.dim);
+    if (asset_delete_dialogue.panel && mux_exists(asset_delete_dialogue.panel)) mux_remove(asset_delete_dialogue.panel);
+    if (asset_delete_dialogue.dim && mux_exists(asset_delete_dialogue.dim)) mux_remove(asset_delete_dialogue.dim);
+    if (settings_save_dialogue.panel && mux_exists(settings_save_dialogue.panel))
+        mux_remove(settings_save_dialogue.panel);
+    if (settings_save_dialogue.dim && mux_exists(settings_save_dialogue.dim)) mux_remove(settings_save_dialogue.dim);
+    if (bookmark_delete_dialogue.panel && mux_exists(bookmark_delete_dialogue.panel))
+        mux_remove(bookmark_delete_dialogue.panel);
+    if (bookmark_delete_dialogue.dim && mux_exists(bookmark_delete_dialogue.dim))
+        mux_remove(bookmark_delete_dialogue.dim);
     memset(&asset_actions_dialogue, 0, sizeof(asset_actions_dialogue));
     memset(&asset_delete_dialogue, 0, sizeof(asset_delete_dialogue));
     memset(&settings_save_dialogue, 0, sizeof(settings_save_dialogue));
-    if (equaliser_delete_dialogue.panel && lv_obj_is_valid(equaliser_delete_dialogue.panel))
-        lv_obj_del(equaliser_delete_dialogue.panel);
-    if (equaliser_delete_dialogue.dim && lv_obj_is_valid(equaliser_delete_dialogue.dim))
-        lv_obj_del(equaliser_delete_dialogue.dim);
+    if (equaliser_delete_dialogue.panel && mux_exists(equaliser_delete_dialogue.panel))
+        mux_remove(equaliser_delete_dialogue.panel);
+    if (equaliser_delete_dialogue.dim && mux_exists(equaliser_delete_dialogue.dim))
+        mux_remove(equaliser_delete_dialogue.dim);
     memset(&bookmark_delete_dialogue, 0, sizeof(bookmark_delete_dialogue));
     memset(&equaliser_delete_dialogue, 0, sizeof(equaliser_delete_dialogue));
     dim_overlay = NULL;
@@ -2055,12 +2019,12 @@ void video_playback_ui_shutdown(void) {
     timeline_padding_y = 0;
     wasabi_progress_reset(&timeline_progress);
 
-    lv_obj_clear_flag(ui_pnl_wall, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_pnl_content, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_pnl_footer, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_style_bg_opa(
-        ui_screen, theme.system.background_gradient_direction == 0 ? theme.system.background_alpha : LV_OPA_TRANSP,
-        MU_OBJ_MAIN_DEFAULT
+    mux_show(ui_pnl_wall);
+    mux_show(ui_pnl_content);
+    mux_show(ui_pnl_footer);
+    mux_look_back_alpha(
+        ui_screen, theme.system.background_gradient_direction == 0 ? theme.system.background_alpha : MUX_ALPHA_NONE,
+        MUX_BODY
     );
     set_gradient_visible(1);
     restore_header();
@@ -2123,8 +2087,8 @@ video_ui_action video_playback_ui_toggle_menu(void) {
         build_pause();
         menu_active = 1;
         apply_menu_chrome();
-        lv_obj_invalidate(ui_screen);
-        lv_refr_now(NULL);
+        mux_repaint(ui_screen);
+        mux_draw_now();
         display_composite_frame();
         return video_ui_action_opened;
     }
@@ -2238,7 +2202,7 @@ video_ui_action video_playback_ui_confirm(void) {
                 for (int item = 0; item < video_effects_parameter_count(); item++) {
                     char value[128];
                     wasabi_page_value(settings_page, item, value, sizeof(value));
-                    lv_label_set_text(setting_values[item], value);
+                    mux_text_set(setting_values[item], value);
                 }
                 display_composite_frame();
                 return video_ui_action_none;
@@ -2608,7 +2572,7 @@ void video_playback_ui_extra(void) {
     for (int row = 0; row < wasabi_page_row_count(settings_page); row++) {
         char value[128];
         wasabi_page_value(settings_page, row, value, sizeof(value));
-        lv_label_set_text(setting_values[row], value);
+        mux_text_set(setting_values[row], value);
         adjust_label_value_width(setting_panels[row], setting_labels[row], setting_values[row]);
     }
     display_composite_frame();
@@ -2849,7 +2813,7 @@ void video_playback_ui_tick(void) {
                 if (wasabi_vignette_secret(shapes[index])) {
                     char value[128];
                     wasabi_page_value(settings_page, 0, value, sizeof(value));
-                    lv_label_set_text(setting_values[0], value);
+                    mux_text_set(setting_values[0], value);
                     video_render_settings_changed();
                     play_sound(snd_confirm);
                     redraw = 1;
@@ -2866,7 +2830,7 @@ void video_playback_ui_tick(void) {
             char value[24];
             playtime_shown = elapsed;
             format_time(elapsed, value, sizeof(value));
-            lv_label_set_text(playtime_label, value);
+            mux_text_set(playtime_label, value);
             redraw = 1;
         }
     }
@@ -2879,18 +2843,18 @@ void video_playback_ui_tick(void) {
     }
     if (mode_deadline && MU_TICKS_PASSED(now, mode_deadline)) {
         mode_deadline = 0;
-        lv_obj_add_flag(mode_panel, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(mode_panel);
         align_status_panel();
         redraw = 1;
     }
     if (timeline_deadline && MU_TICKS_PASSED(now, timeline_deadline)) {
         timeline_deadline = 0;
-        lv_obj_add_flag(timeline_panel, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(timeline_panel);
         redraw = 1;
     }
     if (status_deadline && MU_TICKS_PASSED(now, status_deadline)) {
         status_deadline = 0;
-        lv_obj_add_flag(status_panel, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(status_panel);
         redraw = 1;
     }
     apply_visibility();
@@ -2905,14 +2869,13 @@ void video_playback_ui_set_paused(const int paused) {
         show_timeline();
     } else {
         set_glyph(status_glyph, "resume");
-        lv_obj_set_width(status_label, LV_SIZE_CONTENT);
-        lv_label_set_long_mode(status_label, LV_LABEL_LONG_WRAP);
-        lv_label_set_text(status_label, lang.muxmedia.play);
+        mux_set_width(status_label, MUX_HUG);
+        mux_text_set_fit(status_label, MUX_FIT_WRAP);
+        mux_text_set(status_label, lang.muxmedia.play);
         align_status_panel();
-        lv_obj_clear_flag(status_panel, LV_OBJ_FLAG_HIDDEN);
+        mux_show(status_panel);
         status_deadline = SDL_GetTicks() + 1500;
-        if (timeline_panel && !lv_obj_has_flag(timeline_panel, LV_OBJ_FLAG_HIDDEN))
-            timeline_deadline = SDL_GetTicks() + 2000;
+        if (timeline_panel && !mux_is_hidden(timeline_panel)) timeline_deadline = SDL_GetTicks() + 2000;
     }
     apply_visibility();
     display_composite_frame();
@@ -2921,7 +2884,7 @@ void video_playback_ui_set_paused(const int paused) {
 void video_playback_ui_update_position(const double position, const double duration) {
     playback_position = position;
     playback_duration = duration;
-    if (timeline_panel && !lv_obj_has_flag(timeline_panel, LV_OBJ_FLAG_HIDDEN)) update_timeline();
+    if (timeline_panel && !mux_is_hidden(timeline_panel)) update_timeline();
 }
 
 void video_playback_ui_header_changed(void) {
@@ -2936,7 +2899,7 @@ void video_playback_ui_modes_changed(void) {
     const int show_shuffle = !live_content && !wasabi_settings_audio_active() && config.video.shuffle;
     const int show_repeat = !live_content && !wasabi_settings_audio_active() && config.video.repeat_mode;
     if (menu_active || !capable(cap_onscreen) || (!show_shuffle && !show_repeat)) {
-        lv_obj_add_flag(mode_panel, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(mode_panel);
         mode_deadline = 0;
         align_status_panel();
         apply_visibility();
@@ -2945,22 +2908,22 @@ void video_playback_ui_modes_changed(void) {
 
     if (show_shuffle) {
         set_glyph(shuffle_glyph, "shuffle");
-        lv_obj_clear_flag(shuffle_glyph, LV_OBJ_FLAG_HIDDEN);
+        mux_show(shuffle_glyph);
     } else {
-        lv_obj_add_flag(shuffle_glyph, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(shuffle_glyph);
     }
     if (show_repeat) {
         set_glyph(repeat_glyph, "repeat");
-        lv_obj_clear_flag(repeat_glyph, LV_OBJ_FLAG_HIDDEN);
-        lv_label_set_text(repeat_badge, config.video.repeat_mode == 1 ? "1" : "A");
-        lv_obj_clear_flag(repeat_badge, LV_OBJ_FLAG_HIDDEN);
+        mux_show(repeat_glyph);
+        mux_text_set(repeat_badge, config.video.repeat_mode == 1 ? "1" : "A");
+        mux_show(repeat_badge);
     } else {
-        lv_obj_add_flag(repeat_glyph, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(repeat_badge, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(repeat_glyph);
+        mux_hide(repeat_badge);
     }
-    lv_obj_clear_flag(mode_panel, LV_OBJ_FLAG_HIDDEN);
+    mux_show(mode_panel);
     mode_deadline = SDL_GetTicks() + 1500;
-    lv_obj_align(mode_panel, LV_ALIGN_BOTTOM_LEFT, 4, -4);
+    mux_place(mode_panel, MUX_AT_BOTTOM_LEFT, 4, -4);
     align_status_panel();
     apply_visibility();
 }
@@ -2980,14 +2943,14 @@ void video_playback_ui_show_speed(const char *value, const char *glyph) {
         if (playback_paused)
             show_paused_status();
         else
-            lv_obj_add_flag(status_panel, LV_OBJ_FLAG_HIDDEN);
+            mux_hide(status_panel);
     } else {
         set_glyph(status_glyph, glyph);
-        lv_obj_set_width(status_label, LV_SIZE_CONTENT);
-        lv_label_set_long_mode(status_label, LV_LABEL_LONG_WRAP);
-        lv_label_set_text(status_label, value);
+        mux_set_width(status_label, MUX_HUG);
+        mux_text_set_fit(status_label, MUX_FIT_WRAP);
+        mux_text_set(status_label, value);
         align_status_panel();
-        lv_obj_clear_flag(status_panel, LV_OBJ_FLAG_HIDDEN);
+        mux_show(status_panel);
         status_deadline = 0;
     }
     apply_visibility();
@@ -3006,11 +2969,11 @@ void video_playback_ui_show_channel(const size_t index) {
                                                                             : lang.muxmedia.channels
     );
     set_glyph(status_glyph, "network");
-    lv_label_set_text(status_label, value);
-    lv_label_set_long_mode(status_label, LV_LABEL_LONG_DOT);
-    lv_obj_set_width(status_label, device.mux.width * 3 / 4);
+    mux_text_set(status_label, value);
+    mux_text_set_fit(status_label, MUX_FIT_DOTS);
+    mux_set_width(status_label, device.mux.width * 3 / 4);
     align_status_panel();
-    lv_obj_clear_flag(status_panel, LV_OBJ_FLAG_HIDDEN);
+    mux_show(status_panel);
     status_deadline = 0;
     apply_visibility();
     display_composite_frame();
@@ -3019,11 +2982,11 @@ void video_playback_ui_show_channel(const size_t index) {
 void video_playback_ui_show_notice(const char *text) {
     if (menu_active || !status_panel || !capable(cap_notification)) return;
     set_glyph(status_glyph, "info");
-    lv_label_set_long_mode(status_label, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(status_label, LV_SIZE_CONTENT);
-    lv_label_set_text(status_label, text);
+    mux_text_set_fit(status_label, MUX_FIT_WRAP);
+    mux_set_width(status_label, MUX_HUG);
+    mux_text_set(status_label, text);
     align_status_panel();
-    lv_obj_clear_flag(status_panel, LV_OBJ_FLAG_HIDDEN);
+    mux_show(status_panel);
     status_deadline = SDL_GetTicks() + 5000;
     apply_visibility();
     display_composite_frame();
@@ -3034,7 +2997,7 @@ void video_playback_ui_hide_channel(void) {
     if (playback_paused && !menu_active)
         show_paused_status();
     else
-        lv_obj_add_flag(status_panel, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(status_panel);
     apply_visibility();
     display_composite_frame();
 }
@@ -3066,15 +3029,15 @@ video_ui_action video_playback_ui_begin_bookmark_name(void) {
     if (!bookmarks_active) build_bookmarks();
 
     create_name_entry();
-    lv_textarea_set_placeholder_text(name_entry, lang.muxmedia.bookmark_name);
-    lv_textarea_set_text(name_entry, "");
+    mux_field_set_hint(name_entry, lang.muxmedia.bookmark_name);
+    mux_field_set(name_entry, "");
     init_osk(name_panel, name_entry, 0, 0, 127);
     naming_equaliser = 0;
     key_show = 1;
     osk_show(name_panel);
     char default_name[RANDNAME_MAX_LEN];
     if (randname_generate_with_separator(default_name, sizeof(default_name), " ") == 0)
-        lv_textarea_set_text(name_entry, default_name);
+        mux_field_set(name_entry, default_name);
     naming_active = 1;
     display_composite_frame();
     return opened ? video_ui_action_opened : video_ui_action_none;
@@ -3086,7 +3049,7 @@ int video_playback_ui_naming_active(void) {
 
 int video_playback_ui_name_finish(char *name, const size_t name_size) {
     if (!naming_active || !name || !name_size) return 0;
-    const char *text = lv_textarea_get_text(name_entry);
+    const char *text = mux_field_get(name_entry);
     while (text && (*text == ' ' || *text == '\t'))
         text++;
     if (!text || !text[0]) {
@@ -3121,11 +3084,11 @@ int video_playback_ui_name_finish(char *name, const size_t name_size) {
 }
 
 int video_playback_ui_name_press(char *name, const size_t name_size) {
-    if (!naming_active || !key_entry || !lv_obj_is_valid(key_entry)) return 0;
+    if (!naming_active || !key_entry || !mux_exists(key_entry)) return 0;
     play_sound(snd_keypress);
-    const char *key = lv_btnmatrix_get_btn_text(key_entry, key_curr);
+    const char *key = mux_keys_get_text(key_entry, key_curr);
     if (key && strcasecmp(key, OSK_DONE) == 0) return video_playback_ui_name_finish(name, name_size);
-    lv_event_send(key_entry, LV_EVENT_CLICKED, &key_curr);
+    mux_send(key_entry, MUX_ON_PRESS, &key_curr);
     return 0;
 }
 

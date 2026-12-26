@@ -119,7 +119,7 @@ void fs_choice_describe(mux_dialogue *dlg, const fs_choice_text *text) {
     dialogue_set_description(dlg, message);
 }
 
-int fs_choice_open(mux_dialogue *dlg, struct theme_config *t, lv_obj_t *parent, const fs_choice_text *text) {
+int fs_choice_open(mux_dialogue *dlg, struct theme_config *t, mux_item_t *parent, const fs_choice_text *text) {
     const char *labels[FS_CHOICE_COUNT];
     fs_offered = 0;
 

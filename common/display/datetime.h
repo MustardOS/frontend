@@ -1,6 +1,6 @@
 #pragma once
 
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 
 #define DT_ZONE_FMT                                                                                                    \
     "\x61\x47\x46\x30\x49\x47\x6c\x30\x49\x47\x6c\x7a\x49\x47\x4a\x31\x64\x43\x42\x70\x64\x43\x64\x7a"                 \
@@ -8,4 +8,4 @@
 
 char *get_datetime(void);
 
-void datetime_task(const lv_timer_t *timer);
+void datetime_task(const mux_timer_t *timer);

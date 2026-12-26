@@ -1135,8 +1135,8 @@ int main(const int argc, char *argv[]) {
         const uint32_t cheevo_deadline = SDL_GetTicks() + CHEEVO_STARTUP_WAIT_MS;
         while (cheevo_is_starting() && !MU_TICKS_PASSED(SDL_GetTicks(), cheevo_deadline)) {
             cheevo_tick();
-            lv_task_handler();
-            lv_refr_now(NULL);
+            mux_run_timers();
+            mux_draw_now();
             SDL_Delay(10);
         }
         if (cheevo_is_starting()) {
@@ -1436,7 +1436,7 @@ int main(const int argc, char *argv[]) {
 
                 if (!peek) {
                     pause_menu_sync_input_mask();
-                    lv_obj_invalidate(ui_screen);
+                    mux_repaint(ui_screen);
                 }
             }
 
@@ -1458,7 +1458,7 @@ int main(const int argc, char *argv[]) {
         } else if (peeking) {
             peeking = 0;
             display_set_ui_hidden(0);
-            lv_obj_invalidate(ui_screen);
+            mux_repaint(ui_screen);
         } else if (hotkeys_task()) {
             LOG_DEBUG(mux_module, "main: menu released without a hotkey combo, toggling pause");
             pause_menu_toggle();
@@ -1619,7 +1619,7 @@ int main(const int argc, char *argv[]) {
         if (ui_visible && MU_TICKS_PASSED(loop_now, ui_task_deadline)) {
             const uint64_t ui_task_start = perf_begin();
             focus_scroll_tick();
-            lv_task_handler();
+            mux_run_timers();
             perf_end(perf_stage_ui_task, ui_task_start);
             ui_task_deadline = loop_now + UI_TASK_INTERVAL_MS;
         } else if (!ui_visible) {
@@ -1639,7 +1639,7 @@ int main(const int argc, char *argv[]) {
                 if (!video_bridge_scanout_present()) display_composite_frame();
             } else {
                 const uint64_t present_before_refresh = display_present_serial();
-                lv_refr_now(NULL);
+                mux_draw_now();
                 if (core_ran && display_present_serial() == present_before_refresh) display_composite_frame();
             }
             perf_end(perf_stage_present, present_start);

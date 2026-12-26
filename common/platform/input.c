@@ -210,6 +210,11 @@ static int guid_equal(const SDL_GUID a, const SDL_GUID b) {
     return memcmp(&a, &b, sizeof(SDL_GUID)) == 0;
 }
 
+static void clear_guid_crc(SDL_GUID *guid) {
+    guid->data[2] = 0;
+    guid->data[3] = 0;
+}
+
 static uint32_t source_generation = 0;
 
 static void bump_source_generation(void) {
@@ -421,7 +426,7 @@ static int is_muinput_source(const char *name) {
 // The board sdl_map describes the device muinput publishes, so the GUID it opens with identifies
 // the handheld controls. joy_button_map only carries board-specific keys, which belong to no other
 // device, and firing them from a stray joystick can trigger unrelated system actions.
-static int is_board_device(const SDL_JoystickID id) {
+int mux_input_is_board_guid(SDL_GUID guid) {
     static SDL_GUID board_guid;
     static int board_guid_state = 0;
 
@@ -434,6 +439,7 @@ static int is_board_device(const SDL_JoystickID id) {
             memcpy(guid_str, device.board.sdl_map, len);
             guid_str[len] = '\0';
             board_guid = SDL_StringToGUID(guid_str);
+            clear_guid_crc(&board_guid);
             board_guid_state = 1;
         } else {
             // No board mapping to compare against, so every device keeps the old behaviour
@@ -443,12 +449,17 @@ static int is_board_device(const SDL_JoystickID id) {
 
     if (board_guid_state < 0) return 1;
 
+    clear_guid_crc(&guid);
+    return guid_equal(board_guid, guid);
+}
+
+static int is_board_device(const SDL_JoystickID id) {
     const int idx = find_device_by_instance(id);
-    return idx >= 0 && memcmp(&board_guid, &devices[idx].guid, sizeof(board_guid)) == 0;
+    return idx >= 0 && mux_input_is_board_guid(devices[idx].guid);
 }
 
 static int input_is_suppressed(void) {
-    return mux_tick() < suppress_until_tick;
+    return mux_clock() < suppress_until_tick;
 }
 
 // This looks unused but it isn't... not sure how or why?
@@ -1004,6 +1015,49 @@ static void load_active_controller_mappings(void) {
     }
 }
 
+static void map_unknown_controller(const SDL_JoystickID id) {
+    static const char *const button_keys[] = {
+        "x",    "a",     "b",         "y",          "leftshoulder", "rightshoulder", "lefttrigger", "righttrigger",
+        "back", "start", "leftstick", "rightstick", "guide"
+    };
+
+    if (SDL_IsGamepad(id) || is_muinput_source(SDL_GetJoystickNameForID(id))) return;
+    if (mux_input_is_board_guid(SDL_GetJoystickGUIDForID(id))) return;
+
+    SDL_Joystick *joy = SDL_OpenJoystick(id);
+    if (!joy) return;
+
+    const int buttons = SDL_GetNumJoystickButtons(joy);
+    const int axes = SDL_GetNumJoystickAxes(joy);
+    const int hats = SDL_GetNumJoystickHats(joy);
+    char guid[64];
+    SDL_GUIDToString(SDL_GetJoystickGUID(joy), guid, sizeof(guid));
+    SDL_CloseJoystick(joy);
+
+    if (buttons < 2 || (hats < 1 && axes < 2)) return;
+
+    char mapping[512];
+    size_t used = (size_t) snprintf(mapping, sizeof(mapping), "%s,*,platform:Linux,", guid);
+
+    for (int i = 0; i < buttons && i < (int) A_SIZE(button_keys); i++)
+        used += (size_t) snprintf(mapping + used, sizeof(mapping) - used, "%s:b%d,", button_keys[i], i);
+
+    if (hats > 0) {
+        used += (size_t) snprintf(
+            mapping + used, sizeof(mapping) - used, "dpup:h0.1,dpright:h0.2,dpdown:h0.4,dpleft:h0.8,%s",
+            axes >= 2 ? "leftx:a0,lefty:a1," : ""
+        );
+    } else {
+        used +=
+            (size_t) snprintf(mapping + used, sizeof(mapping) - used, "dpup:-a1,dpright:+a0,dpdown:+a1,dpleft:-a0,");
+    }
+
+    if (axes >= 4) snprintf(mapping + used, sizeof(mapping) - used, "rightx:a2,righty:a%d,", axes >= 6 ? 5 : 3);
+
+    LOG_INFO("input", "No mapping for this controller, using the common layout: %s", mapping);
+    if (SDL_AddGamepadMapping(mapping) < 0) LOG_WARN("input", "Failed to add the common layout: %s", SDL_GetError());
+}
+
 static void open_all_input_devices(void) {
     static uint32_t last_no_device_log = UINT32_MAX;
 
@@ -1026,7 +1080,7 @@ static void open_all_input_devices(void) {
     if (!joy_ids || num_joy <= 0) {
         SDL_free(joy_ids);
 
-        const uint32_t j_now = (uint32_t) mux_tick();
+        const uint32_t j_now = mux_clock();
 
         // Avoid log spam during retry loops...
         if (last_no_device_log == UINT32_MAX || j_now - last_no_device_log >= 2000U) {
@@ -1043,6 +1097,9 @@ static void open_all_input_devices(void) {
 
     LOG_INFO("input", "SDL video driver: %s", video_driver ? video_driver : "unknown");
     LOG_INFO("input", "Detected %d joystick(s)", num_joy);
+
+    for (int i = 0; i < num_joy; i++)
+        map_unknown_controller(joy_ids[i]);
 
     for (int i = 0; i < num_joy && device_count < MAX_INPUT_DEVICES; i++) {
         if (!SDL_IsGamepad(joy_ids[i])) continue;
@@ -1176,7 +1233,7 @@ static int reinitialise_input_after_resume(void) {
 
     open_all_input_devices();
     apply_face_button_layout();
-    suppress_until_tick = (uint32_t) (mux_tick() + INPUT_COOLDOWN);
+    suppress_until_tick = (uint32_t) (mux_clock() + INPUT_COOLDOWN);
     return 0;
 }
 
@@ -1197,7 +1254,7 @@ void mux_input_reload_mappings(void) {
     open_all_input_devices();
     apply_face_button_layout();
 
-    suppress_until_tick = (uint32_t) (mux_tick() + INPUT_COOLDOWN);
+    suppress_until_tick = (uint32_t) (mux_clock() + INPUT_COOLDOWN);
 
     SDL_Event ev = {0};
     ev.type = SDL_EVENT_USER;
@@ -1321,7 +1378,7 @@ static void dispatch_input(const mux_input_options *opts, mux_input_type mux_typ
 
     // A dialogue that owns the screen decides what reaches the module underneath.
     // We typically want to gate straight to the dialogue box instead of anything else.
-    if (input_gate && !input_gate(mux_type)) return;
+    if (input_gate && !input_gate(mux_type, action)) return;
 
     // Any press dismisses a playing preview before the module handles it
     if (action == mux_input_press && video_preview_active()) {
@@ -1600,7 +1657,7 @@ void mux_input_flush_queue(void) {
 void mux_input_resume(void) {
     pressed = 0;
     held = 0;
-    suppress_until_tick = (uint32_t) (mux_tick() + INPUT_COOLDOWN);
+    suppress_until_tick = (uint32_t) (mux_clock() + INPUT_COOLDOWN);
 }
 
 uint32_t mux_input_tick(void) {
@@ -1620,7 +1677,7 @@ static uint32_t input_activity_tick;
 static uint32_t idle_wait_ms;
 
 uint32_t mux_input_quiet_ms(void) {
-    return (uint32_t) mux_tick() - input_activity_tick;
+    return mux_clock() - input_activity_tick;
 }
 
 void mux_input_set_wait(const uint32_t ms) {
@@ -1631,7 +1688,7 @@ static void dispatch_input_event(const SDL_Event *ev, uint32_t *next_retry_tick,
     static const uint32_t retry_interval_fast_ms = 750U;
 
     if (ev->type != SDL_EVENT_USER) {
-        input_activity_tick = (uint32_t) mux_tick();
+        input_activity_tick = mux_clock();
         mux_refresh_wake();
     }
 
@@ -1927,7 +1984,7 @@ void mux_input_task(const mux_input_options *opts) {
     while (!stop_flag) {
         const uint32_t retry_interval_slow_ms = 5000U;
         const int retry_fast_count = 5;
-        const uint32_t now = (uint32_t) mux_tick();
+        const uint32_t now = mux_clock();
         int timeout = idle_wait_ms ? (int) idle_wait_ms : timeout_idle;
         if (held) {
             timeout = timeout_to_deadline(now, input_repeat_deadline, timeout);
@@ -1941,10 +1998,10 @@ void mux_input_task(const mux_input_options *opts) {
         }
 
         if (anim_is_active() && timeout > IDLE_MS) timeout = IDLE_MS;
-        const lv_timer_t *refresh = mux_get_refresh_timer();
-        if (refresh && lv_anim_count_running()) {
-            const uint32_t spent = lv_tick_elaps(refresh->last_run);
-            const int left = spent >= refresh->period ? 0 : (int) (refresh->period - spent);
+        const mux_timer_t *refresh = mux_get_refresh_timer();
+        if (refresh && mux_motion_count()) {
+            const uint32_t spent = mux_clock_since(refresh->last_run);
+            const int left = spent >= refresh->every ? 0 : (int) (refresh->every - spent);
             if (timeout > left) timeout = left;
         }
         if (!mux_input_wait_event(&ev, timeout)) ev.type = SDL_EVENT_USER;
@@ -1963,7 +2020,7 @@ void mux_input_task(const mux_input_options *opts) {
 
         if (stop_flag) break;
 
-        tick = (uint32_t) mux_tick();
+        tick = mux_clock();
 
         if ((int32_t) (tick - resume_check_tick) >= 0) {
             const uint64_t generation = input_resume_generation();

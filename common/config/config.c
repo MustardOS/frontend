@@ -165,7 +165,6 @@ static const cfg_field cfg_fields[] = {
     {CONF_CONFIG_PATH "settings/advanced", "incbright", CFG_OFF(settings.advanced.inc_bright), 0, {.i = 16}, 1, 1, 32},
     {CONF_CONFIG_PATH "settings/advanced", "incvolume", CFG_OFF(settings.advanced.inc_volume), 0, {.i = 8}, 1, 1, 32},
     {CONF_CONFIG_PATH "settings/advanced", "maxgpu", CFG_OFF(settings.advanced.max_gpu), 0, {.i = 0}, 1, 0, 1},
-    {CONF_CONFIG_PATH "settings/advanced", "double_buffer", CFG_OFF(settings.advanced.double_buffer), 0, {.i = 0}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/advanced", "audio_ready", CFG_OFF(settings.advanced.audio_ready), 0, {.i = 0}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/advanced", "audio_swap", CFG_OFF(settings.advanced.audio_swap), 0, {.i = 0}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/advanced", "audio_suspend", CFG_OFF(settings.advanced.audio_suspend), 0, {.i = 1}, 1, 0, 1},

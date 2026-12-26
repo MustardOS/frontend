@@ -18,6 +18,7 @@ void style_desktop_apply(struct theme_config *theme, const int width, const int 
 
     style_set_cells(theme, 2, 4, cell_w, (int) row, cell_h, 0, 0);
     theme->grid.cell_default.background_alpha = 0;
+    theme->grid.cell_focus.background_alpha = 255;
     theme->grid.cell_default.border_alpha = 0;
     theme->grid.cell.shadow_width = 0;
     theme->grid.cell.image_padding_top = (int16_t) (names == 1 ? cell_h * 0.04 : (cell_h - icon) / 2.0);

@@ -2,33 +2,33 @@
 #include "ui_muxcustom.h"
 
 #define FONT(NAME, UDATA)                                                                                              \
-    lv_obj_t *ui_pnl_##NAME##_font;                                                                                    \
-    lv_obj_t *ui_lbl_##NAME##_font;                                                                                    \
-    lv_obj_t *ui_ico_##NAME##_font;                                                                                    \
-    lv_obj_t *ui_dro_##NAME##_font;
+    mux_item_t *ui_pnl_##NAME##_font;                                                                                  \
+    mux_item_t *ui_lbl_##NAME##_font;                                                                                  \
+    mux_item_t *ui_ico_##NAME##_font;                                                                                  \
+    mux_item_t *ui_dro_##NAME##_font;
 
 FONT_ELEMENTS
 #undef FONT
 
 #define VISUAL(NAME, UDATA)                                                                                            \
-    lv_obj_t *ui_pnl_##NAME##_visual;                                                                                  \
-    lv_obj_t *ui_lbl_##NAME##_visual;                                                                                  \
-    lv_obj_t *ui_ico_##NAME##_visual;                                                                                  \
-    lv_obj_t *ui_dro_##NAME##_visual;
+    mux_item_t *ui_pnl_##NAME##_visual;                                                                                \
+    mux_item_t *ui_lbl_##NAME##_visual;                                                                                \
+    mux_item_t *ui_ico_##NAME##_visual;                                                                                \
+    mux_item_t *ui_dro_##NAME##_visual;
 
 VISUAL_ELEMENTS
 #undef VISUAL
 
 #define CUSTOM(NAME, UDATA)                                                                                            \
-    lv_obj_t *ui_pnl_##NAME##_custom;                                                                                  \
-    lv_obj_t *ui_lbl_##NAME##_custom;                                                                                  \
-    lv_obj_t *ui_ico_##NAME##_custom;                                                                                  \
-    lv_obj_t *ui_dro_##NAME##_custom;
+    mux_item_t *ui_pnl_##NAME##_custom;                                                                                \
+    mux_item_t *ui_lbl_##NAME##_custom;                                                                                \
+    mux_item_t *ui_ico_##NAME##_custom;                                                                                \
+    mux_item_t *ui_dro_##NAME##_custom;
 
 CUSTOM_ELEMENTS
 #undef CUSTOM
 
-void init_muxcustom(lv_obj_t *ui_pnl_content) {
+void init_muxcustom(mux_item_t *ui_pnl_content) {
 #define FONT(NAME, UDATA) CREATE_OPTION_ITEM(font, NAME);
     FONT_ELEMENTS
 #undef FONT

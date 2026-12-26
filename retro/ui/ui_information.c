@@ -45,10 +45,10 @@ static int hash_row_shown_ready[content_hash_count];
 static int checklist_scanned;
 static int information_row_count;
 static int information_frame_count;
-static lv_obj_t *information_panels[INFORMATION_ROW_MAX];
-static lv_obj_t *information_labels[INFORMATION_ROW_MAX];
-static lv_obj_t *information_glyphs[INFORMATION_ROW_MAX];
-static lv_obj_t *information_values[INFORMATION_ROW_MAX];
+static mux_item_t *information_panels[INFORMATION_ROW_MAX];
+static mux_item_t *information_labels[INFORMATION_ROW_MAX];
+static mux_item_t *information_glyphs[INFORMATION_ROW_MAX];
+static mux_item_t *information_values[INFORMATION_ROW_MAX];
 static list_frame information_frames[INFORMATION_FRAME_MAX];
 static screen_state_t information_frame_screens[INFORMATION_FRAME_MAX];
 static screen_state_t screen_state = screen_check;
@@ -66,29 +66,29 @@ static int build_info_row(const char *label, const char *value, const char *glyp
     if (information_row_count >= INFORMATION_ROW_MAX) return -1;
 
     const int row = information_row_count++;
-    lv_obj_t *panel = lv_obj_create(ui_pnl_content);
-    lv_obj_t *label_obj = lv_label_create(panel);
-    lv_obj_t *icon = lv_img_create(panel);
-    lv_obj_t *value_obj = lv_label_create(panel);
+    mux_item_t *panel = mux_box_new(ui_pnl_content);
+    mux_item_t *label_item = mux_text_new(panel);
+    mux_item_t *icon = mux_image_new(panel);
+    mux_item_t *value_label = mux_text_new(panel);
 
     apply_theme_list_panel(panel);
-    apply_theme_option_item_label(&theme, label_obj, label, !full_width);
+    apply_theme_option_item_label(&theme, label_item, label, !full_width);
     apply_theme_list_glyph(&theme, icon, "muxretro", glyph);
-    apply_theme_list_value(&theme, value_obj, full_width ? "" : value);
-    apply_size_to_content(&theme, ui_pnl_content, label_obj, icon, label);
-    apply_text_long_dot(&theme, label_obj);
+    apply_theme_list_value(&theme, value_label, full_width ? "" : value);
+    apply_size_to_content(&theme, ui_pnl_content, label_item, icon, label);
+    apply_text_long_dot(&theme, label_item);
 
     information_panels[row] = panel;
-    information_labels[row] = label_obj;
+    information_labels[row] = label_item;
     information_glyphs[row] = icon;
-    information_values[row] = value_obj;
+    information_values[row] = value_label;
 
     return row;
 }
 
 static void begin_rows(void) {
     list_frame_reset();
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
 
     information_row_count = 0;
@@ -498,13 +498,10 @@ static void close_information(void) {
 }
 
 static void refresh_information_nav(void) {
-    nav_show_a(0, NULL);
-    nav_show_lr(0);
+    nav_show(nav_btn_a, 0);
+    nav_show_text(nav_btn_lr, list_frame_focused() ? lang.generic.change : NULL);
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_b_glyph, "", 0}, {ui_lbl_nav_b, lang.generic.back, 0}, {NULL, NULL, 0}});
-    lv_label_set_text(ui_lbl_nav_lr, lang.generic.change);
-    nav_show_lr(list_frame_focused());
-    pause_menu_fix_nav_order();
+    setup_nav((struct nav_bar[]) {{nav_btn_b, lang.generic.back}, {0}});
 }
 
 void information_menu_open(void) {
@@ -526,7 +523,7 @@ static void refresh_pending_hashes(void) {
         if (!content_hash_is_ready(kind)) continue;
 
         hash_row_shown_ready[kind] = 1;
-        if (information_labels[row]) lv_label_set_text(information_labels[row], content_hash_get(kind));
+        if (information_labels[row]) mux_text_set(information_labels[row], content_hash_get(kind));
     }
 }
 

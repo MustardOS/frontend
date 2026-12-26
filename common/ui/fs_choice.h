@@ -1,6 +1,6 @@
 #pragma once
 
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 #include <common/display/theme.h>
 #include <common/ui/dialogue.h>
 
@@ -11,7 +11,7 @@ typedef struct {
     const char *description;
 } fs_choice_text;
 
-int fs_choice_open(mux_dialogue *dlg, struct theme_config *t, lv_obj_t *parent, const fs_choice_text *text);
+int fs_choice_open(mux_dialogue *dlg, struct theme_config *t, mux_item_t *parent, const fs_choice_text *text);
 
 void fs_choice_describe(mux_dialogue *dlg, const fs_choice_text *text);
 

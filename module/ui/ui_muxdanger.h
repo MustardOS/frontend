@@ -1,15 +1,15 @@
 #pragma once
 
 #include "ui_muxshare.h"
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 
-void init_muxdanger(lv_obj_t *ui_pnl_content);
+void init_muxdanger(mux_item_t *ui_pnl_content);
 
 #define DANGER(NAME, UDATA)                                                                                            \
-    extern lv_obj_t *ui_pnl_##NAME##_danger;                                                                           \
-    extern lv_obj_t *ui_lbl_##NAME##_danger;                                                                           \
-    extern lv_obj_t *ui_ico_##NAME##_danger;                                                                           \
-    extern lv_obj_t *ui_dro_##NAME##_danger;
+    extern mux_item_t *ui_pnl_##NAME##_danger;                                                                         \
+    extern mux_item_t *ui_lbl_##NAME##_danger;                                                                         \
+    extern mux_item_t *ui_ico_##NAME##_danger;                                                                         \
+    extern mux_item_t *ui_dro_##NAME##_danger;
 
 DANGER_ELEMENTS
 #undef DANGER

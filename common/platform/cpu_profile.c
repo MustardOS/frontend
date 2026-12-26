@@ -355,6 +355,13 @@ static void adaptive_governor(const struct cpu_policy *policy, char *out, const 
     out[0] = '\0';
 }
 
+static unsigned automatic_floor(const struct cpu_policy *policy) {
+    const unsigned wanted = device_number("min_freq_auto");
+    for (int i = 0; i < policy->freq_count; i++)
+        if (policy->freq[i] >= wanted) return policy->freq[i];
+    return policy->freq[policy->freq_count - 1];
+}
+
 int cpu_profile_resolve(const struct cpu_policy *policy, const int id, struct cpu_target *target) {
     if (!policy || !target || policy->freq_count < 1) return 0;
 
@@ -365,6 +372,7 @@ int cpu_profile_resolve(const struct cpu_policy *policy, const int id, struct cp
     const int profile = id < 0 || id >= cpu_profile_count ? cpu_profile_automatic : id;
     target->min = policy->freq[lo[profile]];
     target->max = policy->freq[hi[profile]];
+    if (profile == cpu_profile_automatic) target->min = automatic_floor(policy);
 
     if (policy->freq_count == 1 && governor_available(policy, "performance")) {
         snprintf(target->governor, sizeof(target->governor), "performance");

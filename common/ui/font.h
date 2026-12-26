@@ -1,6 +1,6 @@
 #pragma once
 
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 
 #define DEFAULT_FONT_NAME "Noto Sans"
 
@@ -8,15 +8,17 @@ void font_cache_clear(void);
 
 int get_font_size(void);
 
-void load_font_text(lv_obj_t *screen);
+void load_font_text(mux_item_t *screen);
 
-void load_font_section(const char *section, lv_obj_t *element);
+void load_font_section(const char *section, mux_item_t *element);
 
-void load_font_section_scaled(const char *section, lv_obj_t *element, int percent);
+void load_font_section_scaled(const char *section, mux_item_t *element, int percent);
 
-lv_font_t *load_font_pass_roller(void);
+mux_font_t *load_font_pass_roller(void);
 
-lv_font_t *font_style_variant(const lv_font_t *base, int bold, int italic);
+mux_font_t *load_font_notice(void);
+
+mux_font_t *font_style_variant(const mux_font_t *base, int bold, int italic);
 
 int font_context_changed(void);
 

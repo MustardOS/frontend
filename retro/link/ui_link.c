@@ -36,8 +36,8 @@ static int logical_row(const int index) {
 static submenu link_menu;
 static int menus_initialised = 0;
 
-static lv_obj_t *entry_panel = NULL;
-static lv_obj_t *entry_text = NULL;
+static mux_item_t *entry_panel = NULL;
+static mux_item_t *entry_text = NULL;
 static int entering = 0;
 static uint64_t entry_previous_mask = 0;
 static nav_repeat_t entry_up = {0};
@@ -147,38 +147,38 @@ static uint64_t entry_nav_mask(void) {
 static void entry_create(void) {
     if (entry_panel) return;
 
-    entry_panel = lv_obj_create(ui_screen);
-    lv_obj_set_size(entry_panel, device.mux.width, device.mux.height);
-    lv_obj_center(entry_panel);
-    lv_obj_set_flex_flow(entry_panel, LV_FLEX_FLOW_COLUMN_WRAP);
-    lv_obj_set_flex_align(entry_panel, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_add_flag(entry_panel, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(entry_panel, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_radius(entry_panel, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_color(entry_panel, lv_color_hex(0x000000), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(entry_panel, 128, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(entry_panel, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_all(entry_panel, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_row(entry_panel, 5, MU_OBJ_MAIN_DEFAULT);
+    entry_panel = mux_box_new(ui_screen);
+    mux_set_size(entry_panel, device.mux.width, device.mux.height);
+    mux_place_centre(entry_panel);
+    mux_set_flow(entry_panel, MUX_FLOW_DOWN_WRAP);
+    mux_set_pack(entry_panel, MUX_PACK_CENTRE, MUX_PACK_CENTRE, MUX_PACK_CENTRE);
+    mux_hide(entry_panel);
+    mux_clear_trait(entry_panel, MUX_SCROLLS);
+    mux_look_corner(entry_panel, 0, MUX_BODY);
+    mux_look_back_colour(entry_panel, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_alpha(entry_panel, 128, MUX_BODY);
+    mux_look_border_width(entry_panel, 0, MUX_BODY);
+    mux_look_padding(entry_panel, 5, MUX_BODY);
+    mux_look_row_gap(entry_panel, 5, MUX_BODY);
 
-    entry_text = lv_textarea_create(entry_panel);
-    lv_obj_set_width(entry_text, device.mux.width * 5 / 6);
-    lv_obj_set_height(entry_text, LV_SIZE_CONTENT);
-    lv_obj_center(entry_text);
-    lv_textarea_set_one_line(entry_text, 1);
-    lv_obj_set_style_radius(entry_text, theme.osk.radius, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(entry_text, lv_color_hex(theme.osk.border), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(entry_text, theme.osk.border_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(entry_text, 2, MU_OBJ_MAIN_DEFAULT);
+    entry_text = mux_field_new(entry_panel);
+    mux_set_width(entry_text, device.mux.width * 5 / 6);
+    mux_set_height(entry_text, MUX_HUG);
+    mux_place_centre(entry_text);
+    mux_field_set_one_line(entry_text, 1);
+    mux_look_corner(entry_text, theme.osk.radius, MUX_BODY);
+    mux_look_border_colour(entry_text, mux_hex(theme.osk.border), MUX_BODY);
+    mux_look_border_alpha(entry_text, theme.osk.border_alpha, MUX_BODY);
+    mux_look_border_width(entry_text, 2, MUX_BODY);
 }
 
 static void entry_finish(void) {
-    const char *text = lv_textarea_get_text(entry_text);
+    const char *text = mux_field_get(entry_text);
     const int accepted = link_set_host(text);
     if (accepted) options_save_content();
 
     reset_osk(num_entry);
-    lv_textarea_set_text(entry_text, "");
+    mux_field_set(entry_text, "");
     osk_hide(entry_panel);
     entering = 0;
 
@@ -198,15 +198,15 @@ static void entry_open(void) {
 
     char host[LINK_HOST_LEN];
     link_get_host(host, sizeof(host));
-    lv_textarea_set_text(entry_text, host);
+    mux_field_set(entry_text, host);
 
     key_show = 2;
     init_osk(entry_panel, entry_text, 1, 0, LINK_HOST_LEN - 1);
 
-    lv_obj_add_flag(key_entry, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_state(key_entry, LV_STATE_DISABLED);
-    lv_obj_clear_flag(num_entry, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_state(num_entry, LV_STATE_DISABLED);
+    mux_hide(key_entry);
+    mux_set_state(key_entry, MUX_DISABLED);
+    mux_show(num_entry);
+    mux_clear_state(num_entry, MUX_DISABLED);
 
     osk_show(entry_panel);
     entry_previous_mask = entry_nav_mask();
@@ -226,11 +226,11 @@ static void entry_tick(void) {
     }
 
     if (edge & BIT(4)) {
-        const char *key = lv_btnmatrix_get_btn_text(num_entry, key_curr);
+        const char *key = mux_keys_get_text(num_entry, key_curr);
         if (key && strcasecmp(key, OSK_DONE) == 0)
             entry_finish();
         else
-            lv_event_send(num_entry, LV_EVENT_CLICKED, &key_curr);
+            mux_send(num_entry, MUX_ON_PRESS, &key_curr);
         return;
     }
 

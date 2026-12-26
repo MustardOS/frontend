@@ -26,29 +26,29 @@ typedef struct {
 #define RICH_OBFUSCATE_MS    66
 
 typedef struct {
-    lv_span_t *span;
+    mux_piece_t *span;
     char *original;
-    const lv_font_t *font;
+    const mux_font_t *font;
 } rich_obfuscated_span;
 
 typedef struct {
     rich_obfuscated_span *spans;
     size_t count;
     size_t capacity;
-    lv_timer_t *timer;
-    const lv_font_t *width_font;
+    mux_timer_t *timer;
+    const mux_font_t *width_font;
     uint16_t widths[RICH_OBFUSCATE_COUNT];
-    lv_timer_t *follow;
+    mux_timer_t *follow;
     char *markup;
     int follow_mode;
-    lv_coord_t follow_x;
+    mux_px_t follow_x;
 } rich_obfuscated;
 
 static void rich_obfuscated_clear(rich_obfuscated *obfuscated) {
     if (!obfuscated) return;
 
     if (obfuscated->timer) {
-        lv_timer_del(obfuscated->timer);
+        mux_timer_stop(obfuscated->timer);
         obfuscated->timer = NULL;
     }
 
@@ -59,32 +59,32 @@ static void rich_obfuscated_clear(rich_obfuscated *obfuscated) {
     obfuscated->width_font = NULL;
 }
 
-static void rich_obfuscated_deleted(lv_event_t *event) {
-    rich_obfuscated *obfuscated = lv_event_get_user_data(event);
+static void rich_obfuscated_deleted(mux_signal_t *event) {
+    rich_obfuscated *obfuscated = event->data;
     rich_obfuscated_clear(obfuscated);
-    if (obfuscated->follow) lv_timer_del(obfuscated->follow);
+    if (obfuscated->follow) mux_timer_stop(obfuscated->follow);
     free(obfuscated->markup);
     free(obfuscated->spans);
     free(obfuscated);
 }
 
-static rich_obfuscated *rich_obfuscated_get(lv_obj_t *group, const int create) {
-    rich_obfuscated *obfuscated = lv_obj_get_user_data(group);
+static rich_obfuscated *rich_obfuscated_get(mux_item_t *group, const int create) {
+    rich_obfuscated *obfuscated = mux_get_data(group);
     if (obfuscated || !create) return obfuscated;
 
     obfuscated = calloc(1, sizeof(*obfuscated));
     if (!obfuscated) return NULL;
 
-    lv_obj_set_user_data(group, obfuscated);
-    lv_obj_add_event_cb(group, rich_obfuscated_deleted, LV_EVENT_DELETE, obfuscated);
+    mux_set_data(group, obfuscated);
+    mux_listen(group, MUX_ON_REMOVE, rich_obfuscated_deleted, obfuscated);
     return obfuscated;
 }
 
-static void rich_obfuscated_widths(rich_obfuscated *obfuscated, const lv_font_t *font) {
+static void rich_obfuscated_widths(rich_obfuscated *obfuscated, const mux_font_t *font) {
     if (obfuscated->width_font == font) return;
 
     for (int i = 0; i < RICH_OBFUSCATE_COUNT; i++)
-        obfuscated->widths[i] = lv_font_get_glyph_width(font, (uint32_t) (RICH_OBFUSCATE_FIRST + i), 0);
+        obfuscated->widths[i] = mux_font_get_letter_width(font, (uint32_t) (RICH_OBFUSCATE_FIRST + i), 0);
 
     obfuscated->width_font = font;
 }
@@ -107,7 +107,7 @@ static char rich_obfuscated_pick(const rich_obfuscated *obfuscated, const char o
     return original;
 }
 
-static void rich_obfuscated_scramble(lv_obj_t *group, rich_obfuscated *obfuscated) {
+static void rich_obfuscated_scramble(mux_item_t *group, rich_obfuscated *obfuscated) {
     for (size_t i = 0; i < obfuscated->count; i++) {
         rich_obfuscated_span *entry = &obfuscated->spans[i];
         char *scrambled = strdup(entry->original);
@@ -119,23 +119,23 @@ static void rich_obfuscated_scramble(lv_obj_t *group, rich_obfuscated *obfuscate
                 *cursor = rich_obfuscated_pick(obfuscated, *cursor);
         }
 
-        lv_span_set_text(entry->span, scrambled);
+        mux_piece_set(entry->span, scrambled);
         free(scrambled);
     }
 
-    lv_spangroup_refr_mode(group);
-    lv_obj_invalidate(group);
+    mux_rich_update(group);
+    mux_repaint(group);
 }
 
-static void rich_obfuscated_tick(lv_timer_t *timer) {
-    lv_obj_t *group = timer->user_data;
-    if (!lv_obj_is_valid(group) || lv_obj_has_flag(group, LV_OBJ_FLAG_HIDDEN)) return;
+static void rich_obfuscated_tick(mux_timer_t *timer) {
+    mux_item_t *group = timer->data;
+    if (!mux_exists(group) || mux_is_hidden(group)) return;
 
-    rich_obfuscated *obfuscated = lv_obj_get_user_data(group);
+    rich_obfuscated *obfuscated = mux_get_data(group);
     if (obfuscated && obfuscated->count) rich_obfuscated_scramble(group, obfuscated);
 }
 
-static void rich_obfuscated_track(lv_obj_t *group, lv_span_t *span, const char *text, const lv_font_t *font) {
+static void rich_obfuscated_track(mux_item_t *group, mux_piece_t *span, const char *text, const mux_font_t *font) {
     rich_obfuscated *obfuscated = rich_obfuscated_get(group, 1);
     if (!obfuscated) return;
 
@@ -196,7 +196,7 @@ void rich_text_strip(const char *text, char *out, const size_t out_size) {
 }
 
 static void rich_text_add_span(
-    lv_obj_t *group, const char *text, const size_t length, size_t *carried_newlines, const lv_font_t *base_font,
+    mux_item_t *group, const char *text, const size_t length, size_t *carried_newlines, const mux_font_t *base_font,
     const rich_text_state *state
 ) {
     size_t body = length;
@@ -227,34 +227,34 @@ static void rich_text_add_span(
     copy[output] = '\0';
     *carried_newlines = trailing;
 
-    lv_span_t *span = lv_spangroup_new_span(group);
+    mux_piece_t *span = mux_rich_add(group);
     if (span) {
-        lv_span_set_text(span, copy);
+        mux_piece_set(span, copy);
 
-        const lv_font_t *font = font_style_variant(base_font, state->bold, state->italic);
-        if (font) lv_style_set_text_font(&span->style, font);
+        const mux_font_t *font = font_style_variant(base_font, state->bold, state->italic);
+        if (font) mux_sheet_font(&span->looks, font);
         if (state->obfuscated) rich_obfuscated_track(group, span, copy, font ? font : base_font);
 
-        if (state->colour >= 0) lv_style_set_text_color(&span->style, lv_color_hex(rich_text_palette[state->colour]));
+        if (state->colour >= 0) mux_sheet_text_colour(&span->looks, mux_hex(rich_text_palette[state->colour]));
 
-        lv_text_decor_t decor = LV_TEXT_DECOR_NONE;
-        if (state->underline) decor |= LV_TEXT_DECOR_UNDERLINE;
-        if (state->strike) decor |= LV_TEXT_DECOR_STRIKETHROUGH;
-        if (decor != LV_TEXT_DECOR_NONE) lv_style_set_text_decor(&span->style, decor);
+        mux_text_line_t decor = MUX_LINE_NONE;
+        if (state->underline) decor |= MUX_LINE_UNDER;
+        if (state->strike) decor |= MUX_LINE_THROUGH;
+        if (decor != MUX_LINE_NONE) mux_sheet_text_line(&span->looks, decor);
     }
     free(copy);
 }
 
-void rich_text_set(lv_obj_t *group, const char *markup, const lv_font_t *base_font) {
-    if (!group || !lv_obj_check_type(group, &lv_spangroup_class)) return;
+void rich_text_set(mux_item_t *group, const char *markup, const mux_font_t *base_font) {
+    if (!group || !mux_is_kind(group, &mux_rich_kind)) return;
     if (!markup) markup = "";
-    if (!base_font) base_font = lv_obj_get_style_text_font(group, LV_PART_MAIN);
+    if (!base_font) base_font = mux_get_look_font(group, MUX_BODY);
 
     rich_obfuscated_clear(rich_obfuscated_get(group, 0));
 
-    lv_span_t *span;
-    while ((span = lv_spangroup_get_child(group, 0)) != NULL)
-        lv_spangroup_del_span(group, span);
+    mux_piece_t *span;
+    while ((span = mux_rich_get(group, 0)) != NULL)
+        mux_rich_remove(group, span);
 
     rich_text_state state = {0, 0, 0, 0, 0, -1};
     size_t carried_newlines = 0;
@@ -322,10 +322,10 @@ void rich_text_set(lv_obj_t *group, const char *markup, const lv_font_t *base_fo
     if (obfuscated && obfuscated->count) {
         rich_obfuscated_scramble(group, obfuscated);
         if (!config.visual.reduce_motion)
-            obfuscated->timer = lv_timer_create(rich_obfuscated_tick, RICH_OBFUSCATE_MS, group);
+            obfuscated->timer = mux_timer_new(RICH_OBFUSCATE_MS, rich_obfuscated_tick, group);
     }
 
-    lv_obj_invalidate(group);
+    mux_repaint(group);
 }
 
 void rich_text_bold_labels(const char *plain, char *out, const size_t out_size) {
@@ -363,67 +363,66 @@ void rich_text_bold_labels(const char *plain, char *out, const size_t out_size) 
     }
 }
 
-static lv_obj_t *rich_text_label_overlay(lv_obj_t *label) {
-    for (uint32_t i = 0; i < lv_obj_get_child_cnt(label); i++) {
-        lv_obj_t *frame = lv_obj_get_child(label, (int32_t) i);
-        if (lv_obj_get_child_cnt(frame) != 1) continue;
+static mux_item_t *rich_text_label_overlay(mux_item_t *label) {
+    for (uint32_t i = 0; i < mux_get_child_count(label); i++) {
+        mux_item_t *frame = mux_get_child(label, (int32_t) i);
+        if (mux_get_child_count(frame) != 1) continue;
 
-        lv_obj_t *child = lv_obj_get_child(frame, 0);
-        if (lv_obj_check_type(child, &lv_spangroup_class)) return child;
+        mux_item_t *child = mux_get_child(frame, 0);
+        if (mux_is_kind(child, &mux_rich_kind)) return child;
     }
 
     return NULL;
 }
 
-static lv_obj_t *rich_text_overlay_label(lv_obj_t *overlay) {
-    lv_obj_t *frame = lv_obj_get_parent(overlay);
-    return frame ? lv_obj_get_parent(frame) : NULL;
+static mux_item_t *rich_text_overlay_label(mux_item_t *overlay) {
+    mux_item_t *frame = mux_get_parent(overlay);
+    return frame ? mux_get_parent(frame) : NULL;
 }
 
-static void rich_text_label_reveal(lv_obj_t *label) {
-    lv_obj_remove_local_style_prop(label, LV_STYLE_TEXT_OPA, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_remove_local_style_prop(label, LV_STYLE_TEXT_OPA, LV_PART_MAIN | LV_STATE_FOCUSED);
+static void rich_text_label_reveal(mux_item_t *label) {
+    mux_clear_look(label, MUX_PROP_TEXT_ALPHA, MUX_BODY);
+    mux_clear_look(label, MUX_PROP_TEXT_ALPHA, MUX_BODY | MUX_FOCUSED);
 }
 
-static int rich_text_label_scroll_mode(const lv_obj_t *label) {
-    const lv_label_long_mode_t mode = lv_label_get_long_mode(label);
-    if (mode == LV_LABEL_LONG_SCROLL_CIRCULAR) return 2;
-    if (mode == LV_LABEL_LONG_SCROLL) return 1;
+static int rich_text_label_scroll_mode(const mux_item_t *label) {
+    const mux_text_fit_t mode = mux_text_get_fit(label);
+    if (mode == MUX_FIT_LOOP) return 2;
+    if (mode == MUX_FIT_SWAY) return 1;
     return 0;
 }
 
-static void rich_text_overlay_fit(lv_obj_t *overlay, const int mode) {
-    lv_obj_t *frame = lv_obj_get_parent(overlay);
-    lv_obj_t *label = rich_text_overlay_label(overlay);
+static void rich_text_overlay_fit(mux_item_t *overlay, const int mode) {
+    mux_item_t *frame = mux_get_parent(overlay);
+    mux_item_t *label = rich_text_overlay_label(overlay);
     if (!frame || !label) return;
 
-    lv_obj_update_layout(label);
-    const lv_coord_t width = lv_obj_get_content_width(label);
-    const lv_coord_t height = lv_obj_get_content_height(label);
+    mux_layout_now(label);
+    const mux_px_t width = mux_get_inner_width(label);
+    const mux_px_t height = mux_get_inner_height(label);
 
-    if (lv_obj_get_width(frame) != width || lv_obj_get_height(frame) != height) lv_obj_set_size(frame, width, height);
+    if (mux_get_width(frame) != width || mux_get_height(frame) != height) mux_set_size(frame, width, height);
 
     if (mode == 0) {
-        if (lv_obj_get_width(overlay) != width || lv_obj_get_height(overlay) != height)
-            lv_obj_set_size(overlay, width, height);
-    } else if (lv_obj_get_height(overlay) != height) {
-        lv_obj_set_height(overlay, height);
+        if (mux_get_width(overlay) != width || mux_get_height(overlay) != height) mux_set_size(overlay, width, height);
+    } else if (mux_get_height(overlay) != height) {
+        mux_set_height(overlay, height);
     }
 }
 
-static void rich_text_overlay_layout(lv_obj_t *overlay, rich_obfuscated *state, const int mode) {
-    lv_obj_t *label = rich_text_overlay_label(overlay);
-    const lv_font_t *font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+static void rich_text_overlay_layout(mux_item_t *overlay, rich_obfuscated *state, const int mode) {
+    mux_item_t *label = rich_text_overlay_label(overlay);
+    const mux_font_t *font = mux_get_look_font(label, MUX_BODY);
     const char *markup = state->markup ? state->markup : "";
 
     if (mode == 0) {
-        lv_spangroup_set_mode(overlay, LV_SPAN_MODE_FIXED);
-        lv_spangroup_set_overflow(overlay, LV_SPAN_OVERFLOW_ELLIPSIS);
-        lv_obj_set_x(overlay, 0);
+        mux_rich_set_fit(overlay, MUX_RICH_FIXED);
+        mux_rich_set_overflow(overlay, MUX_RICH_DOTS);
+        mux_set_x(overlay, 0);
         rich_text_set(overlay, markup, font);
     } else {
-        lv_spangroup_set_mode(overlay, LV_SPAN_MODE_EXPAND);
-        lv_spangroup_set_overflow(overlay, LV_SPAN_OVERFLOW_CLIP);
+        mux_rich_set_fit(overlay, MUX_RICH_ONE_LINE);
+        mux_rich_set_overflow(overlay, MUX_RICH_CUT);
 
         if (mode == 2) {
             const size_t length = strlen(markup);
@@ -445,12 +444,12 @@ static void rich_text_overlay_layout(lv_obj_t *overlay, rich_obfuscated *state, 
     rich_text_overlay_fit(overlay, mode);
 }
 
-static void rich_text_overlay_follow(lv_timer_t *timer) {
-    lv_obj_t *overlay = timer->user_data;
-    if (!lv_obj_is_valid(overlay)) return;
+static void rich_text_overlay_follow(mux_timer_t *timer) {
+    mux_item_t *overlay = timer->data;
+    if (!mux_exists(overlay)) return;
 
-    rich_obfuscated *state = lv_obj_get_user_data(overlay);
-    lv_obj_t *label = rich_text_overlay_label(overlay);
+    rich_obfuscated *state = mux_get_data(overlay);
+    mux_item_t *label = rich_text_overlay_label(overlay);
     if (!state || !label) return;
 
     const int mode = rich_text_label_scroll_mode(label);
@@ -458,85 +457,85 @@ static void rich_text_overlay_follow(lv_timer_t *timer) {
     rich_text_overlay_fit(overlay, mode);
     if (!mode) return;
 
-    const lv_coord_t x = ((const lv_label_t *) label)->offset.x;
+    const mux_px_t x = mux_text_get_scrolled(label);
     if (x != state->follow_x) {
-        lv_obj_set_x(overlay, x);
+        mux_set_x(overlay, x);
         state->follow_x = x;
     }
 }
 
-void rich_text_label_set(lv_obj_t *label, const char *text) {
+void rich_text_label_set(mux_item_t *label, const char *text) {
     if (!label) return;
     if (!text) text = "";
 
-    lv_obj_t *overlay = rich_text_label_overlay(label);
+    mux_item_t *overlay = rich_text_label_overlay(label);
 
     if (!rich_text_has_codes(text)) {
         if (overlay) {
-            lv_obj_del(lv_obj_get_parent(overlay));
+            mux_remove(mux_get_parent(overlay));
             rich_text_label_reveal(label);
         }
-        lv_label_set_text(label, text);
+        mux_text_set(label, text);
         return;
     }
 
     const size_t plain_size = strlen(text) + 1;
     char *plain = malloc(plain_size);
     if (!plain) {
-        lv_label_set_text(label, text);
+        mux_text_set(label, text);
         return;
     }
 
     rich_text_strip(text, plain, plain_size);
-    lv_label_set_text(label, plain);
+    mux_text_set(label, plain);
     free(plain);
 
-    lv_obj_set_style_text_opa(label, LV_OPA_TRANSP, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_opa(label, LV_OPA_TRANSP, LV_PART_MAIN | LV_STATE_FOCUSED);
+    mux_look_text_alpha(label, MUX_ALPHA_NONE, MUX_BODY);
+    mux_look_text_alpha(label, MUX_ALPHA_NONE, MUX_BODY | MUX_FOCUSED);
 
-    const int wraps = lv_label_get_long_mode(label) == LV_LABEL_LONG_WRAP;
+    const int wraps = mux_text_get_fit(label) == MUX_FIT_WRAP;
 
     if (!overlay) {
-        lv_obj_t *frame = lv_obj_create(label);
+        mux_item_t *frame = mux_box_new(label);
         if (!frame) {
             rich_text_label_reveal(label);
             return;
         }
 
-        lv_obj_remove_style_all(frame);
-        lv_obj_clear_flag(frame, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICK_FOCUSABLE);
-        lv_obj_add_flag(frame, LV_OBJ_FLAG_IGNORE_LAYOUT);
-        lv_obj_set_align(frame, LV_ALIGN_TOP_LEFT);
-        lv_obj_set_style_text_opa(frame, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_DEFAULT);
+        mux_clear_looks(frame);
+        mux_clear_trait(frame, MUX_SCROLLS);
+        mux_set_trait(frame, MUX_LOOSE);
+        mux_set_anchor(frame, MUX_AT_TOP_LEFT);
+        mux_look_text_alpha(frame, MUX_ALPHA_FULL, MUX_BODY);
 
-        overlay = lv_spangroup_create(frame);
+        overlay = mux_rich_new(frame);
         if (!overlay) {
-            lv_obj_del(frame);
+            mux_remove(frame);
             rich_text_label_reveal(label);
             return;
         }
 
-        lv_obj_clear_flag(overlay, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICK_FOCUSABLE);
-        lv_obj_add_flag(overlay, LV_OBJ_FLAG_IGNORE_LAYOUT);
-        lv_obj_set_style_text_opa(overlay, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_DEFAULT);
-        lv_obj_set_align(overlay, LV_ALIGN_TOP_LEFT);
+        mux_clear_trait(overlay, MUX_SCROLLS);
+        mux_set_trait(overlay, MUX_LOOSE);
+        mux_look_text_alpha(overlay, MUX_ALPHA_FULL, MUX_BODY);
+        mux_set_anchor(overlay, MUX_AT_TOP_LEFT);
     }
 
     if (wraps) {
-        lv_obj_update_layout(label);
-        const lv_coord_t width = lv_obj_get_content_width(label);
-        lv_obj_set_width(lv_obj_get_parent(overlay), width);
-        lv_obj_set_height(lv_obj_get_parent(overlay), LV_SIZE_CONTENT);
-        lv_obj_set_width(overlay, width);
-        lv_spangroup_set_mode(overlay, LV_SPAN_MODE_BREAK);
-        lv_obj_set_height(overlay, LV_SIZE_CONTENT);
-        rich_text_set(overlay, text, lv_obj_get_style_text_font(label, LV_PART_MAIN));
+        mux_layout_now(label);
+        const mux_px_t width = mux_get_inner_width(label);
+        mux_set_width(mux_get_parent(overlay), width);
+        mux_set_height(mux_get_parent(overlay), MUX_HUG);
+        mux_set_width(overlay, width);
+        mux_rich_set_fit(overlay, MUX_RICH_WRAP);
+        mux_set_height(overlay, MUX_HUG);
+        rich_text_set(overlay, text, mux_get_look_font(label, MUX_BODY));
         return;
     }
 
     rich_obfuscated *state = rich_obfuscated_get(overlay, 1);
     if (!state) {
-        rich_text_set(overlay, text, lv_obj_get_style_text_font(label, LV_PART_MAIN));
+        rich_text_set(overlay, text, mux_get_look_font(label, MUX_BODY));
         return;
     }
 
@@ -544,13 +543,13 @@ void rich_text_label_set(lv_obj_t *label, const char *text) {
     state->markup = strdup(text);
     rich_text_overlay_layout(overlay, state, rich_text_label_scroll_mode(label));
 
-    if (!state->follow) state->follow = lv_timer_create(rich_text_overlay_follow, 33, overlay);
+    if (!state->follow) state->follow = mux_timer_new(33, rich_text_overlay_follow, overlay);
 }
 
-lv_obj_t *rich_text_create(lv_obj_t *parent, const char *markup, const lv_font_t *base_font) {
-    lv_obj_t *group = lv_spangroup_create(parent);
+mux_item_t *rich_text_create(mux_item_t *parent, const char *markup, const mux_font_t *base_font) {
+    mux_item_t *group = mux_rich_new(parent);
     if (!group) return NULL;
-    lv_spangroup_set_mode(group, LV_SPAN_MODE_BREAK);
+    mux_rich_set_fit(group, MUX_RICH_WRAP);
     rich_text_set(group, markup, base_font);
     return group;
 }

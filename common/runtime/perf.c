@@ -138,8 +138,8 @@ void fe_perf_note_saver_deadline_miss(const unsigned count) {
 
 int fe_perf_export_trace(const char *path) {
     static const char *names[fe_perf_stage_count] = {
-        "loop",    "input",  "nav",  "list",         "catalogue",    "image",         "glyph",      "font",
-        "lv_task", "render", "idle", "saver_update", "saver_render", "saver_present", "saver_scan", "saver_decode",
+        "loop",     "input",  "nav",  "list",         "catalogue",    "image",         "glyph",      "font",
+        "mux_task", "render", "idle", "saver_update", "saver_render", "saver_present", "saver_scan", "saver_decode",
     };
     _Static_assert(sizeof(names) / sizeof(names[0]) == fe_perf_stage_count, "perf stage names are out of step");
 
@@ -213,7 +213,6 @@ int fe_perf_export_support(const char *path) {
     fprintf(f, "motion_mode=%d\n", config.visual.reduce_motion);
     fprintf(f, "render_shadows=%d\n", config.visual.render_shadows);
     fprintf(f, "video_wallpaper=%d\n", config.visual.video_wallpaper);
-    fprintf(f, "double_buffer=%d\n", config.settings.advanced.double_buffer);
     fprintf(f, "capture_enabled=%d\n", enabled);
     fprintf(f, "saver=%s\n", saver_name[0] ? saver_name : "none");
     fprintf(f, "saver_draw_calls=%u\n", saver_draw_calls);

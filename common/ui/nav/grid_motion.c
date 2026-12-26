@@ -22,7 +22,7 @@
 #define GRID_ANIM_STEPS 1024
 
 typedef struct {
-    int cx, cy, w, h, rx, ry, angle, opa;
+    int cx, cy, w, h, rx, ry, angle, alpha;
 } grid_slot_pose;
 
 static grid_slot_pose slot_rest[GRID_ANIM_SLOTS];
@@ -73,45 +73,43 @@ static grid_slot_pose slot_pose_at(const grid_slot_pose *from, const grid_slot_p
     pose.ry = lerp(from->ry, rest->ry, v);
     pose.angle = lerp(from->angle, rest->angle, v);
 
-    const int opa = lerp(from->opa, rest->opa, v);
-    pose.opa = opa < 0 ? 0 : opa > 255 ? 255 : opa;
+    const int alpha = lerp(from->alpha, rest->alpha, v);
+    pose.alpha = alpha < 0 ? 0 : alpha > 255 ? 255 : alpha;
     return pose;
 }
 
-static void slot_pose_apply(lv_obj_t *panel, const grid_slot_pose *rest, const grid_slot_pose *pose) {
+static void slot_pose_apply(mux_item_t *panel, const grid_slot_pose *rest, const grid_slot_pose *pose) {
     const int side = rest->w > rest->h ? rest->w : rest->h;
     const int reshaped = abs(pose->w * rest->h - pose->h * rest->w) > side;
     const int w = reshaped ? pose->w : rest->w;
     const int h = reshaped ? pose->h : rest->h;
-    if (lv_obj_get_width(panel) != w || lv_obj_get_height(panel) != h) {
-        lv_obj_set_size(panel, (lv_coord_t) w, (lv_coord_t) h);
+    if (mux_get_width(panel) != w || mux_get_height(panel) != h) {
+        mux_set_size(panel, (mux_px_t) w, (mux_px_t) h);
         cell_art_resize(panel, w, h);
     }
 
-    lv_obj_set_style_translate_x(panel, (lv_coord_t) (pose->cx - rest->cx - (w - rest->w) / 2), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_translate_y(panel, (lv_coord_t) (pose->cy - rest->cy - (h - rest->h) / 2), MU_OBJ_MAIN_DEFAULT);
+    mux_look_shift_x(panel, (mux_px_t) (pose->cx - rest->cx - (w - rest->w) / 2), MUX_BODY);
+    mux_look_shift_y(panel, (mux_px_t) (pose->cy - rest->cy - (h - rest->h) / 2), MUX_BODY);
 
-    const int zoom = reshaped || rest->w <= 0 ? LV_IMG_ZOOM_NONE : pose->w * LV_IMG_ZOOM_NONE / rest->w;
-    lv_obj_set_style_transform_zoom(panel, (lv_coord_t) (zoom > 0 ? zoom : 1), MU_OBJ_MAIN_DEFAULT);
-    cell_set_opa(panel, (lv_opa_t) pose->opa);
+    const int zoom = reshaped || rest->w <= 0 ? MUX_FULL_SIZE : pose->w * MUX_FULL_SIZE / rest->w;
+    mux_look_zoom(panel, (mux_px_t) (zoom > 0 ? zoom : 1), MUX_BODY);
+    cell_set_alpha(panel, (mux_alpha_t) pose->alpha);
     if (rest->angle || pose->angle) {
-        lv_obj_set_style_transform_angle(panel, (lv_coord_t) pose->angle, MU_OBJ_MAIN_DEFAULT);
+        mux_look_turn(panel, (mux_px_t) pose->angle, MUX_BODY);
     }
 
-    const _lv_obj_spec_attr_t *attr = panel->spec_attr;
+    const mux_tilt_t *attr = panel->tilt;
     if (attr && (attr->rotate_x != pose->rx || attr->rotate_y != pose->ry)) {
-        lv_obj_set_transform_3d(
-            panel, (int16_t) pose->rx, (int16_t) pose->ry, attr->depth, attr->perspective, attr->reflect
-        );
+        mux_set_tilt(panel, (int16_t) pose->rx, (int16_t) pose->ry, attr->depth, attr->perspective, attr->reflect);
     }
 }
 
 static void slot_anim_exec(void *var, const int32_t v) {
-    lv_obj_t *grid = var;
+    mux_item_t *grid = var;
     slot_last_v = v;
 
     for (int i = 0; i < slot_rest_count; i++) {
-        lv_obj_t *panel = lv_obj_get_child(grid, i);
+        mux_item_t *panel = mux_get_child(grid, i);
         if (!panel) continue;
 
         const grid_slot_pose pose = slot_pose_at(&slot_from[i], &slot_rest[i], v);
@@ -119,21 +117,19 @@ static void slot_anim_exec(void *var, const int32_t v) {
     }
 }
 
-static int32_t slot_path_swing(const lv_anim_t *a) {
-    const uint32_t t = lv_map(a->act_time, 0, a->time, 0, LV_BEZIER_VAL_MAX);
-    const int32_t step = (int32_t) lv_bezier3(t, 0, 600, 1150, LV_BEZIER_VAL_MAX);
-    return a->start_value + ((step * (a->end_value - a->start_value)) >> LV_BEZIER_VAL_SHIFT);
+static int32_t slot_path_swing(const mux_motion_t *a) {
+    return mux_curve_bend(a, 600, 1150);
 }
 
 static void slot_anim_settle(void) {
-    const int running = lv_anim_get(ui_pnl_grid, slot_anim_exec) != NULL;
+    const int running = mux_motion_find(ui_pnl_grid, slot_anim_exec) != NULL;
 
     for (int i = 0; i < slot_rest_count; i++) {
         slot_now[i] = running ? slot_pose_at(&slot_from[i], &slot_rest[i], slot_last_v) : slot_rest[i];
     }
 
     if (!running) return;
-    lv_anim_del(ui_pnl_grid, slot_anim_exec);
+    mux_motion_stop(ui_pnl_grid, slot_anim_exec);
     slot_anim_exec(ui_pnl_grid, GRID_ANIM_STEPS);
 }
 
@@ -143,25 +139,25 @@ static float orbit_value(const struct json root, const char *key, const float fa
 }
 
 static void slot_capture_rest(const int count) {
-    lv_obj_update_layout(ui_pnl_grid);
+    mux_layout_now(ui_pnl_grid);
     slot_rest_count = 0;
 
     for (int i = 0; i < count && i < GRID_ANIM_SLOTS; i++) {
-        lv_obj_t *panel = lv_obj_get_child(ui_pnl_grid, i);
+        mux_item_t *panel = mux_get_child(ui_pnl_grid, i);
         if (!panel) break;
 
         grid_slot_pose *pose = &slot_rest[i];
-        pose->w = lv_obj_get_width(panel);
-        pose->h = lv_obj_get_height(panel);
-        pose->cx = lv_obj_get_x(panel) + pose->w / 2;
-        pose->cy = lv_obj_get_y(panel) + pose->h / 2;
-        pose->rx = panel->spec_attr ? panel->spec_attr->rotate_x : 0;
-        pose->ry = panel->spec_attr ? panel->spec_attr->rotate_y : 0;
-        pose->angle = lv_obj_get_style_transform_angle(panel, LV_PART_MAIN);
-        pose->opa = cell_opa(panel);
+        pose->w = mux_get_width(panel);
+        pose->h = mux_get_height(panel);
+        pose->cx = mux_get_x(panel) + pose->w / 2;
+        pose->cy = mux_get_y(panel) + pose->h / 2;
+        pose->rx = panel->tilt ? panel->tilt->rotate_x : 0;
+        pose->ry = panel->tilt ? panel->tilt->rotate_y : 0;
+        pose->angle = mux_get_look_turn(panel, MUX_BODY);
+        pose->alpha = cell_alpha(panel);
 
-        lv_obj_set_style_transform_pivot_x(panel, (lv_coord_t) (pose->w / 2), MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_transform_pivot_y(panel, (lv_coord_t) (pose->h / 2), MU_OBJ_MAIN_DEFAULT);
+        mux_look_pivot_x(panel, (mux_px_t) (pose->w / 2), MUX_BODY);
+        mux_look_pivot_y(panel, (mux_px_t) (pose->h / 2), MUX_BODY);
         slot_rest_count = i + 1;
     }
 
@@ -192,20 +188,17 @@ static void slot_capture_rest(const int count) {
 }
 
 static void label_fade_exec(void *var, const int32_t v) {
-    lv_obj_set_style_opa(var, (lv_opa_t) v, MU_OBJ_MAIN_DEFAULT);
+    mux_look_alpha(var, (mux_alpha_t) v, MUX_BODY);
 }
 
 static void fade_in_current_label(void) {
     if (!ui_lbl_grid_current_item) return;
 
-    lv_anim_t anim;
-    lv_anim_init(&anim);
-    lv_anim_set_var(&anim, ui_lbl_grid_current_item);
-    lv_anim_set_exec_cb(&anim, label_fade_exec);
-    lv_anim_set_values(&anim, 0, 255);
-    lv_anim_set_time(&anim, (uint32_t) theme.grid.animation_time);
-    lv_anim_set_path_cb(&anim, lv_anim_path_ease_out);
-    lv_anim_start(&anim);
+    mux_motion_start(&(mux_motion_t) {.target = ui_lbl_grid_current_item,
+                                      .apply = label_fade_exec,
+                                      .to = 255,
+                                      .time = (uint32_t) theme.grid.animation_time,
+                                      .curve = mux_curve_out});
 }
 
 static uint32_t step_tick = 0;
@@ -213,9 +206,9 @@ static uint32_t step_ms = 0;
 
 static uint32_t paced_step_time(void) {
     const uint32_t full = (uint32_t) theme.grid.animation_time;
-    const uint32_t since = lv_tick_elaps(step_tick);
-    step_tick = lv_tick_get();
-    return since < full ? LV_MAX(since, 60) : full;
+    const uint32_t since = mux_clock_since(step_tick);
+    step_tick = mux_clock();
+    return since < full ? MUX_MAX(since, 60) : full;
 }
 
 static void animate_carousel_step(const int direction) {
@@ -235,7 +228,7 @@ static void animate_carousel_step(const int direction) {
             slot_from[i].cx += slot_rest[i].cx - slot_rest[inner].cx;
             slot_from[i].cy += slot_rest[i].cy - slot_rest[inner].cy;
         }
-        slot_from[i].opa = 0;
+        slot_from[i].alpha = 0;
     }
 
     const int last = slot_rest_count - 1;
@@ -246,17 +239,14 @@ static void animate_carousel_step(const int direction) {
 
     slot_anim_exec(ui_pnl_grid, 0);
 
-    lv_anim_t anim;
-    lv_anim_init(&anim);
-    lv_anim_set_var(&anim, ui_pnl_grid);
-    lv_anim_set_exec_cb(&anim, slot_anim_exec);
-    lv_anim_set_values(&anim, 0, GRID_ANIM_STEPS);
-    lv_anim_set_time(&anim, step_ms);
-    lv_anim_set_path_cb(&anim, slot_swing ? slot_path_swing : lv_anim_path_ease_out);
-    lv_anim_start(&anim);
+    mux_motion_start(&(mux_motion_t) {.target = ui_pnl_grid,
+                                      .apply = slot_anim_exec,
+                                      .to = GRID_ANIM_STEPS,
+                                      .time = step_ms,
+                                      .curve = slot_swing ? slot_path_swing : mux_curve_out});
 }
 
-static lv_obj_t *ghosts[2];
+static mux_item_t *ghosts[2];
 static grid_slot_pose ghost_from[2], ghost_to[2];
 static int ghost_slot[2];
 
@@ -268,58 +258,55 @@ static void ghost_exec(void *var, const int32_t v) {
     slot_pose_apply(var, &slot_rest[ghost_slot[side]], &pose);
 }
 
-static void ghost_done(lv_anim_t *anim) {
-    lv_obj_del_async(anim->var);
+static void ghost_done(mux_motion_t *anim) {
+    mux_remove_later(anim->target);
 }
 
-static void ghost_deleted(lv_event_t *e) {
-    const lv_obj_t *ghost = lv_event_get_target(e);
+static void ghost_deleted(mux_signal_t *e) {
+    const mux_item_t *ghost = e->item;
     for (int side = 0; side < 2; side++) {
         if (ghosts[side] == ghost) ghosts[side] = NULL;
     }
 }
 
-void grid_motion_carousel_ghost(lv_obj_t *ghost, const int direction) {
+void grid_motion_carousel_ghost(mux_item_t *ghost, const int direction) {
     const int side = direction > 0 ? 0 : 1;
     const int leave = side ? slot_rest_count - 1 : 0;
     const int inner = side ? leave - 1 : leave + 1;
     if (!ghost) return;
-    if (slot_orbit || inner < 0 || inner >= slot_rest_count || slot_now[leave].opa <= LV_OPA_MIN) {
-        lv_obj_del(ghost);
+    if (slot_orbit || inner < 0 || inner >= slot_rest_count || slot_now[leave].alpha <= MUX_ALPHA_FAINT) {
+        mux_remove(ghost);
         return;
     }
 
-    if (ghosts[side]) lv_obj_del(ghosts[side]);
+    if (ghosts[side]) mux_remove(ghosts[side]);
     ghosts[side] = ghost;
     ghost_slot[side] = leave;
     ghost_from[side] = slot_now[leave];
     ghost_to[side] = slot_rest[leave];
     ghost_to[side].cx += slot_rest[leave].cx - slot_rest[inner].cx;
     ghost_to[side].cy += slot_rest[leave].cy - slot_rest[inner].cy;
-    ghost_to[side].opa = 0;
-    lv_obj_add_event_cb(ghost, ghost_deleted, LV_EVENT_DELETE, NULL);
+    ghost_to[side].alpha = 0;
+    mux_listen(ghost, MUX_ON_REMOVE, ghost_deleted, NULL);
     ghost_exec(ghost, 0);
 
-    lv_anim_t anim;
-    lv_anim_init(&anim);
-    lv_anim_set_var(&anim, ghost);
-    lv_anim_set_exec_cb(&anim, ghost_exec);
-    lv_anim_set_values(&anim, 0, GRID_ANIM_STEPS);
-    lv_anim_set_time(&anim, step_ms);
-    lv_anim_set_path_cb(&anim, slot_swing ? slot_path_swing : lv_anim_path_ease_out);
-    lv_anim_set_ready_cb(&anim, ghost_done);
-    lv_anim_start(&anim);
+    mux_motion_start(&(mux_motion_t) {.target = ghost,
+                                      .apply = ghost_exec,
+                                      .to = GRID_ANIM_STEPS,
+                                      .time = step_ms,
+                                      .curve = slot_swing ? slot_path_swing : mux_curve_out,
+                                      .done = ghost_done});
 }
 
 typedef struct {
-    lv_obj_t *panel;
-    lv_coord_t x, y, w, h, radius;
+    mux_item_t *panel;
+    mux_px_t x, y, w, h, radius;
 } swell_rest;
 
 static swell_rest swell_cells[GRID_ANIM_SLOTS];
 static int swell_count = 0;
 
-static const swell_rest *swell_find(const lv_obj_t *panel) {
+static const swell_rest *swell_find(const mux_item_t *panel) {
     for (int i = 0; i < swell_count; i++) {
         if (swell_cells[i].panel == panel) return &swell_cells[i];
     }
@@ -330,53 +317,48 @@ static void swell_exec(void *var, const int32_t v) {
     const swell_rest *rest = swell_find(var);
     if (!rest) return;
 
-    const lv_coord_t w = (lv_coord_t) (rest->w * v / LV_IMG_ZOOM_NONE);
-    const lv_coord_t h = (lv_coord_t) (rest->h * v / LV_IMG_ZOOM_NONE);
-    lv_obj_set_size(var, w, h);
-    lv_obj_set_pos(var, (lv_coord_t) (rest->x - (w - rest->w) / 2), (lv_coord_t) (rest->y - (h - rest->h) / 2));
-    lv_obj_set_style_radius(var, (lv_coord_t) (rest->radius * v / LV_IMG_ZOOM_NONE), MU_OBJ_MAIN_DEFAULT);
+    const mux_px_t w = (mux_px_t) (rest->w * v / MUX_FULL_SIZE);
+    const mux_px_t h = (mux_px_t) (rest->h * v / MUX_FULL_SIZE);
+    mux_set_size(var, w, h);
+    mux_set_position(var, (mux_px_t) (rest->x - (w - rest->w) / 2), (mux_px_t) (rest->y - (h - rest->h) / 2));
+    mux_look_corner(var, (mux_px_t) (rest->radius * v / MUX_FULL_SIZE), MUX_BODY);
 }
 
-static int32_t swell_now(const lv_obj_t *panel, const swell_rest *rest) {
-    return rest->w > 0 ? lv_obj_get_width(panel) * LV_IMG_ZOOM_NONE / rest->w : LV_IMG_ZOOM_NONE;
+static int32_t swell_now(const mux_item_t *panel, const swell_rest *rest) {
+    return rest->w > 0 ? mux_get_width(panel) * MUX_FULL_SIZE / rest->w : MUX_FULL_SIZE;
 }
 
-static void swell_panel(lv_obj_t *panel, const int32_t target, const uint32_t time, const lv_anim_path_cb_t path) {
+static void swell_panel(mux_item_t *panel, const int32_t target, const uint32_t time, const mux_curve_fn path) {
     const swell_rest *rest = swell_find(panel);
     if (!rest) return;
 
     const int32_t current = swell_now(panel, rest);
-    if (current == target && !lv_anim_get(panel, swell_exec)) return;
+    if (current == target && !mux_motion_find(panel, swell_exec)) return;
 
-    lv_anim_del(panel, swell_exec);
+    mux_motion_stop(panel, swell_exec);
     if (!time) {
         swell_exec(panel, target);
         return;
     }
 
-    lv_anim_t anim;
-    lv_anim_init(&anim);
-    lv_anim_set_var(&anim, panel);
-    lv_anim_set_exec_cb(&anim, swell_exec);
-    lv_anim_set_values(&anim, current, target);
-    lv_anim_set_time(&anim, time);
-    lv_anim_set_path_cb(&anim, path);
-    lv_anim_start(&anim);
+    mux_motion_start(&(mux_motion_t) {
+        .target = panel, .apply = swell_exec, .from = current, .to = target, .time = time, .curve = path
+    });
 }
 
 static void swell_capture(void) {
-    lv_obj_update_layout(ui_pnl_grid);
-    const uint32_t count = lv_obj_get_child_cnt(ui_pnl_grid);
+    mux_layout_now(ui_pnl_grid);
+    const uint32_t count = mux_get_child_count(ui_pnl_grid);
 
     swell_count = 0;
     for (uint32_t i = 0; i < count && swell_count < GRID_ANIM_SLOTS; i++) {
-        lv_obj_t *panel = lv_obj_get_child(ui_pnl_grid, (int32_t) i);
+        mux_item_t *panel = mux_get_child(ui_pnl_grid, (int32_t) i);
         swell_cells[swell_count++] = (swell_rest) {panel,
-                                                   lv_obj_get_x(panel),
-                                                   lv_obj_get_y(panel),
-                                                   lv_obj_get_width(panel),
-                                                   lv_obj_get_height(panel),
-                                                   lv_obj_get_style_radius(panel, LV_PART_MAIN)};
+                                                   mux_get_x(panel),
+                                                   mux_get_y(panel),
+                                                   mux_get_width(panel),
+                                                   mux_get_height(panel),
+                                                   mux_get_look_corner(panel, MUX_BODY)};
     }
 }
 
@@ -398,8 +380,8 @@ static int grid_motion_enabled(void) {
     return theme.grid.animation_time > 0 && !config.visual.reduce_motion;
 }
 
-int grid_motion_owns(const lv_obj_t *obj) {
-    return obj && ui_pnl_grid && lv_obj_get_parent(obj) == ui_pnl_grid && is_carousel_grid_mode()
+int grid_motion_owns(const mux_item_t *item) {
+    return item && ui_pnl_grid && mux_get_parent(item) == ui_pnl_grid && is_carousel_grid_mode()
            && grid_motion_enabled();
 }
 
@@ -426,16 +408,16 @@ void grid_motion_swell_focused(void) {
     if (zoom <= 0 || !ui_pnl_grid || is_carousel_grid_mode()) return;
 
     if (!swell_count) swell_capture();
-    const lv_obj_t *focused = lv_group_get_focused(ui_group_panel);
+    const mux_item_t *focused = mux_get_focused(ui_group_panel);
     const uint32_t time = grid_motion_enabled() ? (uint32_t) theme.grid.animation_time : 0;
-    const uint32_t count = lv_obj_get_child_cnt(ui_pnl_grid);
+    const uint32_t count = mux_get_child_count(ui_pnl_grid);
 
     for (uint32_t i = 0; i < count; i++) {
-        lv_obj_t *panel = lv_obj_get_child(ui_pnl_grid, (int32_t) i);
+        mux_item_t *panel = mux_get_child(ui_pnl_grid, (int32_t) i);
         if (panel == focused) {
-            swell_panel(panel, LV_IMG_ZOOM_NONE * zoom / 100, time, lv_anim_path_overshoot);
+            swell_panel(panel, MUX_FULL_SIZE * zoom / 100, time, mux_curve_overshoot);
         } else {
-            swell_panel(panel, LV_IMG_ZOOM_NONE, time, lv_anim_path_ease_out);
+            swell_panel(panel, MUX_FULL_SIZE, time, mux_curve_out);
         }
     }
 }

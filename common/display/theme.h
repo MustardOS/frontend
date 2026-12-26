@@ -1,6 +1,6 @@
 #pragma once
 
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 #include <common/base/options.h>
 #include <common/display/theme_base.h>
 
@@ -9,16 +9,6 @@ enum time_type { time_12_h, time_24_h };
 extern struct theme_config theme;
 extern struct mux_config config;
 extern struct mux_device device;
-
-struct pt_big {
-    lv_obj_t *e;
-    uint32_t c;
-};
-
-struct pt_small {
-    lv_obj_t *e;
-    int16_t c;
-};
 
 struct footer_glyph {
     uint32_t glyph;
@@ -32,7 +22,7 @@ struct theme_config {
     struct {
         uint32_t background;
         int16_t background_alpha;
-        uint32_t background_gradient_color;
+        uint32_t background_gradient_colour;
         int16_t background_gradient_start;
         int16_t background_gradient_stop;
         int16_t background_gradient_direction;
@@ -277,7 +267,7 @@ struct theme_config {
             int16_t border_alpha;
             uint32_t background;
             int16_t background_alpha;
-            uint32_t background_gradient_color;
+            uint32_t background_gradient_colour;
             int16_t background_gradient_start;
             int16_t background_gradient_stop;
             int16_t background_gradient_direction;
@@ -316,7 +306,7 @@ struct theme_config {
         struct {
             uint32_t background;
             int16_t background_alpha;
-            uint32_t background_gradient_color;
+            uint32_t background_gradient_colour;
             int16_t background_gradient_start;
             int16_t background_gradient_stop;
             int16_t background_gradient_direction;
@@ -331,7 +321,7 @@ struct theme_config {
         struct {
             uint32_t background;
             int16_t background_alpha;
-            uint32_t background_gradient_color;
+            uint32_t background_gradient_colour;
             int16_t background_gradient_start;
             int16_t background_gradient_stop;
             int16_t background_gradient_direction;
@@ -593,47 +583,44 @@ int get_alt_base_path(char *alt_base, size_t alt_base_size);
 
 void load_theme(struct theme_config *theme, const struct mux_config *config, struct mux_device *device);
 
-void set_label_long_mode(const struct theme_config *theme, lv_obj_t *ui_lbl_item, int scroll_mode);
+void set_label_long_mode(const struct theme_config *theme, mux_item_t *ui_lbl_item, int scroll_mode);
 
-void set_label_scroll_always(lv_obj_t *ui_lbl_item);
+void set_label_scroll_always(mux_item_t *ui_lbl_item);
 
-void apply_text_long_dot(const struct theme_config *theme, lv_obj_t *ui_lbl_item);
+void apply_text_long_dot(const struct theme_config *theme, mux_item_t *ui_lbl_item);
 
 void apply_size_to_content(
-    const struct theme_config *c_theme, const lv_obj_t *ui_pnl_content, lv_obj_t *ui_lbl_item,
-    lv_obj_t *ui_lbl_item_glyph, const char *item_text
+    const struct theme_config *c_theme, const mux_item_t *ui_pnl_content, mux_item_t *ui_lbl_item,
+    mux_item_t *ui_lbl_item_glyph, const char *item_text
 );
 
-void apply_theme_list_panel(lv_obj_t *ui_pnl_list);
+void apply_theme_list_panel(mux_item_t *ui_pnl_list);
 
-void apply_theme_list_item(const struct theme_config *theme, lv_obj_t *ui_lbl_item, const char *item_text);
+void apply_theme_list_item(const struct theme_config *theme, mux_item_t *ui_lbl_item, const char *item_text);
 
 void apply_theme_option_item_label(
-    const struct theme_config *theme, lv_obj_t *ui_lbl_item, const char *item_text, int has_value
+    const struct theme_config *theme, mux_item_t *ui_lbl_item, const char *item_text, int has_value
 );
 
-void apply_option_label_long_dot(lv_obj_t *ui_lbl_item);
+void apply_option_label_long_dot(mux_item_t *ui_lbl_item);
 
-void set_option_label_scroll_mode(lv_obj_t *ui_lbl_item);
+void set_option_label_scroll_mode(mux_item_t *ui_lbl_item);
 
-void apply_option_value_long_dot(lv_obj_t *ui_value_item);
+void apply_option_value_long_dot(mux_item_t *ui_value_item);
 
-void set_option_value_scroll_mode(lv_obj_t *ui_value_item);
+void set_option_value_scroll_mode(mux_item_t *ui_value_item);
 
-void apply_theme_list_value(const struct theme_config *lv_theme, lv_obj_t *ui_lbl_item_value, const char *item_text);
+void apply_theme_list_value(const struct theme_config *mux_theme, mux_item_t *ui_lbl_item_value, const char *item_text);
 
 void apply_theme_list_drop_down(
-    const struct theme_config *d_theme, lv_obj_t *ui_lbl_item, lv_obj_t *ui_lbl_item_value, const char *options
+    const struct theme_config *d_theme, mux_item_t *ui_lbl_item, mux_item_t *ui_lbl_item_value, const char *options
 );
 
 void apply_theme_list_glyph(
-    const struct theme_config *theme, lv_obj_t *ui_lbl_item_glyph, const char *screen_name, const char *item_glyph
+    const struct theme_config *theme, mux_item_t *ui_lbl_item_glyph, const char *screen_name, const char *item_glyph
 );
 
-void apply_pass_theme(
-    lv_obj_t *ui_rol_combo_one, lv_obj_t *ui_rol_combo_two, lv_obj_t *ui_rol_combo_three, lv_obj_t *ui_rol_combo_four,
-    lv_obj_t *ui_rol_combo_five, lv_obj_t *ui_rol_combo_six
-);
+void apply_pass_theme(mux_item_t *roller);
 
 void init_panel_style(const struct theme_config *theme);
 

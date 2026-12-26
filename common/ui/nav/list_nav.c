@@ -180,7 +180,7 @@ void handle_list_nav_left(void) {
         const int column_index = current_item_index % grid_info.column_count;
 
         if (current_item_index < grid_info.column_count) {
-            handle_list_nav_prev(LV_MAX(column_index + 1, grid_info.last_row_item_count));
+            handle_list_nav_prev(MUX_MAX(column_index + 1, grid_info.last_row_item_count));
         } else {
             handle_list_nav_prev(grid_info.column_count);
         }
@@ -206,7 +206,7 @@ void handle_list_nav_right(void) {
 
         // when on 2nd to last row do not go past last item
         if (row_index == grid_info.last_row_index - 1) {
-            const int new_item_index = LV_MIN(current_item_index + grid_info.column_count, ui_count_static - 1);
+            const int new_item_index = MUX_MIN(current_item_index + grid_info.column_count, ui_count_static - 1);
             handle_list_nav_next(new_item_index - current_item_index);
             // when on the last row only move based on amount of items in that row
         } else if (row_index == grid_info.last_row_index) {
@@ -308,9 +308,9 @@ void handle_list_nav_page_up(void) {
 
     int steps;
     if (grid_mode_enabled) {
-        steps = LV_MIN(theme.grid.row_count * theme.grid.column_count, current_item_index);
+        steps = MUX_MIN(theme.grid.row_count * theme.grid.column_count, current_item_index);
     } else {
-        steps = LV_MIN(theme.mux.item.count, current_item_index);
+        steps = MUX_MIN(theme.mux.item.count, current_item_index);
     }
 
     if (steps > 0) {
@@ -337,9 +337,9 @@ void handle_list_nav_page_down(void) {
 
     int steps;
     if (grid_mode_enabled) {
-        steps = LV_MIN(theme.grid.row_count * theme.grid.column_count, ui_count_static - current_item_index - 1);
+        steps = MUX_MIN(theme.grid.row_count * theme.grid.column_count, ui_count_static - current_item_index - 1);
     } else {
-        steps = LV_MIN(theme.mux.item.count, ui_count_static - current_item_index - 1);
+        steps = MUX_MIN(theme.mux.item.count, ui_count_static - current_item_index - 1);
     }
 
     if (steps > 0) {

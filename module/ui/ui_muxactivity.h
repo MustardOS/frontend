@@ -1,8 +1,8 @@
 #pragma once
 
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 #include <common/display/theme.h>
 
-extern lv_obj_t *ui_lbl_counter_activity;
+extern mux_item_t *ui_lbl_counter_activity;
 
-void init_muxactivity(lv_obj_t *ui_screen, const struct theme_config *theme);
+void init_muxactivity(mux_item_t *ui_screen, const struct theme_config *theme);

@@ -30,7 +30,7 @@ typedef enum { bulk_migrate = 0, bulk_sync, bulk_purge } bulk_act;
 
 typedef struct {
     const char *path_suffix;
-    lv_obj_t *ui_label;
+    mux_item_t *ui_label;
     int on_secondary;
 } storage;
 
@@ -54,7 +54,7 @@ static void show_help(void) {
     gen_help(current_item_index, help_messages, A_SIZE(help_messages), ui_group, items);
 }
 
-static void add_storage(int *sp, const char *suffix, lv_obj_t *label) {
+static void add_storage(int *sp, const char *suffix, mux_item_t *label) {
     storage_path[*sp].path_suffix = suffix;
     storage_path[*sp].ui_label = label;
     (*sp)++;
@@ -94,7 +94,7 @@ static void update_storage_info(void) {
         snprintf(dir, sizeof(dir), "%s/%s", device.storage.sdcard.mount, storage_path[i].path_suffix);
 
         storage_path[i].on_secondary = dir_exist(dir);
-        lv_label_set_text(
+        mux_text_set(
             storage_path[i].ui_label, storage_path[i].on_secondary ? lang.generic.secondary : lang.generic.primary
         );
     }
@@ -133,10 +133,10 @@ static int bulk_rows(const bulk_act act, int *rows) {
 }
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_value[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_value[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
 #define STORAGE(NAME, UDATA) INIT_VALUE_ITEM(-1, storage, NAME, lang.muxstorage.NAME, UDATA, "");
     STORAGE_ELEMENTS
@@ -191,8 +191,6 @@ static mux_dialogue *active_dialogue(void) {
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
-
     if (msgbox_active || hold_call || task_progress_active()) return;
     if (active_dialogue()) return;
     if (!on_secondary()) return;
@@ -321,7 +319,7 @@ static void run_storage_task(const char *script, const char *extra, const int *r
 
     argv[argc] = NULL;
 
-    list_frame_remember(lv_group_get_focused(ui_group));
+    list_frame_remember(mux_get_focused(ui_group));
 
     const task_exec_spec spec = {
         .argv = argv,
@@ -348,9 +346,9 @@ static void run_single_task(const char *script, const char *extra) {
 }
 
 static const char *focused_category(void) {
-    const struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
+    const mux_item_t *e_focused = mux_get_focused(ui_group);
 
-    return e_focused ? lv_label_get_text(e_focused) : "";
+    return e_focused ? mux_text_get(e_focused) : "";
 }
 
 static void ask_action(void) {
@@ -508,17 +506,11 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, "", 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.purge, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {
+        {nav_btn_lr, lang.generic.change}, {nav_btn_x, lang.generic.purge}, {nav_btn_b, lang.generic.back}, {0}
+    });
 
-#define STORAGE(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_storage, UDATA);
+#define STORAGE(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_storage, UDATA);
     STORAGE_ELEMENTS
 #undef STORAGE
 
@@ -527,51 +519,34 @@ static void init_elements(void) {
 
 static void nav_refresh(void) {
     if (list_frame_focused()) {
-        lv_obj_clear_flag(ui_lbl_nav_lr_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_lr, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_lr, 1);
 
-        lv_obj_add_flag(ui_lbl_nav_a_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_a, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_a, 0);
 
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_x, 0);
 
         return;
     }
 
-    lv_obj_add_flag(ui_lbl_nav_lr_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_lr, MU_OBJ_FLAG_HIDE_FLOAT);
+    nav_show(nav_btn_lr, 0);
 
     int is_bulk = 0;
     focused_bulk(&is_bulk);
 
-    lv_label_set_text(
-        ui_lbl_nav_a, is_bulk          ? lang.generic.select
-                      : on_secondary() ? lang.generic.sync
-                                       : lang.generic.migrate
-    );
+    nav_show_text(nav_btn_a, is_bulk ? lang.generic.select : on_secondary() ? lang.generic.sync : lang.generic.migrate);
 
-    lv_obj_clear_flag(ui_lbl_nav_a_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_clear_flag(ui_lbl_nav_a, MU_OBJ_FLAG_HIDE_FLOAT);
-
-    if (on_secondary()) {
-        lv_obj_clear_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
+    nav_show(nav_btn_x, on_secondary());
 }
 
-static void ui_refresh_task(lv_timer_t *timer __attribute__((unused))) {
+static void ui_refresh_task(mux_timer_t *timer __attribute__((unused))) {
     task_progress_tick();
     if (nav_moved) {
-        if (lv_group_get_obj_count(ui_group) > 0) adjust_wallpaper_element(ui_group, 0, wall_general);
+        if (mux_focus_list_count(ui_group) > 0) adjust_wallpaper_element(ui_group, 0, wall_general);
         adjust_gen_panel();
 
         nav_refresh();
 
-        lv_obj_invalidate(ui_pnl_content);
+        mux_repaint(ui_pnl_content);
         nav_moved = 0;
     }
 }
@@ -584,8 +559,8 @@ int muxstorage_main(void) {
     init_muxstorage(ui_pnl_content);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 

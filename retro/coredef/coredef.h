@@ -76,7 +76,6 @@ int coredef_threaded_run(const char *core_name);
     COREDEF(mupen64plus)                                                                                               \
     COREDEF(mupen64plus_next)                                                                                          \
     COREDEF(np2kai)                                                                                                    \
-    COREDEF(parallel_n64)                                                                                              \
     COREDEF(pcsx_rearmed)                                                                                              \
     COREDEF(picante8)                                                                                                  \
     COREDEF(ppsspp)                                                                                                    \

@@ -3,7 +3,6 @@
 #include <common/ui/orientation.h>
 #include "ui/ui_muxtweakgen.h"
 
-static mux_dialogue save_dlg;
 static char pending_submenu[64] = "";
 
 #ifdef X86_64
@@ -13,11 +12,6 @@ static char **x86_resolutions = NULL;
 static int x86_resolution_count = 0;
 static char *x86_resolution_fallback[] = {"640x480"};
 #endif
-
-static void hide_save_dialog(void) {
-    dialogue_dismiss(&save_dlg);
-    pending_submenu[0] = '\0';
-}
 
 #define TWEAKGEN(NAME, UDATA) 1,
 enum { ui_count_dynamic = E_SIZE(TWEAKGEN_ELEMENTS) };
@@ -36,7 +30,7 @@ TWEAKGEN_ELEMENTS
 
 static int any_tweakgen_modified(void) {
 #define TWEAKGEN(NAME, UDATA)                                                                                          \
-    if (lv_dropdown_get_selected(ui_dro_##NAME##_tweakgen) != NAME##_original) return 1;
+    if (mux_option_get(ui_dro_##NAME##_tweakgen) != NAME##_original) return 1;
     TWEAKGEN_ELEMENTS
 #undef TWEAKGEN
     return 0;
@@ -78,7 +72,7 @@ static void init_audio_limits(void) {
 }
 
 static int visible_hdmi(void) {
-    return !lv_obj_has_flag(ui_pnl_hdmi_tweakgen, LV_OBJ_FLAG_HIDDEN);
+    return !mux_is_hidden(ui_pnl_hdmi_tweakgen);
 }
 
 static void restore_sink_volume(const int sink_index, const int save_outgoing) {
@@ -97,11 +91,9 @@ static void restore_sink_volume(const int sink_index, const int save_outgoing) {
     current_volume = level;
     config.settings.general.volume = (int16_t) level;
 
-    lv_dropdown_set_selected(
-        ui_dro_volume_tweakgen, clamp_range(level, 0, lv_dropdown_get_option_cnt(ui_dro_volume_tweakgen) - 1)
-    );
+    mux_option_set(ui_dro_volume_tweakgen, clamp_range(level, 0, mux_option_get_count(ui_dro_volume_tweakgen) - 1));
 
-    volume_original = lv_dropdown_get_selected(ui_dro_volume_tweakgen);
+    volume_original = mux_option_get(ui_dro_volume_tweakgen);
 
     char *landed = audio_sink_name(sink_index);
     snprintf(audio_sink_name_last, sizeof(audio_sink_name_last), "%s", landed ? landed : "");
@@ -109,12 +101,12 @@ static void restore_sink_volume(const int sink_index, const int save_outgoing) {
 
     LOG_INFO(
         mux_module, "Sink %d '%s' level %d applied, row now shows %d", sink_index, audio_sink_name_last, level,
-        lv_dropdown_get_selected(ui_dro_volume_tweakgen)
+        mux_option_get(ui_dro_volume_tweakgen)
     );
 }
 
 static int visible_audiosink(void) {
-    return !lv_obj_has_flag(ui_pnl_audio_sink_tweakgen, LV_OBJ_FLAG_HIDDEN);
+    return !mux_is_hidden(ui_pnl_audio_sink_tweakgen);
 }
 
 static void show_audio_sink_row(void) {
@@ -161,15 +153,14 @@ static void reload_audio_sinks(void) {
     add_drop_down_options(ui_dro_audio_sink_tweakgen, audio_sinks, audio_sink_count);
 
     const int live_sink = cfg_file_read_int(CONF_CONFIG_PATH "settings/general/audiosink", 0);
-    lv_dropdown_set_selected(ui_dro_audio_sink_tweakgen, clamp_range(live_sink, 0, audio_sink_count - 1));
+    mux_option_set(ui_dro_audio_sink_tweakgen, clamp_range(live_sink, 0, audio_sink_count - 1));
 
     show_audio_sink_row();
 }
 
-static void tweakgen_refresh_task(lv_timer_t *timer) {
+static void tweakgen_refresh_task(mux_timer_t *timer) {
     ui_gen_refresh_task(timer);
 
-    if (dialogue_active(&save_dlg)) return;
     if (++audio_sink_refresh_ticks < 30) return;
     audio_sink_refresh_ticks = 0;
 
@@ -189,11 +180,11 @@ static void tweakgen_refresh_task(lv_timer_t *timer) {
         const int headphone_sink = cfg_file_read_int(CONF_CONFIG_PATH "settings/general/audiosink", -1);
         if (headphone_sink >= 0 && headphone_sink < audio_sink_count) restore_sink_volume(headphone_sink, 0);
 
-        audio_sink_original = lv_dropdown_get_selected(ui_dro_audio_sink_tweakgen);
+        audio_sink_original = mux_option_get(ui_dro_audio_sink_tweakgen);
         return;
     }
 
-    if (!rebuilt && lv_dropdown_get_selected(ui_dro_audio_sink_tweakgen) != audio_sink_original) return;
+    if (!rebuilt && mux_option_get(ui_dro_audio_sink_tweakgen) != audio_sink_original) return;
 
     const int live_sink = cfg_file_read_int(CONF_CONFIG_PATH "settings/general/audiosink", -1);
     if (live_sink < 0 || audio_sink_count <= 0) return;
@@ -207,7 +198,7 @@ static void tweakgen_refresh_task(lv_timer_t *timer) {
         rebuilt = 1;
 
         if (live_sink >= audio_sink_count) {
-            audio_sink_original = lv_dropdown_get_selected(ui_dro_audio_sink_tweakgen);
+            audio_sink_original = mux_option_get(ui_dro_audio_sink_tweakgen);
             return;
         }
     }
@@ -231,10 +222,10 @@ static void tweakgen_refresh_task(lv_timer_t *timer) {
         return;
     }
 
-    lv_dropdown_set_selected(ui_dro_audio_sink_tweakgen, live_sink);
+    mux_option_set(ui_dro_audio_sink_tweakgen, live_sink);
     apply_option_value_long_dot(ui_dro_audio_sink_tweakgen);
 
-    if (lv_group_get_focused(ui_group) == ui_lbl_audio_sink_tweakgen) {
+    if (mux_get_focused(ui_group) == ui_lbl_audio_sink_tweakgen) {
         set_option_value_scroll_mode(ui_dro_audio_sink_tweakgen);
     }
 
@@ -246,44 +237,42 @@ static void tweakgen_refresh_task(lv_timer_t *timer) {
 }
 
 static int visible_rgb(void) {
-    return !lv_obj_has_flag(ui_pnl_rgb_tweakgen, LV_OBJ_FLAG_HIDDEN);
+    return !mux_is_hidden(ui_pnl_rgb_tweakgen);
 }
 
 static int visible_distemp(void) {
-    return !lv_obj_has_flag(ui_pnl_display_temp_tweakgen, LV_OBJ_FLAG_HIDDEN);
+    return !mux_is_hidden(ui_pnl_display_temp_tweakgen);
 }
 
 static int visible_brightness(void) {
-    return !lv_obj_has_flag(ui_pnl_brightness_tweakgen, LV_OBJ_FLAG_HIDDEN);
+    return !mux_is_hidden(ui_pnl_brightness_tweakgen);
 }
 
 static int visible_volume(void) {
-    return !lv_obj_has_flag(ui_pnl_volume_tweakgen, LV_OBJ_FLAG_HIDDEN);
+    return !mux_is_hidden(ui_pnl_volume_tweakgen);
 }
 
 static void init_dropdown_settings(void) {
-#define TWEAKGEN(NAME, UDATA) NAME##_original = lv_dropdown_get_selected(ui_dro_##NAME##_tweakgen);
+#define TWEAKGEN(NAME, UDATA) NAME##_original = mux_option_get(ui_dro_##NAME##_tweakgen);
     TWEAKGEN_ELEMENTS
 #undef TWEAKGEN
 }
 
 static void restore_tweak_options(void) {
-    lv_dropdown_set_selected(
-        ui_dro_brightness_tweakgen, int_to_pct(config.settings.general.brightness, 2, device.screen.bright)
-    );
-    lv_dropdown_set_selected(
+    mux_option_set(ui_dro_brightness_tweakgen, int_to_pct(config.settings.general.brightness, 2, device.screen.bright));
+    mux_option_set(
         ui_dro_volume_tweakgen,
-        clamp_range(config.settings.general.volume, 0, lv_dropdown_get_option_cnt(ui_dro_volume_tweakgen) - 1)
+        clamp_range(config.settings.general.volume, 0, mux_option_get_count(ui_dro_volume_tweakgen) - 1)
     );
-    lv_dropdown_set_selected(ui_dro_hk_dpad_tweakgen, device.board.has_stick > 0 ? 0 : config.settings.general.hkdpad);
-    lv_dropdown_set_selected(ui_dro_hk_shot_tweakgen, config.settings.general.hkshot);
+    mux_option_set(ui_dro_hk_dpad_tweakgen, device.board.has_stick > 0 ? 0 : config.settings.general.hkdpad);
+    mux_option_set(ui_dro_hk_shot_tweakgen, config.settings.general.hkshot);
 
     if (audio_sink_count > 0) {
         audio_sink_volume_seed(audio_sink_active_index(), current_volume);
 
         const int active_sink =
             cfg_file_read_int(CONF_CONFIG_PATH "settings/general/audiosink", config.settings.general.audiosink);
-        lv_dropdown_set_selected(ui_dro_audio_sink_tweakgen, clamp_range(active_sink, 0, audio_sink_count - 1));
+        mux_option_set(ui_dro_audio_sink_tweakgen, clamp_range(active_sink, 0, audio_sink_count - 1));
 
         char *active_name = audio_sink_name(active_sink);
         snprintf(audio_sink_name_last, sizeof(audio_sink_name_last), "%s", active_name ? active_name : "");
@@ -291,7 +280,7 @@ static void restore_tweak_options(void) {
         free(active_name);
     }
 
-    lv_dropdown_set_selected(
+    mux_option_set(
         ui_dro_startup_tweakgen, strcasecmp(config.settings.general.startup, "explore") == 0      ? 1
                                  : strcasecmp(config.settings.general.startup, "collection") == 0 ? 2
                                  : strcasecmp(config.settings.general.startup, "history") == 0    ? 3
@@ -302,9 +291,8 @@ static void restore_tweak_options(void) {
 
 #ifdef X86_64
     char *resolution = read_line_char_from(CONF_CONFIG_PATH "settings/general/x86_resolution", 1);
-    const int resolution_index =
-        lv_dropdown_get_option_index(ui_dro_resolution_tweakgen, resolution ? resolution : "640x480");
-    lv_dropdown_set_selected(ui_dro_resolution_tweakgen, resolution_index < 0 ? 0 : resolution_index);
+    const int resolution_index = mux_option_find(ui_dro_resolution_tweakgen, resolution ? resolution : "640x480");
+    mux_option_set(ui_dro_resolution_tweakgen, resolution_index < 0 ? 0 : resolution_index);
     free(resolution);
 #endif
 }
@@ -320,9 +308,9 @@ static void save_tweak_options(void) {
     CHECK_AND_SAVE_STD(tweakgen, hk_shot, "settings/hotkey/screenshot", INT, 0);
 
 #ifdef X86_64
-    if (lv_dropdown_get_selected(ui_dro_resolution_tweakgen) != resolution_original) {
+    if (mux_option_get(ui_dro_resolution_tweakgen) != resolution_original) {
         char resolution[MAX_BUFFER_SIZE];
-        lv_dropdown_get_selected_str(ui_dro_resolution_tweakgen, resolution, sizeof(resolution));
+        mux_option_get_text(ui_dro_resolution_tweakgen, resolution, sizeof(resolution));
         is_modified++;
         if (!write_text_to_file_atomic(CONF_CONFIG_PATH "settings/general/x86_resolution", CHAR, resolution)) {
             save_failed++;
@@ -335,7 +323,7 @@ static void save_tweak_options(void) {
 #endif
 
     if (audio_sink_count > 0) {
-        const int sink_mod = lv_dropdown_get_selected(ui_dro_audio_sink_tweakgen);
+        const int sink_mod = mux_option_get(ui_dro_audio_sink_tweakgen);
 
         if (sink_mod != audio_sink_original) {
             is_modified++;
@@ -351,12 +339,11 @@ static void save_tweak_options(void) {
         }
     }
 
-    const int bright_mod = pct_to_int(lv_dropdown_get_selected(ui_dro_brightness_tweakgen), 2, device.screen.bright);
-    if (lv_dropdown_get_selected(ui_dro_brightness_tweakgen) != brightness_original)
-        set_setting_value("bright", bright_mod, 0);
+    const int bright_mod = pct_to_int(mux_option_get(ui_dro_brightness_tweakgen), 2, device.screen.bright);
+    if (mux_option_get(ui_dro_brightness_tweakgen) != brightness_original) set_setting_value("bright", bright_mod, 0);
 
     if (!hdmi_mode) {
-        const int volume_mod = lv_dropdown_get_selected(ui_dro_volume_tweakgen);
+        const int volume_mod = mux_option_get(ui_dro_volume_tweakgen);
         if (volume_mod != volume_original) set_setting_value("audio", volume_mod, 0);
     }
 
@@ -431,10 +418,10 @@ static char **load_combos(const char *filename, int *count) {
 }
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_value[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_value[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
     char *startup_options[] = {lang.muxtweakgen.startup.menu,       lang.muxtweakgen.startup.explore,
                                lang.muxtweakgen.startup.collection, lang.muxtweakgen.startup.history,
@@ -525,7 +512,7 @@ static void init_navigation_group(void) {
 }
 
 static void check_focus(void) {
-    const struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
+    const mux_item_t *e_focused = mux_get_focused(ui_group);
 
     const int is_module = e_focused == ui_lbl_hdmi_tweakgen || e_focused == ui_lbl_rtc_tweakgen
                           || e_focused == ui_lbl_language_tweakgen || e_focused == ui_lbl_rgb_tweakgen
@@ -534,14 +521,14 @@ static void check_focus(void) {
     const int is_set_opt = e_focused == ui_lbl_brightness_tweakgen || e_focused == ui_lbl_volume_tweakgen;
 
     if (is_module) {
-        nav_show_a(1, lang.generic.select);
-        nav_show_lr(0);
+        nav_show_text(nav_btn_a, lang.generic.select);
+        nav_show(nav_btn_lr, 0);
     } else if (is_set_opt) {
-        nav_show_a(1, lang.generic.set);
-        nav_show_lr(1);
+        nav_show_text(nav_btn_a, lang.generic.set);
+        nav_show(nav_btn_lr, 1);
     } else {
-        nav_show_a(0, lang.generic.select);
-        nav_show_lr(1);
+        nav_show(nav_btn_a, 0);
+        nav_show(nav_btn_lr, 1);
     }
 }
 
@@ -559,10 +546,10 @@ static void list_nav_next(const int steps) {
 }
 
 static void update_option_values(void) {
-    const struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
+    const mux_item_t *e_focused = mux_get_focused(ui_group);
 
     if (e_focused == ui_lbl_brightness_tweakgen) {
-        const int idx = lv_dropdown_get_selected(ui_dro_brightness_tweakgen);
+        const int idx = mux_option_get(ui_dro_brightness_tweakgen);
         if (idx != brightness_original) {
             toast_message(lang.muxtweakgen.brightness_set, tst_wait_s);
             set_setting_value("bright", pct_to_int(idx, 2, device.screen.bright), 0);
@@ -572,7 +559,7 @@ static void update_option_values(void) {
     }
 
     if (e_focused == ui_lbl_volume_tweakgen) {
-        const int v = lv_dropdown_get_selected(ui_dro_volume_tweakgen);
+        const int v = mux_option_get(ui_dro_volume_tweakgen);
 
         if (v != volume_original) {
             toast_message(lang.muxtweakgen.volume_set, tst_wait_s);
@@ -585,7 +572,7 @@ static void update_option_values(void) {
 }
 
 static void handle_frame_prev(void) {
-    if (msgbox_active || dialogue_active(&save_dlg)) return;
+    if (msgbox_active) return;
 
     if (list_frame_move(-1)) {
         play_sound(snd_option);
@@ -594,7 +581,7 @@ static void handle_frame_prev(void) {
 }
 
 static void handle_frame_next(void) {
-    if (msgbox_active || dialogue_active(&save_dlg)) return;
+    if (msgbox_active) return;
 
     if (list_frame_move(+1)) {
         play_sound(snd_option);
@@ -605,14 +592,6 @@ static void handle_frame_next(void) {
 static void handle_option_prev(void) {
     if (msgbox_active || block_input) return;
 
-    if (dialogue_active(&save_dlg)) {
-        if (swap_axis) {
-            dialogue_navigate(&save_dlg, &theme, -1);
-            play_sound(snd_navigate);
-        }
-        return;
-    }
-
     if (list_frame_focused()) {
         if (list_frame_move(-1)) {
             play_sound(snd_option);
@@ -622,19 +601,11 @@ static void handle_option_prev(void) {
         return;
     }
 
-    move_option(lv_group_get_focused(ui_group_value), -1);
+    move_option(mux_get_focused(ui_group_value), -1);
 }
 
 static void handle_option_next(void) {
     if (msgbox_active || block_input) return;
-
-    if (dialogue_active(&save_dlg)) {
-        if (swap_axis) {
-            dialogue_navigate(&save_dlg, &theme, +1);
-            play_sound(snd_navigate);
-        }
-        return;
-    }
 
     if (list_frame_focused()) {
         if (list_frame_move(+1)) {
@@ -645,11 +616,11 @@ static void handle_option_next(void) {
         return;
     }
 
-    move_option(lv_group_get_focused(ui_group_value), +1);
+    move_option(mux_get_focused(ui_group_value), +1);
 }
 
 static int get_multi_count(void) {
-    const struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
+    const mux_item_t *e_focused = mux_get_focused(ui_group);
 
     if (e_focused == ui_lbl_brightness_tweakgen) {
         return config.settings.advanced.inc_bright;
@@ -662,15 +633,15 @@ static int get_multi_count(void) {
 }
 
 static void handle_option_prev_multi(void) {
-    if (msgbox_active || block_input || dialogue_active(&save_dlg)) return;
+    if (msgbox_active || block_input) return;
 
-    move_option(lv_group_get_focused(ui_group_value), -get_multi_count());
+    move_option(mux_get_focused(ui_group_value), -get_multi_count());
 }
 
 static void handle_option_next_multi(void) {
-    if (msgbox_active || block_input || dialogue_active(&save_dlg)) return;
+    if (msgbox_active || block_input) return;
 
-    move_option(lv_group_get_focused(ui_group_value), +get_multi_count());
+    move_option(mux_get_focused(ui_group_value), +get_multi_count());
 }
 
 typedef enum {
@@ -715,17 +686,12 @@ static const menu_entry tweakgen_menu_entries[ui_count_dynamic] = {
     {"distemp", &kiosk.setting.temperature, menu_display, visible_distemp}, // Colour Temperature
 };
 
-static void handle_save_mode(void) {
-    const mux_unsaved_opt opt = (mux_unsaved_opt) save_dlg.selected;
-    char submenu[64];
-    snprintf(submenu, sizeof(submenu), "%s", pending_submenu);
-    hide_save_dialog();
+static void leave(const int save) {
+    if (save) save_tweak_options();
 
-    if (opt == mux_unsaved_save) save_tweak_options();
-
-    if (submenu[0]) {
-        list_frame_remember(lv_group_get_focused(ui_group));
-        load_mux(submenu);
+    if (pending_submenu[0]) {
+        list_frame_remember(mux_get_focused(ui_group));
+        load_mux(pending_submenu);
     } else {
         list_frame_remember_section();
         write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "general");
@@ -753,19 +719,11 @@ static void handle_menu_dispatch(void) {
                 return;
             }
 
-            if (!config.settings.advanced.trust_modify && any_tweakgen_modified()) {
-                snprintf(pending_submenu, sizeof(pending_submenu), "%s", entry->mux_name);
-                dialogue_open(&save_dlg, &theme);
-                return;
-            }
+            snprintf(pending_submenu, sizeof(pending_submenu), "%s", entry->mux_name);
+            if (ask_unsaved(any_tweakgen_modified(), NULL, leave)) return;
 
             play_sound(snd_confirm);
-            save_tweak_options();
-
-            list_frame_remember(lv_group_get_focused(ui_group));
-            load_mux(entry->mux_name);
-
-            mux_input_stop();
+            leave(1);
             break;
         case menu_option:
             update_option_values();
@@ -781,92 +739,23 @@ static void handle_menu_dispatch(void) {
 static void handle_a(void) {
     if (msgbox_active || block_input || hold_call) return;
 
-    if (dialogue_active(&save_dlg)) {
-        handle_save_mode();
-        return;
-    }
-
     handle_menu_dispatch();
-}
-
-static void handle_x(void) {
-    orientation_handle_skip();
 }
 
 static void handle_b(void) {
     if (block_input || hold_call) return;
-
-    if (dialogue_active(&save_dlg)) {
-        dialogue_mark_cancelled(&save_dlg);
-        hide_save_dialog();
-        return;
-    }
 
     if (msgbox_active) {
         handle_msgbox_dismiss();
         return;
     }
 
-    if (!config.settings.advanced.trust_modify && any_tweakgen_modified()) {
-        dialogue_open(&save_dlg, &theme);
-        return;
-    }
-
-    play_sound(snd_back);
-    save_tweak_options();
-
-    list_frame_remember_section();
-    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "general");
-
-    mux_input_stop();
-}
-
-static void handle_dpad_up(void) {
-    if (dialogue_active(&save_dlg)) {
-        if (!swap_axis) {
-            dialogue_navigate(&save_dlg, &theme, -1);
-            play_sound(snd_navigate);
-        }
-        return;
-    }
-
-    handle_list_nav_up();
-}
-
-static void handle_dpad_down(void) {
-    if (dialogue_active(&save_dlg)) {
-        if (!swap_axis) {
-            dialogue_navigate(&save_dlg, &theme, +1);
-            play_sound(snd_navigate);
-        }
-        return;
-    }
-
-    handle_list_nav_down();
-}
-
-static void handle_dpad_up_hold(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad_hold(&save_dlg, &theme, -1, !swap_axis);
-        return;
-    }
-
-    handle_list_nav_up_hold();
-}
-
-static void handle_dpad_down_hold(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad_hold(&save_dlg, &theme, +1, !swap_axis);
-        return;
-    }
-
-    handle_list_nav_down_hold();
+    pending_submenu[0] = '\0';
+    leave_settings(any_tweakgen_modified(), leave);
 }
 
 static void handle_help(void) {
-    if (msgbox_active || progress_onscreen != -1 || !ui_count_static || block_input || hold_call
-        || dialogue_active(&save_dlg))
-        return;
+    if (msgbox_active || progress_onscreen != -1 || !ui_count_static || block_input || hold_call) return;
 
     play_sound(snd_info_open);
     show_help();
@@ -875,17 +764,13 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {
+        {nav_btn_lr, lang.generic.change}, {nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {0}
+    });
 
     check_focus();
 
-#define TWEAKGEN(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_tweakgen, UDATA);
+#define TWEAKGEN(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_tweakgen, UDATA);
     TWEAKGEN_ELEMENTS
 #undef TWEAKGEN
 
@@ -900,8 +785,8 @@ int muxtweakgen_main(void) {
     init_muxtweakgen(ui_pnl_content);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -913,10 +798,6 @@ int muxtweakgen_main(void) {
     restore_tweak_options();
     init_dropdown_settings();
 
-    dialogue_init_unsaved(
-        &save_dlg, &theme, ui_screen, lang.generic.unsaved, NULL, lang.generic.save, lang.generic.discard,
-        lang.generic.select, lang.generic.cancel
-    );
     init_timer(tweakgen_refresh_task, NULL);
 
     mux_input_options input_opts = {
@@ -925,11 +806,10 @@ int muxtweakgen_main(void) {
             {
                 [mux_input_a] = handle_a,
                 [mux_input_b] = handle_b,
-                [mux_input_x] = handle_x,
                 [mux_input_dpad_left] = handle_option_prev,
                 [mux_input_dpad_right] = handle_option_next,
-                [mux_input_dpad_up] = handle_dpad_up,
-                [mux_input_dpad_down] = handle_dpad_down,
+                [mux_input_dpad_up] = handle_list_nav_up,
+                [mux_input_dpad_down] = handle_list_nav_down,
                 [mux_input_l1] = handle_frame_prev,
                 [mux_input_l2] = handle_option_prev_multi,
                 [mux_input_r1] = handle_frame_next,
@@ -943,8 +823,8 @@ int muxtweakgen_main(void) {
         .hold_handler = {
             [mux_input_dpad_left] = handle_option_prev,
             [mux_input_dpad_right] = handle_option_next,
-            [mux_input_dpad_up] = handle_dpad_up_hold,
-            [mux_input_dpad_down] = handle_dpad_down_hold,
+            [mux_input_dpad_up] = handle_list_nav_up_hold,
+            [mux_input_dpad_down] = handle_list_nav_down_hold,
             [mux_input_l1] = handle_frame_prev,
             [mux_input_l2] = hold_call_set,
             [mux_input_r1] = handle_frame_next,

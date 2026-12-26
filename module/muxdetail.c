@@ -1391,13 +1391,13 @@ CAPABILITY_GROUP(service_features, cap_device, cap_hook, cap_background_play, ca
 
 #undef CAPABILITY_GROUP
 
-static void set_detail_value(lv_obj_t *label, const char *value) {
+static void set_detail_value(mux_item_t *label, const char *value) {
     if (!label || !value) return;
 
-    const char *current = lv_label_get_text(label);
+    const char *current = mux_text_get(label);
     if (current && strcmp(current, value) == 0) return;
 
-    lv_label_set_text(label, value);
+    mux_text_set(label, value);
 }
 
 static void update_detail_info(void) {
@@ -1465,7 +1465,7 @@ static void update_detail_info(void) {
     set_detail_value(ui_val_tp_traffic_detail, get_tp_traffic());
 }
 
-static void update_detail_info_cb(const lv_timer_t *timer) {
+static void update_detail_info_cb(const mux_timer_t *timer) {
     (void) timer;
     update_detail_info();
 }
@@ -1564,16 +1564,16 @@ static void list_nav_move(int steps, int direction);
 static void nav_refresh(void);
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_value[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_value[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
 #define DETAIL(NAME, UDATA) INIT_VALUE_ITEM(-1, detail, NAME, lang.muxdetail.label.NAME, UDATA, "");
     DETAIL_ELEMENTS
 #undef DETAIL
 
-#define DETAIL(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_detail, UDATA);
+#define DETAIL(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_detail, UDATA);
     DETAIL_ELEMENTS
 #undef DETAIL
 
@@ -1603,7 +1603,7 @@ static void init_navigation_group(void) {
         }
     } else {
         for (int i = detail_off_battery; i < detail_off_network; i++)
-            lv_obj_add_flag(ui_objects_panel[i], LV_OBJ_FLAG_HIDDEN);
+            mux_hide(ui_objects_panel[i]);
     }
 
     const int has_wireless_network = network_is_wireless();
@@ -1630,7 +1630,7 @@ static void init_navigation_group(void) {
         frames[frame_count++] = (list_frame) {lang.muxdetail.section.traffic, detail_off_traffic, detail_len_traffic};
     } else {
         for (int i = detail_off_network; i < detail_off_traffic + detail_len_traffic; i++)
-            lv_obj_add_flag(ui_objects_panel[i], LV_OBJ_FLAG_HIDDEN);
+            mux_hide(ui_objects_panel[i]);
     }
 
     list_frame_init(
@@ -1656,15 +1656,13 @@ static void list_nav_next(const int steps) {
 }
 
 static void nav_refresh(void) {
-    const struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
+    const mux_item_t *e_focused = mux_get_focused(ui_group);
     const char *action = NULL;
 
     if (list_frame_focused()) {
-        lv_obj_clear_flag(ui_lbl_nav_lr_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_lr, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_lr, 1);
     } else {
-        lv_obj_add_flag(ui_lbl_nav_lr_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_lr, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_lr, 0);
 
         if (e_focused == ui_lbl_hostname_detail) {
             action = lang.generic.edit;
@@ -1674,15 +1672,7 @@ static void nav_refresh(void) {
         }
     }
 
-    if (action) {
-        lv_label_set_text(ui_lbl_nav_a, action);
-
-        lv_obj_clear_flag(ui_lbl_nav_a_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_a, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_a_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_a, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
+    nav_show_text(nav_btn_a, action);
 }
 
 static void handle_section_prev(void) {
@@ -1716,17 +1706,17 @@ static void reload_detail(void) {
 
 static void handle_keyboard_ok_press(void) {
     key_show = 0;
-    const struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
+    const mux_item_t *e_focused = mux_get_focused(ui_group);
 
     if (e_focused == ui_lbl_hostname_detail) {
-        const char *new_hostname = lv_textarea_get_text(ui_txt_entry_detail);
+        const char *new_hostname = mux_field_get(ui_txt_entry_detail);
         if (strlen(new_hostname) < 3) goto clear_osk;
 
         play_sound(snd_confirm);
 
         toast_message(lang.muxdetail.save_host, tst_wait_f);
 
-        lv_label_set_text(ui_val_hostname_detail, new_hostname);
+        mux_text_set(ui_val_hostname_detail, new_hostname);
         write_text_to_file("/etc/hostname", "w", CHAR, new_hostname);
 
         list_frame_remember(ui_lbl_hostname_detail);
@@ -1740,8 +1730,8 @@ static void handle_keyboard_ok_press(void) {
 clear_osk:
     reset_osk(key_entry);
 
-    lv_textarea_set_text(ui_txt_entry_detail, "");
-    lv_group_set_focus_cb(ui_group, NULL);
+    mux_field_set(ui_txt_entry_detail, "");
+    mux_focus_list_watch(ui_group, NULL);
 
     osk_hide(ui_pnl_entry_detail);
 }
@@ -1753,11 +1743,11 @@ static void handle_keyboard_press(void) {
         play_sound(snd_keypress);
     }
 
-    const char *is_key = lv_btnmatrix_get_btn_text(key_entry, key_curr);
+    const char *is_key = mux_keys_get_text(key_entry, key_curr);
     if (is_key && strcasecmp(is_key, OSK_DONE) == 0) {
         handle_keyboard_ok_press();
     } else {
-        lv_event_send(key_entry, LV_EVENT_CLICKED, &key_curr);
+        mux_send(key_entry, MUX_ON_PRESS, &key_curr);
     }
 }
 
@@ -1793,7 +1783,7 @@ static void handle_a(void) {
 
     if (list_frame_focused()) return;
 
-    const struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
+    const mux_item_t *e_focused = mux_get_focused(ui_group);
 
     if (e_focused == ui_lbl_hostname_detail) {
         if (is_network_connected()) {
@@ -1803,12 +1793,12 @@ static void handle_a(void) {
             return;
         }
 
-        lv_obj_clear_flag(key_entry, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_state(key_entry, LV_STATE_DISABLED);
+        mux_show(key_entry);
+        mux_clear_state(key_entry, MUX_DISABLED);
 
         key_show = 1;
         osk_show(ui_pnl_entry_detail);
-        lv_textarea_set_text(ui_txt_entry_detail, lv_label_get_text(lv_group_get_focused(ui_group_value)));
+        mux_field_set(ui_txt_entry_detail, mux_text_get(mux_get_focused(ui_group_value)));
 
         return;
     }
@@ -1941,8 +1931,6 @@ static void handle_b(void) {
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
-
     if (msgbox_active || hold_call) return;
 
     if (key_show) {
@@ -2098,32 +2086,26 @@ static void handle_start(void) {
 
     if (dialogue_active(&warn_dlg)) return;
 
-    if (capable(cap_device) && lv_group_get_focused(ui_group) == ui_lbl_device_detail) dialogue_open(&warn_dlg, &theme);
+    if (capable(cap_device) && mux_get_focused(ui_group) == ui_lbl_device_detail) dialogue_open(&warn_dlg, &theme);
 }
 
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, "", 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.output, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {
+        {nav_btn_lr, lang.generic.change}, {nav_btn_b, lang.generic.back}, {nav_btn_x, lang.generic.output}, {0}
+    });
 
     overlay_display();
 }
 
-static void ui_refresh_task(lv_timer_t *timer __attribute__((unused))) {
+static void ui_refresh_task(mux_timer_t *timer __attribute__((unused))) {
     if (nav_moved) {
         starter_image = adjust_wallpaper_element(ui_group, starter_image, wall_general);
-        adjust_panel_priority((lv_obj_t *[]) {ui_pnl_footer, ui_pnl_header, ui_pnl_help, ui_pnl_progress_brightness,
-                                              ui_pnl_progress_volume, NULL});
+        adjust_panel_priority((mux_item_t *[]) {ui_pnl_footer, ui_pnl_header, ui_pnl_help, ui_pnl_progress_brightness,
+                                                ui_pnl_progress_volume, NULL});
 
-        lv_obj_invalidate(ui_pnl_content);
+        mux_repaint(ui_pnl_content);
         nav_moved = 0;
     }
 }
@@ -2139,8 +2121,8 @@ int muxdetail_main(void) {
     init_muxdetail(ui_screen, ui_pnl_content, &theme);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 

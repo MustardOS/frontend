@@ -18,10 +18,10 @@ typedef enum {
 } MenuItem;
 
 typedef struct {
-    lv_obj_t *panel;
-    lv_obj_t *label;
-    lv_obj_t *glyph;
-    lv_obj_t *value;
+    mux_item_t *panel;
+    mux_item_t *label;
+    mux_item_t *glyph;
+    mux_item_t *value;
 } MenuRow;
 
 static const SDL_Color fg_colours[] = {
@@ -37,7 +37,7 @@ static const SDL_Color bg_colours[] = {
 
 static MenuRow rows[ITEM_COUNT];
 static MuxtermConfig *term_config = NULL;
-static lv_obj_t *dim = NULL;
+static mux_item_t *dim = NULL;
 static int active = 0;
 static int selected = 0;
 static int quit_requested = 0;
@@ -87,80 +87,76 @@ static const char *hint_name(const int hint) {
 static void refresh_values(void) {
     char value[64];
     snprintf(value, sizeof(value), "%d pt", term_config->term_font_size);
-    lv_label_set_text(rows[ITEM_TERM_FONT_SIZE].value, value);
-    lv_label_set_text(rows[ITEM_FONT_HINTING].value, hint_name(term_config->font_hinting));
+    mux_text_set(rows[ITEM_TERM_FONT_SIZE].value, value);
+    mux_text_set(rows[ITEM_FONT_HINTING].value, hint_name(term_config->font_hinting));
 
     const int fg = colour_index(fg_colours, A_SIZE(fg_colours), term_config->solid_fg);
     const int bg = colour_index(bg_colours, A_SIZE(bg_colours), term_config->solid_bg);
-    lv_label_set_text(rows[ITEM_FG_COLOUR].value, fg_name(fg));
-    lv_label_set_text(rows[ITEM_BG_COLOUR].value, bg_name(bg));
+    mux_text_set(rows[ITEM_FG_COLOUR].value, fg_name(fg));
+    mux_text_set(rows[ITEM_BG_COLOUR].value, bg_name(bg));
 }
 
 static void refresh_focus(void) {
     for (int i = 0; i < ITEM_COUNT; i++) {
-        lv_obj_clear_state(rows[i].panel, LV_STATE_FOCUSED);
-        lv_obj_clear_state(rows[i].label, LV_STATE_FOCUSED);
-        lv_obj_clear_state(rows[i].glyph, LV_STATE_FOCUSED);
-        lv_obj_clear_state(rows[i].value, LV_STATE_FOCUSED);
+        mux_clear_state(rows[i].panel, MUX_FOCUSED);
+        mux_clear_state(rows[i].label, MUX_FOCUSED);
+        mux_clear_state(rows[i].glyph, MUX_FOCUSED);
+        mux_clear_state(rows[i].value, MUX_FOCUSED);
     }
 
-    lv_obj_add_state(rows[selected].panel, LV_STATE_FOCUSED);
-    lv_obj_add_state(rows[selected].label, LV_STATE_FOCUSED);
-    lv_obj_add_state(rows[selected].glyph, LV_STATE_FOCUSED);
-    lv_obj_add_state(rows[selected].value, LV_STATE_FOCUSED);
-    lv_obj_scroll_to_view(rows[selected].panel, LV_ANIM_OFF);
+    mux_set_state(rows[selected].panel, MUX_FOCUSED);
+    mux_set_state(rows[selected].label, MUX_FOCUSED);
+    mux_set_state(rows[selected].glyph, MUX_FOCUSED);
+    mux_set_state(rows[selected].value, MUX_FOCUSED);
+    mux_scroll_into_view(rows[selected].panel, MUX_JUMP);
 
     const int adjustable = selected < ITEM_RESET_TERMINAL;
-    nav_show_lr(adjustable);
-    nav_show_a(!adjustable, lang.generic.select);
+    nav_show(nav_btn_lr, adjustable);
+    nav_show_text(nav_btn_a, !adjustable ? lang.generic.select : NULL);
 }
 
 static void create_row(const int index, const char *label, const char *glyph, const int has_value) {
-    rows[index].panel = lv_obj_create(ui_pnl_content);
-    lv_obj_set_width(rows[index].panel, theme.misc.content.width);
+    rows[index].panel = mux_box_new(ui_pnl_content);
+    mux_set_width(rows[index].panel, theme.misc.content.width);
     apply_theme_list_panel(rows[index].panel);
 
-    rows[index].label = lv_label_create(rows[index].panel);
+    rows[index].label = mux_text_new(rows[index].panel);
     apply_theme_option_item_label(&theme, rows[index].label, label, has_value);
 
-    rows[index].glyph = lv_img_create(rows[index].panel);
+    rows[index].glyph = mux_image_new(rows[index].panel);
     apply_theme_list_glyph(&theme, rows[index].glyph, mux_module, glyph);
 
-    rows[index].value = lv_label_create(rows[index].panel);
+    rows[index].value = mux_text_new(rows[index].panel);
     apply_theme_list_value(&theme, rows[index].value, "");
-    if (!has_value) lv_obj_add_flag(rows[index].value, LV_OBJ_FLAG_HIDDEN);
+    if (!has_value) mux_hide(rows[index].value);
 }
 
 void menu_show_nav(void) {
     nav_hide_all();
-    lv_obj_set_align(ui_pnl_footer, LV_ALIGN_BOTTOM_MID);
-    lv_obj_set_style_bg_color(ui_pnl_footer, lv_color_hex(theme.footer.background), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_pnl_footer, theme.footer.background_alpha, MU_OBJ_MAIN_DEFAULT);
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.close, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.reset, 0},
-                                  {NULL, NULL, 0}});
-    lv_obj_clear_flag(ui_pnl_footer, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_move_foreground(ui_pnl_footer);
+    mux_set_anchor(ui_pnl_footer, MUX_AT_BOTTOM);
+    mux_look_back_colour(ui_pnl_footer, mux_hex(theme.footer.background), MUX_BODY);
+    mux_look_back_alpha(ui_pnl_footer, theme.footer.background_alpha, MUX_BODY);
+    setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change},
+                                  {nav_btn_a, lang.generic.select},
+                                  {nav_btn_b, lang.generic.close},
+                                  {nav_btn_x, lang.generic.reset},
+                                  {0}});
+    mux_show(ui_pnl_footer);
+    mux_to_front(ui_pnl_footer);
     refresh_focus();
 }
 
 void menu_init(MuxtermConfig *cfg) {
     term_config = cfg;
 
-    dim = lv_obj_create(ui_screen);
-    lv_obj_remove_style_all(dim);
-    lv_obj_set_size(dim, device.mux.width, device.mux.height);
-    lv_obj_set_style_bg_color(dim, lv_color_hex(0x000000), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(dim, LV_OPA_60, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_clear_flag(dim, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_flag(dim, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_move_background(dim);
+    dim = mux_box_new(ui_screen);
+    mux_clear_looks(dim);
+    mux_set_size(dim, device.mux.width, device.mux.height);
+    mux_look_back_colour(dim, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_alpha(dim, MUX_ALPHA(60), MUX_BODY);
+    mux_clear_trait(dim, MUX_SCROLLS);
+    mux_hide(dim);
+    mux_to_back(dim);
 
     create_row(ITEM_TERM_FONT_SIZE, lang.muxterm.terminal_font_size, "fontsize", 1);
     create_row(ITEM_FONT_HINTING, lang.muxterm.font_hinting, "fonthinting", 1);
@@ -173,23 +169,23 @@ void menu_init(MuxtermConfig *cfg) {
     refresh_focus();
 
     header_and_footer_setup();
-    lv_obj_add_flag(ui_pnl_header, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_pnl_footer, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_pnl_content, LV_OBJ_FLAG_HIDDEN);
+    mux_hide(ui_pnl_header);
+    mux_hide(ui_pnl_footer);
+    mux_hide(ui_pnl_content);
 }
 
 void menu_open(void) {
     if (active) return;
     active = 1;
-    lv_label_set_text(ui_lbl_title, lang.muxterm.title);
-    lv_obj_clear_flag(dim, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_pnl_header, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_pnl_footer, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_pnl_content, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_move_foreground(dim);
-    lv_obj_move_foreground(ui_pnl_header);
-    lv_obj_move_foreground(ui_pnl_content);
-    lv_obj_move_foreground(ui_pnl_footer);
+    mux_text_set(ui_lbl_title, lang.muxterm.title);
+    mux_show(dim);
+    mux_show(ui_pnl_header);
+    mux_show(ui_pnl_footer);
+    mux_show(ui_pnl_content);
+    mux_to_front(dim);
+    mux_to_front(ui_pnl_header);
+    mux_to_front(ui_pnl_content);
+    mux_to_front(ui_pnl_footer);
     refresh_values();
     menu_show_nav();
 }
@@ -197,20 +193,20 @@ void menu_open(void) {
 void menu_close(void) {
     if (!active) return;
     active = 0;
-    lv_obj_add_flag(dim, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_pnl_header, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_pnl_footer, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_pnl_content, LV_OBJ_FLAG_HIDDEN);
+    mux_hide(dim);
+    mux_hide(ui_pnl_header);
+    mux_hide(ui_pnl_footer);
+    mux_hide(ui_pnl_content);
     if (config_save_managed(term_config)) toast_message(lang.muxterm.saved, 1024);
 }
 
 static void menu_hide(void) {
     if (!active) return;
     active = 0;
-    lv_obj_add_flag(dim, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_pnl_header, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_pnl_footer, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_pnl_content, LV_OBJ_FLAG_HIDDEN);
+    mux_hide(dim);
+    mux_hide(ui_pnl_header);
+    mux_hide(ui_pnl_footer);
+    mux_hide(ui_pnl_content);
 }
 
 int menu_is_active(void) {

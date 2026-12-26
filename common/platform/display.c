@@ -8,9 +8,7 @@
 #include <sys/ioctl.h>
 #include <common/compat/sdl.h>
 #include <common/compat/sdl_image.h>
-#include <lvgl/src/draw/sdl/lv_draw_sdl.h>
 #include <common/runtime/perf.h>
-#include <lvgl/src/draw/sdl/lv_draw_sdl_texture_cache.h>
 #include <common/display/anim.h>
 #include <common/display/language.h>
 #include <common/runtime/log.h>
@@ -76,9 +74,6 @@ typedef struct {
     SDL_Texture *theme_overlay;
     uint8_t theme_overlay_opacity;
     SDL_Rect theme_overlay_rect;
-
-    // Shadow layer composited between background and UI texture
-    SDL_Texture *shadow_layer;
 } monitor_t;
 
 static monitor_t monitor;
@@ -117,10 +112,6 @@ SDL_Renderer *display_get_renderer(void) {
 
 SDL_Window *display_get_window(void) {
     return monitor.window;
-}
-
-SDL_Texture *display_get_shadow_layer(void) {
-    return monitor.shadow_layer;
 }
 
 int display_startup_transition_active(void) {
@@ -951,27 +942,11 @@ void sdl_init(void) {
     SDL_SetTextureScaleMode(monitor.texture, SDL_SCALEMODE_NEAREST);
     update_blend_mode();
 
-    if (config.visual.render_shadows) {
-        monitor.shadow_layer = SDL_CreateTexture(
-            monitor.renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, device.mux.width, device.mux.height
-        );
-        if (!monitor.shadow_layer) {
-            LOG_WARN("video", "Shadow layer unavailable, continuing without shadows: %s", SDL_GetError());
-        } else {
-            SDL_SetTextureBlendMode(monitor.shadow_layer, SDL_BLENDMODE_BLEND);
-
-            SDL_SetRenderTarget(monitor.renderer, monitor.shadow_layer);
-            SDL_SetRenderDrawBlendMode(monitor.renderer, SDL_BLENDMODE_NONE);
-            SDL_SetRenderDrawColor(monitor.renderer, 0, 0, 0, 0);
-            SDL_RenderFillRect(monitor.renderer, NULL);
-        }
-    } else {
-        LOG_INFO("video", "Shadow render target disabled");
-    }
-
     /* Clear the UI render-target texture to transparent black. */
 
     SDL_SetRenderTarget(monitor.renderer, monitor.texture);
+    SDL_SetRenderDrawBlendMode(monitor.renderer, SDL_BLENDMODE_NONE);
+    SDL_SetRenderDrawColor(monitor.renderer, 0, 0, 0, 0);
     SDL_RenderFillRect(monitor.renderer, NULL);
     SDL_SetRenderDrawBlendMode(monitor.renderer, SDL_BLENDMODE_BLEND);
     SDL_SetRenderTarget(monitor.renderer, NULL);
@@ -1021,10 +996,6 @@ static void release_display(void) {
     moss_shutdown();
     saver_message_destroy(&video_saver_empty);
 
-    if (monitor.shadow_layer) {
-        SDL_DestroyTexture(monitor.shadow_layer);
-        monitor.shadow_layer = NULL;
-    }
     if (startup_splash) {
         SDL_DestroyTexture(startup_splash);
         startup_splash = NULL;
@@ -1284,12 +1255,6 @@ void display_clear_ui_layer(void) {
     SDL_SetRenderDrawBlendMode(monitor.renderer, SDL_BLENDMODE_NONE);
     SDL_SetRenderDrawColor(monitor.renderer, 0, 0, 0, 0);
     SDL_RenderFillRect(monitor.renderer, NULL);
-    if (monitor.shadow_layer) {
-        SDL_SetRenderTarget(monitor.renderer, monitor.shadow_layer);
-        SDL_SetRenderViewport(monitor.renderer, NULL);
-        SDL_SetRenderClipRect(monitor.renderer, NULL);
-        SDL_RenderFillRect(monitor.renderer, NULL);
-    }
     SDL_FlushRenderer(monitor.renderer);
     SDL_SetRenderTarget(monitor.renderer, previous_target);
     SDL_SetRenderViewport(monitor.renderer, &previous_viewport);
@@ -1334,13 +1299,8 @@ void display_map_logical_rect(const SDL_Rect *logical, SDL_Rect *physical) {
     if (logical->h > 0 && physical->h < 1) physical->h = 1;
 }
 
-static void mark_first_paint(void) {
-    static int marked = 0;
-    if (marked) return;
-    marked = 1;
-
-    const char *paint_marker = strcmp(mux_module, "muxmessage") == 0 ? LOADING_PAINT : FIRST_PAINT;
-    if (file_exist(paint_marker)) return;
+void display_mark_paint(const char *marker) {
+    if (file_exist(marker)) return;
 
     char uptime[64] = "";
     FILE *up = fopen("/proc/uptime", "r");
@@ -1351,11 +1311,19 @@ static void mark_first_paint(void) {
 
     if (!uptime[0]) return;
 
-    FILE *out = fopen(paint_marker, "w");
+    FILE *out = fopen(marker, "w");
     if (!out) return;
 
     fputs(uptime, out);
     fclose(out);
+}
+
+static void mark_first_paint(void) {
+    static int marked = 0;
+    if (marked) return;
+    marked = 1;
+
+    display_mark_paint(strcmp(mux_module, "muxmessage") == 0 ? LOADING_PAINT : FIRST_PAINT);
 }
 
 void display_render_logical_texture(SDL_Renderer *renderer, SDL_Texture *texture) {
@@ -1450,25 +1418,8 @@ static void composite_to(SDL_Texture *target, const int present) {
     }
 
     if (!ui_layer_hidden) {
-        if (monitor.shadow_layer) {
-            if (monitor.angle == 0.0) {
-                SDL_RenderTexture(monitor.renderer, monitor.shadow_layer, NULL, MU_FRECT(&monitor.dest_rect));
-            } else {
-                SDL_RenderTextureRotated(
-                    monitor.renderer, monitor.shadow_layer, NULL, MU_FRECT(&monitor.dest_rect), monitor.angle,
-                    MU_FPOINT(monitor.pivot_ptr), SDL_FLIP_NONE
-                );
-            }
-        }
-
         if (!monitor_blend_configured) {
-            if (!SDL_SetTextureBlendMode(
-                    monitor.texture,
-                    SDL_ComposeCustomBlendMode(
-                        SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD,
-                        SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD
-                    )
-                ))
+            if (!SDL_SetTextureBlendMode(monitor.texture, mu_premultiplied_blend()))
                 SDL_SetTextureBlendMode(monitor.texture, SDL_BLENDMODE_BLEND);
             monitor_blend_configured = 1;
         }
@@ -1801,30 +1752,9 @@ void display_set_stop_requested_query(int (*fn)(void)) {
     stop_requested_query = fn;
 }
 
-void display_flush(lv_disp_drv_t *disp_drv, const lv_area_t *area, lv_color_t *color_p) {
-    (void) area;
-    (void) color_p;
-
-    if (!monitor.renderer) {
-        lv_disp_flush_ready(disp_drv);
-        return;
-    }
-
-    if (!lv_disp_flush_is_last(disp_drv)) {
-        lv_disp_flush_ready(disp_drv);
-        return;
-    }
+void display_present(void) {
+    if (!monitor.renderer) return;
 
     display_check_idle_saver();
-
     if (!composite_suppressed) display_composite_frame();
-    lv_disp_flush_ready(disp_drv);
-}
-
-void canvas_invalidate_gpu_texture(lv_obj_t *canvas) {
-    lv_disp_t *disp = lv_disp_get_default();
-    if (!disp || !disp->driver || !disp->driver->draw_ctx) return;
-
-    lv_draw_sdl_ctx_t *sdl_ctx = (lv_draw_sdl_ctx_t *) disp->driver->draw_ctx;
-    lv_draw_sdl_texture_cache_remove_src(sdl_ctx, lv_canvas_get_img(canvas));
 }

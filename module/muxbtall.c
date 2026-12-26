@@ -15,7 +15,7 @@ static void list_nav_next(int steps);
 static void cancel_bt_poll(void);
 
 static int bt_list_pending = 0;
-static lv_timer_t *bt_poll_timer = NULL;
+static mux_timer_t *bt_poll_timer = NULL;
 
 static void populate_paired_device_list(void) {
     FILE *file = fopen(CONF_CONFIG_PATH "bluetooth/paired", "r");
@@ -47,37 +47,37 @@ static void populate_paired_device_list(void) {
 
         ui_count_static++;
 
-        lv_obj_t *ui_pnl_device = lv_obj_create(ui_pnl_content);
+        mux_item_t *ui_pnl_device = mux_box_new(ui_pnl_content);
         apply_theme_list_panel(ui_pnl_device);
 
-        lv_obj_t *ui_lbl_device = lv_label_create(ui_pnl_device);
+        mux_item_t *ui_lbl_device = mux_text_new(ui_pnl_device);
         apply_theme_option_item_label(&theme, ui_lbl_device, name, 1);
 
-        lv_obj_t *ui_lbl_device_status = lv_label_create(ui_pnl_device);
+        mux_item_t *ui_lbl_device_status = mux_text_new(ui_pnl_device);
         apply_theme_list_value(
             &theme, ui_lbl_device_status, connected ? lang.muxbtall.connected : lang.muxbtall.disconnected
         );
 
-        lv_obj_t *ui_ico_device = lv_img_create(ui_pnl_device);
+        mux_item_t *ui_ico_device = mux_image_new(ui_pnl_device);
         apply_theme_list_glyph(&theme, ui_ico_device, mux_module, "bluetooth");
 
-        lv_group_add_obj(ui_group, ui_lbl_device);
-        lv_group_add_obj(ui_group_value, ui_lbl_device_status);
-        lv_group_add_obj(ui_group_glyph, ui_ico_device);
-        lv_group_add_obj(ui_group_panel, ui_pnl_device);
+        mux_focus_list_add(ui_group, ui_lbl_device);
+        mux_focus_list_add(ui_group_value, ui_lbl_device_status);
+        mux_focus_list_add(ui_group_glyph, ui_ico_device);
+        mux_focus_list_add(ui_group_panel, ui_pnl_device);
 
         set_owned_user_data(ui_pnl_device, strdup(mac));
     }
     fclose(file);
 
-    if (ui_count_static > 0) lv_obj_update_layout(ui_pnl_content);
+    if (ui_count_static > 0) mux_layout_now(ui_pnl_content);
 }
 
 static void bt_list_complete(const int exit_code __attribute__((unused))) {
     if (!bt_list_pending) return;
     bt_list_pending = 0;
     if (bt_poll_timer) {
-        lv_timer_del(bt_poll_timer);
+        mux_timer_stop(bt_poll_timer);
         bt_poll_timer = NULL;
     }
 
@@ -85,7 +85,7 @@ static void bt_list_complete(const int exit_code __attribute__((unused))) {
     populate_paired_device_list();
 
     if (ui_count_static == 0) {
-        empty_state_show_action(lang.muxbtall.none, lang.muxbtall.none_hint, "x", lang.generic.scan);
+        empty_state_show_action(lang.muxbtall.none, lang.muxbtall.none_hint, nav_btn_x, lang.generic.scan);
         check_focus();
         return;
     }
@@ -102,7 +102,7 @@ static void bt_list_complete(const int exit_code __attribute__((unused))) {
     check_focus();
 }
 
-static void bt_poll_task(lv_timer_t *timer __attribute__((unused))) {
+static void bt_poll_task(mux_timer_t *timer __attribute__((unused))) {
     if (bt_list_pending) exec_watch_task();
 }
 
@@ -121,14 +121,14 @@ static void create_paired_device_items(void) {
 }
 
 static const char *get_focused_device_mac(void) {
-    lv_obj_t *panel = lv_group_get_focused(ui_group_panel);
+    mux_item_t *panel = mux_get_focused(ui_group_panel);
     if (!panel) return NULL;
 
-    return lv_obj_get_user_data(panel);
+    return mux_get_data(panel);
 }
 
 static void check_focus(void) {
-    nav_show_a(ui_count_static > 0 && lv_group_get_focused(ui_group) != NULL, lang.generic.select);
+    nav_show_text(nav_btn_a, ui_count_static > 0 && mux_get_focused(ui_group) != NULL ? lang.generic.select : NULL);
 }
 
 static void list_nav_move(const int steps, const int direction) {
@@ -167,7 +167,7 @@ static void handle_a(void) {
 
 static void cancel_bt_poll(void) {
     if (bt_poll_timer) {
-        lv_timer_del(bt_poll_timer);
+        mux_timer_stop(bt_poll_timer);
         bt_poll_timer = NULL;
     }
 
@@ -176,8 +176,6 @@ static void cancel_bt_poll(void) {
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
-
     if (msgbox_active || hold_call) return;
 
     play_sound(snd_confirm);
@@ -212,13 +210,9 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.scan, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {
+        {nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {nav_btn_x, lang.generic.scan}, {0}
+    });
 
     check_focus();
     overlay_display();
@@ -231,8 +225,8 @@ int muxbtall_main(void) {
     init_ui_common_screen(&theme, &device, &lang, lang.muxconnect.bluetooth);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -241,7 +235,7 @@ int muxbtall_main(void) {
     create_paired_device_items();
 
     init_timer(ui_gen_refresh_task, NULL);
-    bt_poll_timer = lv_timer_create(bt_poll_task, 300, NULL);
+    bt_poll_timer = mux_timer_new(300, bt_poll_task, NULL);
 
     mux_input_options input_opts = {
         .swap_axis = theme.misc.navigation_type == 1,

@@ -467,6 +467,7 @@ int main(void) {
     build_textures();
     build_layout();
 
+    display_mark_paint(LOADING_PAINT);
     main_loop();
 
     cleanup();

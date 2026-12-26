@@ -32,7 +32,7 @@ typedef struct {
     mux_dialogue dlg;
 } mux_more;
 
-void more_open(mux_more *m, struct theme_config *t, lv_obj_t *parent, const more_entry *entries, int count);
+void more_open(mux_more *m, struct theme_config *t, mux_item_t *parent, const more_entry *entries, int count);
 
 void more_focus_last(mux_more *m);
 

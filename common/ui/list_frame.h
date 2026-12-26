@@ -1,6 +1,6 @@
 #pragma once
 
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 #include <common/display/theme.h>
 
 #define LIST_FRAME_MAX 32
@@ -12,8 +12,8 @@ typedef struct {
 } list_frame;
 
 int list_frame_init(
-    struct theme_config *t, lv_obj_t *parent, const list_frame *frames, int frame_count, lv_obj_t **panels,
-    lv_obj_t **labels, lv_obj_t **glyphs, lv_obj_t **values, int total_rows
+    struct theme_config *t, mux_item_t *parent, const list_frame *frames, int frame_count, mux_item_t **panels,
+    mux_item_t **labels, mux_item_t **glyphs, mux_item_t **values, int total_rows
 );
 
 int list_frame_active(void);
@@ -24,7 +24,7 @@ void list_frame_set_bar_hidden(int hidden);
 
 void list_frame_help(void);
 
-void list_frame_remember(const lv_obj_t *label);
+void list_frame_remember(const mux_item_t *label);
 
 void list_frame_remember_section(void);
 
@@ -40,7 +40,7 @@ int list_frame_set_suppressed(int row, int suppress);
 
 int list_frame_steps_to_row(int row);
 
-int list_frame_row_of(const lv_obj_t *label);
+int list_frame_row_of(const mux_item_t *label);
 
 int list_frame_restore(void);
 

@@ -20,7 +20,6 @@
 #include <common/config/config.h>
 #include <common/ui/common.h>
 #include <common/ui/image.h>
-#include <lvgl/src/draw/sdl/lv_draw_sdl_texture_cache.h>
 
 #define PRESENT_MS               16   // Presentation timer period (main thread)
 #define FADE_STEP_MS             16   // How many ms between fade steps
@@ -43,18 +42,18 @@ static char video_path[MAX_BUFFER_SIZE];
 static char saved_wall_path[MAX_BUFFER_SIZE];
 static int saved_wall_still = 0;
 static char preview_pending_path[MAX_BUFFER_SIZE];
-static const lv_obj_t *preview_pending_container = NULL;
-static const lv_obj_t *preview_pending_box = NULL;
-static lv_obj_t *preview_pending_image = NULL;
+static const mux_item_t *preview_pending_container = NULL;
+static const mux_item_t *preview_pending_box = NULL;
+static mux_item_t *preview_pending_image = NULL;
 static video_size_cb preview_pending_size = NULL;
-static lv_obj_t *preview_image = NULL;
+static mux_item_t *preview_image = NULL;
 static video_size_cb preview_size = NULL;
-static lv_img_dsc_t *image_dsc = NULL;
-static lv_opa_t image_opa = LV_OPA_COVER;
+static mux_bitmap_t *preview_bitmap = NULL;
+static mux_alpha_t image_alpha = MUX_ALPHA_FULL;
 
-static lv_timer_t *preview_timer = NULL;
-static lv_timer_t *present_timer = NULL;
-static lv_timer_t *fade_timer = NULL;
+static mux_timer_t *preview_timer = NULL;
+static mux_timer_t *present_timer = NULL;
+static mux_timer_t *fade_timer = NULL;
 
 static SDL_Thread *decode_thread = NULL;
 static SDL_Mutex *vq_lock = NULL;
@@ -73,6 +72,8 @@ static int has_frame = 0;
 static int is_wallpaper = 0;
 static int wallpaper_frozen = 0;
 static int wallpaper_still = 0;
+static int wallpaper_resting = 0;
+static int wallpaper_scale = 0;
 static int preview_embedded = 0;
 static int preview_alpha = 255;
 static int64_t clip_start_ms = 0;
@@ -432,13 +433,13 @@ static void wallpaper_cb(SDL_Renderer *r) {
     SDL_RenderTexture(r, video_tex, NULL, MU_FRECT(&video_dst));
 }
 
-static void fade_cb(lv_timer_t *t) {
+static void fade_cb(mux_timer_t *t) {
     fade_step++;
     dim_alpha = DIM_TARGET * fade_step / FADE_STEPS;
 
     if (fade_step >= FADE_STEPS) {
         dim_alpha = DIM_TARGET;
-        lv_timer_del(t);
+        mux_timer_stop(t);
         fade_timer = NULL;
     }
 
@@ -446,16 +447,11 @@ static void fade_cb(lv_timer_t *t) {
 }
 
 static void image_forget_texture(void) {
-    if (!image_dsc) return;
-
-    lv_img_cache_invalidate_src(image_dsc);
-    const lv_disp_t *disp = lv_disp_get_default();
-    if (disp && disp->driver && disp->driver->draw_ctx)
-        lv_draw_sdl_texture_cache_remove_src((lv_draw_sdl_ctx_t *) disp->driver->draw_ctx, image_dsc);
+    if (preview_bitmap) mux_image_forget(preview_bitmap);
 }
 
 static int ensure_image(const AVFrame *f) {
-    if (image_dsc) return 1;
+    if (preview_bitmap) return 1;
 
     const int w = f->width;
     const int h = f->height;
@@ -470,15 +466,15 @@ static int ensure_image(const AVFrame *f) {
     sws_ctx = sws_getContext(
         w, h, (enum AVPixelFormat) f->format, target_w, target_h, AV_PIX_FMT_BGRA, SWS_BILINEAR, NULL, NULL, NULL
     );
-    image_dsc = lv_img_buf_alloc(target_w, target_h, LV_IMG_CF_TRUE_COLOR_ALPHA);
-    if (!sws_ctx || !image_dsc) return 0;
+    preview_bitmap = mux_bitmap_new(target_w, target_h, MUX_PIXELS_ALPHA);
+    if (!sws_ctx || !preview_bitmap) return 0;
 
-    memset((void *) image_dsc->data, 0, image_dsc->data_size);
-    if (!lv_obj_is_valid(preview_image)) return 0;
+    memset((void *) preview_bitmap->data, 0, preview_bitmap->size);
+    if (!mux_exists(preview_image)) return 0;
 
-    image_opa = lv_obj_get_style_img_opa(preview_image, LV_PART_MAIN);
+    image_alpha = mux_get_look_image_alpha(preview_image, MUX_BODY);
     clear_image(preview_image);
-    lv_img_set_src(preview_image, image_dsc);
+    mux_image_set(preview_image, preview_bitmap);
     return 1;
 }
 
@@ -492,7 +488,7 @@ static int ensure_texture(const AVFrame *f) {
 
     const enum AVPixelFormat fmt = (enum AVPixelFormat) f->format;
 
-    // Theme scaling causes LVGL to return theme resolution instead of actual device resolution
+    // Theme scaling causes mux to return theme resolution instead of actual device resolution
     const struct screen_dimension dims = get_device_dimensions();
     const int16_t dw = dims.width;
     const int16_t dh = dims.height;
@@ -600,16 +596,16 @@ static int ensure_texture(const AVFrame *f) {
 }
 
 static void image_upload(const AVFrame *f) {
-    if (!ensure_image(f) || !lv_obj_is_valid(preview_image)) return;
+    if (!ensure_image(f) || !mux_exists(preview_image)) return;
 
-    uint8_t *dst[4] = {(uint8_t *) image_dsc->data, NULL, NULL, NULL};
-    const int dls[4] = {(int) image_dsc->header.w * 4, 0, 0, 0};
+    uint8_t *dst[4] = {(uint8_t *) preview_bitmap->data, NULL, NULL, NULL};
+    const int dls[4] = {(int) preview_bitmap->info.width * 4, 0, 0, 0};
     if (sws_scale(sws_ctx, (const uint8_t **) f->data, f->linesize, 0, f->height, dst, dls) <= 0) return;
 
     image_forget_texture();
     if (clip_fade_in_ms > 0 || clip_fade_out_ms > 0)
-        lv_obj_set_style_img_opa(preview_image, (lv_opa_t) (image_opa * preview_alpha / 255), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_invalidate(preview_image);
+        mux_look_image_alpha(preview_image, (mux_alpha_t) (image_alpha * preview_alpha / 255), MUX_BODY);
+    mux_repaint(preview_image);
     has_frame = 1;
 }
 
@@ -804,7 +800,7 @@ static int decode_thread_fn(void *unused __attribute__((unused))) {
     return 0;
 }
 
-static void present_cb(lv_timer_t *t __attribute__((unused))) {
+static void present_cb(mux_timer_t *t __attribute__((unused))) {
     if (!fmt_ctx || !present_frame) return;
 
     const uint32_t ticks = SDL_GetTicks();
@@ -862,7 +858,7 @@ static void present_cb(lv_timer_t *t __attribute__((unused))) {
         decode_run = 0;
         SDL_SignalCondition(vq_cond);
         SDL_UnlockMutex(vq_lock);
-        lv_timer_pause(present_timer);
+        mux_timer_hold(present_timer);
     }
 }
 
@@ -913,14 +909,14 @@ static void cleanup(void) {
         display_clear_video_overlay();
     }
 
-    if (preview_image && lv_obj_is_valid(preview_image) && lv_img_get_src(preview_image) == image_dsc) {
-        lv_img_set_src(preview_image, &ui_img_blank);
-        lv_obj_set_style_img_opa(preview_image, image_opa, MU_OBJ_MAIN_DEFAULT);
+    if (preview_image && mux_exists(preview_image) && mux_image_get(preview_image) == preview_bitmap) {
+        mux_image_set(preview_image, &ui_img_blank);
+        mux_look_image_alpha(preview_image, image_alpha, MUX_BODY);
     }
-    if (image_dsc) {
+    if (preview_bitmap) {
         image_forget_texture();
-        lv_img_buf_free(image_dsc);
-        image_dsc = NULL;
+        mux_bitmap_free(preview_bitmap);
+        preview_bitmap = NULL;
     }
     preview_image = NULL;
     preview_size = NULL;
@@ -931,6 +927,7 @@ static void cleanup(void) {
     is_wallpaper = 0;
     wallpaper_frozen = 0;
     wallpaper_still = 0;
+    wallpaper_resting = 0;
     preview_embedded = 0;
     preview_alpha = 255;
     clip_start_ms = clip_end_ms = clip_fade_in_ms = clip_fade_out_ms = 0;
@@ -939,12 +936,12 @@ static void cleanup(void) {
     last_pts = INT64_MIN;
 
     if (fade_timer) {
-        lv_timer_del(fade_timer);
+        mux_timer_stop(fade_timer);
         fade_timer = NULL;
     }
 
     if (present_timer) {
-        lv_timer_del(present_timer);
+        mux_timer_stop(present_timer);
         present_timer = NULL;
     }
 
@@ -1124,9 +1121,9 @@ static void preview_open(void) {
 
     if (!preview_image) display_set_video_overlay(sdl_overlay_cb);
 
-    present_timer = lv_timer_create(present_cb, PRESENT_MS, NULL);
+    present_timer = mux_timer_new(PRESENT_MS, present_cb, NULL);
     if (!preview_embedded)
-        fade_timer = lv_timer_create(fade_cb, FADE_STEP_MS, NULL);
+        fade_timer = mux_timer_new(FADE_STEP_MS, fade_cb, NULL);
     else
         display_composite_frame();
 
@@ -1137,36 +1134,36 @@ fail:
 }
 
 static int preview_resolve_area(SDL_Rect *out) {
-    const lv_obj_t *container =
-        preview_pending_container && lv_obj_is_valid(preview_pending_container) ? preview_pending_container : NULL;
-    const lv_obj_t *box = preview_pending_box && lv_obj_is_valid(preview_pending_box) ? preview_pending_box : NULL;
+    const mux_item_t *container =
+        preview_pending_container && mux_exists(preview_pending_container) ? preview_pending_container : NULL;
+    const mux_item_t *box = preview_pending_box && mux_exists(preview_pending_box) ? preview_pending_box : NULL;
     preview_pending_container = preview_pending_box = NULL;
     preview_pending_image = NULL;
     preview_pending_size = NULL;
 
-    lv_area_t area = {0};
-    const lv_obj_t *target = box ? box : container;
+    mux_rect_t area = {0};
+    const mux_item_t *target = box ? box : container;
     if (target) {
-        lv_obj_update_layout((lv_obj_t *) target);
-        lv_obj_get_coords(target, &area);
+        mux_layout_now((mux_item_t *) target);
+        mux_get_rect(target, &area);
     }
-    if (container && ((area.x2 - area.x1 + 1) < 16 || (area.y2 - area.y1 + 1) < 16)) {
+    if (container && ((area.right - area.left + 1) < 16 || (area.bottom - area.top + 1) < 16)) {
         target = container;
-        lv_obj_get_coords(target, &area);
+        mux_get_rect(target, &area);
     }
 
-    *out = (SDL_Rect) {area.x1, area.y1, area.x2 >= area.x1 ? area.x2 - area.x1 + 1 : lv_disp_get_hor_res(NULL),
-                       area.y2 >= area.y1 ? area.y2 - area.y1 + 1 : lv_disp_get_ver_res(NULL)};
+    *out = (SDL_Rect) {area.left, area.top, area.right >= area.left ? area.right - area.left + 1 : mux_screen_width(),
+                       area.bottom >= area.top ? area.bottom - area.top + 1 : mux_screen_height()};
     return target != NULL;
 }
 
-static void preview_timer_cb(lv_timer_t *t __attribute__((unused))) {
-    lv_timer_pause(preview_timer);
+static void preview_timer_cb(mux_timer_t *t __attribute__((unused))) {
+    mux_timer_hold(preview_timer);
     if (!preview_pending_path[0]) return;
 
     snprintf(video_path, sizeof(video_path), "%s", preview_pending_path);
     preview_pending_path[0] = '\0';
-    lv_obj_t *image = preview_pending_image && lv_obj_is_valid(preview_pending_image) ? preview_pending_image : NULL;
+    mux_item_t *image = preview_pending_image && mux_exists(preview_pending_image) ? preview_pending_image : NULL;
     const video_size_cb size = preview_pending_size;
     preview_pending_image = NULL;
     preview_pending_size = NULL;
@@ -1184,6 +1181,7 @@ static void wallpaper_open(void) {
     const char *fail_reason = "unknown";
 
     is_wallpaper = 1;
+    wallpaper_scale = config.visual.background_scale;
 
     if (avformat_open_input(&fmt_ctx, video_path, NULL, NULL) < 0) {
         fail_reason = "could not open the file";
@@ -1281,7 +1279,7 @@ static void wallpaper_open(void) {
     }
 
     display_set_video_background(wallpaper_cb);
-    present_timer = lv_timer_create(present_cb, PRESENT_MS, NULL);
+    present_timer = mux_timer_new(PRESENT_MS, present_cb, NULL);
 
     LOG_INFO("video", "Wallpaper playing: %s", video_path);
     return;
@@ -1291,8 +1289,39 @@ fail:
     cleanup();
 }
 
+static void wallpaper_resume(void) {
+    wallpaper_resting = 0;
+    display_set_video_background(wallpaper_cb);
+    if (wallpaper_still) return;
+
+    mux_timer_release(present_timer);
+    mux_timer_make_due(present_timer);
+}
+
+void video_wallpaper_rest(void) {
+    if (!config.visual.video_wallpaper) {
+        if (is_wallpaper) video_wallpaper_stop();
+        return;
+    }
+    if (!video_wallpaper_active()) return;
+
+    mux_timer_hold(present_timer);
+    display_clear_video_background();
+    wallpaper_frozen = 0;
+    wallpaper_resting = 1;
+}
+
+void video_wallpaper_forget(void) {
+    if (wallpaper_resting) video_wallpaper_stop();
+}
+
 void video_wallpaper_play_still(const char *path, const int still) {
-    if (video_wallpaper_active() && strcmp(video_path, path) == 0 && wallpaper_still == !!still) return;
+    const int same = strcmp(video_path, path) == 0 && wallpaper_still == !!still;
+    if (same
+        && (video_wallpaper_active() || (wallpaper_resting && wallpaper_scale == config.visual.background_scale))) {
+        if (wallpaper_resting) wallpaper_resume();
+        return;
+    }
 
     cleanup();
     snprintf(video_path, sizeof(video_path), "%s", path);
@@ -1310,7 +1339,7 @@ void video_wallpaper_stop(void) {
 }
 
 int video_wallpaper_active(void) {
-    return is_wallpaper && present_timer != NULL;
+    return is_wallpaper && !wallpaper_resting && present_timer != NULL;
 }
 
 void video_wallpaper_freeze(const int frozen) {
@@ -1318,10 +1347,10 @@ void video_wallpaper_freeze(const int frozen) {
 
     wallpaper_frozen = frozen;
     if (frozen) {
-        lv_timer_pause(present_timer);
+        mux_timer_hold(present_timer);
     } else {
-        lv_timer_resume(present_timer);
-        lv_timer_ready(present_timer);
+        mux_timer_release(present_timer);
+        mux_timer_make_due(present_timer);
     }
 }
 
@@ -1329,11 +1358,11 @@ int video_playing(void) {
     return (video_wallpaper_active() && !wallpaper_frozen && !wallpaper_still) || video_preview_active();
 }
 
-void video_preview_arm_image(const char *path, lv_obj_t *image, const video_size_cb size) {
+void video_preview_arm_image(const char *path, mux_item_t *image, const video_size_cb size) {
     video_preview_arm_image_delay(path, image, size, 0);
 }
 
-void video_preview_arm_image_delay(const char *path, lv_obj_t *image, const video_size_cb size, const int delay_ms) {
+void video_preview_arm_image_delay(const char *path, mux_item_t *image, const video_size_cb size, const int delay_ms) {
     video_preview_arm(path, delay_ms, NULL, NULL);
     preview_pending_image = image;
     preview_pending_size = size;
@@ -1343,16 +1372,17 @@ int video_preview_matches(const char *path) {
     if (!path || !path[0] || is_wallpaper) return 0;
     if (preview_pending_path[0]) return strcmp(preview_pending_path, path) == 0;
 
-    return strcmp(video_path, path) == 0 && (present_timer || fmt_ctx || decode_thread || preview_image || image_dsc);
+    return strcmp(video_path, path) == 0
+           && (present_timer || fmt_ctx || decode_thread || preview_image || preview_bitmap);
 }
 
-void video_preview_arm(const char *path, const int delay_ms, const lv_obj_t *container, const lv_obj_t *box_img) {
+void video_preview_arm(const char *path, const int delay_ms, const mux_item_t *container, const mux_item_t *box_img) {
     preview_pending_container = container;
     preview_pending_box = box_img;
     preview_pending_image = NULL;
     preview_pending_size = NULL;
 
-    if (is_wallpaper && video_path[0] && !saved_wall_path[0]) {
+    if (video_wallpaper_active() && video_path[0] && !saved_wall_path[0]) {
         snprintf(saved_wall_path, sizeof(saved_wall_path), "%s", video_path);
         saved_wall_still = wallpaper_still;
     }
@@ -1360,14 +1390,14 @@ void video_preview_arm(const char *path, const int delay_ms, const lv_obj_t *con
     snprintf(preview_pending_path, sizeof(preview_pending_path), "%s", path);
 
     if (!preview_timer) {
-        preview_timer = lv_timer_create(preview_timer_cb, (uint32_t) (delay_ms > 0 ? delay_ms : 1), NULL);
-        lv_timer_pause(preview_timer);
+        preview_timer = mux_timer_new((uint32_t) (delay_ms > 0 ? delay_ms : 1), preview_timer_cb, NULL);
+        mux_timer_hold(preview_timer);
     } else {
-        lv_timer_set_period(preview_timer, (uint32_t) (delay_ms > 0 ? delay_ms : 1));
+        mux_timer_set_every(preview_timer, (uint32_t) (delay_ms > 0 ? delay_ms : 1));
     }
 
-    lv_timer_reset(preview_timer);
-    lv_timer_resume(preview_timer);
+    mux_timer_restart(preview_timer);
+    mux_timer_release(preview_timer);
 }
 
 int video_preview_active(void) {
@@ -1376,7 +1406,7 @@ int video_preview_active(void) {
 
 void video_preview_cancel(void) {
     const int pending = preview_pending_path[0] != '\0';
-    if (preview_timer) lv_timer_pause(preview_timer);
+    if (preview_timer) mux_timer_hold(preview_timer);
     preview_pending_path[0] = '\0';
     preview_pending_container = preview_pending_box = NULL;
     preview_pending_image = NULL;
@@ -1387,7 +1417,7 @@ void video_preview_cancel(void) {
         return;
     }
 
-    if (!pending && !present_timer && !fmt_ctx && !preview_image && !image_dsc && !decode_thread
+    if (!pending && !present_timer && !fmt_ctx && !preview_image && !preview_bitmap && !decode_thread
         && !saved_wall_path[0]) {
         video_path[0] = '\0';
         return;
@@ -1409,7 +1439,7 @@ void video_preview_cancel(void) {
 
 void video_preview_destroy(void) {
     if (preview_timer) {
-        lv_timer_del(preview_timer);
+        mux_timer_stop(preview_timer);
         preview_timer = NULL;
     }
 
@@ -1417,9 +1447,8 @@ void video_preview_destroy(void) {
     preview_pending_container = preview_pending_box = NULL;
     preview_pending_image = NULL;
     preview_pending_size = NULL;
-    cleanup();
     saved_wall_path[0] = '\0';
-    video_path[0] = '\0';
+    if (!wallpaper_resting) video_wallpaper_stop();
 }
 
 const char *video_wallpaper_path(void) {

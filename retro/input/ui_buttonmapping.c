@@ -47,7 +47,7 @@ static int picker_cells[GRID_CELL_COUNT];
 static int picker_cell_count = 0;
 static int picker_full_count = 0;
 static int picker_core = 0;
-static lv_obj_t *picker_grid = NULL;
+static mux_item_t *picker_grid = NULL;
 static int grid_index = 0;
 
 static int picker_active = 0;
@@ -183,10 +183,8 @@ static void row_action(const int index) {
 }
 
 static void closed(void) {
-    lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+    nav_show(nav_btn_x, 0);
+    nav_show(nav_btn_y, 0);
 
     input_port_menu_reopen_button_mapping(active_port);
 }
@@ -267,23 +265,14 @@ static void apply_nav_bar(void) {
     }
 
     if (nav_state_shown == 2) {
-        setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                      {ui_lbl_nav_lr, lang.muxretro.settings_screen.turbo_modes, 0},
-                                      {ui_lbl_nav_a_glyph, "", 0},
-                                      {ui_lbl_nav_a, lang.generic.set, 0},
-                                      {ui_lbl_nav_b_glyph, "", 0},
-                                      {ui_lbl_nav_b, lang.generic.back, 0},
-                                      {NULL, NULL, 0}});
+        setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.muxretro.settings_screen.turbo_modes},
+                                      {nav_btn_a, lang.generic.set},
+                                      {nav_btn_b, lang.generic.back},
+                                      {0}});
     } else {
-        setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                      {ui_lbl_nav_a, lang.generic.set, 0},
-                                      {ui_lbl_nav_b_glyph, "", 0},
-                                      {ui_lbl_nav_b, lang.generic.back, 0},
-                                      {NULL, NULL, 0}});
-        nav_show_lr(0);
+        setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.set}, {nav_btn_b, lang.generic.back}, {0}});
+        nav_show(nav_btn_lr, 0);
     }
-
-    pause_menu_fix_nav_order();
 }
 
 static const char *cell_label(const int cell) {
@@ -346,10 +335,9 @@ static void picker_select(const int index) {
 
     grid_index = index;
 
-    if (!picker_grid || !lv_obj_is_valid(picker_grid)) return;
+    if (!picker_grid || !mux_exists(picker_grid)) return;
 
-    lv_btnmatrix_set_selected_btn(picker_grid, (uint16_t) grid_index);
-    lv_btnmatrix_set_btn_ctrl(picker_grid, (uint16_t) grid_index, LV_BTNMATRIX_CTRL_CHECKED);
+    mux_keys_set_picked(picker_grid, (uint16_t) grid_index);
 }
 
 static void picker_move(const int dx, const int dy) {
@@ -380,19 +368,12 @@ static void picker_move(const int dx, const int dy) {
 }
 
 static void picker_nav_bar(void) {
-    nav_show_lr(0);
+    nav_show(nav_btn_lr, 0);
 
-    lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+    nav_show(nav_btn_x, 0);
+    nav_show(nav_btn_y, 0);
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
-    pause_menu_fix_nav_order();
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {0}});
 }
 
 static int core_picker_focus(const int target) {
@@ -423,7 +404,7 @@ static void picker_open(const int row) {
     picker_core = is_core_row(row);
     picker_active = 1;
 
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
 
     ui_count_static = 0;
@@ -433,24 +414,22 @@ static void picker_open(const int row) {
     picker_build_cells();
     picker_build_map();
 
-    picker_grid = lv_btnmatrix_create(ui_pnl_content);
+    picker_grid = mux_keys_new(ui_pnl_content);
 
-    lv_obj_set_width(picker_grid, lv_pct(92));
-    lv_obj_set_height(picker_grid, lv_pct(96));
+    mux_set_width(picker_grid, MUX_PERCENT(92));
+    mux_set_height(picker_grid, MUX_PERCENT(96));
 
-    lv_btnmatrix_set_one_checked(picker_grid, 1);
-    lv_btnmatrix_set_map(picker_grid, grid_map);
-    lv_obj_clear_flag(picker_grid, LV_OBJ_FLAG_CLICKABLE);
+    mux_keys_set(picker_grid, grid_map);
 
-    lv_obj_add_flag(picker_grid, LV_OBJ_FLAG_IGNORE_LAYOUT);
-    lv_obj_align(picker_grid, LV_ALIGN_CENTER, 0, 0);
+    mux_set_trait(picker_grid, MUX_LOOSE);
+    mux_place(picker_grid, MUX_AT_CENTRE, 0, 0);
 
     apply_osk_theme(picker_grid);
 
-    lv_shadow_zone_register(
-        picker_grid, lv_color_hex(theme.osk.item.shadow_colour), (lv_opa_t) theme.osk.item.shadow_alpha,
+    mux_shadow_zone_add(
+        picker_grid, mux_hex(theme.osk.item.shadow_colour), (mux_alpha_t) theme.osk.item.shadow_alpha,
         (int8_t) theme.osk.item.shadow_x_offset, (int8_t) theme.osk.item.shadow_y_offset,
-        lv_color_hex(theme.osk.item.shadow_colour_focus), (lv_opa_t) theme.osk.item.shadow_alpha_focus,
+        mux_hex(theme.osk.item.shadow_colour_focus), (mux_alpha_t) theme.osk.item.shadow_alpha_focus,
         (int8_t) theme.osk.item.shadow_x_offset_focus, (int8_t) theme.osk.item.shadow_y_offset_focus
     );
 
@@ -465,7 +444,7 @@ static void picker_open(const int row) {
 static void picker_close(void) {
     picker_active = 0;
 
-    if (picker_grid && lv_obj_is_valid(picker_grid)) lv_shadow_zone_unregister(picker_grid);
+    if (picker_grid && mux_exists(picker_grid)) mux_shadow_zone_remove(picker_grid);
     picker_grid = NULL;
     submenu_reopen_at(&bm_self[active_port], picker_row);
     apply_nav_bar();

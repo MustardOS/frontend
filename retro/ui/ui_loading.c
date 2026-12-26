@@ -17,36 +17,36 @@
 #include <common/config/config.h>
 #include <common/runtime/init.h>
 #include <common/runtime/log.h>
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 #include <common/compat/sdl.h>
 #include "ui_loading.h"
 #include "../core/power_protocol.h"
 
-static lv_obj_t *loading_root = NULL;
-static lv_obj_t *loading_dim = NULL;
-static lv_obj_t *loading_panel = NULL;
-static lv_obj_t *loading_label = NULL;
+static mux_item_t *loading_root = NULL;
+static mux_item_t *loading_dim = NULL;
+static mux_item_t *loading_panel = NULL;
+static mux_item_t *loading_label = NULL;
 static int owns_root = 0;
 
-static void style_plain(lv_obj_t *obj) {
-    lv_obj_clear_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_pad_all(obj, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(obj, 0, MU_OBJ_MAIN_DEFAULT);
+static void style_plain(mux_item_t *item) {
+    mux_clear_trait(item, MUX_SCROLLS);
+    mux_look_padding(item, 0, MUX_BODY);
+    mux_look_border_width(item, 0, MUX_BODY);
 }
 
-static lv_obj_t *loading_parent(void) {
-    if (ui_screen && lv_obj_is_valid(ui_screen)) {
+static mux_item_t *loading_parent(void) {
+    if (ui_screen && mux_exists(ui_screen)) {
         owns_root = 0;
         return ui_screen;
     }
 
-    if (owns_root && loading_root && lv_obj_is_valid(loading_root)) return loading_root;
+    if (owns_root && loading_root && mux_exists(loading_root)) return loading_root;
 
-    loading_root = lv_obj_create(NULL);
+    loading_root = mux_box_new(NULL);
     style_plain(loading_root);
-    lv_obj_set_style_bg_color(loading_root, lv_color_hex(theme.system.background), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(loading_root, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-    lv_disp_load_scr(loading_root);
+    mux_look_back_colour(loading_root, mux_hex(theme.system.background), MUX_BODY);
+    mux_look_back_alpha(loading_root, MUX_ALPHA_FULL, MUX_BODY);
+    mux_show_screen(loading_root);
     load_font_text(loading_root);
     owns_root = 1;
 
@@ -54,14 +54,13 @@ static lv_obj_t *loading_parent(void) {
 }
 
 static void loading_present(void) {
-    lv_task_handler();
-    lv_refr_now(NULL);
+    mux_run_timers();
+    mux_draw_now();
     display_composite_frame();
 }
 
 static int already_showing(const char *message) {
-    return message && loading_label && lv_obj_is_valid(loading_label)
-           && strcmp(lv_label_get_text(loading_label), message) == 0;
+    return message && loading_label && mux_exists(loading_label) && strcmp(mux_text_get(loading_label), message) == 0;
 }
 
 void loading_startup_progress(const char *message, const int show_message) {
@@ -71,86 +70,86 @@ void loading_startup_progress(const char *message, const int show_message) {
 void loading_message_show(const char *message) {
     if (!message || !*message || !capable(cap_loading)) return;
 
-    if (loading_label && lv_obj_is_valid(loading_label)) {
-        lv_label_set_text(loading_label, message);
-        lv_obj_move_foreground(loading_dim);
-        lv_obj_move_foreground(loading_panel);
-        lv_obj_update_layout(loading_panel);
-        lv_obj_invalidate(lv_scr_act());
-        lv_refr_now(NULL);
+    if (loading_label && mux_exists(loading_label)) {
+        mux_text_set(loading_label, message);
+        mux_to_front(loading_dim);
+        mux_to_front(loading_panel);
+        mux_layout_now(loading_panel);
+        mux_repaint(mux_get_screen());
+        mux_draw_now();
         display_composite_frame();
         return;
     }
 
-    lv_obj_t *parent = loading_parent();
+    mux_item_t *parent = loading_parent();
 
-    loading_dim = lv_obj_create(parent);
+    loading_dim = mux_box_new(parent);
     style_plain(loading_dim);
-    lv_obj_set_size(loading_dim, LV_HOR_RES, LV_VER_RES);
-    lv_obj_align(loading_dim, LV_ALIGN_CENTER, 0, 0);
-    lv_obj_set_style_bg_color(loading_dim, lv_color_hex(0x000000), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(loading_dim, theme.dialogue.dim_alpha, MU_OBJ_MAIN_DEFAULT);
+    mux_set_size(loading_dim, mux_screen_width(), mux_screen_height());
+    mux_place(loading_dim, MUX_AT_CENTRE, 0, 0);
+    mux_look_back_colour(loading_dim, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_alpha(loading_dim, theme.dialogue.dim_alpha, MUX_BODY);
 
-    loading_panel = lv_obj_create(parent);
-    lv_obj_clear_flag(loading_panel, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_width(loading_panel, lv_pct(70));
-    lv_obj_set_height(loading_panel, LV_SIZE_CONTENT);
-    lv_obj_align(loading_panel, LV_ALIGN_CENTER, 0, 0);
-    lv_obj_set_style_bg_color(loading_panel, lv_color_hex(theme.dialogue.background), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(loading_panel, theme.dialogue.background_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(loading_panel, 1, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(loading_panel, lv_color_hex(theme.dialogue.border), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(loading_panel, theme.dialogue.border_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_radius(loading_panel, theme.dialogue.radius.main, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_all(loading_panel, 18, MU_OBJ_MAIN_DEFAULT);
+    loading_panel = mux_box_new(parent);
+    mux_clear_trait(loading_panel, MUX_SCROLLS);
+    mux_set_width(loading_panel, MUX_PERCENT(70));
+    mux_set_height(loading_panel, MUX_HUG);
+    mux_place(loading_panel, MUX_AT_CENTRE, 0, 0);
+    mux_look_back_colour(loading_panel, mux_hex(theme.dialogue.background), MUX_BODY);
+    mux_look_back_alpha(loading_panel, theme.dialogue.background_alpha, MUX_BODY);
+    mux_look_border_width(loading_panel, 1, MUX_BODY);
+    mux_look_border_colour(loading_panel, mux_hex(theme.dialogue.border), MUX_BODY);
+    mux_look_border_alpha(loading_panel, theme.dialogue.border_alpha, MUX_BODY);
+    mux_look_corner(loading_panel, theme.dialogue.radius.main, MUX_BODY);
+    mux_look_padding(loading_panel, 18, MUX_BODY);
 
-    loading_label = lv_label_create(loading_panel);
-    lv_label_set_text(loading_label, message);
-    lv_label_set_long_mode(loading_label, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(loading_label, LV_PCT(100));
-    lv_obj_set_style_text_align(loading_label, LV_TEXT_ALIGN_CENTER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_color(loading_label, lv_color_hex(theme.dialogue.content), MU_OBJ_MAIN_DEFAULT);
+    loading_label = mux_text_new(loading_panel);
+    mux_text_set(loading_label, message);
+    mux_text_set_fit(loading_label, MUX_FIT_WRAP);
+    mux_set_width(loading_label, MUX_PERCENT(100));
+    mux_look_text_side(loading_label, MUX_TEXT_CENTRE, MUX_BODY);
+    mux_look_text_colour(loading_label, mux_hex(theme.dialogue.content), MUX_BODY);
 
-    lv_obj_move_foreground(loading_dim);
-    lv_obj_move_foreground(loading_panel);
-    lv_obj_update_layout(parent);
-    lv_obj_invalidate(parent);
-    lv_refr_now(NULL);
+    mux_to_front(loading_dim);
+    mux_to_front(loading_panel);
+    mux_layout_now(parent);
+    mux_repaint(parent);
+    mux_draw_now();
     display_composite_frame();
 }
 
 void loading_message_hide(void) {
-    if (owns_root && loading_root && lv_obj_is_valid(loading_root) && lv_scr_act() == loading_root) return;
+    if (owns_root && loading_root && mux_exists(loading_root) && mux_get_screen() == loading_root) return;
 
-    if (loading_panel && lv_obj_is_valid(loading_panel)) lv_obj_del(loading_panel);
-    if (loading_dim && lv_obj_is_valid(loading_dim)) lv_obj_del(loading_dim);
+    if (loading_panel && mux_exists(loading_panel)) mux_remove(loading_panel);
+    if (loading_dim && mux_exists(loading_dim)) mux_remove(loading_dim);
 
     loading_panel = NULL;
     loading_dim = NULL;
     loading_label = NULL;
 
-    if (owns_root && loading_root && lv_obj_is_valid(loading_root)) {
-        lv_obj_del(loading_root);
+    if (owns_root && loading_root && mux_exists(loading_root)) {
+        mux_remove(loading_root);
         loading_root = NULL;
         owns_root = 0;
         display_clear_ui_layer();
-        if (ui_screen && lv_obj_is_valid(ui_screen)) {
-            lv_obj_invalidate(ui_screen);
-            lv_refr_now(NULL);
+        if (ui_screen && mux_exists(ui_screen)) {
+            mux_repaint(ui_screen);
+            mux_draw_now();
         }
     } else {
         loading_root = NULL;
         owns_root = 0;
-        if (ui_screen && lv_obj_is_valid(ui_screen)) {
-            lv_obj_invalidate(ui_screen);
-            lv_refr_now(NULL);
+        if (ui_screen && mux_exists(ui_screen)) {
+            mux_repaint(ui_screen);
+            mux_draw_now();
         }
     }
 }
 
-static lv_obj_t *loading_prompt_parent(void) {
-    if (loading_panel && lv_obj_is_valid(loading_panel)) lv_obj_del(loading_panel);
-    if (loading_dim && lv_obj_is_valid(loading_dim)) lv_obj_del(loading_dim);
+static mux_item_t *loading_prompt_parent(void) {
+    if (loading_panel && mux_exists(loading_panel)) mux_remove(loading_panel);
+    if (loading_dim && mux_exists(loading_dim)) mux_remove(loading_dim);
     loading_panel = NULL;
     loading_dim = NULL;
     loading_label = NULL;
@@ -160,8 +159,8 @@ static lv_obj_t *loading_prompt_parent(void) {
 
 static void loading_prompt_remove(mux_dialogue *prompt) {
     dialogue_hide(prompt);
-    if (prompt->panel && lv_obj_is_valid(prompt->panel)) lv_obj_del(prompt->panel);
-    if (prompt->dim && lv_obj_is_valid(prompt->dim)) lv_obj_del(prompt->dim);
+    if (prompt->panel && mux_exists(prompt->panel)) mux_remove(prompt->panel);
+    if (prompt->dim && mux_exists(prompt->dim)) mux_remove(prompt->dim);
     loading_present();
 }
 

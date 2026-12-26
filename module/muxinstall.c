@@ -19,9 +19,9 @@ static void show_help(void) {
 }
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
     char *item_labels[] = {lang.muxtweakgen.rtc, lang.muxtweakgen.language, lang.muxconfig.access,
                            lang.muxinfo.tester,  lang.muxinstall.shutdown,  lang.muxinstall.install};
@@ -58,7 +58,7 @@ static void list_nav_move(const int steps, const int direction) {
     }
 
     for (int step = 0; step < steps; ++step) {
-        if (!grid_mode_enabled) apply_text_long_dot(&theme, lv_group_get_focused(ui_group));
+        if (!grid_mode_enabled) apply_text_long_dot(&theme, mux_get_focused(ui_group));
 
         if (direction < 0) {
             current_item_index = current_item_index == 0 ? ui_count_dynamic - 1 : current_item_index - 1;
@@ -79,9 +79,9 @@ static void list_nav_move(const int steps, const int direction) {
         update_scroll_position(
             theme.mux.item.count, theme.mux.item.panel, ui_count_dynamic, current_item_index, ui_pnl_content
         );
-        set_label_long_mode(&theme, lv_group_get_focused(ui_group), config.visual.name_scroll);
+        set_label_long_mode(&theme, mux_get_focused(ui_group), config.visual.name_scroll);
     } else {
-        lv_label_set_text(ui_lbl_grid_current_item, items[current_item_index].name);
+        mux_text_set(ui_lbl_grid_current_item, items[current_item_index].name);
     }
 
     nav_moved = 1;
@@ -188,8 +188,8 @@ static void handle_a(void) {
     } elements[] = {{"clock", "rtc"},     {"language", "language"}, {"access", "profile"},
                     {"tester", "tester"}, {"shutdown", "shutdown"}, {"install", "install"}};
 
-    struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
-    const char *u_data = lv_obj_get_user_data(e_focused);
+    mux_item_t *e_focused = mux_get_focused(ui_group);
+    const char *u_data = mux_get_data(e_focused);
 
     for (size_t i = 0; i < A_SIZE(elements); i++) {
         if (strcasecmp(u_data, elements[i].glyph_name) != 0) continue;
@@ -407,11 +407,9 @@ static void handle_right_hold(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav(
-        (struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0}, {ui_lbl_nav_a, lang.generic.select, 0}, {NULL, NULL, 0}}
-    );
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select}, {0}});
 
-#define INSTALL(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_install, UDATA);
+#define INSTALL(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_install, UDATA);
     INSTALL_ELEMENTS
 #undef INSTALL
 
@@ -426,8 +424,8 @@ int muxinstall_main(void) {
     init_muxinstall(ui_pnl_content);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     init_fonts();
     init_navigation_group();

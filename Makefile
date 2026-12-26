@@ -49,7 +49,7 @@ muscreen_LDLIBS = $(SDL_LIB) -lm -ldl
 muswitch_LDLIBS = $(LDLIBS)
 muarchive_LDLIBS = $(LIBARCHIVE_LIBS)
 
-DEPENDENCIES = plutosvg common lvgl module terminal video
+DEPENDENCIES = plutosvg common mux module terminal video
 
 # mugl forwards 32-bit ARM OpenGL calls to the native AArch64 display. It has
 # no role on the native x86_64 virtual device and requires both ARM toolchains.
@@ -77,11 +77,11 @@ CONFIG_STAMP := .build-config
 DEP_READY_STAMP := $(DEP_ROOT)/.ready
 
 .PHONY: all $(MODULES) $(DAEMONS) $(TOOLS) prebuild vendor-external generated config-guard clean notify info \
-        dep-plutosvg dep-lvgl dep-common dep-module dep-retro dep-terminal dep-video dep-reader dep-mugl
+        dep-plutosvg dep-mux dep-common dep-module dep-retro dep-terminal dep-video dep-reader dep-mugl licences
 
 .DEFAULT_GOAL := all
 
-all: info prebuild $(MODULES) $(DAEMONS) $(TOOLS) notify
+all: info prebuild licences $(MODULES) $(DAEMONS) $(TOOLS) notify
 
 $(MODULES) $(DAEMONS) $(TOOLS): | prebuild
 notify: | $(MODULES) $(DAEMONS) $(TOOLS)
@@ -110,9 +110,9 @@ config-guard: | vendor-external
 generated: | config-guard
 	$(VERBOSE)sh tooling/generate.sh $(QUIET) || exit 1
 
-dep-plutosvg dep-lvgl dep-mugl: | generated
+dep-plutosvg dep-mux dep-mugl: | generated
 dep-common: dep-plutosvg
-dep-module: dep-common dep-lvgl
+dep-module: dep-common dep-mux
 dep-retro: dep-module
 dep-terminal: dep-module
 dep-video: dep-module
@@ -126,9 +126,9 @@ dep-plutosvg:
 	@echo "Building Dependency: plutosvg"
 	$(VERBOSE)$(MAKE) -C vendor/plutosvg DEVICE="$(DEVICE)" DEBUG="$(DEBUG)" $(QUIET) || exit 1
 
-dep-lvgl:
-	@echo "Building Dependency: lvgl"
-	$(VERBOSE)$(MAKE) -C vendor/lvgl DEVICE="$(DEVICE)" DEBUG="$(DEBUG)" $(QUIET) || exit 1
+dep-mux:
+	@echo "Building Dependency: mux"
+	$(VERBOSE)$(MAKE) -C mux DEVICE="$(DEVICE)" DEBUG="$(DEBUG)" $(QUIET) || exit 1
 
 dep-retro:
 	@echo "Building Libretro Host: muxretro"
@@ -153,7 +153,7 @@ dep-reader:
 prebuild: dep-retro dep-terminal dep-video dep-reader $(MUGL_DEP)
 
 clean:
-	$(VERBOSE)rm -rf $(BIN_DIR) $(CONFIG_STAMP) $(DEP_ROOT) vendor/lvgl/build mugl/.gen \
+	$(VERBOSE)rm -rf $(BIN_DIR) $(CONFIG_STAMP) $(DEP_ROOT) mux/build mugl/.gen \
 		common/generated/language.json common/generated/thirdparty.h common/generated/lookup_data.h
 	$(VERBOSE)find . \( -name "*.o" -o -name "*.d" -o -name "*.gcno" -o -name "*.gcda" \) \
 		-not -path "./.git/*" -not -path "./external/*" -exec rm -f {} +
@@ -204,6 +204,13 @@ mumtp:
 	@mkdir -p $(call BIN_DEST,$@) $(BIN_DIR)/license
 	$(VERBOSE)cp "$(EXTERNAL_PREFIX)/bin/mumtp" "$(call BIN_DEST,$@)/mumtp"
 	$(VERBOSE)cp "$(EXTERNAL_PREFIX)/share/licenses/umtprd/LICENSE" "$(BIN_DIR)/license/uMTP-Responder.txt"
+
+licences: | prebuild
+	@mkdir -p $(BIN_DIR)/license
+	$(VERBOSE)for FILE in vendor/*/LICENSE vendor/plutosvg/plutovg/LICENSE; do \
+		NAME="$${FILE%/*}"; \
+		cp "$$FILE" "$(BIN_DIR)/license/$${NAME##*/}.txt" || exit 1; \
+	done
 
 notify:
 	@printf "Compiled %d Modules, %d Daemons and %d Tools\n============== Complete! ==============\n" \

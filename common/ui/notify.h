@@ -1,7 +1,7 @@
 #pragma once
 
 #include <stdint.h>
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 #include <common/display/theme.h>
 
 typedef enum {

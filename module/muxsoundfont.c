@@ -55,19 +55,19 @@ static void create_soundfont_items(void) {
     for (size_t i = 0; i < item_count; i++) {
         ui_count_static++;
 
-        lv_obj_t *ui_pnl_soundfont = lv_obj_create(ui_pnl_content);
+        mux_item_t *ui_pnl_soundfont = mux_box_new(ui_pnl_content);
         apply_theme_list_panel(ui_pnl_soundfont);
 
-        lv_obj_t *ui_lbl_soundfont_item = lv_label_create(ui_pnl_soundfont);
+        mux_item_t *ui_lbl_soundfont_item = mux_text_new(ui_pnl_soundfont);
         apply_theme_list_item(&theme, ui_lbl_soundfont_item, items[i].display_name);
 
-        lv_obj_t *ui_lbl_soundfont_glyph = lv_img_create(ui_pnl_soundfont);
+        mux_item_t *ui_lbl_soundfont_glyph = mux_image_new(ui_pnl_soundfont);
         const char *glyph = is_active_soundfont(items[i].name) ? "current" : "soundfont";
         apply_theme_list_glyph(&theme, ui_lbl_soundfont_glyph, mux_module, glyph);
 
-        lv_group_add_obj(ui_group, ui_lbl_soundfont_item);
-        lv_group_add_obj(ui_group_glyph, ui_lbl_soundfont_glyph);
-        lv_group_add_obj(ui_group_panel, ui_pnl_soundfont);
+        mux_focus_list_add(ui_group, ui_lbl_soundfont_item);
+        mux_focus_list_add(ui_group_glyph, ui_lbl_soundfont_glyph);
+        mux_focus_list_add(ui_group_panel, ui_pnl_soundfont);
 
         apply_size_to_content(&theme, ui_pnl_content, ui_lbl_soundfont_item, ui_lbl_soundfont_glyph, items[i].name);
         apply_text_long_dot(&theme, ui_lbl_soundfont_item);
@@ -106,7 +106,7 @@ static void handle_b(void) {
     close_screen();
 }
 
-static void handle_y(void) {
+static void handle_x(void) {
     if (msgbox_active || hold_call || !ui_count_static) return;
 
     const char *selected = items[current_item_index].name;
@@ -130,10 +130,6 @@ static void handle_y(void) {
     }
 }
 
-static void handle_x(void) {
-    orientation_handle_skip();
-}
-
 static void handle_help(void) {
     if (msgbox_active || progress_onscreen != -1 || !ui_count_static || hold_call) return;
 
@@ -141,7 +137,7 @@ static void handle_help(void) {
     show_help();
 }
 
-static void ui_refresh_task(lv_timer_t *timer) {
+static void ui_refresh_task(mux_timer_t *timer) {
     ui_gen_refresh_task(timer);
 
     soundfont_preview_poll();
@@ -159,13 +155,9 @@ static void ui_refresh_task(lv_timer_t *timer) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_y_glyph, "", 0},
-                                  {ui_lbl_nav_y, lang.muxsoundfont.preview, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {
+        {nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {nav_btn_x, lang.generic.preview}, {0}
+    });
 
     overlay_display();
 }
@@ -178,8 +170,8 @@ int muxsoundfont_main(void) {
 
     init_ui_common_screen(&theme, &device, &lang, lang.muxtweakgen.soundfont);
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -190,10 +182,10 @@ int muxsoundfont_main(void) {
     if (ui_count_static > 0) {
         LOG_SUCCESS(mux_module, "%d Soundfont%s Detected", ui_count_static, ui_count_static == 1 ? "" : "s");
         list_nav_next(saved_item_index());
-        lv_obj_update_layout(ui_pnl_content);
+        mux_layout_now(ui_pnl_content);
     } else {
         LOG_ERROR(mux_module, "No Soundfonts Detected!");
-        lv_label_set_text(ui_lbl_screen_message, lang.muxsoundfont.none);
+        mux_text_set(ui_lbl_screen_message, lang.muxsoundfont.none);
     }
 
     init_timer(ui_refresh_task, NULL);
@@ -205,7 +197,6 @@ int muxsoundfont_main(void) {
                 [mux_input_a] = handle_a,
                 [mux_input_b] = handle_b,
                 [mux_input_x] = handle_x,
-                [mux_input_y] = handle_y,
                 [mux_input_dpad_up] = handle_list_nav_up,
                 [mux_input_dpad_down] = handle_list_nav_down,
                 [mux_input_l1] = handle_list_nav_page_up,

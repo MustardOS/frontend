@@ -9,7 +9,7 @@
 *.lo
 *.la
 bin/
-lvgl/build/
+mux/build/
 .build-config
 .buildcount
 build.log

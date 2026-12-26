@@ -29,6 +29,8 @@
 #define HOTKEY_QUIET_MS  250
 #define INHIBIT_CHECK_MS 250
 #define IDLE_WATCH_MS    5000
+#define TRANSFER_KIB     1280
+#define TRANSFER_HOLD_MS 20000
 #define LOCAL_ACTIVITY   "/run/muinput/local_activity"
 
 #define SAFE_BIT(i)  ((uint64_t) 1 << ((i) & 63))
@@ -184,6 +186,7 @@ static int lid_input_disabled = 0;
 static idle_timer idle_display = {.idle_name = "IDLE_DISPLAY", .active_name = "IDLE_ACTIVE"};
 static idle_timer idle_sleep = {.idle_name = "IDLE_SLEEP"};
 
+static int idle_profile_wanted = 0;
 static int idle_profile_active = 0;
 
 static volatile sig_atomic_t pending_signal = 0;
@@ -195,6 +198,9 @@ static uint32_t idle_watch_tick = 0;
 static int idle_watch_cached = 0;
 static int local_activity_cached = 0;
 static unsigned long long local_activity_seen = 0;
+static int transfer_cached = 0;
+static unsigned long long transfer_seen = 0;
+static uint32_t transfer_tick = 0;
 
 static const char *idle_watch_procs[] = {"mucredits", "muxterm", "muxcharge", "muxmessage"};
 
@@ -716,6 +722,52 @@ static int local_activity_moved(void) {
     return 1;
 }
 
+static unsigned long long transfer_total_kib(void) {
+    unsigned long long total = 0;
+    char line[256];
+
+    FILE *file = fopen("/proc/net/dev", "r");
+    if (file) {
+        while (fgets(line, sizeof(line), file)) {
+            char name[32];
+            unsigned long long received, sent;
+            if (sscanf(line, " %31[^:]: %llu %*u %*u %*u %*u %*u %*u %*u %llu", name, &received, &sent) == 3
+                && strcmp(name, "lo") != 0)
+                total += (received + sent) / 1024;
+        }
+        fclose(file);
+    }
+
+    file = fopen("/proc/vmstat", "r");
+    if (file) {
+        unsigned long long written;
+        while (fgets(line, sizeof(line), file)) {
+            if (sscanf(line, "pgpgout %llu", &written) != 1) continue;
+            total += written;
+            break;
+        }
+        fclose(file);
+    }
+
+    return total;
+}
+
+static int transfer_running(void) {
+    const unsigned long long total = transfer_total_kib();
+    if (transfer_seen && total >= transfer_seen + TRANSFER_KIB) transfer_tick = global_tick;
+    transfer_seen = total;
+
+    return transfer_tick && global_tick - transfer_tick < TRANSFER_HOLD_MS;
+}
+
+static void sync_idle_profile(void) {
+    const int wanted = idle_profile_wanted && !transfer_cached;
+    if (wanted == idle_profile_active) return;
+
+    cpu_performance_apply(wanted ? cpu_profile_from_name(config.settings.power.gov.idle) : -1);
+    idle_profile_active = wanted;
+}
+
 static void check_idle(idle_timer *timer, const uint32_t timeout_ms, const int idle_governor) {
     const uint32_t idle_ms = global_tick - timer->tick;
 
@@ -723,10 +775,7 @@ static void check_idle(idle_timer *timer, const uint32_t timeout_ms, const int i
         if (verbose) LOG_INFO("input", "Device is now IDLE");
         if (timer->idle_name) printf("%s\n", timer->idle_name);
 
-        if (idle_governor && !idle_profile_active) {
-            if (cpu_performance_apply(cpu_profile_from_name(config.settings.power.gov.idle)) == 0)
-                idle_profile_active = 1;
-        }
+        if (idle_governor) idle_profile_wanted = 1;
 
         write_text_to_file(IDLE_STATE, "w", INT, 1);
         timer->idle = 1;
@@ -734,10 +783,7 @@ static void check_idle(idle_timer *timer, const uint32_t timeout_ms, const int i
         if (verbose) LOG_INFO("input", "Device is now ACTIVE");
         if (timer->active_name) printf("%s\n", timer->active_name);
 
-        if (idle_profile_active) {
-            cpu_performance_apply(-1);
-            idle_profile_active = 0;
-        }
+        idle_profile_wanted = 0;
 
         if (file_exist(IDLE_STATE)) remove(IDLE_STATE);
 
@@ -845,6 +891,7 @@ static void handle_idle(void) {
         if (!idle_watch_tick || global_tick >= idle_watch_tick) {
             idle_watch_cached = idle_watch_enabled();
             idle_inhibit_cached = idle_watch_cached ? watched_idle_inhibit() : idle_inhibit_none;
+            transfer_cached = transfer_running();
             idle_watch_tick = global_tick + IDLE_WATCH_MS;
         }
         local_activity_cached = idle_watch_cached && local_activity_moved();
@@ -853,7 +900,7 @@ static void handle_idle(void) {
     const int game_inhibit = game_inhibit_cached;
     const int sleep_inhibit = sleep_inhibit_cached;
     if (game_inhibit) idle_display.tick = global_tick;
-    if (sleep_inhibit) idle_sleep.tick = global_tick;
+    if (sleep_inhibit || transfer_cached) idle_sleep.tick = global_tick;
 
     if (idle_display.tick != global_tick) {
         switch (local_activity_cached ? idle_inhibit_both : idle_inhibit_cached) {
@@ -873,6 +920,7 @@ static void handle_idle(void) {
 
     if (disp_timeout) check_idle(&idle_display, disp_timeout, 1);
     if (sleep_timeout) check_idle(&idle_sleep, sleep_timeout, !game_inhibit && !sleep_inhibit);
+    sync_idle_profile();
 }
 
 static void handle_combo(const int num, const mux_input_action action) {
@@ -1297,7 +1345,7 @@ int main(int argc, char *argv[]) {
 
     setlinebuf(stdout);
 
-    global_tick = mux_tick();
+    global_tick = mux_clock();
     idle_display.tick = idle_sleep.tick = global_tick;
 
     LOG_INFO("input", "Hotkey daemon ready! Monitoring input events...");

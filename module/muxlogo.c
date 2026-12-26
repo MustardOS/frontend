@@ -119,29 +119,29 @@ static void create_logo_items(void) {
     for (size_t i = 0; i < item_count; i++) {
         ui_count_static++;
 
-        lv_obj_t *ui_pnl_logo = lv_obj_create(ui_pnl_content);
+        mux_item_t *ui_pnl_logo = mux_box_new(ui_pnl_content);
         apply_theme_list_panel(ui_pnl_logo);
 
-        lv_obj_t *ui_lbl_logo_item = lv_label_create(ui_pnl_logo);
+        mux_item_t *ui_lbl_logo_item = mux_text_new(ui_pnl_logo);
         apply_theme_list_item(&theme, ui_lbl_logo_item, items[i].display_name);
 
-        lv_obj_t *ui_lbl_logo_item_glyph = lv_img_create(ui_pnl_logo);
+        mux_item_t *ui_lbl_logo_item_glyph = mux_image_new(ui_pnl_logo);
         apply_theme_list_glyph(&theme, ui_lbl_logo_item_glyph, mux_module, "logo");
 
-        lv_group_add_obj(ui_group, ui_lbl_logo_item);
-        lv_group_add_obj(ui_group_glyph, ui_lbl_logo_item_glyph);
-        lv_group_add_obj(ui_group_panel, ui_pnl_logo);
+        mux_focus_list_add(ui_group, ui_lbl_logo_item);
+        mux_focus_list_add(ui_group_glyph, ui_lbl_logo_item_glyph);
+        mux_focus_list_add(ui_group_panel, ui_pnl_logo);
 
         apply_size_to_content(&theme, ui_pnl_content, ui_lbl_logo_item, ui_lbl_logo_item_glyph, items[i].display_name);
         apply_text_long_dot(&theme, ui_lbl_logo_item);
     }
 
-    if (ui_count_static > 0) lv_obj_update_layout(ui_pnl_content);
+    if (ui_count_static > 0) mux_layout_now(ui_pnl_content);
 }
 
 static void image_refresh(void) {
     if (!ui_count_static) {
-        lv_img_set_src(ui_img_box, &ui_img_blank);
+        mux_image_set(ui_img_box, &ui_img_blank);
         snprintf(box_image_previous_path, sizeof(box_image_previous_path), " ");
 
         return;
@@ -149,12 +149,12 @@ static void image_refresh(void) {
 
     char *path = items[current_item_index].extra_data;
 
-    lv_img_cache_invalidate_src(lv_img_get_src(ui_img_box));
+    mux_image_forget(mux_image_get(ui_img_box));
 
     if (strcasecmp(box_image_previous_path, path) == 0) return;
 
     if (!file_exist(path)) {
-        lv_img_set_src(ui_img_box, &ui_img_blank);
+        mux_image_set(ui_img_box, &ui_img_blank);
         snprintf(box_image_previous_path, sizeof(box_image_previous_path), " ");
 
         return;
@@ -313,14 +313,14 @@ static void handle_dpad_down_hold(void) {
     handle_list_nav_down_hold();
 }
 
-static void ui_refresh_task(lv_timer_t *timer __attribute__((unused))) {
+static void ui_refresh_task(mux_timer_t *timer __attribute__((unused))) {
     task_progress_tick();
 
     if (ui_count_static > 0 && nav_moved) {
         image_refresh();
         adjust_gen_panel();
 
-        lv_obj_invalidate(ui_pnl_box);
+        mux_repaint(ui_pnl_box);
         nav_moved = 0;
     }
 }
@@ -397,25 +397,19 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.remove, 0},
-                                  {ui_lbl_nav_y_glyph, "", 0},
-                                  {ui_lbl_nav_y, lang.generic.reset, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select},
+                                  {nav_btn_b, lang.generic.back},
+                                  {nav_btn_x, lang.generic.remove},
+                                  {nav_btn_y, lang.generic.reset},
+                                  {0}});
 
     overlay_display();
 
     if (!ui_count_static) {
         empty_state_show(lang.muxlogo.none, lang.muxlogo.guidance);
 
-        lv_obj_add_flag(ui_lbl_nav_a, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_a_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_a, 0);
+        nav_show(nav_btn_x, 0);
     }
 }
 
@@ -425,8 +419,8 @@ int muxlogo_main(void) {
 
     init_ui_common_screen(&theme, &device, &lang, lang.muxcustom.logo);
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 

@@ -45,10 +45,10 @@ static void show_help(void) {
 
 static void handle_keyboard_ok_press(void) {
     key_show = 0;
-    const char *new_text = lv_textarea_get_text(ui_txt_entry_btdev);
+    const char *new_text = mux_field_get(ui_txt_entry_btdev);
 
     if (current_item_index == BTDEV_FRIENDLYNAME_IDX) {
-        lv_label_set_text(ui_val_friendly_name_btdev, new_text);
+        mux_text_set(ui_val_friendly_name_btdev, new_text);
         if (*selected_mac) {
             const char *args[] = {OPT_PATH "script/mux/bt_device.sh", "alias", selected_mac, new_text, NULL};
             run_exec(args, A_SIZE(args), 0, 1, NULL, NULL);
@@ -57,8 +57,8 @@ static void handle_keyboard_ok_press(void) {
 
     reset_osk(key_entry);
 
-    lv_textarea_set_text(ui_txt_entry_btdev, "");
-    lv_group_set_focus_cb(ui_group, NULL);
+    mux_field_set(ui_txt_entry_btdev, "");
+    mux_focus_list_watch(ui_group, NULL);
 
     osk_hide(ui_pnl_entry_btdev);
 }
@@ -66,46 +66,35 @@ static void handle_keyboard_ok_press(void) {
 static void handle_keyboard_press(void) {
     play_sound(snd_keypress);
 
-    const char *is_key = lv_btnmatrix_get_btn_text(key_entry, key_curr);
+    const char *is_key = mux_keys_get_text(key_entry, key_curr);
     if (is_key && strcasecmp(is_key, OSK_DONE) == 0) {
         handle_keyboard_ok_press();
     } else {
-        lv_event_send(key_entry, LV_EVENT_CLICKED, &key_curr);
-    }
-}
-
-static void nav_show_x(const int show, const char *text) {
-    if (show) {
-        lv_label_set_text(ui_lbl_nav_x, text);
-        lv_obj_clear_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+        mux_send(key_entry, MUX_ON_PRESS, &key_curr);
     }
 }
 
 static void check_focus(void) {
     if (current_item_index == BTDEV_FRIENDLYNAME_IDX) {
-        nav_show_a(1, lang.generic.edit);
-        nav_show_lr(0);
-        nav_show_x(0, NULL);
+        nav_show_text(nav_btn_a, lang.generic.edit);
+        nav_show(nav_btn_lr, 0);
+        nav_show(nav_btn_x, 0);
     } else if (current_item_index < BTDEV_TYPE_IDX) {
-        nav_show_a(0, NULL);
-        nav_show_lr(0);
-        nav_show_x(0, NULL);
+        nav_show(nav_btn_a, 0);
+        nav_show(nav_btn_lr, 0);
+        nav_show(nav_btn_x, 0);
     } else if (current_item_index == BTDEV_TYPE_IDX) {
-        nav_show_a(0, NULL);
-        nav_show_lr(1);
-        nav_show_x(0, NULL);
+        nav_show(nav_btn_a, 0);
+        nav_show(nav_btn_lr, 1);
+        nav_show(nav_btn_x, 0);
     } else if (current_item_index == BTDEV_STAT_IDX) {
-        nav_show_a(1, is_connected ? lang.muxbtdev.disconnect : lang.muxbtdev.connect);
-        nav_show_lr(0);
-        nav_show_x(0, NULL);
+        nav_show_text(nav_btn_a, is_connected ? lang.muxbtdev.disconnect : lang.muxbtdev.connect);
+        nav_show(nav_btn_lr, 0);
+        nav_show(nav_btn_x, 0);
     } else {
-        nav_show_a(0, NULL);
-        nav_show_lr(0);
-        nav_show_x(1, lang.generic.forget);
+        nav_show(nav_btn_a, 0);
+        nav_show(nav_btn_lr, 0);
+        nav_show_text(nav_btn_x, lang.generic.forget);
     }
 }
 
@@ -147,7 +136,7 @@ static void handle_option_next(void) {
 }
 
 static void save_btdev_options(void) {
-    const int current_type = lv_dropdown_get_selected(ui_dro_type_btdev);
+    const int current_type = mux_option_get(ui_dro_type_btdev);
 
     if (!*selected_mac || current_type == type_original) return;
 
@@ -173,7 +162,7 @@ static void status_change_complete(const int exit_code) {
     mux_input_stop();
 }
 
-static void bt_exec_poll_task(lv_timer_t *timer __attribute__((unused))) {
+static void bt_exec_poll_task(mux_timer_t *timer __attribute__((unused))) {
     if (status_pending) exec_watch_task();
 }
 
@@ -204,15 +193,15 @@ static void handle_a(void) {
 
     if (current_item_index == BTDEV_FRIENDLYNAME_IDX) {
         key_curr = 0;
-        lv_obj_clear_flag(key_entry, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_state(key_entry, LV_STATE_DISABLED);
-        lv_obj_add_flag(num_entry, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_state(num_entry, LV_STATE_DISABLED);
+        mux_show(key_entry);
+        mux_clear_state(key_entry, MUX_DISABLED);
+        mux_hide(num_entry);
+        mux_set_state(num_entry, MUX_DISABLED);
         key_show = 1;
 
         osk_show(ui_pnl_entry_btdev);
         osk_refresh_labels();
-        lv_textarea_set_text(ui_txt_entry_btdev, lv_label_get_text(ui_val_friendly_name_btdev));
+        mux_field_set(ui_txt_entry_btdev, mux_text_get(ui_val_friendly_name_btdev));
         return;
     }
 
@@ -270,8 +259,6 @@ static void handle_start(void) {
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
-
     if (key_show) {
         key_show = 0;
         close_osk(key_entry, ui_group, ui_txt_entry_btdev, ui_pnl_entry_btdev);
@@ -440,10 +427,10 @@ static void read_device_info_field(const char *key, char *dest) {
 }
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[btdev_count];
-    static lv_obj_t *ui_objects_value[btdev_count];
-    static lv_obj_t *ui_objects_glyph[btdev_count];
-    static lv_obj_t *ui_objects_panel[btdev_count];
+    static mux_item_t *ui_objects[btdev_count];
+    static mux_item_t *ui_objects_value[btdev_count];
+    static mux_item_t *ui_objects_glyph[btdev_count];
+    static mux_item_t *ui_objects_panel[btdev_count];
 
     char val_name[MAX_BUFFER_SIZE];
     char val_battery[MAX_BUFFER_SIZE];
@@ -502,8 +489,8 @@ static void init_navigation_group(void) {
     };
 
     INIT_OPTION_ITEM(-1, btdev, type, lang.muxbtdev.type, "type", type_options, bt_type_count);
-    lv_dropdown_set_selected(ui_dro_type_btdev, type);
-    type_original = (int) lv_dropdown_get_selected(ui_dro_type_btdev);
+    mux_option_set(ui_dro_type_btdev, type);
+    type_original = (int) mux_option_get(ui_dro_type_btdev);
 
     char *status_options[] = {
         lang.muxbtdev.disconnected,
@@ -511,7 +498,7 @@ static void init_navigation_group(void) {
     };
 
     INIT_OPTION_ITEM(-1, btdev, status, lang.muxbtdev.status, "status", status_options, 2);
-    lv_dropdown_set_selected(ui_dro_status_btdev, connected ? 1 : 0);
+    mux_option_set(ui_dro_status_btdev, connected ? 1 : 0);
 
     INIT_OPTION_ITEM(-1, btdev, forget, lang.muxbtdev.forget, "forget", NULL, 0);
 
@@ -524,17 +511,13 @@ static void init_navigation_group(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.edit, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.forget, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change},
+                                  {nav_btn_a, lang.generic.edit},
+                                  {nav_btn_b, lang.generic.back},
+                                  {nav_btn_x, lang.generic.forget},
+                                  {0}});
 
-#define BTDEV(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_btdev, UDATA);
+#define BTDEV(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_btdev, UDATA);
     BTDEV_ELEMENTS
 #undef BTDEV
 
@@ -565,8 +548,8 @@ int muxbtdev_main(void) {
     init_muxbtdev(ui_screen, ui_pnl_content, &theme);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -580,7 +563,7 @@ int muxbtdev_main(void) {
         lang.generic.cancel, lang.generic.select, lang.generic.cancel
     );
     init_timer(ui_gen_refresh_task, NULL);
-    lv_timer_create(bt_exec_poll_task, 100, NULL);
+    mux_timer_new(100, bt_exec_poll_task, NULL);
 
     mux_input_options input_opts = {
         .swap_axis = theme.misc.navigation_type == 1,

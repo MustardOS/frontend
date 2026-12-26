@@ -1,6 +1,6 @@
 #pragma once
 
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 
 #define TSN_FADE_IN 0
 
@@ -31,4 +31,4 @@ void transition_box_art_apply_in(int type);
 
 void transition_box_art_destroy(void);
 
-void transition_panel_play_in(lv_obj_t *panel, int type);
+void transition_panel_play_in(mux_item_t *panel, int type);

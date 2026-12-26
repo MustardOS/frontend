@@ -17,14 +17,13 @@ typedef struct {
 
 typedef struct {
     const saver_option_def *def;
-    lv_obj_t *panel;
-    lv_obj_t *label;
-    lv_obj_t *glyph;
-    lv_obj_t *value;
+    mux_item_t *panel;
+    mux_item_t *label;
+    mux_item_t *glyph;
+    mux_item_t *value;
     int original;
 } saver_option_row;
 
-static mux_dialogue save_dlg;
 static saver_option_row rows[SAVER_OPTION_MAX];
 static int row_count;
 static int active_type;
@@ -241,13 +240,13 @@ static const char *option_help(const char *key) {
 
 static int any_option_modified(void) {
     for (int i = 0; i < row_count; i++)
-        if ((int) lv_dropdown_get_selected(rows[i].value) != rows[i].original) return 1;
+        if ((int) mux_option_get(rows[i].value) != rows[i].original) return 1;
     return 0;
 }
 
 static void apply_selected_to_config(void) {
     for (int i = 0; i < row_count; i++)
-        *rows[i].def->value = (int16_t) lv_dropdown_get_selected(rows[i].value);
+        *rows[i].def->value = (int16_t) mux_option_get(rows[i].value);
 }
 
 static void restore_original_config(void) {
@@ -260,7 +259,7 @@ static int save_options(void) {
     int modified = 0;
 
     for (int i = 0; i < row_count; i++) {
-        const int selected = (int) lv_dropdown_get_selected(rows[i].value);
+        const int selected = (int) mux_option_get(rows[i].value);
         if (selected == rows[i].original) continue;
 
         char path[MAX_BUFFER_SIZE];
@@ -288,7 +287,7 @@ static void close_screen(void) {
 }
 
 static void show_help(void) {
-    const lv_obj_t *focused = lv_group_get_focused(ui_group);
+    const mux_item_t *focused = mux_get_focused(ui_group);
     for (int i = 0; i < row_count; i++) {
         if (rows[i].label != focused) continue;
         show_info_box(rows[i].def->label, option_help(rows[i].def->key), 0);
@@ -298,10 +297,10 @@ static void show_help(void) {
 }
 
 static void create_rows(void) {
-    static lv_obj_t *ui_objects[SAVER_OPTION_MAX];
-    static lv_obj_t *ui_objects_value[SAVER_OPTION_MAX];
-    static lv_obj_t *ui_objects_glyph[SAVER_OPTION_MAX];
-    static lv_obj_t *ui_objects_panel[SAVER_OPTION_MAX];
+    static mux_item_t *ui_objects[SAVER_OPTION_MAX];
+    static mux_item_t *ui_objects_value[SAVER_OPTION_MAX];
+    static mux_item_t *ui_objects_glyph[SAVER_OPTION_MAX];
+    static mux_item_t *ui_objects_panel[SAVER_OPTION_MAX];
 
     row_count = 0;
     ui_count_static = 0;
@@ -313,13 +312,13 @@ static void create_rows(void) {
 
         saver_option_row *row = &rows[row_count];
         row->def = &defs[i];
-        row->panel = lv_obj_create(ui_pnl_content);
-        row->label = lv_label_create(row->panel);
-        lv_label_set_text(row->label, "");
-        row->glyph = lv_img_create(row->panel);
-        row->value = lv_dropdown_create(row->panel);
-        lv_dropdown_clear_options(row->value);
-        lv_obj_set_style_text_opa(row->value, LV_OPA_TRANSP, MU_OBJ_INDI_DEFAULT);
+        row->panel = mux_box_new(ui_pnl_content);
+        row->label = mux_text_new(row->panel);
+        mux_text_set(row->label, "");
+        row->glyph = mux_image_new(row->panel);
+        row->value = mux_option_new(row->panel);
+        mux_option_clear(row->value);
+        mux_look_text_alpha(row->value, MUX_ALPHA_NONE, MUX_FILL);
 
         apply_theme_list_panel(row->panel);
         apply_theme_option_item_label(&theme, row->label, row->def->label, 1);
@@ -329,10 +328,10 @@ static void create_rows(void) {
 
         int current = *row->def->value;
         if (current < 0 || current >= row->def->count) current = 0;
-        lv_dropdown_set_selected(row->value, current);
+        mux_option_set(row->value, current);
         row->original = current;
 
-        lv_obj_set_user_data(row->label, (void *) row->def->key);
+        mux_set_data(row->label, (void *) row->def->key);
 
         ui_objects[row_count] = row->label;
         ui_objects_value[row_count] = row->value;
@@ -361,67 +360,42 @@ static void list_nav_next(const int steps) {
 
 static void handle_option_prev(void) {
     if (msgbox_active || !row_count) return;
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, -1, swap_axis);
-        return;
-    }
-
-    move_option(lv_group_get_focused(ui_group_value), -1);
+    move_option(mux_get_focused(ui_group_value), -1);
 }
 
 static void handle_option_next(void) {
     if (msgbox_active || !row_count) return;
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, +1, swap_axis);
-        return;
-    }
-
-    move_option(lv_group_get_focused(ui_group_value), +1);
+    move_option(mux_get_focused(ui_group_value), +1);
 }
 
 static void handle_a(void) {
     if (msgbox_active || hold_call) return;
 
-    if (dialogue_active(&save_dlg)) {
-        const mux_unsaved_opt opt = (mux_unsaved_opt) save_dlg.selected;
-        dialogue_dismiss(&save_dlg);
-
-        if (opt == mux_unsaved_save) {
-            if (!save_options()) return;
-        } else {
-            restore_original_config();
-        }
-
-        close_screen();
-        return;
-    }
-
     handle_option_next();
+}
+
+static void leave(const int save) {
+    if (!save)
+        restore_original_config();
+    else if (!save_options())
+        return;
+
+    close_screen();
 }
 
 static void handle_b(void) {
     if (hold_call) return;
-
-    if (dialogue_active(&save_dlg)) {
-        dialogue_mark_cancelled(&save_dlg);
-        dialogue_dismiss(&save_dlg);
-        return;
-    }
 
     if (msgbox_active) {
         handle_msgbox_dismiss();
         return;
     }
 
-    if (dialogue_guard_unsaved(&save_dlg, &theme, any_option_modified())) return;
-
-    play_sound(snd_back);
-    if (save_options()) close_screen();
+    leave_settings(any_option_modified(), leave);
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
-    if (msgbox_active || hold_call || dialogue_active(&save_dlg)) return;
+    if (msgbox_active || hold_call) return;
 
     play_sound(snd_confirm);
     apply_selected_to_config();
@@ -429,26 +403,8 @@ static void handle_x(void) {
     refresh_screen(ui_screen, 1);
 }
 
-static void handle_dpad_up(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, -1, !swap_axis);
-        return;
-    }
-
-    handle_list_nav_up();
-}
-
-static void handle_dpad_down(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad(&save_dlg, &theme, +1, !swap_axis);
-        return;
-    }
-
-    handle_list_nav_down();
-}
-
 static void handle_help(void) {
-    if (msgbox_active || progress_onscreen != -1 || !ui_count_static || hold_call || dialogue_active(&save_dlg)) return;
+    if (msgbox_active || progress_onscreen != -1 || !ui_count_static || hold_call) return;
 
     play_sound(snd_info_open);
     show_help();
@@ -457,13 +413,9 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.preview, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {
+        {nav_btn_lr, lang.generic.change}, {nav_btn_b, lang.generic.back}, {nav_btn_x, lang.generic.preview}, {0}
+    });
 
     overlay_display();
 }
@@ -479,20 +431,15 @@ int muxsaver_main(void) {
     init_ui_common_screen(&theme, &device, &lang, saver_title(active_type));
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
     init_fonts();
     create_rows();
 
-    if (!row_count) lv_label_set_text(ui_lbl_screen_message, lang.muxsaver.overview);
-
-    dialogue_init_unsaved(
-        &save_dlg, &theme, ui_screen, lang.generic.unsaved, NULL, lang.generic.save, lang.generic.discard,
-        lang.generic.select, lang.generic.cancel
-    );
+    if (!row_count) mux_text_set(ui_lbl_screen_message, lang.muxsaver.overview);
 
     init_timer(ui_gen_refresh_task, NULL);
     list_nav_next(0);
@@ -506,8 +453,8 @@ int muxsaver_main(void) {
                 [mux_input_x] = handle_x,
                 [mux_input_dpad_left] = handle_option_prev,
                 [mux_input_dpad_right] = handle_option_next,
-                [mux_input_dpad_up] = handle_dpad_up,
-                [mux_input_dpad_down] = handle_dpad_down,
+                [mux_input_dpad_up] = handle_list_nav_up,
+                [mux_input_dpad_down] = handle_list_nav_down,
             },
         .release_handler =
             {

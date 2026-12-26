@@ -211,7 +211,7 @@ typedef struct {
     char container_uri[PATH_MAX];
     uint32_t history_save_deadline;
     double last_history_position;
-    lv_timer_t *present_timer;
+    mux_timer_t *present_timer;
     uint32_t present_interval;
     double presented_timestamp;
     double blend_timestamp;
@@ -558,7 +558,7 @@ static int blend_present_due(void) {
 
 static void set_present_timer_idle(const int idle) {
     if (!player.present_timer) return;
-    lv_timer_set_period(player.present_timer, idle ? PRESENT_INTERVAL_IDLE_MS : player.present_interval);
+    mux_timer_set_every(player.present_timer, idle ? PRESENT_INTERVAL_IDLE_MS : player.present_interval);
 }
 
 static void show_live_loading(const char *title) {
@@ -2465,7 +2465,7 @@ static void watch_overload(const uint32_t now, const double clock) {
     player.overload_read_ms = read_ms;
 }
 
-static void present_tick(lv_timer_t *timer __attribute__((unused))) {
+static void present_tick(mux_timer_t *timer __attribute__((unused))) {
     if (SDL_GetAtomicInt(&player.stop)) return;
     if (video_player_terminate) {
         player.explicit_stop = 1;
@@ -2835,8 +2835,8 @@ static void resume_playback(void) {
     SDL_SetAtomicInt(&player.paused, 0);
     set_present_timer_idle(0);
     if (player.present_timer) {
-        lv_timer_resume(player.present_timer);
-        lv_timer_ready(player.present_timer);
+        mux_timer_release(player.present_timer);
+        mux_timer_make_due(player.present_timer);
     }
     if (player.lock) {
         SDL_LockMutex(player.lock);
@@ -3615,7 +3615,7 @@ static void player_cleanup(void) {
     player.demux_thread = NULL;
     if (player.decode_thread) SDL_WaitThread(player.decode_thread, NULL);
     player.decode_thread = NULL;
-    if (player.present_timer) lv_timer_del(player.present_timer);
+    if (player.present_timer) mux_timer_stop(player.present_timer);
     player.present_timer = NULL;
     subtitle_close();
     if (!preserve_transition && mux_mix_hook_owner() == &audio_hook_owner) mux_mix_hook(NULL, NULL);
@@ -3773,7 +3773,7 @@ static int player_open_sequenced(const char *uri, const char *title, const video
     wasabi_audio_ui_update(player.position, player.duration, 0);
     display_composite_frame();
     player.present_interval = PRESENT_INTERVAL_NORMAL_MS;
-    player.present_timer = lv_timer_create(present_tick, player.present_interval, NULL);
+    player.present_timer = mux_timer_new(player.present_interval, present_tick, NULL);
     return player.present_timer != NULL;
 }
 
@@ -4089,7 +4089,7 @@ static int player_open(const char *uri, const char *title, const video_player_op
     player.frames_dropped = 0;
     player.presented_timestamp = -1.0;
     player.blend_timestamp = -1.0;
-    player.present_timer = lv_timer_create(present_tick, player.present_interval, NULL);
+    player.present_timer = mux_timer_new(player.present_interval, present_tick, NULL);
     if (player.live) player.demux_thread = SDL_CreateThread(demux_thread, "muxmedia-demux", NULL);
     player.decode_thread = SDL_CreateThread(decode_thread, "muxmedia-decode", NULL);
     if (!player.present_timer || !player.decode_thread || (player.live && !player.demux_thread))
@@ -4136,7 +4136,7 @@ static int player_open_live_failure(const char *uri, const char *title, const vi
         return 0;
     player.ui_ready = 1;
     player.present_interval = PRESENT_INTERVAL_NORMAL_MS;
-    player.present_timer = lv_timer_create(present_tick, player.present_interval, NULL);
+    player.present_timer = mux_timer_new(player.present_interval, present_tick, NULL);
     if (!player.present_timer) return 0;
 
     video_loading_hide();

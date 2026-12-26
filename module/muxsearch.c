@@ -15,7 +15,7 @@ static int got_results = 0;
 static int search_pending = 0;
 static int search_use_global = 0;
 static uint32_t search_start = 0;
-static lv_timer_t *search_poll_timer = NULL;
+static mux_timer_t *search_poll_timer = NULL;
 
 static char sd1[MAX_BUFFER_SIZE];
 static char sd2[MAX_BUFFER_SIZE];
@@ -28,7 +28,7 @@ static char lookup_value[MAX_BUFFER_SIZE];
 static size_t all_item_count = 0;
 static content_item *all_items = NULL;
 
-static lv_obj_t *ui_viewport_objects[7];
+static mux_item_t *ui_viewport_objects[7];
 
 static void show_help(void) {
     const struct help_msg help_messages[] = {
@@ -41,10 +41,10 @@ static void show_help(void) {
 }
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_value[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_value[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
     INIT_VALUE_ITEM(-1, search, lookup, lang.muxsearch.lookup, "lookup", "");
     INIT_VALUE_ITEM(-1, search, search_local, lang.muxsearch.local, "local", "");
@@ -86,18 +86,18 @@ static void image_refresh_transition(void) {
 }
 
 static void gen_result(const char *item_glyph, const char *item_text, char *item_data, const char *item_value) {
-    lv_obj_t *ui_pnl_result = lv_obj_create(ui_pnl_content);
+    mux_item_t *ui_pnl_result = mux_box_new(ui_pnl_content);
     apply_theme_list_panel(ui_pnl_result);
 
-    lv_obj_t *ui_lbl_result_item = lv_label_create(ui_pnl_result);
+    mux_item_t *ui_lbl_result_item = mux_text_new(ui_pnl_result);
     apply_theme_list_item(&theme, ui_lbl_result_item, item_text);
 
-    lv_obj_t *ui_lbl_result_item_value = lv_label_create(ui_pnl_result);
-    lv_label_set_text(ui_lbl_result_item_value, item_value);
-    lv_obj_set_style_text_opa(ui_lbl_result_item_value, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_width(ui_lbl_result_item_value, 0);
+    mux_item_t *ui_lbl_result_item_value = mux_text_new(ui_pnl_result);
+    mux_text_set(ui_lbl_result_item_value, item_value);
+    mux_look_text_alpha(ui_lbl_result_item_value, 0, MUX_BODY);
+    mux_set_width(ui_lbl_result_item_value, 0);
 
-    lv_obj_t *ui_lbl_result_item_glyph = lv_img_create(ui_pnl_result);
+    mux_item_t *ui_lbl_result_item_glyph = mux_image_new(ui_pnl_result);
     apply_theme_list_glyph(&theme, ui_lbl_result_item_glyph, mux_module, item_glyph);
 
     if (strcasecmp(item_data, "folder") != 0) {
@@ -105,22 +105,22 @@ static void gen_result(const char *item_glyph, const char *item_text, char *item
     }
     apply_text_long_dot(&theme, ui_lbl_result_item);
 
-    lv_obj_set_user_data(ui_lbl_result_item, item_data);
+    mux_set_data(ui_lbl_result_item, item_data);
 
     if (strcasecmp(item_data, "content") == 0) {
-        lv_group_add_obj(ui_group, ui_lbl_result_item);
-        lv_group_add_obj(ui_group_value, ui_lbl_result_item_value);
-        lv_group_add_obj(ui_group_glyph, ui_lbl_result_item_glyph);
-        lv_group_add_obj(ui_group_panel, ui_pnl_result);
+        mux_focus_list_add(ui_group, ui_lbl_result_item);
+        mux_focus_list_add(ui_group_value, ui_lbl_result_item_value);
+        mux_focus_list_add(ui_group_glyph, ui_lbl_result_item_glyph);
+        mux_focus_list_add(ui_group_panel, ui_pnl_result);
 
         ui_count_static++;
     }
 
     if (strcasecmp(item_data, "folder") == 0) {
-        lv_obj_set_style_border_width(ui_pnl_result, 1, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_border_color(ui_pnl_result, lv_color_hex(theme.list_default.text), MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_border_opa(ui_pnl_result, theme.list_default.text_alpha, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_border_side(ui_pnl_result, LV_BORDER_SIDE_TOP, MU_OBJ_MAIN_DEFAULT);
+        mux_look_border_width(ui_pnl_result, 1, MUX_BODY);
+        mux_look_border_colour(ui_pnl_result, mux_hex(theme.list_default.text), MUX_BODY);
+        mux_look_border_alpha(ui_pnl_result, theme.list_default.text_alpha, MUX_BODY);
+        mux_look_border_edges(ui_pnl_result, MUX_EDGE_TOP, MUX_BODY);
     }
 }
 
@@ -134,7 +134,7 @@ static void list_nav_move(const int steps, const int direction) {
 
     for (int step = 0; step < steps; ++step) {
         if (focused_result()) {
-            apply_text_long_dot(&theme, lv_group_get_focused(ui_group));
+            apply_text_long_dot(&theme, mux_get_focused(ui_group));
         }
 
         if (direction < 0) {
@@ -149,12 +149,12 @@ static void list_nav_move(const int steps, const int direction) {
         nav_move(ui_group_panel, direction);
     }
 
-    scroll_object_to_middle(ui_pnl_content, lv_group_get_focused(ui_group_panel));
+    scroll_object_to_middle(ui_pnl_content, mux_get_focused(ui_group_panel));
 
     video_preview_cancel();
 
     if (focused_result()) {
-        set_label_long_mode(&theme, lv_group_get_focused(ui_group), config.visual.name_scroll);
+        set_label_long_mode(&theme, mux_get_focused(ui_group), config.visual.name_scroll);
 
         if (config.visual.box_art < 4) {
             if (config.visual.box_art_transition != TSN_DISABLED) {
@@ -164,9 +164,9 @@ static void list_nav_move(const int steps, const int direction) {
             }
         }
     } else {
-        lv_img_set_src(ui_img_box, &ui_img_blank);
+        mux_image_set(ui_img_box, &ui_img_blank);
         for (int i = 1; i < 6; i++) {
-            if (ui_viewport_objects[i]) lv_img_set_src(ui_viewport_objects[i], &ui_img_blank);
+            if (ui_viewport_objects[i]) mux_image_set(ui_viewport_objects[i], &ui_img_blank);
         }
         snprintf(box_image_previous_path, sizeof(box_image_previous_path), "");
     }
@@ -366,15 +366,15 @@ static void process_results(const char *json_results) {
 // This is more of a visual thing otherwise it'll select "Lookup" in the background so
 // we just pop the search type in the pending file to highlight the correct one...
 static void focus_search_button(const int use_global) {
-    lv_obj_t *panel = use_global ? ui_pnl_search_global_search : ui_pnl_search_local_search;
-    lv_obj_t *label = use_global ? ui_lbl_search_global_search : ui_lbl_search_local_search;
-    lv_obj_t *glyph = use_global ? ui_ico_search_global_search : ui_ico_search_local_search;
-    lv_obj_t *value = use_global ? ui_val_search_global_search : ui_val_search_local_search;
+    mux_item_t *panel = use_global ? ui_pnl_search_global_search : ui_pnl_search_local_search;
+    mux_item_t *label = use_global ? ui_lbl_search_global_search : ui_lbl_search_local_search;
+    mux_item_t *glyph = use_global ? ui_ico_search_global_search : ui_ico_search_local_search;
+    mux_item_t *value = use_global ? ui_val_search_global_search : ui_val_search_local_search;
 
-    lv_group_focus_obj(panel);
-    lv_group_focus_obj(label);
-    lv_group_focus_obj(glyph);
-    lv_group_focus_obj(value);
+    mux_focus(panel);
+    mux_focus(label);
+    mux_focus(glyph);
+    mux_focus(value);
 
     current_item_index = use_global ? 2 : 1;
 
@@ -384,7 +384,7 @@ static void focus_search_button(const int use_global) {
 
 static void cancel_search(void) {
     if (search_poll_timer) {
-        lv_timer_del(search_poll_timer);
+        mux_timer_stop(search_poll_timer);
         search_poll_timer = NULL;
     }
 
@@ -392,20 +392,20 @@ static void cancel_search(void) {
     hide_bounce_progress_bar();
 }
 
-static void search_poll_task(lv_timer_t *t) {
+static void search_poll_task(mux_timer_t *t) {
     if (!search_pending) {
-        lv_timer_del(t);
+        mux_timer_stop(t);
         search_poll_timer = NULL;
         return;
     }
 
     const int file_ready = file_exist(search_result);
-    const int timed_out = lv_tick_elaps(search_start) >= SEARCH_TIMEOUT * 1000U;
+    const int timed_out = mux_clock_since(search_start) >= SEARCH_TIMEOUT * 1000U;
 
     if (!file_ready && !timed_out) return;
 
     search_pending = 0;
-    lv_timer_del(t);
+    mux_timer_stop(t);
     search_poll_timer = NULL;
 
     hide_bounce_progress_bar();
@@ -414,7 +414,7 @@ static void search_poll_task(lv_timer_t *t) {
         char *json_content = read_all_char_from(search_result);
         if (json_content) {
             process_results(json_content);
-            lv_label_set_text(ui_val_lookup_search, lookup_value);
+            mux_text_set(ui_val_lookup_search, lookup_value);
             focus_search_button(search_use_global);
             free(json_content);
         }
@@ -423,14 +423,13 @@ static void search_poll_task(lv_timer_t *t) {
 
 static void handle_keyboard_ok_press(void) {
     key_show = 0;
-    const struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
+    const mux_item_t *e_focused = mux_get_focused(ui_group);
 
-    if (e_focused == ui_lbl_lookup_search)
-        lv_label_set_text(ui_val_lookup_search, lv_textarea_get_text(ui_txt_entry_search));
+    if (e_focused == ui_lbl_lookup_search) mux_text_set(ui_val_lookup_search, mux_field_get(ui_txt_entry_search));
     reset_osk(key_entry);
 
-    lv_textarea_set_text(ui_txt_entry_search, "");
-    lv_group_set_focus_cb(ui_group, NULL);
+    mux_field_set(ui_txt_entry_search, "");
+    mux_focus_list_watch(ui_group, NULL);
 
     osk_hide(ui_pnl_entry_search);
 }
@@ -442,11 +441,11 @@ static void handle_keyboard_press(void) {
         play_sound(snd_keypress);
     }
 
-    const char *is_key = lv_btnmatrix_get_btn_text(key_entry, key_curr);
+    const char *is_key = mux_keys_get_text(key_entry, key_curr);
     if (is_key && strcasecmp(is_key, OSK_DONE) == 0) {
         handle_keyboard_ok_press();
     } else {
-        lv_event_send(key_entry, LV_EVENT_CLICKED, &key_curr);
+        mux_send(key_entry, MUX_ON_PRESS, &key_curr);
     }
 }
 
@@ -454,18 +453,18 @@ static void handle_confirm(void) {
     if (file_exist(MUOS_SAA_LOAD)) remove(MUOS_SAA_LOAD);
     if (file_exist(MUOS_SAG_LOAD)) remove(MUOS_SAG_LOAD);
 
-    struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
+    mux_item_t *e_focused = mux_get_focused(ui_group);
 
     if (e_focused == ui_lbl_lookup_search) {
         play_sound(snd_confirm);
 
-        lv_obj_clear_flag(key_entry, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_state(key_entry, LV_STATE_DISABLED);
+        mux_show(key_entry);
+        mux_clear_state(key_entry, MUX_DISABLED);
 
         key_show = 1;
         osk_show(ui_pnl_entry_search);
 
-        lv_textarea_set_text(ui_txt_entry_search, lv_label_get_text(lv_group_get_focused(ui_group_value)));
+        mux_field_set(ui_txt_entry_search, mux_text_get(mux_get_focused(ui_group_value)));
         return;
     }
 
@@ -473,10 +472,10 @@ static void handle_confirm(void) {
         if (search_pending) return;
 
         char query[MAX_BUFFER_SIZE];
-        snprintf(query, sizeof(query), "%s", lv_label_get_text(ui_val_lookup_search));
+        snprintf(query, sizeof(query), "%s", mux_text_get(ui_val_lookup_search));
         const char *term = str_trim(query);
 
-        if (_lv_txt_get_encoded_length(term) < 3) {
+        if (mux_letter_count(term) < 3) {
             play_sound(snd_error);
 
             toast_message(lang.muxsearch.error, tst_wait_s);
@@ -629,8 +628,6 @@ static void handle_b_hold(void) {
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
-
     if (msgbox_active || hold_call || video_preview_active()) return;
 
     if (key_show) {
@@ -750,56 +747,42 @@ static void handle_nav_key_released(void) {
 }
 
 static void adjust_panels(void) {
-    adjust_panel_priority((lv_obj_t *[]) {ui_pnl_footer, ui_pnl_header, ui_pnl_help, ui_pnl_entry_search,
-                                          ui_pnl_progress_brightness, ui_pnl_progress_volume, ui_pnl_message,
-                                          ui_pnl_progress, NULL});
-    if (config.visual.box_art == 3) lv_obj_move_foreground(ui_pnl_box);
+    adjust_panel_priority((mux_item_t *[]) {ui_pnl_footer, ui_pnl_header, ui_pnl_help, ui_pnl_entry_search,
+                                            ui_pnl_progress_brightness, ui_pnl_progress_volume, ui_pnl_message,
+                                            ui_pnl_progress, NULL});
+    if (config.visual.box_art == 3) mux_to_front(ui_pnl_box);
 }
 
 static void init_elements(void) {
-    lv_obj_set_align(ui_img_box, config.visual.box_art_align);
-    lv_obj_set_align(ui_viewport_objects[0], config.visual.box_art_align);
+    mux_set_anchor(ui_img_box, config.visual.box_art_align);
+    mux_set_anchor(ui_viewport_objects[0], config.visual.box_art_align);
 
     adjust_box_art();
     adjust_panels();
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, "", 0},
-                                  {ui_lbl_nav_y_glyph, "", 0},
-                                  {ui_lbl_nav_y, lang.generic.collect, 0},
-                                  {NULL, NULL, 0}});
-
-    lv_label_set_text(ui_lbl_nav_a, lang.generic.select);
-    lv_label_set_text(ui_lbl_nav_b, lang.generic.back);
-    lv_label_set_text(ui_lbl_nav_x, lang.generic.clear);
-
-    lv_obj_t *nav_hide[] = {ui_lbl_nav_a_glyph, ui_lbl_nav_a, ui_lbl_nav_b_glyph, ui_lbl_nav_b,
-                            ui_lbl_nav_x_glyph, ui_lbl_nav_x, ui_lbl_nav_y_glyph, ui_lbl_nav_y};
-
-    for (int i = 0; i < A_SIZE(nav_hide); i++) {
-        lv_obj_clear_flag(nav_hide[i], MU_OBJ_FLAG_HIDE_FLOAT);
-    }
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select},
+                                  {nav_btn_b, lang.generic.back},
+                                  {nav_btn_x, lang.generic.clear},
+                                  {nav_btn_y, lang.generic.collect},
+                                  {0}});
 
     if (is_ksk(kiosk.launch.collection) || is_ksk(kiosk.collect.add_con)) {
-        lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
+        nav_show(nav_btn_y, 0);
     }
 
-#define SEARCH(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_search, UDATA);
+#define SEARCH(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_search, UDATA);
     SEARCH_ELEMENTS
 #undef SEARCH
 
     overlay_display();
 }
 
-static void ui_refresh_task(lv_timer_t *timer __attribute__((unused))) {
+static void ui_refresh_task(mux_timer_t *timer __attribute__((unused))) {
     if (nav_moved) {
         starter_image = adjust_wallpaper_element(ui_group, starter_image, wall_general);
         adjust_panels();
-        if (overlay_image) lv_obj_move_foreground(overlay_image);
+        if (overlay_image) mux_to_front(overlay_image);
 
         nav_moved = 0;
     }
@@ -849,13 +832,13 @@ int muxsearch_main(char *dir) {
     init_ui_common_screen(&theme, &device, &lang, lang.muxsearch.title);
     init_muxsearch(ui_screen, ui_pnl_content, &theme);
 
-    ui_viewport_objects[0] = lv_obj_create(ui_pnl_box);
-    ui_viewport_objects[1] = lv_img_create(ui_viewport_objects[0]);
-    ui_viewport_objects[2] = lv_img_create(ui_viewport_objects[0]);
-    ui_viewport_objects[3] = lv_img_create(ui_viewport_objects[0]);
-    ui_viewport_objects[4] = lv_img_create(ui_viewport_objects[0]);
-    ui_viewport_objects[5] = lv_img_create(ui_viewport_objects[0]);
-    ui_viewport_objects[6] = lv_img_create(ui_viewport_objects[0]);
+    ui_viewport_objects[0] = mux_box_new(ui_pnl_box);
+    ui_viewport_objects[1] = mux_image_new(ui_viewport_objects[0]);
+    ui_viewport_objects[2] = mux_image_new(ui_viewport_objects[0]);
+    ui_viewport_objects[3] = mux_image_new(ui_viewport_objects[0]);
+    ui_viewport_objects[4] = mux_image_new(ui_viewport_objects[0]);
+    ui_viewport_objects[5] = mux_image_new(ui_viewport_objects[0]);
+    ui_viewport_objects[6] = mux_image_new(ui_viewport_objects[0]);
 
     snprintf(sd1, sizeof(sd1), "%s/ROMS", device.storage.rom.mount);
     snprintf(sd2, sizeof(sd2), "%s/ROMS", device.storage.sdcard.mount);
@@ -863,8 +846,8 @@ int muxsearch_main(char *dir) {
 
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -883,17 +866,17 @@ int muxsearch_main(char *dir) {
 
     if (got_results) {
         process_results(json_content);
-        lv_label_set_text(ui_val_lookup_search, lookup_value);
+        mux_text_set(ui_val_lookup_search, lookup_value);
         free(json_content);
         if (has_runner) focus_search_button(search_use_global);
     } else if (has_runner) {
-        search_start = lv_tick_get();
+        search_start = mux_clock();
         search_pending = 1;
 
         focus_search_button(search_use_global);
 
         show_bounce_progress_bar(lang.muxsearch.search, SEARCH_TIMEOUT);
-        search_poll_timer = lv_timer_create(search_poll_task, 500, NULL);
+        search_poll_timer = mux_timer_new(500, search_poll_task, NULL);
     }
 
     init_osk(ui_pnl_entry_search, ui_txt_entry_search, 0, 0, OSK_MAX);

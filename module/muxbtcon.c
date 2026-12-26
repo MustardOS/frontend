@@ -5,7 +5,7 @@
 static void cancel_scan(void);
 
 static time_t scan_start = 0;
-static lv_timer_t *scan_poll_timer = NULL;
+static mux_timer_t *scan_poll_timer = NULL;
 static int connect_pending = 0;
 
 static void show_help(void) {
@@ -30,19 +30,19 @@ static void populate_bt_scan_items(void) {
 
         ui_count_static++;
 
-        lv_obj_t *ui_pnl_bt_scan = lv_obj_create(ui_pnl_content);
+        mux_item_t *ui_pnl_bt_scan = mux_box_new(ui_pnl_content);
         apply_theme_list_panel(ui_pnl_bt_scan);
         set_owned_user_data(ui_pnl_bt_scan, strdup(mac));
 
-        lv_obj_t *ui_lbl_bt_scan_item = lv_label_create(ui_pnl_bt_scan);
+        mux_item_t *ui_lbl_bt_scan_item = mux_text_new(ui_pnl_bt_scan);
         apply_theme_list_item(&theme, ui_lbl_bt_scan_item, name);
 
-        lv_obj_t *ui_lbl_bt_scan_glyph = lv_img_create(ui_pnl_bt_scan);
+        mux_item_t *ui_lbl_bt_scan_glyph = mux_image_new(ui_pnl_bt_scan);
         apply_theme_list_glyph(&theme, ui_lbl_bt_scan_glyph, mux_module, "bluetooth");
 
-        lv_group_add_obj(ui_group, ui_lbl_bt_scan_item);
-        lv_group_add_obj(ui_group_glyph, ui_lbl_bt_scan_glyph);
-        lv_group_add_obj(ui_group_panel, ui_pnl_bt_scan);
+        mux_focus_list_add(ui_group, ui_lbl_bt_scan_item);
+        mux_focus_list_add(ui_group_glyph, ui_lbl_bt_scan_glyph);
+        mux_focus_list_add(ui_group_panel, ui_pnl_bt_scan);
 
         apply_size_to_content(&theme, ui_pnl_content, ui_lbl_bt_scan_item, ui_lbl_bt_scan_glyph, name);
         apply_text_long_dot(&theme, ui_lbl_bt_scan_item);
@@ -50,15 +50,15 @@ static void populate_bt_scan_items(void) {
 
     fclose(file);
 
-    if (ui_count_static > 0) lv_obj_update_layout(ui_pnl_content);
+    if (ui_count_static > 0) mux_layout_now(ui_pnl_content);
 }
 
 static void refresh_scan_list(void) {
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
 
-    if (ui_group) lv_group_del(ui_group);
-    if (ui_group_glyph) lv_group_del(ui_group_glyph);
-    if (ui_group_panel) lv_group_del(ui_group_panel);
+    if (ui_group) mux_focus_list_free(ui_group);
+    if (ui_group_glyph) mux_focus_list_free(ui_group_glyph);
+    if (ui_group_panel) mux_focus_list_free(ui_group_panel);
     ui_group = ui_group_glyph = ui_group_panel = NULL;
     ui_count_static = current_item_index = 0;
 
@@ -67,7 +67,7 @@ static void refresh_scan_list(void) {
 
     populate_bt_scan_items();
 
-    lv_label_set_text(ui_lbl_screen_message, !ui_count_static ? lang.muxbtcon.none : "");
+    mux_text_set(ui_lbl_screen_message, !ui_count_static ? lang.muxbtcon.none : "");
 
     if (ui_count_static > 0) {
         nav_silent = 1;
@@ -76,7 +76,7 @@ static void refresh_scan_list(void) {
     }
 }
 
-static void bt_scan_poll_task(lv_timer_t *timer) {
+static void bt_scan_poll_task(mux_timer_t *timer) {
     const int scan_timeout =
         config.settings.advanced.bt_scan_timeout > 0 ? config.settings.advanced.bt_scan_timeout : 10;
     const int elapsed = (int) (time(NULL) - scan_start);
@@ -90,7 +90,7 @@ static void bt_scan_poll_task(lv_timer_t *timer) {
     const int file_ready = stat(CONF_CONFIG_PATH "bluetooth/scan", &st) == 0 && st.st_mtime >= scan_start;
     if (!file_ready && elapsed < scan_timeout + 10) return;
 
-    lv_timer_del(timer);
+    mux_timer_stop(timer);
     scan_poll_timer = NULL;
     hide_progress_bar();
     refresh_scan_list();
@@ -107,7 +107,7 @@ static void create_bt_scan_items(void) {
 
 static void cancel_scan(void) {
     if (scan_poll_timer) {
-        lv_timer_del(scan_poll_timer);
+        mux_timer_stop(scan_poll_timer);
         scan_poll_timer = NULL;
     }
 
@@ -129,17 +129,17 @@ static void connect_complete(const int exit_code) {
     mux_input_stop();
 }
 
-static void bt_exec_poll_task(lv_timer_t *timer __attribute__((unused))) {
+static void bt_exec_poll_task(mux_timer_t *timer __attribute__((unused))) {
     if (connect_pending) exec_watch_task();
 }
 
 static void handle_a(void) {
     if (msgbox_active || hold_call || connect_pending) return;
 
-    lv_obj_t *panel = lv_group_get_focused(ui_group_panel);
+    mux_item_t *panel = mux_get_focused(ui_group_panel);
     if (!panel) return;
 
-    const char *mac = lv_obj_get_user_data(panel);
+    const char *mac = mux_get_data(panel);
     if (!mac) return;
 
     play_sound(snd_confirm);
@@ -170,8 +170,6 @@ static void handle_b(void) {
 }
 
 static void handle_x(void) {
-    orientation_handle_skip();
-
     if (msgbox_active || hold_call || connect_pending) return;
 
     play_sound(snd_confirm);
@@ -184,17 +182,17 @@ static void handle_x(void) {
 static void handle_y(void) {
     if (msgbox_active || hold_call || connect_pending || !ui_count_static) return;
 
-    lv_obj_t *panel = lv_group_get_focused(ui_group_panel);
+    mux_item_t *panel = mux_get_focused(ui_group_panel);
     if (!panel) return;
 
-    const char *mac = lv_obj_get_user_data(panel);
+    const char *mac = mux_get_data(panel);
     if (!mac) return;
 
     char mac_copy[18];
     snprintf(mac_copy, sizeof(mac_copy), "%s", mac);
 
-    const lv_obj_t *label = lv_group_get_focused(ui_group);
-    const char *label_text = label && lv_obj_is_valid(label) ? lv_label_get_text(label) : mac_copy;
+    const mux_item_t *label = mux_get_focused(ui_group);
+    const char *label_text = label && mux_exists(label) ? mux_text_get(label) : mac_copy;
     char name_copy[64];
     snprintf(name_copy, sizeof(name_copy), "%s", label_text);
 
@@ -203,7 +201,7 @@ static void handle_y(void) {
     const char *args[] = {OPT_PATH "script/mux/bt_scan.sh", "info", mac_copy, name_copy, NULL};
     run_exec(args, A_SIZE(args), 0, 1, NULL, NULL);
 
-    lv_obj_set_style_opa(ui_pnl_message, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
+    mux_look_alpha(ui_pnl_message, MUX_ALPHA_NONE, MUX_BODY);
 
     char info_buf[512] = {0};
     FILE *f = fopen("/run/muos/bt_info", "r");
@@ -233,15 +231,11 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 1},
-                                  {ui_lbl_nav_a, lang.generic.select, 1},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.rescan, 0},
-                                  {ui_lbl_nav_y_glyph, "", 0},
-                                  {ui_lbl_nav_y, lang.muxbtcon.info, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select, 1},
+                                  {nav_btn_b, lang.generic.back},
+                                  {nav_btn_x, lang.generic.rescan},
+                                  {nav_btn_y, lang.muxbtcon.info},
+                                  {0}});
 
     overlay_display();
 }
@@ -255,8 +249,8 @@ int muxbtcon_main(void) {
 
     init_ui_common_screen(&theme, &device, &lang, lang.muxbtcon.title);
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -266,8 +260,8 @@ int muxbtcon_main(void) {
     init_elements();
 
     init_timer(ui_gen_refresh_task, NULL);
-    scan_poll_timer = lv_timer_create(bt_scan_poll_task, 300, NULL);
-    lv_timer_create(bt_exec_poll_task, 100, NULL);
+    scan_poll_timer = mux_timer_new(300, bt_scan_poll_task, NULL);
+    mux_timer_new(100, bt_exec_poll_task, NULL);
 
     mux_input_options input_opts = {
         .swap_axis = theme.misc.navigation_type == 1,

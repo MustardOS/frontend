@@ -54,7 +54,7 @@ static const int legacy_options[] = {layout_size, layout_spacing, layout_tilt, l
 
 int style_number_default(const int id) {
     if (id < (int) (sizeof(legacy_options) / sizeof(legacy_options[0]))) {
-        return legacy_numbers[id][LV_CLAMP(0, layout_values[legacy_options[id]], 2)];
+        return legacy_numbers[id][MUX_LIMIT(layout_values[legacy_options[id]], 0, 2)];
     }
     if (id == number_focus) return SLICE_FOCUS;
     if (id == number_gap) return (int) lround(layout_width * 0.01);
@@ -164,7 +164,7 @@ void style_add_slot(const int index, const style_slot *source) {
         adjusted.cx += side * distance * tweaks->cascade[cascade_spacing] * layout_width / 1000.0;
         adjusted.angle += side * distance * tweaks->cascade[cascade_angle];
         adjusted.rotate_y += -side * distance * tweaks->cascade[cascade_tilt];
-        adjusted.opacity = LV_CLAMP(0, adjusted.opacity - distance * tweaks->cascade[cascade_fade] * 255 / 100, 255);
+        adjusted.opacity = MUX_LIMIT(adjusted.opacity - distance * tweaks->cascade[cascade_fade] * 255 / 100, 0, 255);
     }
 
     tweak_box(tweak, &adjusted.cx, &adjusted.cy, &adjusted.w, &adjusted.h);
@@ -266,7 +266,7 @@ void style_place_label(
     struct theme_config *theme, const double x, const double y, const double label_width, const int width,
     const int height
 ) {
-    theme->grid.current_item_label.alignment = LV_ALIGN_CENTER;
+    theme->grid.current_item_label.alignment = MUX_AT_CENTRE;
     theme->grid.current_item_label.width = (int16_t) label_width;
     theme->grid.current_item_label.offset_x = (int16_t) ((layout_mirror ? width - x : x) - width / 2.0);
     theme->grid.current_item_label.offset_y = (int16_t) (y - height / 2.0);

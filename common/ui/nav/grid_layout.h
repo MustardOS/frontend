@@ -1,6 +1,6 @@
 #pragma once
 
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 
 typedef struct {
     int found;
@@ -19,4 +19,4 @@ grid_layout_entry find_grid_layout(int item_index, int panel_index);
 
 void grid_layout_forget(void);
 
-void place_grid_layout(lv_obj_t *cell_panel, const grid_layout_entry *entry, int step);
+void place_grid_layout(mux_item_t *cell_panel, const grid_layout_entry *entry, int step);

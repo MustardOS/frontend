@@ -22,15 +22,23 @@ static void show_help(void) {
 }
 
 static void init_dropdown_settings(void) {
-#define DEVICE(NAME, UDATA) NAME##_original = lv_dropdown_get_selected(ui_dro_##NAME##_device);
+#define DEVICE(NAME, UDATA) NAME##_original = mux_option_get(ui_dro_##NAME##_device);
     DEVICE_ELEMENTS
 #undef DEVICE
 }
 
 static void restore_device_options(void) {
-#define DEVICE(NAME, UDATA) lv_dropdown_set_selected(ui_dro_##NAME##_device, device.board.NAME);
+#define DEVICE(NAME, UDATA) mux_option_set(ui_dro_##NAME##_device, device.board.NAME);
     DEVICE_ELEMENTS
 #undef DEVICE
+}
+
+static int any_device_modified(void) {
+#define DEVICE(NAME, UDATA)                                                                                            \
+    if ((int) mux_option_get(ui_dro_##NAME##_device) != NAME##_original) return 1;
+    DEVICE_ELEMENTS
+#undef DEVICE
+    return 0;
 }
 
 static void save_device_options(void) {
@@ -51,10 +59,10 @@ static void save_device_options(void) {
 }
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_value[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_value[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
     INIT_OPTION_ITEM(-1, device, has_bluetooth, lang.muxdevice.hasbluetooth, "bluetooth", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, device, has_rgb, lang.muxdevice.hasrgb, "rgb", disabled_enabled, 2);
@@ -76,13 +84,13 @@ static void init_navigation_group(void) {
 static void handle_option_prev(void) {
     if (msgbox_active) return;
 
-    move_option(lv_group_get_focused(ui_group_value), -1);
+    move_option(mux_get_focused(ui_group_value), -1);
 }
 
 static void handle_option_next(void) {
     if (msgbox_active) return;
 
-    move_option(lv_group_get_focused(ui_group_value), +1);
+    move_option(mux_get_focused(ui_group_value), +1);
 }
 
 static void handle_a(void) {
@@ -91,8 +99,10 @@ static void handle_a(void) {
     handle_option_next();
 }
 
-static void handle_x(void) {
-    orientation_handle_skip();
+static void leave(const int save) {
+    if (save) save_device_options();
+
+    mux_input_stop();
 }
 
 static void handle_b(void) {
@@ -102,11 +112,8 @@ static void handle_b(void) {
         handle_msgbox_dismiss();
         return;
     }
-    play_sound(snd_back);
 
-    save_device_options();
-
-    mux_input_stop();
+    leave_settings(any_device_modified(), leave);
 }
 
 static void handle_help(void) {
@@ -119,13 +126,9 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change}, {nav_btn_b, lang.generic.back}, {0}});
 
-#define DEVICE(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_device, UDATA);
+#define DEVICE(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_device, UDATA);
     DEVICE_ELEMENTS
 #undef DEVICE
 
@@ -139,8 +142,8 @@ int muxdevice_main(void) {
     init_ui_common_screen(&theme, &device, &lang, lang.muxdevice.title);
     init_muxdevice(ui_pnl_content);
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -160,7 +163,6 @@ int muxdevice_main(void) {
             {
                 [mux_input_a] = handle_a,
                 [mux_input_b] = handle_b,
-                [mux_input_x] = handle_x,
                 [mux_input_dpad_left] = handle_option_prev,
                 [mux_input_dpad_right] = handle_option_next,
                 [mux_input_dpad_up] = handle_list_nav_up,

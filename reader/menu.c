@@ -82,11 +82,11 @@ typedef struct {
 } font_entry;
 
 static menu_page page = page_none;
-static lv_obj_t *dim = NULL;
-static lv_obj_t *row_panel[MENU_ROW_MAX];
-static lv_obj_t *row_label[MENU_ROW_MAX];
-static lv_obj_t *row_glyph[MENU_ROW_MAX];
-static lv_obj_t *row_value[MENU_ROW_MAX];
+static mux_item_t *dim = NULL;
+static mux_item_t *row_panel[MENU_ROW_MAX];
+static mux_item_t *row_label[MENU_ROW_MAX];
+static mux_item_t *row_glyph[MENU_ROW_MAX];
+static mux_item_t *row_value[MENU_ROW_MAX];
 static int row_item[MENU_ROW_MAX];
 static int row_total = 0;
 static int goto_target = 0;
@@ -412,23 +412,23 @@ static void setting_value(const setting_item item, char *out, const size_t size)
 }
 
 static void restore_header(void) {
-    lv_obj_set_style_opa(ui_pnl_header, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_pnl_header, theme.header.background_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_clear_flag(ui_lbl_title, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_sta_bluetooth, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_sta_network, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_lbl_datetime, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_sta_capacity, LV_OBJ_FLAG_HIDDEN);
+    mux_look_alpha(ui_pnl_header, MUX_ALPHA_FULL, MUX_BODY);
+    mux_look_back_alpha(ui_pnl_header, theme.header.background_alpha, MUX_BODY);
+    mux_show(ui_lbl_title);
+    mux_show(ui_sta_bluetooth);
+    mux_show(ui_sta_network);
+    mux_show(ui_lbl_datetime);
+    mux_show(ui_sta_capacity);
     process_visual_element(vis_headertitle, ui_lbl_title);
     process_visual_element(vis_bluetooth, ui_sta_bluetooth);
     process_visual_element(vis_network, ui_sta_network);
     process_visual_element(vis_clock, ui_lbl_datetime);
     process_visual_element(vis_battery, ui_sta_capacity);
     if (config.visual.battery == 1 || config.visual.battery == 2)
-        lv_obj_clear_flag(ui_lbl_battery_percent, LV_OBJ_FLAG_HIDDEN);
+        mux_show(ui_lbl_battery_percent);
     else
-        lv_obj_add_flag(ui_lbl_battery_percent, LV_OBJ_FLAG_HIDDEN);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+        mux_hide(ui_lbl_battery_percent);
+    mux_text_set(ui_lbl_datetime, get_datetime());
     update_battery_capacity(ui_sta_capacity, &theme);
     update_battery_percent_label(ui_lbl_battery_percent, &theme);
 }
@@ -436,23 +436,23 @@ static void restore_header(void) {
 static void chrome_show(const char *title) {
     reader_corners_update();
     restore_header();
-    lv_label_set_text(ui_lbl_title, title);
-    lv_obj_clear_flag(dim, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_pnl_header, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_pnl_footer, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_pnl_content, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_move_foreground(dim);
-    lv_obj_move_foreground(ui_pnl_header);
-    lv_obj_move_foreground(ui_pnl_content);
-    lv_obj_move_foreground(ui_pnl_footer);
+    mux_text_set(ui_lbl_title, title);
+    mux_show(dim);
+    mux_show(ui_pnl_header);
+    mux_show(ui_pnl_footer);
+    mux_show(ui_pnl_content);
+    mux_to_front(dim);
+    mux_to_front(ui_pnl_header);
+    mux_to_front(ui_pnl_content);
+    mux_to_front(ui_pnl_footer);
 }
 
 static void chrome_hide(void) {
-    lv_obj_add_flag(dim, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_pnl_header, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_pnl_footer, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_pnl_content, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_invalidate(ui_screen);
+    mux_hide(dim);
+    mux_hide(ui_pnl_header);
+    mux_hide(ui_pnl_footer);
+    mux_hide(ui_pnl_content);
+    mux_repaint(ui_screen);
 }
 
 static void begin_page(const menu_page next) {
@@ -460,10 +460,10 @@ static void begin_page(const menu_page next) {
 
     if (page == page_bookmarks) {
         clear_image(ui_img_box);
-        lv_obj_add_flag(ui_pnl_box, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(ui_pnl_box);
     }
     list_frame_reset();
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
     ui_count_static = 0;
     current_item_index = 0;
@@ -476,22 +476,22 @@ static void add_row(const int item, const char *glyph, const char *label, const 
     if (row_total >= MENU_ROW_MAX) return;
 
     const int has_value = value && value[0];
-    lv_obj_t *panel = lv_obj_create(ui_pnl_content);
+    mux_item_t *panel = mux_box_new(ui_pnl_content);
     apply_theme_list_panel(panel);
 
-    lv_obj_t *text = lv_label_create(panel);
+    mux_item_t *text = mux_text_new(panel);
     apply_theme_option_item_label(&theme, text, label, has_value);
 
-    lv_obj_t *icon = lv_img_create(panel);
+    mux_item_t *icon = mux_image_new(panel);
     apply_theme_list_glyph(&theme, icon, mux_module, glyph);
 
-    lv_obj_t *detail = lv_label_create(panel);
+    mux_item_t *detail = mux_text_new(panel);
     apply_theme_list_value(&theme, detail, has_value ? value : "");
 
-    lv_group_add_obj(ui_group, text);
-    lv_group_add_obj(ui_group_value, detail);
-    lv_group_add_obj(ui_group_glyph, icon);
-    lv_group_add_obj(ui_group_panel, panel);
+    mux_focus_list_add(ui_group, text);
+    mux_focus_list_add(ui_group_value, detail);
+    mux_focus_list_add(ui_group_glyph, icon);
+    mux_focus_list_add(ui_group_panel, panel);
 
     if (has_value) adjust_label_value_width(panel, text, detail);
     apply_option_label_long_dot(text);
@@ -523,20 +523,20 @@ static void bookmark_preview(void) {
     if (page != page_bookmarks || row < 0 || row_item[row] < 0
         || !reader_bookmark_thumbnail(row_item[row], path, sizeof(path))) {
         clear_image(ui_img_box);
-        lv_obj_add_flag(ui_pnl_box, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(ui_pnl_box);
         return;
     }
 
-    lv_img_cache_invalidate_src(NULL);
-    lv_obj_clear_flag(ui_pnl_box, LV_OBJ_FLAG_HIDDEN);
+    mux_image_forget(NULL);
+    mux_show(ui_pnl_box);
     const struct image_settings preview = {
         .image_path = path,
-        .align = LV_ALIGN_BOTTOM_RIGHT,
+        .align = MUX_AT_BOTTOM_RIGHT,
         .max_width = (int16_t) (device.mux.width / 3),
         .max_height = (int16_t) ((device.mux.height - theme.header.height - theme.footer.height - 8) / 3),
     };
     update_image(ui_img_box, preview);
-    lv_obj_move_foreground(ui_pnl_box);
+    mux_to_front(ui_pnl_box);
 }
 
 static void focus_plain(const int index) {
@@ -546,10 +546,10 @@ static void focus_plain(const int index) {
     current_item_index = row;
     nav_suppress_next_shake();
 
-    lv_group_focus_obj(row_label[row]);
-    lv_group_focus_obj(row_value[row]);
-    lv_group_focus_obj(row_glyph[row]);
-    lv_group_focus_obj(row_panel[row]);
+    mux_focus(row_label[row]);
+    mux_focus(row_value[row]);
+    mux_focus(row_glyph[row]);
+    mux_focus(row_panel[row]);
 
     update_scroll_position(theme.mux.item.count, theme.mux.item.panel, ui_count_static, row, ui_pnl_content);
     set_option_label_scroll_mode(row_label[row]);
@@ -559,60 +559,45 @@ static void focus_plain(const int index) {
 
 static void set_row_value(const int row, const char *value) {
     if (row < 0 || row >= row_total) return;
-    lv_label_set_text(row_value[row], value);
+    mux_text_set(row_value[row], value);
     if (value[0])
-        lv_obj_clear_flag(row_value[row], LV_OBJ_FLAG_HIDDEN);
+        mux_show(row_value[row]);
     else
-        lv_obj_add_flag(row_value[row], LV_OBJ_FLAG_HIDDEN);
+        mux_hide(row_value[row]);
     adjust_label_value_width(row_panel[row], row_label[row], row_value[row]);
 }
 
 static void footer_prepare(void) {
     nav_hide_all();
-    lv_obj_set_align(ui_pnl_footer, LV_ALIGN_BOTTOM_MID);
-    lv_obj_set_style_bg_color(ui_pnl_footer, lv_color_hex(theme.footer.background), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_pnl_footer, theme.footer.background_alpha, MU_OBJ_MAIN_DEFAULT);
+    mux_set_anchor(ui_pnl_footer, MUX_AT_BOTTOM);
+    mux_look_back_colour(ui_pnl_footer, mux_hex(theme.footer.background), MUX_BODY);
+    mux_look_back_alpha(ui_pnl_footer, theme.footer.background_alpha, MUX_BODY);
 }
 
 static void show_nav(void) {
     footer_prepare();
 
     if (page == page_bookmarks && reader_bookmark_count() > 0) {
-        setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                      {ui_lbl_nav_a, lang.generic.select, 0},
-                                      {ui_lbl_nav_x_glyph, "", 0},
-                                      {ui_lbl_nav_x, lang.generic.remove, 0},
-                                      {ui_lbl_nav_b_glyph, "", 0},
-                                      {ui_lbl_nav_b, lang.generic.back, 0},
-                                      {NULL, NULL, 0}});
+        setup_nav((struct nav_bar[]) {
+            {nav_btn_a, lang.generic.select}, {nav_btn_x, lang.generic.remove}, {nav_btn_b, lang.generic.back}, {0}
+        });
     } else if (page == page_filter) {
-        setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                      {ui_lbl_nav_a, lang.generic.select, 0},
-                                      {ui_lbl_nav_x_glyph, "", 0},
-                                      {ui_lbl_nav_x, lang.generic.collect, 0},
-                                      {ui_lbl_nav_y_glyph, "", 0},
-                                      {ui_lbl_nav_y, lang.generic.remove, 0},
-                                      {ui_lbl_nav_b_glyph, "", 0},
-                                      {ui_lbl_nav_b, lang.generic.back, 0},
-                                      {NULL, NULL, 0}});
+        setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select},
+                                      {nav_btn_x, lang.generic.collect},
+                                      {nav_btn_y, lang.generic.remove},
+                                      {nav_btn_b, lang.generic.back},
+                                      {0}});
     } else if (page == page_font || page == page_contents || page == page_bookmarks || page == page_catalogue) {
-        setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                      {ui_lbl_nav_a, lang.generic.select, 0},
-                                      {ui_lbl_nav_b_glyph, "", 0},
-                                      {ui_lbl_nav_b, lang.generic.back, 0},
-                                      {NULL, NULL, 0}});
+        setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {0}});
     } else {
-        setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                      {ui_lbl_nav_lr, lang.generic.change, 0},
-                                      {ui_lbl_nav_a_glyph, "", 0},
-                                      {ui_lbl_nav_a, lang.generic.select, 0},
-                                      {ui_lbl_nav_b_glyph, "", 0},
-                                      {ui_lbl_nav_b, page == page_root ? lang.generic.close : lang.generic.back, 0},
-                                      {NULL, NULL, 0}});
+        setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change},
+                                      {nav_btn_a, lang.generic.select},
+                                      {nav_btn_b, page == page_root ? lang.generic.close : lang.generic.back},
+                                      {0}});
     }
 
-    lv_obj_clear_flag(ui_pnl_footer, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_move_foreground(ui_pnl_footer);
+    mux_show(ui_pnl_footer);
+    mux_to_front(ui_pnl_footer);
 }
 
 static void remember_root(void) {
@@ -993,16 +978,16 @@ static void open_bookmarks(const int focus_row) {
 }
 
 void menu_init(void) {
-    dim = lv_obj_create(ui_screen);
-    lv_obj_remove_style_all(dim);
-    lv_obj_set_size(dim, device.mux.width, device.mux.height);
-    lv_obj_set_style_bg_color(dim, lv_color_hex(0x000000), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(dim, LV_OPA_90, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_clear_flag(dim, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_flag(dim, LV_OBJ_FLAG_HIDDEN);
+    dim = mux_box_new(ui_screen);
+    mux_clear_looks(dim);
+    mux_set_size(dim, device.mux.width, device.mux.height);
+    mux_look_back_colour(dim, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_alpha(dim, MUX_ALPHA(90), MUX_BODY);
+    mux_clear_trait(dim, MUX_SCROLLS);
+    mux_hide(dim);
 
     init_ui_item_counter(&theme);
-    lv_obj_add_flag(ui_lbl_counter_explore, LV_OBJ_FLAG_HIDDEN);
+    mux_hide(ui_lbl_counter_explore);
 
     header_and_footer_setup();
     chrome_hide();
@@ -1050,14 +1035,14 @@ void menu_move(const int direction) {
 }
 
 void menu_peek(const int peeking) {
-    lv_obj_t *const parts[] = {dim, ui_pnl_header, ui_pnl_content, ui_pnl_footer};
+    mux_item_t *const parts[] = {dim, ui_pnl_header, ui_pnl_content, ui_pnl_footer};
     for (size_t i = 0; i < A_SIZE(parts); i++) {
         if (peeking)
-            lv_obj_add_flag(parts[i], LV_OBJ_FLAG_HIDDEN);
+            mux_hide(parts[i]);
         else
-            lv_obj_clear_flag(parts[i], LV_OBJ_FLAG_HIDDEN);
+            mux_show(parts[i]);
     }
-    lv_obj_invalidate(ui_screen);
+    mux_repaint(ui_screen);
 }
 
 void menu_refresh_values(void) {

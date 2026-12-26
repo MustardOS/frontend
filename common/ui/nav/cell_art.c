@@ -3,8 +3,6 @@
 #include <string.h>
 #include <common/compat/sdl.h>
 #include <common/compat/sdl_image.h>
-#include <lvgl/src/draw/sdl/lv_draw_sdl.h>
-#include <lvgl/src/draw/sdl/lv_draw_sdl_priv.h>
 #include <common/base/options.h>
 #include <common/display/theme.h>
 #include <common/runtime/init.h>
@@ -19,13 +17,11 @@ typedef struct {
     char item[64];
     int height;
     int found;
-    int w, h;
-    uint32_t *pixels;
-    SDL_Texture *texture;
+    mux_bitmap_t image;
 } art_source;
 
 typedef struct {
-    lv_obj_t *panel;
+    mux_item_t *panel;
     char item[64];
     int w, h, slant, focused, native;
     char normal_path[MAX_BUFFER_SIZE];
@@ -57,8 +53,8 @@ static const art_source *source_for(const char *item, const int height) {
     }
 
     art_source *source = free_slot ? free_slot : &sources[0];
-    if (source->texture) SDL_DestroyTexture(source->texture);
-    free(source->pixels);
+    mux_image_forget(&source->image);
+    free((void *) source->image.data);
     memset(source, 0, sizeof(*source));
     snprintf(source->item, sizeof(source->item), "%s", item);
     source->height = height;
@@ -79,16 +75,18 @@ static const art_source *source_for(const char *item, const int height) {
     if (scaled) {
         SDL_SetSurfaceBlendMode(argb, SDL_BLENDMODE_NONE);
         SDL_BlitSurfaceScaled(argb, NULL, scaled, NULL, SDL_SCALEMODE_NEAREST);
-        source->pixels = malloc((size_t) width * height * sizeof(uint32_t));
-        if (source->pixels) {
+        const size_t size = (size_t) width * height * sizeof(uint32_t);
+        uint32_t *pixels = malloc(size);
+        if (pixels) {
             for (int y = 0; y < height; y++) {
                 memcpy(
-                    source->pixels + (size_t) y * width, (uint8_t *) scaled->pixels + (size_t) y * scaled->pitch,
+                    pixels + (size_t) y * width, (uint8_t *) scaled->pixels + (size_t) y * scaled->pitch,
                     (size_t) width * sizeof(uint32_t)
                 );
             }
-            source->w = width;
-            source->h = height;
+            source->image = (mux_bitmap_t) {.info = {MUX_PIXELS_ALPHA, (uint32_t) width, (uint32_t) height},
+                                            .size = (uint32_t) size,
+                                            .data = (const uint8_t *) pixels};
             source->found = 1;
         }
         SDL_DestroySurface(scaled);
@@ -97,15 +95,15 @@ static const art_source *source_for(const char *item, const int height) {
     return source;
 }
 
-static void hide_glyphs(lv_obj_t *panel, const int hide) {
+static void hide_glyphs(mux_item_t *panel, const int hide) {
     for (int child = 0; child <= 2; child += 2) {
-        lv_obj_t *image = lv_obj_get_child(panel, child);
+        mux_item_t *image = mux_get_child(panel, child);
         if (!image) continue;
 
-        const lv_opa_t normal = (lv_opa_t) (child ? 0 : theme.grid.cell_default.image_alpha);
-        lv_obj_set_style_img_opa(image, hide ? LV_OPA_TRANSP : normal, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_img_opa(
-            image, hide ? LV_OPA_TRANSP : (lv_opa_t) theme.grid.cell_focus.image_alpha, MU_OBJ_MAIN_FOCUS
+        const mux_alpha_t normal = (mux_alpha_t) (child ? 0 : theme.grid.cell_default.image_alpha);
+        mux_look_image_alpha(image, hide ? MUX_ALPHA_NONE : normal, MUX_BODY);
+        mux_look_image_alpha(
+            image, hide ? MUX_ALPHA_NONE : (mux_alpha_t) theme.grid.cell_focus.image_alpha, MUX_BODY | MUX_FOCUSED
         );
     }
 }
@@ -113,97 +111,67 @@ static void hide_glyphs(lv_obj_t *panel, const int hide) {
 static void refresh(art_panel *art) {
     const art_source *source = art->item[0] && art->h > 0 ? source_for(art->item, art->h) : NULL;
     hide_glyphs(art->panel, source && source->found);
-    lv_obj_invalidate(art->panel);
+    mux_repaint(art->panel);
 }
 
-static SDL_Texture *source_texture(art_source *source, SDL_Renderer *renderer) {
-    if (source->texture) return source->texture;
+static void draw_slice(mux_painter_t *ctx, const art_panel *art, const mux_rect_t *area, const mux_alpha_t alpha) {
+    const int w = mux_rect_width(area);
+    const int h = mux_rect_height(area);
+    if (w <= 0 || h <= 0) return;
 
-    source->texture =
-        SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, source->w, source->h);
-    if (!source->texture) return NULL;
-
-    SDL_UpdateTexture(source->texture, NULL, source->pixels, source->w * (int) sizeof(uint32_t));
-    SDL_SetTextureBlendMode(source->texture, SDL_BLENDMODE_BLEND);
-    return source->texture;
-}
-
-static void draw_slice(lv_draw_ctx_t *ctx, const art_panel *art, const lv_area_t *area, const lv_opa_t opa) {
-    SDL_Renderer *renderer = ((lv_draw_sdl_ctx_t *) ctx)->renderer;
-    const int w = lv_area_get_width(area);
-    const int h = lv_area_get_height(area);
-    if (!renderer || w <= 0 || h <= 0) return;
-
-    art_source *source = art->item[0] ? (art_source *) source_for(art->item, art->h) : NULL;
+    const art_source *source = art->item[0] ? source_for(art->item, art->h) : NULL;
     const int found = source && source->found;
-    SDL_Texture *texture = found ? source_texture(source, renderer) : NULL;
-    if (found && !texture) return;
 
     const uint32_t fill = art->focused ? theme.grid.cell_focus.background : theme.grid.cell_default.background;
     const int fill_alpha =
         art->focused ? theme.grid.cell_focus.background_alpha : theme.grid.cell_default.background_alpha;
-    const SDL_Color colour =
-        found ? (SDL_Color) {255, 255, 255, opa}
-              : (SDL_Color) {(Uint8) (fill >> 16), (Uint8) (fill >> 8), (Uint8) fill, (Uint8) (fill_alpha * opa / 255)};
 
-    const lv_draw_sdl_ctx_t *sdl = (const lv_draw_sdl_ctx_t *) ctx;
-    const int layered = sdl->internals && sdl->internals->transform_count > 0;
-    const lv_coord_t ox = layered ? ctx->buf_area->x1 : 0;
-    const lv_coord_t oy = layered ? ctx->buf_area->y1 : 0;
-    const float x0 = (float) (area->x1 - ox);
-    const float y0 = (float) (area->y1 - oy);
     const float s = (float) (abs(art->slant) < w ? abs(art->slant) : w - 1);
     const float top = art->slant > 0 ? s : 0.0f;
     const float bottom = art->slant > 0 ? 0.0f : s;
     const float face = (float) w - s;
 
-    const float crop = found ? (float) (source->w - w) / 2.0f : 0.0f;
-    const float span = found ? (float) source->w : 1.0f;
+    const float span = found ? (float) source->image.info.width : 1.0f;
+    const float crop = found ? (span - (float) w) / 2.0f : 0.0f;
     const float xs[] = {top, top + face, bottom + face, bottom};
     const float ys[] = {0.0f, 0.0f, (float) h, (float) h};
-    SDL_Vertex vertices[4];
+    mux_corner_t corners[4];
     for (int i = 0; i < 4; i++) {
         const float u = (crop + xs[i]) / span;
-        vertices[i].position = (SDL_FPoint) {x0 + xs[i], y0 + ys[i]};
-        vertices[i].color = mu_vertex_colour(colour);
-        vertices[i].tex_coord = (SDL_FPoint) {u < 0.0f ? 0.0f : u > 1.0f ? 1.0f : u, ys[i] / (float) h};
+        corners[i] = (mux_corner_t) {(float) area->left + xs[i], (float) area->top + ys[i],
+                                     u < 0.0f   ? 0.0f
+                                     : u > 1.0f ? 1.0f
+                                                : u,
+                                     ys[i] / (float) h};
     }
 
-    SDL_Rect previous;
-    const bool clipped = SDL_RenderClipEnabled(renderer);
-    SDL_GetRenderClipRect(renderer, &previous);
-    const SDL_Rect clip = {
-        ctx->clip_area->x1 - ox, ctx->clip_area->y1 - oy, lv_area_get_width(ctx->clip_area),
-        lv_area_get_height(ctx->clip_area)
-    };
-    SDL_SetRenderClipRect(renderer, &clip);
-
-    static const int indices[] = {0, 1, 2, 0, 2, 3};
-    SDL_RenderGeometry(renderer, texture, vertices, 4, indices, 6);
-    SDL_SetRenderClipRect(renderer, clipped ? &previous : NULL);
+    mux_draw_quad(
+        ctx, found ? &source->image : NULL, corners, found ? mux_hex(0xFFFFFF) : mux_hex(fill),
+        found ? alpha : (mux_alpha_t) (fill_alpha * alpha / 255)
+    );
 }
 
-static void art_draw_cb(lv_event_t *e) {
-    const art_panel *art = lv_event_get_user_data(e);
-    if (!art || art->panel != lv_event_get_target(e)) return;
+static void art_draw_cb(mux_signal_t *e) {
+    const art_panel *art = e->data;
+    if (!art || art->panel != e->item) return;
 
-    lv_area_t area;
-    lv_obj_get_coords(art->panel, &area);
+    mux_rect_t area;
+    mux_get_rect(art->panel, &area);
 
-    const lv_opa_t opa = lv_obj_get_style_opa_recursive(art->panel, LV_PART_MAIN);
-    if (opa <= LV_OPA_MIN) return;
+    const mux_alpha_t alpha = mux_get_shown_alpha(art->panel, MUX_BODY);
+    if (alpha <= MUX_ALPHA_FAINT) return;
 
-    lv_draw_img_dsc_t dsc;
-    lv_draw_img_dsc_init(&dsc);
-    dsc.opa = opa;
+    mux_image_look_t look;
+    mux_image_look_init(&look);
+    look.alpha = alpha;
     if (art->native) {
-        const int focused = lv_obj_has_state(art->panel, LV_STATE_FOCUSED) && art->focused_path[0];
+        const int focused = mux_has_state(art->panel, MUX_FOCUSED) && art->focused_path[0];
         const char *src = focused ? art->focused_path : art->normal_path;
-        if (src[0]) lv_draw_img(lv_event_get_draw_ctx(e), &dsc, &area, src);
+        if (src[0]) mux_draw_image(mux_signal_painter(e), &look, &area, src);
         return;
     }
 
-    draw_slice(lv_event_get_draw_ctx(e), art, &area, opa);
+    draw_slice(mux_signal_painter(e), art, &area, alpha);
 }
 
 static int native_path(const char *element, char *embed) {
@@ -213,7 +181,7 @@ static int native_path(const char *element, char *embed) {
         embed[0] = '\0';
         return 0;
     }
-    snprintf(embed, MAX_BUFFER_SIZE, "M:%s", path);
+    snprintf(embed, MAX_BUFFER_SIZE, "%s", path);
     return 1;
 }
 
@@ -225,31 +193,31 @@ static int native_paths(art_panel *art) {
 }
 
 static void native_fit(art_panel *art) {
-    lv_img_header_t header;
-    if (lv_img_decoder_get_info(art->normal_path, &header) != LV_RES_OK || !header.w || !header.h) return;
+    mux_image_info_t header;
+    if (!mux_image_probe(art->normal_path, &header) || !header.width || !header.height) return;
 
-    const lv_coord_t left = lv_obj_get_style_x(art->panel, LV_PART_MAIN);
-    const lv_coord_t top = lv_obj_get_style_y(art->panel, LV_PART_MAIN);
-    lv_obj_set_size(art->panel, (lv_coord_t) header.w, (lv_coord_t) header.h);
-    const lv_coord_t x = (lv_coord_t) (left + (art->w - (int) header.w) / 2);
-    lv_obj_set_pos(art->panel, x, (lv_coord_t) (top + (art->h - (int) header.h) / 2));
+    const mux_px_t left = mux_get_look_x(art->panel, MUX_BODY);
+    const mux_px_t top = mux_get_look_y(art->panel, MUX_BODY);
+    mux_set_size(art->panel, (mux_px_t) header.width, (mux_px_t) header.height);
+    const mux_px_t x = (mux_px_t) (left + (art->w - (int) header.width) / 2);
+    mux_set_position(art->panel, x, (mux_px_t) (top + (art->h - (int) header.height) / 2));
     hide_glyphs(art->panel, 1);
 
-    lv_obj_t *label = lv_obj_get_child(art->panel, 1);
-    lv_obj_t *focused_glyph = lv_obj_get_child(art->panel, 2);
+    mux_item_t *label = mux_get_child(art->panel, 1);
+    mux_item_t *focused_glyph = mux_get_child(art->panel, 2);
     if (label) {
-        lv_obj_set_style_text_opa(label, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_text_opa(label, LV_OPA_TRANSP, MU_OBJ_MAIN_FOCUS);
+        mux_look_text_alpha(label, MUX_ALPHA_NONE, MUX_BODY);
+        mux_look_text_alpha(label, MUX_ALPHA_NONE, MUX_BODY | MUX_FOCUSED);
     }
-    if (focused_glyph) lv_obj_add_flag(focused_glyph, LV_OBJ_FLAG_HIDDEN);
+    if (focused_glyph) mux_hide(focused_glyph);
 }
 
-static void art_deleted(lv_event_t *e) {
-    art_panel *art = lv_event_get_user_data(e);
-    if (art && art->panel == lv_event_get_target(e)) memset(art, 0, sizeof(*art));
+static void art_deleted(mux_signal_t *e) {
+    art_panel *art = e->data;
+    if (art && art->panel == e->item) memset(art, 0, sizeof(*art));
 }
 
-static art_panel *find_panel(const lv_obj_t *panel) {
+static art_panel *find_panel(const mux_item_t *panel) {
     for (int i = 0; i < CELL_ART_PANELS; i++) {
         if (panels[i].panel == panel) return &panels[i];
     }
@@ -257,7 +225,7 @@ static art_panel *find_panel(const lv_obj_t *panel) {
 }
 
 void cell_art_apply(
-    lv_obj_t *panel, const char *item, const int w, const int h, const int slant, const int focused, const int native
+    mux_item_t *panel, const char *item, const int w, const int h, const int slant, const int focused, const int native
 ) {
     if (native) {
         art_panel probe = {0};
@@ -272,12 +240,12 @@ void cell_art_apply(
     if (!art) return;
 
     if (art->panel != panel) {
-        lv_obj_add_event_cb(panel, art_draw_cb, LV_EVENT_DRAW_MAIN, art);
-        lv_obj_add_event_cb(panel, art_deleted, LV_EVENT_DELETE, art);
+        mux_listen(panel, MUX_ON_PAINT, art_draw_cb, art);
+        mux_listen(panel, MUX_ON_REMOVE, art_deleted, art);
     }
     art->panel = panel;
-    lv_obj_set_style_opa_layered(panel, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_opa_layered(panel, LV_OPA_COVER, MU_OBJ_MAIN_FOCUS);
+    mux_look_whole_alpha(panel, MUX_ALPHA_FULL, MUX_BODY);
+    mux_look_whole_alpha(panel, MUX_ALPHA_FULL, MUX_BODY | MUX_FOCUSED);
 
     snprintf(art->item, sizeof(art->item), "%s", item ? item : "");
     art->w = w;
@@ -286,51 +254,51 @@ void cell_art_apply(
     art->focused = focused;
     art->native = native;
 
-    lv_obj_set_style_radius(panel, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(panel, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(panel, 0, MU_OBJ_MAIN_FOCUS);
-    lv_obj_set_style_shadow_width(panel, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_shadow_width(panel, 0, MU_OBJ_MAIN_FOCUS);
-    lv_obj_set_style_bg_opa(panel, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(panel, LV_OPA_TRANSP, MU_OBJ_MAIN_FOCUS);
-    lv_obj_set_style_outline_width(panel, 0, MU_OBJ_MAIN_FOCUS);
+    mux_look_corner(panel, 0, MUX_BODY);
+    mux_look_border_width(panel, 0, MUX_BODY);
+    mux_look_border_width(panel, 0, MUX_BODY | MUX_FOCUSED);
+    mux_look_shadow_blur(panel, 0, MUX_BODY);
+    mux_look_shadow_blur(panel, 0, MUX_BODY | MUX_FOCUSED);
+    mux_look_back_alpha(panel, MUX_ALPHA_NONE, MUX_BODY);
+    mux_look_back_alpha(panel, MUX_ALPHA_NONE, MUX_BODY | MUX_FOCUSED);
+    mux_look_outline_width(panel, 0, MUX_BODY | MUX_FOCUSED);
     if (native) {
         native_paths(art);
         native_fit(art);
-        lv_obj_invalidate(panel);
+        mux_repaint(panel);
         return;
     }
     refresh(art);
 }
 
-void cell_art_item(lv_obj_t *panel, const char *item) {
+void cell_art_item(mux_item_t *panel, const char *item) {
     art_panel *art = find_panel(panel);
     if (!art || strcmp(art->item, item ? item : "") == 0) return;
 
     snprintf(art->item, sizeof(art->item), "%s", item ? item : "");
     if (art->native) {
         native_paths(art);
-        lv_obj_invalidate(panel);
+        mux_repaint(panel);
         return;
     }
     refresh(art);
 }
 
-void cell_art_resize(lv_obj_t *panel, const int w, const int h) {
+void cell_art_resize(mux_item_t *panel, const int w, const int h) {
     art_panel *art = find_panel(panel);
     if (!art || art->native || (art->w == w && art->h == h)) return;
 
     art->w = w;
     art->h = h;
-    lv_obj_invalidate(panel);
+    mux_repaint(panel);
 }
 
-lv_opa_t cell_opa(const lv_obj_t *panel) {
-    return lv_obj_get_style_opa(panel, LV_PART_MAIN);
+mux_alpha_t cell_alpha(const mux_item_t *panel) {
+    return mux_get_look_alpha(panel, MUX_BODY);
 }
 
-void cell_set_opa(lv_obj_t *panel, const lv_opa_t opa) {
-    lv_obj_set_style_opa(panel, opa, MU_OBJ_MAIN_DEFAULT);
+void cell_set_alpha(mux_item_t *panel, const mux_alpha_t alpha) {
+    mux_look_alpha(panel, alpha, MUX_BODY);
 }
 
 void cell_art_forget(void) {

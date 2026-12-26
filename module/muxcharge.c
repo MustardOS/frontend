@@ -22,11 +22,11 @@ static int blank_check(void) {
 
     blank_status = new_blank;
     if (blank_status) {
-        lv_obj_set_style_bg_opa(ui_blank_charge, 255, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_move_foreground(ui_blank_charge);
+        mux_look_back_alpha(ui_blank_charge, 255, MUX_BODY);
+        mux_to_front(ui_blank_charge);
     } else {
-        lv_obj_set_style_bg_opa(ui_blank_charge, 0, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_move_background(ui_blank_charge);
+        mux_look_back_alpha(ui_blank_charge, 0, MUX_BODY);
+        mux_to_back(ui_blank_charge);
     }
 
     return blank_status;
@@ -62,11 +62,11 @@ static void handle_start(void) {
         return;
     }
 
-    lv_obj_add_flag(ui_lbl_capacity_charge, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_voltage_charge, MU_OBJ_FLAG_HIDE_FLOAT);
+    mux_hide(ui_lbl_capacity_charge);
+    mux_hide(ui_lbl_voltage_charge);
 
-    lv_label_set_text(ui_lbl_boot_charge, lang.muxcharge.boot);
-    lv_refr_now(NULL);
+    mux_text_set(ui_lbl_boot_charge, lang.muxcharge.boot);
+    mux_draw_now();
 
     exit_status = 0;
 }
@@ -96,7 +96,7 @@ static void handle_idle(void) {
     }
 }
 
-static void battery_task_charge(lv_timer_t *timer __attribute__((unused))) {
+static void battery_task_charge(mux_timer_t *timer __attribute__((unused))) {
     check_for_cable();
 
     if (blank_check()) return;
@@ -121,8 +121,8 @@ static void battery_task_charge(lv_timer_t *timer __attribute__((unused))) {
     str_format_checked(capacity_info, sizeof(capacity_info), "%s: %d%%", lang.muxcharge.capacity, bat_cap);
     str_format_checked(voltage_info, sizeof(voltage_info), "%s: %s", lang.muxcharge.voltage, bat_vol);
 
-    lv_label_set_text(ui_lbl_capacity_charge, capacity_info);
-    lv_label_set_text(ui_lbl_voltage_charge, voltage_info);
+    mux_text_set(ui_lbl_capacity_charge, capacity_info);
+    mux_text_set(ui_lbl_voltage_charge, voltage_info);
 
     blank_timeout--;
 }
@@ -143,28 +143,28 @@ int main(void) {
     write_text_to_file(CHARGER_BRIGHT, "w", INT, config.settings.general.brightness);
     set_brightness(config.settings.general.brightness);
 
-    lv_obj_set_user_data(ui_scr_charge_charge, mux_module);
-    lv_label_set_text(ui_lbl_boot_charge, lang.muxcharge.start);
+    mux_set_data(ui_scr_charge_charge, mux_module);
+    mux_text_set(ui_lbl_boot_charge, lang.muxcharge.start);
 
     load_wallpaper(ui_scr_charge_charge, NULL, ui_img_wall_charge, wall_general);
     if (theme.image_list.recolour_alpha > 0) {
-        lv_obj_set_style_img_recolor(ui_img_wall_charge, lv_color_hex(theme.image_list.recolour), MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_img_recolor_opa(ui_img_wall_charge, theme.image_list.recolour_alpha, MU_OBJ_MAIN_DEFAULT);
+        mux_look_image_tint(ui_img_wall_charge, mux_hex(theme.image_list.recolour), MUX_BODY);
+        mux_look_image_tint_alpha(ui_img_wall_charge, theme.image_list.recolour_alpha, MUX_BODY);
     }
     load_font_text(ui_scr_charge_charge);
 
     watermark(ui_scr_charge_charge);
 
-    overlay_image = lv_img_create(ui_scr_charge_charge);
+    overlay_image = mux_image_new(ui_scr_charge_charge);
     load_overlay_image(ui_scr_charge_charge, overlay_image);
 
     LOG_INFO(mux_module, "Charging Statistics Y Position: %d", theme.charger.y_pos);
-    lv_obj_set_y(ui_pnl_charge_charge, theme.charger.y_pos);
+    mux_set_y(ui_pnl_charge_charge, theme.charger.y_pos);
 
     check_for_cable();
     battery_task_charge(NULL);
 
-    lv_timer_create(battery_task_charge, TIMER_BATTERY, NULL);
+    mux_timer_new(TIMER_BATTERY, battery_task_charge, NULL);
 
     refresh_screen(ui_scr_charge_charge, 1);
 

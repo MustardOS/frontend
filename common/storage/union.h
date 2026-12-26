@@ -17,6 +17,8 @@ int union_collect(
     int *file_count, int **dir_item_counts
 );
 
+int union_folder_holds(const char *path, int wanted);
+
 int union_collect_limited(
     const char *base_dir, char ***dir_names, char ***dir_paths, int *dir_count, char ***file_names, char ***file_paths,
     int *file_count, int **dir_item_counts, int count_limit

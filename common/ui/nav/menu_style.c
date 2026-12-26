@@ -101,11 +101,11 @@ static int detect_card_art(void) {
     }
 
     char embed[MAX_BUFFER_SIZE];
-    snprintf(embed, sizeof(embed), "M:%s", path);
-    lv_img_header_t header;
-    if (lv_img_decoder_get_info(embed, &header) != LV_RES_OK || !header.w || !header.h) return 0;
+    snprintf(embed, sizeof(embed), "%s", path);
+    mux_image_info_t header;
+    if (!mux_image_probe(embed, &header) || !header.width || !header.height) return 0;
 
-    return header.w * 4 < header.h * 3 || header.h * 4 < header.w * 3;
+    return header.width * 4 < header.height * 3 || header.height * 4 < header.width * 3;
 }
 
 int menu_style_card_art(void) {
@@ -205,7 +205,7 @@ static void layout_load(const struct theme_config *theme) {
     layout_values[layout_fit] = theme->misc.content.size_to_content ? 1 : 0;
     layout_values[layout_glyph] = 0;
     layout_values[layout_perch] = style == menu_style_mascot ? 1 : 0;
-    if (style == menu_style_list) layout_values[layout_position] = LV_CLAMP(0, theme->misc.content.alignment, 2);
+    if (style == menu_style_list) layout_values[layout_position] = MUX_LIMIT(theme->misc.content.alignment, 0, 2);
     if (style == menu_style_banners || style == menu_style_rolodex || style == menu_style_sidebar
         || style == menu_style_desktop || style == menu_style_crossbar) {
         layout_values[layout_position] = 0;
@@ -451,8 +451,8 @@ void menu_style_apply(struct theme_config *theme, const int width, const int hei
         style_solid_cells(theme);
         theme->grid.cell_default.image_recolour = theme->grid.cell_default.text;
         theme->grid.cell_focus.image_recolour = theme->grid.cell_focus.text;
-        theme->grid.cell_default.image_recolour_alpha = LV_OPA_COVER;
-        theme->grid.cell_focus.image_recolour_alpha = LV_OPA_COVER;
+        theme->grid.cell_default.image_recolour_alpha = MUX_ALPHA_FULL;
+        theme->grid.cell_focus.image_recolour_alpha = MUX_ALPHA_FULL;
     }
     if (!layout_editing) {
         style_tweaks_load(style);

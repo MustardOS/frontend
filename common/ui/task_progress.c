@@ -8,6 +8,7 @@
 #include <common/ui/modal.h>
 #include <common/display/language.h>
 #include <common/ui/common.h>
+#include <common/ui/footer.h>
 #include <common/ui/glyph.h>
 
 #define BOUNCE_WIDTH    20
@@ -15,15 +16,15 @@
 
 static struct theme_config *theme_ref = NULL;
 
-static lv_obj_t *dim = NULL;
-static lv_obj_t *panel = NULL;
-static lv_obj_t *lbl_title = NULL;
-static lv_obj_t *lbl_status = NULL;
-static lv_obj_t *lbl_detail = NULL;
-static lv_obj_t *bar = NULL;
-static lv_obj_t *lbl_elapsed = NULL;
-static lv_obj_t *nav_glyph = NULL;
-static lv_obj_t *nav_label = NULL;
+static mux_item_t *dim = NULL;
+static mux_item_t *panel = NULL;
+static mux_item_t *lbl_title = NULL;
+static mux_item_t *lbl_status = NULL;
+static mux_item_t *lbl_detail = NULL;
+static mux_item_t *bar = NULL;
+static mux_item_t *lbl_elapsed = NULL;
+static mux_item_t *nav_glyph = NULL;
+static mux_item_t *nav_label = NULL;
 
 static int active = 0;
 static int bounce_pos = 0;
@@ -37,7 +38,7 @@ static nav_offer offered = nav_offers_none;
 
 static void close_cancel_ask(void);
 
-void task_progress_init(struct theme_config *t, lv_obj_t *parent) {
+void task_progress_init(struct theme_config *t, mux_item_t *parent) {
     theme_ref = t;
 
     active = 0;
@@ -46,112 +47,111 @@ void task_progress_init(struct theme_config *t, lv_obj_t *parent) {
     offered = nav_offers_none;
     memset(&cancel_dlg, 0, sizeof(cancel_dlg));
 
-    dim = lv_obj_create(parent);
-    lv_obj_set_size(dim, LV_HOR_RES, LV_VER_RES);
-    lv_obj_set_pos(dim, 0, 0);
-    lv_obj_set_style_bg_color(dim, lv_color_hex(0x000000), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(dim, t->dialogue.dim_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(dim, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_radius(dim, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_clear_flag(dim, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(dim, MU_OBJ_FLAG_HIDE_FLOAT);
+    dim = mux_box_new(parent);
+    mux_set_size(dim, mux_screen_width(), mux_screen_height());
+    mux_set_position(dim, 0, 0);
+    mux_look_back_colour(dim, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_alpha(dim, t->dialogue.dim_alpha, MUX_BODY);
+    mux_look_border_width(dim, 0, MUX_BODY);
+    mux_look_corner(dim, 0, MUX_BODY);
+    mux_clear_trait(dim, MUX_SCROLLS);
+    mux_hide(dim);
 
-    panel = lv_obj_create(parent);
-    lv_obj_set_width(panel, (int) (device.mux.width * .8));
-    lv_obj_set_height(panel, LV_SIZE_CONTENT);
-    lv_obj_set_align(panel, LV_ALIGN_CENTER);
-    lv_obj_clear_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(panel, MU_OBJ_FLAG_HIDE_FLOAT);
+    panel = mux_box_new(parent);
+    mux_set_width(panel, (int) (device.mux.width * .8));
+    mux_set_height(panel, MUX_HUG);
+    mux_set_anchor(panel, MUX_AT_CENTRE);
+    mux_clear_trait(panel, MUX_SCROLLS);
+    mux_hide(panel);
 
-    lv_obj_set_style_bg_color(panel, lv_color_hex(t->help.background), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(panel, t->help.background_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(panel, lv_color_hex(t->help.border), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(panel, t->help.border_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(panel, 2, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_radius(panel, t->help.radius, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_hor(panel, 16, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_ver(panel, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_row(panel, 6, MU_OBJ_MAIN_DEFAULT);
+    mux_look_back_colour(panel, mux_hex(t->help.background), MUX_BODY);
+    mux_look_back_alpha(panel, t->help.background_alpha, MUX_BODY);
+    mux_look_border_colour(panel, mux_hex(t->help.border), MUX_BODY);
+    mux_look_border_alpha(panel, t->help.border_alpha, MUX_BODY);
+    mux_look_border_width(panel, 2, MUX_BODY);
+    mux_look_corner(panel, t->help.radius, MUX_BODY);
+    mux_look_padding_x(panel, 16, MUX_BODY);
+    mux_look_padding_y(panel, 0, MUX_BODY);
+    mux_look_row_gap(panel, 6, MUX_BODY);
 
-    lv_obj_set_layout(panel, LV_LAYOUT_FLEX);
-    lv_obj_set_flex_flow(panel, LV_FLEX_FLOW_COLUMN);
+    mux_set_layout(panel, MUX_AS_FLOW);
+    mux_set_flow(panel, MUX_FLOW_DOWN);
 
-    lbl_title = lv_label_create(panel);
-    lv_obj_set_width(lbl_title, lv_pct(100));
-    lv_label_set_long_mode(lbl_title, LV_LABEL_LONG_DOT);
-    lv_obj_set_style_text_color(lbl_title, lv_color_hex(t->help.title), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_align(lbl_title, LV_TEXT_ALIGN_CENTER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_top(lbl_title, 8, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_bottom(lbl_title, 8, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_side(lbl_title, LV_BORDER_SIDE_BOTTOM, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(lbl_title, lv_color_hex(t->list_default.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(lbl_title, t->list_default.text_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(lbl_title, 1, MU_OBJ_MAIN_DEFAULT);
-    lv_label_set_text(lbl_title, "");
+    lbl_title = mux_text_new(panel);
+    mux_set_width(lbl_title, MUX_PERCENT(100));
+    mux_text_set_fit(lbl_title, MUX_FIT_DOTS);
+    mux_look_text_colour(lbl_title, mux_hex(t->help.title), MUX_BODY);
+    mux_look_text_side(lbl_title, MUX_TEXT_CENTRE, MUX_BODY);
+    mux_look_padding_top(lbl_title, 8, MUX_BODY);
+    mux_look_padding_bottom(lbl_title, 8, MUX_BODY);
+    mux_look_border_edges(lbl_title, MUX_EDGE_BOTTOM, MUX_BODY);
+    mux_look_border_colour(lbl_title, mux_hex(t->list_default.text), MUX_BODY);
+    mux_look_border_alpha(lbl_title, t->list_default.text_alpha, MUX_BODY);
+    mux_look_border_width(lbl_title, 1, MUX_BODY);
+    mux_text_set(lbl_title, "");
 
-    lbl_status = lv_label_create(panel);
-    lv_obj_set_width(lbl_status, lv_pct(100));
-    lv_label_set_long_mode(lbl_status, LV_LABEL_LONG_DOT);
-    lv_obj_set_style_text_color(lbl_status, lv_color_hex(t->help.content), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_align(lbl_status, LV_TEXT_ALIGN_CENTER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_top(lbl_status, 8, MU_OBJ_MAIN_DEFAULT);
-    lv_label_set_text(lbl_status, "");
+    lbl_status = mux_text_new(panel);
+    mux_set_width(lbl_status, MUX_PERCENT(100));
+    mux_text_set_fit(lbl_status, MUX_FIT_DOTS);
+    mux_look_text_colour(lbl_status, mux_hex(t->help.content), MUX_BODY);
+    mux_look_text_side(lbl_status, MUX_TEXT_CENTRE, MUX_BODY);
+    mux_look_padding_top(lbl_status, 8, MUX_BODY);
+    mux_text_set(lbl_status, "");
 
-    bar = lv_bar_create(panel);
-    lv_obj_set_width(bar, lv_pct(100));
-    lv_obj_set_height(bar, 12);
-    lv_obj_set_style_radius(bar, t->bar.progress_radius, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_color(bar, lv_color_hex(t->bar.progress_main_background), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(bar, t->bar.progress_main_background_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_radius(bar, t->bar.progress_radius, MU_OBJ_INDI_DEFAULT);
-    lv_obj_set_style_bg_color(bar, lv_color_hex(t->bar.progress_active_background), MU_OBJ_INDI_DEFAULT);
-    lv_obj_set_style_bg_opa(bar, t->bar.progress_active_background_alpha, MU_OBJ_INDI_DEFAULT);
-    lv_bar_set_range(bar, 0, 100);
-    lv_bar_set_value(bar, 0, LV_ANIM_OFF);
+    bar = mux_bar_new(panel);
+    mux_set_width(bar, MUX_PERCENT(100));
+    mux_set_height(bar, 12);
+    mux_look_corner(bar, t->bar.progress_radius, MUX_BODY);
+    mux_look_back_colour(bar, mux_hex(t->bar.progress_main_background), MUX_BODY);
+    mux_look_back_alpha(bar, t->bar.progress_main_background_alpha, MUX_BODY);
+    mux_look_corner(bar, t->bar.progress_radius, MUX_FILL);
+    mux_look_back_colour(bar, mux_hex(t->bar.progress_active_background), MUX_FILL);
+    mux_look_back_alpha(bar, t->bar.progress_active_background_alpha, MUX_FILL);
+    mux_bar_set_limits(bar, 0, 100);
+    mux_bar_set(bar, 0);
 
-    lbl_detail = lv_label_create(panel);
-    lv_obj_set_width(lbl_detail, lv_pct(100));
-    lv_label_set_long_mode(lbl_detail, LV_LABEL_LONG_DOT);
-    lv_obj_set_style_text_color(lbl_detail, lv_color_hex(t->help.content), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_opa(lbl_detail, 160, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_align(lbl_detail, LV_TEXT_ALIGN_CENTER, MU_OBJ_MAIN_DEFAULT);
-    lv_label_set_text(lbl_detail, "");
+    lbl_detail = mux_text_new(panel);
+    mux_set_width(lbl_detail, MUX_PERCENT(100));
+    mux_text_set_fit(lbl_detail, MUX_FIT_DOTS);
+    mux_look_text_colour(lbl_detail, mux_hex(t->help.content), MUX_BODY);
+    mux_look_text_alpha(lbl_detail, 160, MUX_BODY);
+    mux_look_text_side(lbl_detail, MUX_TEXT_CENTRE, MUX_BODY);
+    mux_text_set(lbl_detail, "");
 
-    lv_obj_t *footer = lv_obj_create(panel);
-    lv_obj_set_width(footer, lv_pct(100));
-    lv_obj_set_height(footer, LV_SIZE_CONTENT);
-    lv_obj_clear_flag(footer, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_bg_opa(footer, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_radius(footer, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_all(footer, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_top(footer, 8, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_bottom(footer, 8, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_side(footer, LV_BORDER_SIDE_TOP, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(footer, lv_color_hex(t->list_default.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(footer, t->list_default.text_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(footer, 1, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_flex_flow(footer, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(footer, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_row(footer, 2, MU_OBJ_MAIN_DEFAULT);
+    mux_item_t *footer = mux_box_new(panel);
+    mux_set_width(footer, MUX_PERCENT(100));
+    mux_set_height(footer, MUX_HUG);
+    mux_clear_trait(footer, MUX_SCROLLS);
+    mux_look_back_alpha(footer, MUX_ALPHA_NONE, MUX_BODY);
+    mux_look_corner(footer, 0, MUX_BODY);
+    mux_look_padding(footer, 0, MUX_BODY);
+    mux_look_padding_top(footer, 8, MUX_BODY);
+    mux_look_padding_bottom(footer, 8, MUX_BODY);
+    mux_look_border_edges(footer, MUX_EDGE_TOP, MUX_BODY);
+    mux_look_border_colour(footer, mux_hex(t->list_default.text), MUX_BODY);
+    mux_look_border_alpha(footer, t->list_default.text_alpha, MUX_BODY);
+    mux_look_border_width(footer, 1, MUX_BODY);
+    mux_set_flow(footer, MUX_FLOW_DOWN);
+    mux_set_pack(footer, MUX_PACK_CENTRE, MUX_PACK_CENTRE, MUX_PACK_CENTRE);
+    mux_look_row_gap(footer, 2, MUX_BODY);
 
-    lv_obj_t *nav_row = lv_obj_create(footer);
-    lv_obj_set_width(nav_row, LV_SIZE_CONTENT);
-    lv_obj_set_height(nav_row, LV_SIZE_CONTENT);
-    lv_obj_clear_flag(nav_row, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_bg_opa(nav_row, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(nav_row, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_all(nav_row, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_flex_flow(nav_row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(nav_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    mux_item_t *nav_row = mux_box_new(footer);
+    mux_set_width(nav_row, MUX_HUG);
+    mux_set_height(nav_row, MUX_HUG);
+    mux_clear_trait(nav_row, MUX_SCROLLS);
+    mux_look_back_alpha(nav_row, MUX_ALPHA_NONE, MUX_BODY);
+    mux_look_border_width(nav_row, 0, MUX_BODY);
+    mux_look_padding(nav_row, 0, MUX_BODY);
+    mux_set_flow(nav_row, MUX_FLOW_ACROSS);
+    mux_set_pack(nav_row, MUX_PACK_CENTRE, MUX_PACK_CENTRE, MUX_PACK_CENTRE);
 
-    nav_glyph = create_footer_glyph(nav_row, t, "b", t->nav.b, 0);
-    nav_label = create_footer_text(nav_row, t, t->nav.b.text, t->nav.b.text_alpha, 0);
-    lv_label_set_text(nav_label, "");
+    nav_glyph = create_button_glyph(nav_row, nav_btn_b);
+    nav_label = create_button_text(nav_row, nav_btn_b, "");
 
-    lbl_elapsed = lv_label_create(footer);
-    lv_obj_set_style_text_color(lbl_elapsed, lv_color_hex(t->help.content), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_align(lbl_elapsed, LV_TEXT_ALIGN_CENTER, MU_OBJ_MAIN_DEFAULT);
-    lv_label_set_text(lbl_elapsed, "");
+    lbl_elapsed = mux_text_new(footer);
+    mux_look_text_colour(lbl_elapsed, mux_hex(t->help.content), MUX_BODY);
+    mux_look_text_side(lbl_elapsed, MUX_TEXT_CENTRE, MUX_BODY);
+    mux_text_set(lbl_elapsed, "");
 
     task_prompt_init(t, parent);
 }
@@ -168,15 +168,15 @@ void task_progress_show(void) {
     cancel_asking = 0;
     offered = nav_offers_none;
 
-    lv_obj_clear_flag(bar, MU_OBJ_FLAG_HIDE_FLOAT);
+    mux_show(bar);
 
     modal_claim(MODAL_MASK_ACKNOWLEDGE);
 
-    lv_obj_clear_flag(dim, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_clear_flag(panel, MU_OBJ_FLAG_HIDE_FLOAT);
+    mux_show(dim);
+    mux_show(panel);
 
-    lv_obj_move_foreground(dim);
-    lv_obj_move_foreground(panel);
+    mux_to_front(dim);
+    mux_to_front(panel);
 }
 
 void task_progress_hide(void) {
@@ -187,49 +187,47 @@ void task_progress_hide(void) {
     active = 0;
     modal_release();
 
-    lv_obj_add_flag(panel, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(dim, MU_OBJ_FLAG_HIDE_FLOAT);
+    mux_hide(panel);
+    mux_hide(dim);
 }
 
-static void set_nav(const char *glyph_name, const char *text) {
+static void set_nav(const nav_button button, const char *text) {
     if (!nav_label) return;
 
     if (!text || !text[0]) {
         offered = nav_offers_none;
 
-        lv_obj_add_flag(nav_label, MU_OBJ_FLAG_HIDE_FLOAT);
-        if (nav_glyph) lv_obj_add_flag(nav_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+        mux_hide(nav_label);
+        if (nav_glyph) mux_hide(nav_glyph);
         return;
     }
 
-    offered = glyph_name[0] == 'a' ? nav_offers_a : nav_offers_b;
+    offered = button == nav_btn_a ? nav_offers_a : nav_offers_b;
 
-    char embed[MAX_BUFFER_SIZE];
-    if (nav_glyph && get_glyph_path("footer", glyph_name, embed, sizeof(embed)))
-        set_footer_glyph_image(nav_glyph, embed);
+    if (nav_glyph) set_button_glyph(nav_glyph, button);
 
-    lv_label_set_text(nav_label, text);
+    mux_text_set(nav_label, text);
 
-    lv_obj_clear_flag(nav_label, MU_OBJ_FLAG_HIDE_FLOAT);
-    if (nav_glyph) lv_obj_clear_flag(nav_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+    mux_show(nav_label);
+    if (nav_glyph) mux_show(nav_glyph);
 }
 
 static void ask_cancel(void) {
     if (cancel_dlg.panel) {
-        if (cancel_dlg.dim && lv_obj_is_valid(cancel_dlg.dim)) lv_obj_del(cancel_dlg.dim);
-        if (lv_obj_is_valid(cancel_dlg.panel)) lv_obj_del(cancel_dlg.panel);
+        if (cancel_dlg.dim && mux_exists(cancel_dlg.dim)) mux_remove(cancel_dlg.dim);
+        if (mux_exists(cancel_dlg.panel)) mux_remove(cancel_dlg.panel);
 
         memset(&cancel_dlg, 0, sizeof(cancel_dlg));
     }
 
     dialogue_init_confirm(
-        &cancel_dlg, theme_ref, lv_obj_get_parent(panel), lang.generic.warning, lang.generic.cancel_task,
+        &cancel_dlg, theme_ref, mux_get_parent(panel), lang.generic.warning, lang.generic.cancel_task,
         lang.generic.confirm, lang.generic.back, lang.generic.select, lang.generic.back
     );
 
     dialogue_show(&cancel_dlg);
-    lv_obj_move_foreground(cancel_dlg.dim);
-    lv_obj_move_foreground(cancel_dlg.panel);
+    mux_to_front(cancel_dlg.dim);
+    mux_to_front(cancel_dlg.panel);
 
     cancel_dlg.selected = mux_confirm_nah;
     dialogue_refresh(&cancel_dlg, theme_ref);
@@ -266,7 +264,7 @@ void task_progress_reset(void) {
 }
 
 void task_progress_tick(void) {
-    if (!active || !panel || !lv_obj_is_valid(panel)) return;
+    if (!active || !panel || !mux_exists(panel)) return;
 
     task_exec_poll();
 
@@ -278,13 +276,13 @@ void task_progress_tick(void) {
         task_prompt_hide();
     }
 
-    lv_label_set_text(lbl_title, st->title[0] ? st->title : lang.generic.loading);
+    mux_text_set(lbl_title, st->title[0] ? st->title : lang.generic.loading);
 
-    lv_label_set_text(lbl_detail, st->detail);
+    mux_text_set(lbl_detail, st->detail);
     if (st->detail[0])
-        lv_obj_clear_flag(lbl_detail, MU_OBJ_FLAG_HIDE_FLOAT);
+        mux_show(lbl_detail);
     else
-        lv_obj_add_flag(lbl_detail, MU_OBJ_FLAG_HIDE_FLOAT);
+        mux_hide(lbl_detail);
 
     char clock[16];
     snprintf(clock, sizeof(clock), "%lu:%02lu", st->elapsed_ms / 60000UL, st->elapsed_ms / 1000UL % 60UL);
@@ -298,52 +296,55 @@ void task_progress_tick(void) {
         snprintf(elapsed, sizeof(elapsed), "%s", clock);
     }
 
-    lv_label_set_text(lbl_elapsed, elapsed);
+    mux_text_set(lbl_elapsed, elapsed);
 
     switch (st->state) {
         case task_state_complete:
-            lv_label_set_text(lbl_status, st->message[0] ? st->message : lang.generic.completed);
-            lv_obj_add_flag(bar, MU_OBJ_FLAG_HIDE_FLOAT);
-            set_nav("b", lang.generic.close);
+            mux_text_set(lbl_status, st->message[0] ? st->message : lang.generic.completed);
+            mux_hide(bar);
+            set_nav(nav_btn_b, lang.generic.close);
             return;
 
         case task_state_error:
-            lv_label_set_text(
+            mux_text_set(
                 lbl_status, st->cancelled    ? lang.generic.cancelled
                             : st->message[0] ? st->message
                                              : lang.generic.failed
             );
-            lv_obj_add_flag(bar, MU_OBJ_FLAG_HIDE_FLOAT);
-            set_nav(task_exec_can_retry() ? "a" : "b", task_exec_can_retry() ? lang.generic.retry : lang.generic.close);
+            mux_hide(bar);
+            set_nav(
+                task_exec_can_retry() ? nav_btn_a : nav_btn_b,
+                task_exec_can_retry() ? lang.generic.retry : lang.generic.close
+            );
             return;
 
         case task_state_cancelling:
-            lv_label_set_text(lbl_status, lang.generic.cancelled);
-            lv_obj_clear_flag(bar, MU_OBJ_FLAG_HIDE_FLOAT);
-            set_nav("b", "");
+            mux_text_set(lbl_status, lang.generic.cancelled);
+            mux_show(bar);
+            set_nav(nav_btn_b, "");
             break;
 
         default:
-            lv_label_set_text(lbl_status, st->status);
-            lv_obj_clear_flag(bar, MU_OBJ_FLAG_HIDE_FLOAT);
-            set_nav("b", st->can_cancel ? lang.generic.cancel : "");
+            mux_text_set(lbl_status, st->status);
+            mux_show(bar);
+            set_nav(nav_btn_b, st->can_cancel ? lang.generic.cancel : "");
             break;
     }
 
     if (st->determinate && st->max > 0) {
         const long percent = st->value * 100 / st->max;
-        lv_bar_set_mode(bar, LV_BAR_MODE_NORMAL);
-        lv_bar_set_start_value(bar, 0, LV_ANIM_OFF);
-        lv_bar_set_value(bar, (int32_t) (percent < 0 ? 0 : percent > 100 ? 100 : percent), LV_ANIM_OFF);
+        mux_bar_set_span(bar, MUX_BAR_FROM_START);
+        mux_bar_set_start(bar, 0);
+        mux_bar_set(bar, (int32_t) (percent < 0 ? 0 : percent > 100 ? 100 : percent));
         return;
     }
 
     const long head = (100 + BOUNCE_WIDTH) * (long) (st->elapsed_ms % BOUNCE_CYCLE_MS) / BOUNCE_CYCLE_MS;
     bounce_pos = (int) (head > BOUNCE_WIDTH ? head - BOUNCE_WIDTH : 0);
 
-    lv_bar_set_mode(bar, LV_BAR_MODE_RANGE);
-    lv_bar_set_start_value(bar, bounce_pos, LV_ANIM_OFF);
-    lv_bar_set_value(bar, (int32_t) (head < 100 ? head : 100), LV_ANIM_OFF);
+    mux_bar_set_span(bar, MUX_BAR_BETWEEN);
+    mux_bar_set_start(bar, bounce_pos);
+    mux_bar_set(bar, (int32_t) (head < 100 ? head : 100));
 }
 
 int task_progress_handle_a(void) {

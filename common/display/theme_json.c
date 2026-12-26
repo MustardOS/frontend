@@ -146,10 +146,29 @@ static const index_entry *index_find(const char *name) {
     return NULL;
 }
 
-int theme_json_index_group(const struct json scheme, const char *section) {
+#define INDEX_GROUP_MAX 64
+
+static struct json index_groups[INDEX_GROUP_MAX][2];
+static int index_group_count = 0;
+
+void theme_json_index(const struct json scheme) {
+    index_group_count = 0;
+    struct json key = json_first(scheme);
+    while (json_exists(key) && index_group_count < INDEX_GROUP_MAX) {
+        const struct json value = json_next(key);
+        index_groups[index_group_count][0] = key;
+        index_groups[index_group_count++][1] = value;
+        key = json_next(value);
+    }
+}
+
+int theme_json_index_group(const char *section) {
     index_count = 0;
 
-    const struct json group = json_object_get(scheme, section);
+    struct json group = {0};
+    for (int i = 0; i < index_group_count && !json_exists(group); i++) {
+        if (json_string_compare(index_groups[i][0], section) == 0) group = index_groups[i][1];
+    }
     if (json_type(group) != JSON_OBJECT) return 0;
 
     char path[INDEX_NAME_MAX] = "";

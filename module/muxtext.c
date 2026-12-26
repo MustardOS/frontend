@@ -5,27 +5,26 @@
 #define TEXT_MAX_SZ (2 * 1024 * 1024)
 
 static void scroll_textarea(const int step) {
-    const lv_coord_t y = lv_obj_get_scroll_y(ui_txt_document_text);
-    lv_coord_t max =
-        lv_obj_get_height(lv_textarea_get_label(ui_txt_document_text)) - lv_obj_get_height(ui_txt_document_text);
+    const mux_px_t y = mux_get_scrolled_y(ui_txt_document_text);
+    mux_px_t max = mux_get_height(mux_field_get_text_item(ui_txt_document_text)) - mux_get_height(ui_txt_document_text);
 
     if (max < 0) max = 0;
 
     // Clamp to top if we overshoot
     if (step > 0 && y - step < 0) {
-        lv_obj_scroll_to_y(ui_txt_document_text, 0, LV_ANIM_ON);
+        mux_scroll_to_y(ui_txt_document_text, 0, MUX_GLIDE);
         return;
     }
 
     // Clamp to bottom... hehe
     if (step < 0 && y - step > max) {
-        lv_obj_scroll_to_y(ui_txt_document_text, max, LV_ANIM_ON);
+        mux_scroll_to_y(ui_txt_document_text, max, MUX_GLIDE);
         return;
     }
 
     // Otherwise scroll normally
     if ((step > 0 && y > step - 5) || (step < 0 && y < max)) {
-        lv_obj_scroll_by(ui_txt_document_text, 0, step, LV_ANIM_ON);
+        mux_scroll_by(ui_txt_document_text, 0, step, MUX_GLIDE);
     }
 }
 
@@ -48,7 +47,7 @@ static void handle_down_page(void) {
 static void handle_x(void) {
     if (hold_call) return;
 
-    lv_obj_scroll_to_y(ui_txt_document_text, 0, LV_ANIM_ON);
+    mux_scroll_to_y(ui_txt_document_text, 0, MUX_GLIDE);
 }
 
 static void handle_b(void) {
@@ -63,11 +62,7 @@ static void handle_b(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.top, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_b, lang.generic.back}, {nav_btn_x, lang.generic.top}, {0}});
 
     overlay_display();
 }
@@ -85,8 +80,8 @@ int muxtext_main(void) {
     init_muxtext(ui_pnl_content, &theme);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -133,7 +128,7 @@ int muxtext_main(void) {
         toast_message(lang.generic.warning, tst_wait_s);
     }
 
-    lv_textarea_set_text(ui_txt_document_text, text);
+    mux_field_set(ui_txt_document_text, text);
     free(text);
     handle_x();
 

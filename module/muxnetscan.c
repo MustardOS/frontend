@@ -5,7 +5,7 @@ static void cancel_scan(void);
 
 static int scan_pending = 0;
 static time_t scan_start = 0;
-static lv_timer_t *scan_poll_timer = NULL;
+static mux_timer_t *scan_poll_timer = NULL;
 
 #define SCANNER_TIMEOUT 45
 
@@ -36,30 +36,30 @@ static void populate_network_items(void) {
 
         ui_count_static++;
 
-        lv_obj_t *ui_pnl_net_scan = lv_obj_create(ui_pnl_content);
+        mux_item_t *ui_pnl_net_scan = mux_box_new(ui_pnl_content);
         apply_theme_list_panel(ui_pnl_net_scan);
 
-        lv_obj_t *ui_lbl_net_scan_item = lv_label_create(ui_pnl_net_scan);
+        mux_item_t *ui_lbl_net_scan_item = mux_text_new(ui_pnl_net_scan);
         apply_theme_list_item(&theme, ui_lbl_net_scan_item, str_nonew(ssid));
 
-        lv_obj_t *ui_lbl_net_scan_glyph = lv_img_create(ui_pnl_net_scan);
+        mux_item_t *ui_lbl_net_scan_glyph = mux_image_new(ui_pnl_net_scan);
         apply_theme_list_glyph(&theme, ui_lbl_net_scan_glyph, mux_module, "netscan");
 
-        lv_group_add_obj(ui_group, ui_lbl_net_scan_item);
-        lv_group_add_obj(ui_group_glyph, ui_lbl_net_scan_glyph);
-        lv_group_add_obj(ui_group_panel, ui_pnl_net_scan);
+        mux_focus_list_add(ui_group, ui_lbl_net_scan_item);
+        mux_focus_list_add(ui_group_glyph, ui_lbl_net_scan_glyph);
+        mux_focus_list_add(ui_group_panel, ui_pnl_net_scan);
 
         apply_size_to_content(&theme, ui_pnl_content, ui_lbl_net_scan_item, ui_lbl_net_scan_glyph, str_nonew(ssid));
         apply_text_long_dot(&theme, ui_lbl_net_scan_item);
     }
     fclose(file);
 
-    if (ui_count_static > 0) lv_obj_update_layout(ui_pnl_content);
+    if (ui_count_static > 0) mux_layout_now(ui_pnl_content);
 }
 
-static void net_scan_poll_task(lv_timer_t *t) {
+static void net_scan_poll_task(mux_timer_t *t) {
     if (!scan_pending) {
-        lv_timer_del(t);
+        mux_timer_stop(t);
         scan_poll_timer = NULL;
         return;
     }
@@ -72,13 +72,13 @@ static void net_scan_poll_task(lv_timer_t *t) {
     if (!file_ready && !timed_out) return;
 
     scan_pending = 0;
-    lv_timer_del(t);
+    mux_timer_stop(t);
     scan_poll_timer = NULL;
 
     hide_bounce_progress_bar();
     populate_network_items();
 
-    lv_label_set_text(ui_lbl_screen_message, !ui_count_static ? lang.muxnetscan.none : "");
+    mux_text_set(ui_lbl_screen_message, !ui_count_static ? lang.muxnetscan.none : "");
 
     if (ui_count_static > 0) gen_step_movement(0, +1, 1, 0, 0);
 }
@@ -97,7 +97,7 @@ static void create_network_items(void) {
 
 static void cancel_scan(void) {
     if (scan_poll_timer) {
-        lv_timer_del(scan_poll_timer);
+        mux_timer_stop(scan_poll_timer);
         scan_poll_timer = NULL;
     }
 
@@ -111,7 +111,7 @@ static void handle_a(void) {
     play_sound(snd_confirm);
     cancel_scan();
 
-    write_text_to_file_atomic(CONF_CONFIG_PATH "network/ssid", CHAR, lv_label_get_text(lv_group_get_focused(ui_group)));
+    write_text_to_file_atomic(CONF_CONFIG_PATH "network/ssid", CHAR, mux_text_get(mux_get_focused(ui_group)));
     write_text_to_file_atomic(CONF_CONFIG_PATH "network/pass", CHAR, "");
     write_text_to_file_atomic(CONF_CONFIG_PATH "network/address", CHAR, "");
     write_text_to_file_atomic(CONF_CONFIG_PATH "network/subnet", CHAR, "");
@@ -140,7 +140,6 @@ static void handle_b(void) {
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
     if (msgbox_active || hold_call) return;
 
     play_sound(snd_confirm);
@@ -160,13 +159,9 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 1},
-                                  {ui_lbl_nav_a, lang.generic.use, 1},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.rescan, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {
+        {nav_btn_a, lang.generic.use, 1}, {nav_btn_b, lang.generic.back}, {nav_btn_x, lang.generic.rescan}, {0}
+    });
 
     overlay_display();
 }
@@ -177,8 +172,8 @@ int muxnetscan_main(void) {
 
     init_ui_common_screen(&theme, &device, &lang, lang.muxnetscan.title);
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -188,7 +183,7 @@ int muxnetscan_main(void) {
     init_elements();
 
     init_timer(ui_gen_refresh_task, NULL);
-    scan_poll_timer = lv_timer_create(net_scan_poll_task, 500, NULL);
+    scan_poll_timer = mux_timer_new(500, net_scan_poll_task, NULL);
 
     mux_input_options input_opts = {
         .swap_axis = theme.misc.navigation_type == 1,

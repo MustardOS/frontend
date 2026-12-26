@@ -48,26 +48,26 @@ static void generate_available_tags(void) {
         char *raw_name = str_tolower(str_remchar(str_trim(raw_name_dup), ' '));
         free(raw_name_dup);
 
-        lv_obj_t *ui_pnl_tag = lv_obj_create(ui_pnl_content);
+        mux_item_t *ui_pnl_tag = mux_box_new(ui_pnl_content);
         apply_theme_list_panel(ui_pnl_tag);
 
-        lv_obj_t *ui_lbl_tag_item = lv_label_create(ui_pnl_tag);
+        mux_item_t *ui_lbl_tag_item = mux_text_new(ui_pnl_tag);
         apply_theme_list_item(&theme, ui_lbl_tag_item, cap_name);
 
-        lv_obj_t *ui_lbl_tag_item_glyph = lv_img_create(ui_pnl_tag);
+        mux_item_t *ui_lbl_tag_item_glyph = mux_image_new(ui_pnl_tag);
         apply_theme_list_glyph(&theme, ui_lbl_tag_item_glyph, mux_module, str_remchar(raw_name, ' '));
         free(raw_name);
 
-        lv_group_add_obj(ui_group, ui_lbl_tag_item);
-        lv_group_add_obj(ui_group_glyph, ui_lbl_tag_item_glyph);
-        lv_group_add_obj(ui_group_panel, ui_pnl_tag);
+        mux_focus_list_add(ui_group, ui_lbl_tag_item);
+        mux_focus_list_add(ui_group_glyph, ui_lbl_tag_item_glyph);
+        mux_focus_list_add(ui_group_panel, ui_pnl_tag);
 
         apply_size_to_content(&theme, ui_pnl_content, ui_lbl_tag_item, ui_lbl_tag_item_glyph, cap_name);
         apply_text_long_dot(&theme, ui_lbl_tag_item);
     }
 
     if (ui_count_static > 0) {
-        lv_obj_update_layout(ui_pnl_content);
+        mux_layout_now(ui_pnl_content);
         free_items(&items, &item_count);
     }
 }
@@ -81,7 +81,7 @@ static void close_screen(void) {
 }
 
 static void pick_sort_tag(void) {
-    char *selected = str_tolower(str_trim(lv_label_get_text(lv_group_get_focused(ui_group))));
+    char *selected = str_tolower(str_trim(mux_text_get(mux_get_focused(ui_group))));
     str_remchar(selected, ' ');
 
     // None writes nothing back, which the list module reads as clearing the filter
@@ -116,7 +116,7 @@ static void handle_a(void) {
 
         LOG_INFO(mux_module, "Tag Assignment Triggered (method %d)", method);
 
-        char *selected = str_tolower(str_trim(lv_label_get_text(lv_group_get_focused(ui_group))));
+        char *selected = str_tolower(str_trim(mux_text_get(mux_get_focused(ui_group))));
         create_tag_assignment(selected, rom_name, (enum gen_type) method);
         free(selected);
 
@@ -128,10 +128,6 @@ static void handle_a(void) {
 
     play_sound(snd_confirm);
     dialogue_open(&assign_dlg, &theme);
-}
-
-static void handle_x(void) {
-    orientation_handle_skip();
 }
 
 static void handle_b(void) {
@@ -210,11 +206,7 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {0}});
 
     overlay_display();
 }
@@ -250,8 +242,8 @@ void muxtag_main(const int auto_assign, const char *name, const char *dir, const
     init_ui_common_screen(&theme, &device, &lang, sort_mode ? lang.muxtag.sort : lang.muxoption.tag);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
     init_fonts();
@@ -267,7 +259,7 @@ void muxtag_main(const int auto_assign, const char *name, const char *dir, const
         gen_step_movement(0, +1, 1, 0, 1);
     } else {
         LOG_ERROR(mux_module, "No Tags Detected!");
-        lv_label_set_text(ui_lbl_screen_message, lang.muxtag.none);
+        mux_text_set(ui_lbl_screen_message, lang.muxtag.none);
     }
 
     init_timer(ui_gen_refresh_task, NULL);
@@ -278,7 +270,6 @@ void muxtag_main(const int auto_assign, const char *name, const char *dir, const
             {
                 [mux_input_a] = handle_a,
                 [mux_input_b] = handle_b,
-                [mux_input_x] = handle_x,
                 [mux_input_dpad_up] = handle_dpad_up,
                 [mux_input_dpad_down] = handle_dpad_down,
                 [mux_input_l1] = handle_page_up,

@@ -24,17 +24,6 @@
 // giant file and exhausting RAM before we've had a chance to log anything useful.
 #define TTF_MAX_FILE_BYTES (64 * 1024 * 1024)
 
-// Glyph bitmap cache handed to TinyTTF
-// ------------------------------------------------------------
-// INTERNAL: Theme and custom TTFs that use a Latin-subset; 512 KB gives
-// ~1300 slots at 20 px, which comfortably covers the full ASCII+Latin-1
-// range. The cache warms up fully on first scroll and stays in memory.
-// ------------------------------------------------------------
-// LANGUAGE: User selected languages can have CJK fonts where every filename
-// contributes unique glyphs that will never repeat. 1 MB doubles the slot
-// count (~2600 slots at 20 px), cutting miss rate noticeably on long lists
-// without being reckless with LVGL heap on low memory targets.
-
 static int font_cache_count = 0;
 static uint32_t last_font_key_hash = 0;
 static int cached_theme_font_scalable = -1;
@@ -53,8 +42,8 @@ enum script_font {
 };
 
 typedef struct script_fallback {
-    lv_font_t font;
-    lv_font_t *loaded[SCRIPT_FONT_COUNT];
+    mux_font_t font;
+    mux_font_t *loaded[SCRIPT_FONT_COUNT];
     int size;
     struct script_fallback *next;
 } script_fallback_t;
@@ -82,7 +71,7 @@ typedef struct {
     uint64_t variation_key;
     font_variations_t variations;
 
-    lv_font_t *font;
+    mux_font_t *font;
     int is_ttf;
 } font_cache_t;
 
@@ -334,10 +323,10 @@ static int get_custom_section_size(const char *section) {
     return scale_font_size(get_unscaled_section_size(section)) * section_percent / 100;
 }
 
-static lv_font_t *load_font_cached_ttf_lang(const char *path, int size);
-static lv_font_t *load_font_cached_ttf(const char *path, int size, int set_fallback);
-static lv_font_t *load_font_cached_face(const char *path, int size, int set_fallback, unsigned int face_index);
-static lv_font_t *get_script_fallback(int size);
+static mux_font_t *load_font_cached_ttf_lang(const char *path, int size);
+static mux_font_t *load_font_cached_ttf(const char *path, int size, int set_fallback);
+static mux_font_t *load_font_cached_face(const char *path, int size, int set_fallback, unsigned int face_index);
+static mux_font_t *get_script_fallback(int size);
 
 static const char *font_leaf_name(const char *name) {
     if (!name) return "";
@@ -364,16 +353,16 @@ static uint64_t font_variation_key(const font_variations_t *variations) {
     return key;
 }
 
-static uint32_t font_variation_axes(const font_variations_t *variations, lv_tiny_ttf_axis_t axes[static 4]) {
+static uint32_t font_variation_axes(const font_variations_t *variations, mux_font_axis_t axes[static 4]) {
     uint32_t count = 0;
     if (variations->weight)
-        axes[count++] = (lv_tiny_ttf_axis_t) {.tag = HB_TAG('w', 'g', 'h', 't'), .value = variations->weight};
+        axes[count++] = (mux_font_axis_t) {.tag = HB_TAG('w', 'g', 'h', 't'), .value = variations->weight};
     if (variations->width)
-        axes[count++] = (lv_tiny_ttf_axis_t) {.tag = HB_TAG('w', 'd', 't', 'h'), .value = variations->width};
+        axes[count++] = (mux_font_axis_t) {.tag = HB_TAG('w', 'd', 't', 'h'), .value = variations->width};
     if (variations->slant)
-        axes[count++] = (lv_tiny_ttf_axis_t) {.tag = HB_TAG('s', 'l', 'n', 't'), .value = variations->slant};
+        axes[count++] = (mux_font_axis_t) {.tag = HB_TAG('s', 'l', 'n', 't'), .value = variations->slant};
     if (variations->italic)
-        axes[count++] = (lv_tiny_ttf_axis_t) {.tag = HB_TAG('i', 't', 'a', 'l'), .value = variations->italic};
+        axes[count++] = (mux_font_axis_t) {.tag = HB_TAG('i', 't', 'a', 'l'), .value = variations->italic};
     return count;
 }
 
@@ -412,7 +401,7 @@ int font_custom_file(char *out, const size_t out_size) {
     return effective_type() == 3 && configured_font_path(out, out_size);
 }
 
-static lv_font_t *create_language_font(const int size) {
+static mux_font_t *create_language_font(const int size) {
     const char *curr_lang = config.settings.general.language;
     const char *name = config.settings.font.name;
 
@@ -429,7 +418,7 @@ static lv_font_t *create_language_font(const int size) {
             snprintf(directory, sizeof(directory), INTERNAL_FONTS "/%s", curr_lang);
             font_path_join(path, sizeof(path), directory, name);
         }
-        lv_font_t *font = load_font_cached_face(path, size, 0, configured_font_face());
+        mux_font_t *font = load_font_cached_face(path, size, 0, configured_font_face());
         if (font) {
             font->fallback = get_script_fallback(size);
             return font;
@@ -439,8 +428,8 @@ static lv_font_t *create_language_font(const int size) {
     return NULL;
 }
 
-static lv_font_t *guaranteed_font(const int size) {
-    lv_font_t *font = create_language_font(size);
+static mux_font_t *guaranteed_font(const int size) {
+    mux_font_t *font = create_language_font(size);
     if (font) return font;
 
     return load_font_cached_ttf(DEFAULT_FONT, size, 1);
@@ -505,11 +494,7 @@ void font_cache_clear(void) {
         for (int i = 0; i < FONT_CACHE_SLOTS; i++) {
             if (!font_cache[i].path) continue;
 
-            if (font_cache[i].is_ttf) {
-                lv_tiny_ttf_destroy(font_cache[i].font);
-            } else {
-                lv_font_free(font_cache[i].font);
-            }
+            mux_font_close(font_cache[i].font);
             free(font_cache[i].path);
         }
 
@@ -533,31 +518,15 @@ void font_cache_clear(void) {
     LOG_SUCCESS(mux_module, "Font cache has been cleared");
 }
 
-static void apply_font(lv_obj_t *element, lv_font_t *font) {
+static void apply_font(mux_item_t *element, mux_font_t *font) {
     if (!element || !font) return;
-    lv_obj_set_style_text_font(element, font, MU_OBJ_MAIN_DEFAULT);
+    mux_look_font(element, font, MUX_BODY);
 }
 
-static lv_font_t *load_font_from_bin(const char *filepath) {
+static mux_font_t *load_font_from_bin(const char *filepath) {
     LOG_WARN(mux_module, "BIN font support is deprecated; please use TTF: %s", filepath);
 
-    char fs_path[MAX_BUFFER_SIZE];
-    snprintf(fs_path, sizeof(fs_path), "M:%s", filepath);
-
-    lv_font_t *font = lv_font_load(fs_path);
-    if (!font) return NULL;
-
-    return font;
-}
-
-static void prewarm_ascii(lv_font_t *font) {
-    if (!font || !font->get_glyph_dsc || !font->get_glyph_bitmap) return;
-    lv_font_glyph_dsc_t dsc;
-    for (uint32_t cp = 0x0020; cp <= 0x007E; cp++) {
-        if (!font->get_glyph_dsc(font, &dsc, cp, 0)) continue;
-        if (!dsc.adv_w || !dsc.box_w || !dsc.box_h) continue;
-        font->get_glyph_bitmap(font, cp);
-    }
+    return mux_font_open_file(filepath);
 }
 
 static uint32_t
@@ -575,7 +544,7 @@ font_key_hash(const char *path, const int size, const unsigned int face_index, c
     return h;
 }
 
-static lv_font_t *
+static mux_font_t *
 cache_lookup(const char *path, const int size, const unsigned int face_index, const uint64_t variation_key) {
     if (!font_cache) return NULL;
 
@@ -594,15 +563,11 @@ cache_lookup(const char *path, const int size, const unsigned int face_index, co
 }
 
 static int cache_store(
-    const char *path, const int size, const unsigned int face_index, const uint64_t variation_key, lv_font_t *font,
+    const char *path, const int size, const unsigned int face_index, const uint64_t variation_key, mux_font_t *font,
     const int is_ttf, const font_variations_t *variations
 ) {
     if (font_cache_count >= FONT_CACHE_MAX) {
-        if (is_ttf) {
-            lv_tiny_ttf_destroy(font);
-        } else {
-            lv_font_free(font);
-        }
+        mux_font_close(font);
         LOG_WARN(mux_module, "Font cache full; discarding: %s", path);
         return 0;
     }
@@ -610,11 +575,7 @@ static int cache_store(
     if (!font_cache) {
         font_cache = calloc(FONT_CACHE_SLOTS, sizeof(*font_cache));
         if (!font_cache) {
-            if (is_ttf) {
-                lv_tiny_ttf_destroy(font);
-            } else {
-                lv_font_free(font);
-            }
+            mux_font_close(font);
             return 0;
         }
     }
@@ -630,11 +591,7 @@ static int cache_store(
         e->path = strdup(path);
         if (!e->path) {
             memset(e, 0, sizeof(*e));
-            if (is_ttf) {
-                lv_tiny_ttf_destroy(font);
-            } else {
-                lv_font_free(font);
-            }
+            mux_font_close(font);
             return 0;
         }
 
@@ -651,83 +608,71 @@ static int cache_store(
     }
 
     LOG_WARN(mux_module, "Font hash table unexpectedly full; discarding: %s", path);
-    if (is_ttf) {
-        lv_tiny_ttf_destroy(font);
-    } else {
-        lv_font_free(font);
-    }
+    mux_font_close(font);
 
     return 0;
 }
 
-static lv_font_t *load_font_cached_bin(const char *path) {
-    lv_font_t *hit = cache_lookup(path, 0, 0, 0);
+static mux_font_t *load_font_cached_bin(const char *path) {
+    mux_font_t *hit = cache_lookup(path, 0, 0, 0);
     if (hit) return hit;
 
-    lv_font_t *font = load_font_from_bin(path);
+    mux_font_t *font = load_font_from_bin(path);
     if (!font) return NULL;
 
     if (!cache_store(path, 0, 0, 0, font, 0, NULL)) return NULL;
-    font->fallback = get_script_fallback(font->line_height);
+    font->fallback = get_script_fallback(font->height);
 
     return font;
 }
 
-static lv_font_t *load_ttf_impl(
+static mux_font_t *load_ttf_impl(
     const char *path, const int size, const int set_fallback, const unsigned int face_index,
     const font_variations_t *variations
 ) {
     const uint64_t variation_key = font_variation_key(variations);
-    lv_font_t *hit = cache_lookup(path, size, face_index, variation_key);
+    mux_font_t *hit = cache_lookup(path, size, face_index, variation_key);
     if (hit) return hit;
 
     font_blob_t *blob = font_blob_load(path);
     if (!blob) return NULL;
 
-    size_t glyph_cache_size = 128 * 1024;
-    if (size > 28) glyph_cache_size = 256 * 1024;
-    if (size > 48) glyph_cache_size = 512 * 1024;
-
-    lv_font_t *font = lv_tiny_ttf_create_data_face_ex(blob->data, blob->size, size, glyph_cache_size, face_index);
+    mux_font_t *font = mux_font_open_data(blob->data, blob->size, size, face_index);
     if (!font) {
-        LOG_WARN(mux_module, "TinyTTF failed to parse: %s", path);
+        LOG_WARN(mux_module, "Font could not be read: %s", path);
         return NULL;
     }
 
-    lv_tiny_ttf_axis_t axes[4];
+    mux_font_axis_t axes[4];
     const uint32_t axis_count = font_variation_axes(variations, axes);
-    if (axis_count > 0 && !lv_tiny_ttf_set_variations(font, axes, axis_count)) {
+    if (axis_count > 0 && !mux_font_set_axes(font, axes, axis_count)) {
         LOG_WARN(mux_module, "Font variations could not be applied: %s", path);
     }
 
-    LOG_INFO(
-        mux_module, "Font loaded (%zu KB, face %u, glyph cache %zu KB): %s", blob->size / 1024, face_index,
-        glyph_cache_size / 1024, path
-    );
+    LOG_INFO(mux_module, "Font loaded (%zu KB, face %u): %s", blob->size / 1024, face_index, path);
 
     if (!cache_store(path, size, face_index, variation_key, font, 1, variations)) return NULL;
-    prewarm_ascii(font);
 
     if (set_fallback) font->fallback = get_script_fallback(size);
 
     return font;
 }
 
-static lv_font_t *load_font_cached_ttf(const char *path, const int size, const int set_fallback) {
+static mux_font_t *load_font_cached_ttf(const char *path, const int size, const int set_fallback) {
     return load_ttf_impl(path, size, set_fallback, 0, &no_font_variations);
 }
 
-static lv_font_t *
+static mux_font_t *
 load_font_cached_face(const char *path, const int size, const int set_fallback, const unsigned int face_index) {
     const font_variations_t variations = configured_font_variations();
     return load_ttf_impl(path, size, set_fallback, face_index, &variations);
 }
 
-static lv_font_t *load_font_cached_ttf_lang(const char *path, const int size) {
+static mux_font_t *load_font_cached_ttf_lang(const char *path, const int size) {
     return load_ttf_impl(path, size, 0, 0, &no_font_variations);
 }
 
-static font_cache_t *font_cache_entry(const lv_font_t *font) {
+static font_cache_t *font_cache_entry(const mux_font_t *font) {
     if (!font_cache || !font) return NULL;
     for (int i = 0; i < FONT_CACHE_SLOTS; i++)
         if (font_cache[i].path && font_cache[i].font == font) return &font_cache[i];
@@ -772,8 +717,8 @@ fixed_style_face(const char *path, const unsigned int current_face, const int bo
 #define SYNTH_SLANT     0.21f
 
 typedef struct {
-    lv_font_t font;
-    const lv_font_t *base;
+    mux_font_t font;
+    const mux_font_t *base;
     int bold;
     int italic;
     uint8_t *buffer;
@@ -784,35 +729,34 @@ typedef struct {
 
 static synth_style_t *synth_style_fonts[SYNTH_STYLE_MAX];
 
-static int synth_can_draw(const lv_font_glyph_dsc_t *dsc) {
-    return !dsc->is_placeholder && dsc->bpp == 8 && dsc->box_w > 0 && dsc->box_h > 0;
+static int synth_can_draw(const mux_letter_t *look) {
+    return !look->missing && look->width > 0 && look->height > 0;
 }
 
-static void synth_slant_span(const lv_font_glyph_dsc_t *dsc, int *low, int *high) {
-    *low = (int) floorf(SYNTH_SLANT * (float) dsc->ofs_y);
-    *high = (int) ceilf(SYNTH_SLANT * (float) (dsc->ofs_y + dsc->box_h - 1)) + 1;
+static void synth_slant_span(const mux_letter_t *look, int *low, int *high) {
+    *low = (int) floorf(SYNTH_SLANT * (float) look->offset_y);
+    *high = (int) ceilf(SYNTH_SLANT * (float) (look->offset_y + look->height - 1)) + 1;
 }
 
-static int synth_style_glyph_dsc(
-    const lv_font_t *font, lv_font_glyph_dsc_t *dsc, const uint32_t letter, const uint32_t letter_next
-) {
-    const synth_style_t *style = font->user_data;
-    if (!style->base->get_glyph_dsc(style->base, dsc, letter, letter_next)) return 0;
-    if (!synth_can_draw(dsc)) return 1;
+static bool
+synth_style_letter(const mux_font_t *font, mux_letter_t *look, const uint32_t letter, const uint32_t letter_next) {
+    const synth_style_t *style = font->data;
+    if (!style->base->get_letter(style->base, look, letter, letter_next)) return false;
+    if (!synth_can_draw(look)) return true;
 
     if (style->bold) {
-        dsc->box_w++;
-        dsc->adv_w++;
+        look->width++;
+        look->advance++;
     }
 
     if (style->italic) {
         int low, high;
-        synth_slant_span(dsc, &low, &high);
-        dsc->box_w = (uint16_t) (dsc->box_w + high - low);
-        dsc->ofs_x = (int16_t) (dsc->ofs_x + low);
+        synth_slant_span(look, &low, &high);
+        look->width = (uint16_t) (look->width + high - low);
+        look->offset_x = (int16_t) (look->offset_x + low);
     }
 
-    return 1;
+    return true;
 }
 
 static uint8_t *synth_reserve(uint8_t **buffer, size_t *capacity, const size_t need) {
@@ -826,17 +770,17 @@ static uint8_t *synth_reserve(uint8_t **buffer, size_t *capacity, const size_t n
     return grown;
 }
 
-static const uint8_t *synth_style_glyph_bitmap(const lv_font_t *font, const uint32_t letter) {
-    synth_style_t *style = font->user_data;
-    lv_font_glyph_dsc_t dsc = {0};
+static const uint8_t *synth_style_glyph_bitmap(const mux_font_t *font, const uint32_t letter) {
+    synth_style_t *style = font->data;
+    mux_letter_t look = {0};
 
-    if (!style->base->get_glyph_dsc(style->base, &dsc, letter, 0)) return NULL;
+    if (!style->base->get_letter(style->base, &look, letter, 0)) return NULL;
 
-    const uint8_t *source = style->base->get_glyph_bitmap(style->base, letter);
-    if (!source || !synth_can_draw(&dsc)) return source;
+    const uint8_t *source = style->base->get_pixels(style->base, letter);
+    if (!source || !synth_can_draw(&look)) return source;
 
-    size_t width = dsc.box_w;
-    const size_t height = dsc.box_h;
+    size_t width = look.width;
+    const size_t height = look.height;
 
     if (style->bold) {
         const size_t wide = width + 1;
@@ -861,7 +805,7 @@ static const uint8_t *synth_style_glyph_bitmap(const lv_font_t *font, const uint
     }
 
     int low, high;
-    synth_slant_span(&dsc, &low, &high);
+    synth_slant_span(&look, &low, &high);
     const size_t slanted = width + (size_t) (high - low);
 
     uint8_t *out = synth_reserve(&style->buffer, &style->capacity, slanted * height);
@@ -869,7 +813,7 @@ static const uint8_t *synth_style_glyph_bitmap(const lv_font_t *font, const uint
     memset(out, 0, slanted * height);
 
     for (size_t row = 0; row < height; row++) {
-        const float shift = SYNTH_SLANT * (float) (dsc.ofs_y + (int) (height - 1 - row)) - (float) low;
+        const float shift = SYNTH_SLANT * (float) (look.offset_y + (int) (height - 1 - row)) - (float) low;
         const int whole = (int) floorf(shift);
         const float part = shift - (float) whole;
         const uint8_t *in = source + row * width;
@@ -903,8 +847,8 @@ static void synth_style_clear(void) {
     }
 }
 
-static lv_font_t *synth_style_variant(const lv_font_t *base, const int bold, const int italic) {
-    if (!base || (!bold && !italic)) return (lv_font_t *) base;
+static mux_font_t *synth_style_variant(const mux_font_t *base, const int bold, const int italic) {
+    if (!base || (!bold && !italic)) return (mux_font_t *) base;
 
     for (int i = 0; i < SYNTH_STYLE_MAX; i++) {
         const synth_style_t *style = synth_style_fonts[i];
@@ -919,28 +863,28 @@ static lv_font_t *synth_style_variant(const lv_font_t *base, const int bold, con
             break;
         }
     }
-    if (slot < 0) return (lv_font_t *) base;
+    if (slot < 0) return (mux_font_t *) base;
 
     synth_style_t *style = calloc(1, sizeof(*style));
-    if (!style) return (lv_font_t *) base;
+    if (!style) return (mux_font_t *) base;
 
     style->font = *base;
     style->base = base;
     style->bold = !!bold;
     style->italic = !!italic;
-    style->font.get_glyph_dsc = synth_style_glyph_dsc;
-    style->font.get_glyph_bitmap = synth_style_glyph_bitmap;
-    style->font.user_data = style;
+    style->font.get_letter = synth_style_letter;
+    style->font.get_pixels = synth_style_glyph_bitmap;
+    style->font.data = style;
 
     synth_style_fonts[slot] = style;
     return &style->font;
 }
 
-lv_font_t *font_style_variant(const lv_font_t *base, const int bold, const int italic) {
-    if (!base || (!bold && !italic)) return (lv_font_t *) base;
+mux_font_t *font_style_variant(const mux_font_t *base, const int bold, const int italic) {
+    if (!base || (!bold && !italic)) return (mux_font_t *) base;
 
     font_cache_t *entry = font_cache_entry(base);
-    if (!entry || !entry->is_ttf) return (lv_font_t *) base;
+    if (!entry || !entry->is_ttf) return (mux_font_t *) base;
 
     font_variations_t variations = entry->variations;
     int variable = 0;
@@ -971,7 +915,7 @@ lv_font_t *font_style_variant(const lv_font_t *base, const int bold, const int i
     if (!variable) {
         const unsigned int both = fixed_style_face(entry->path, entry->face_index, bold, italic);
         if (both != entry->face_index) {
-            lv_font_t *variant = load_ttf_impl(entry->path, entry->size, 1, both, &variations);
+            mux_font_t *variant = load_ttf_impl(entry->path, entry->size, 1, both, &variations);
             return variant ? variant : synth_style_variant(base, bold, italic);
         }
 
@@ -980,11 +924,11 @@ lv_font_t *font_style_variant(const lv_font_t *base, const int bold, const int i
             const unsigned int only_italic = fixed_style_face(entry->path, entry->face_index, 0, 1);
 
             if (only_bold != entry->face_index) {
-                lv_font_t *variant = load_ttf_impl(entry->path, entry->size, 1, only_bold, &variations);
+                mux_font_t *variant = load_ttf_impl(entry->path, entry->size, 1, only_bold, &variations);
                 return variant ? synth_style_variant(variant, 0, 1) : synth_style_variant(base, 1, 1);
             }
             if (only_italic != entry->face_index) {
-                lv_font_t *variant = load_ttf_impl(entry->path, entry->size, 1, only_italic, &variations);
+                mux_font_t *variant = load_ttf_impl(entry->path, entry->size, 1, only_italic, &variations);
                 return variant ? synth_style_variant(variant, 1, 0) : synth_style_variant(base, 1, 1);
             }
         }
@@ -992,7 +936,7 @@ lv_font_t *font_style_variant(const lv_font_t *base, const int bold, const int i
         return synth_style_variant(base, bold, italic);
     }
 
-    lv_font_t *variant = load_ttf_impl(entry->path, entry->size, 1, entry->face_index, &variations);
+    mux_font_t *variant = load_ttf_impl(entry->path, entry->size, 1, entry->face_index, &variations);
     if (!variant) return synth_style_variant(base, bold, italic);
 
     return synth_style_variant(variant, bold && !real_bold, italic && !real_italic);
@@ -1032,7 +976,7 @@ static enum script_font script_for_codepoint(const uint32_t codepoint) {
     return SCRIPT_FONT_BASE;
 }
 
-static lv_font_t *script_font_load(script_fallback_t *fallback, const enum script_font script) {
+static mux_font_t *script_font_load(script_fallback_t *fallback, const enum script_font script) {
     if (fallback->loaded[script]) return fallback->loaded[script];
 
     static const char *const paths[SCRIPT_FONT_COUNT] = {
@@ -1048,41 +992,43 @@ static lv_font_t *script_font_load(script_fallback_t *fallback, const enum scrip
     return fallback->loaded[script];
 }
 
-static lv_font_t *script_font_resolve(script_fallback_t *fallback, const uint32_t codepoint) {
+static mux_font_t *script_font_resolve(script_fallback_t *fallback, const uint32_t codepoint) {
     const enum script_font script = script_for_codepoint(codepoint);
-    lv_font_t *font = script_font_load(fallback, script);
-    lv_font_glyph_dsc_t glyph;
+    mux_font_t *font = script_font_load(fallback, script);
+    mux_letter_t glyph;
 
-    if (font && font->get_glyph_dsc(font, &glyph, codepoint, 0)) return font;
+    if (font && font->get_letter(font, &glyph, codepoint, 0)) return font;
     if (script == SCRIPT_FONT_BASE) return NULL;
 
     font = script_font_load(fallback, SCRIPT_FONT_BASE);
-    return font && font->get_glyph_dsc(font, &glyph, codepoint, 0) ? font : NULL;
+    return font && font->get_letter(font, &glyph, codepoint, 0) ? font : NULL;
 }
 
-static int script_fallback_get_glyph_dsc(
-    const lv_font_t *font, lv_font_glyph_dsc_t *out, const uint32_t codepoint, const uint32_t next_codepoint
+static bool script_fallback_get_letter(
+    const mux_font_t *font, mux_letter_t *out, const uint32_t codepoint, const uint32_t next_codepoint
 ) {
-    script_fallback_t *fallback = (script_fallback_t *) font->dsc;
-    lv_font_t *resolved = script_font_resolve(fallback, codepoint);
-    if (!resolved) return 0;
+    script_fallback_t *fallback = (script_fallback_t *) font->face;
+    mux_font_t *resolved = script_font_resolve(fallback, codepoint);
+    if (!resolved) return false;
 
     uint32_t resolved_next = 0;
     if (next_codepoint) {
-        lv_font_glyph_dsc_t next;
-        if (resolved->get_glyph_dsc(resolved, &next, next_codepoint, 0)) resolved_next = next_codepoint;
+        mux_letter_t next;
+        if (resolved->get_letter(resolved, &next, next_codepoint, 0)) resolved_next = next_codepoint;
     }
 
-    return resolved->get_glyph_dsc(resolved, out, codepoint, resolved_next);
+    if (!resolved->get_letter(resolved, out, codepoint, resolved_next)) return false;
+    out->source = resolved;
+    return true;
 }
 
-static const uint8_t *script_fallback_get_glyph_bitmap(const lv_font_t *font, const uint32_t codepoint) {
-    script_fallback_t *fallback = (script_fallback_t *) font->dsc;
-    lv_font_t *resolved = script_font_resolve(fallback, codepoint);
-    return resolved ? resolved->get_glyph_bitmap(resolved, codepoint) : NULL;
+static const uint8_t *script_fallback_get_glyph_bitmap(const mux_font_t *font, const uint32_t codepoint) {
+    script_fallback_t *fallback = (script_fallback_t *) font->face;
+    mux_font_t *resolved = script_font_resolve(fallback, codepoint);
+    return resolved ? resolved->get_pixels(resolved, codepoint) : NULL;
 }
 
-static lv_font_t *get_script_fallback(const int size) {
+static mux_font_t *get_script_fallback(const int size) {
     for (script_fallback_t *fallback = script_fallbacks; fallback; fallback = fallback->next)
         if (fallback->size == size) return &fallback->font;
 
@@ -1090,21 +1036,21 @@ static lv_font_t *get_script_fallback(const int size) {
     if (!fallback) return NULL;
 
     fallback->size = size;
-    fallback->font.get_glyph_dsc = script_fallback_get_glyph_dsc;
-    fallback->font.get_glyph_bitmap = script_fallback_get_glyph_bitmap;
-    fallback->font.line_height = (lv_coord_t) size;
-    fallback->font.dsc = fallback;
+    fallback->font.get_letter = script_fallback_get_letter;
+    fallback->font.get_pixels = script_fallback_get_glyph_bitmap;
+    fallback->font.height = (mux_px_t) size;
+    fallback->font.face = fallback;
     fallback->next = script_fallbacks;
     script_fallbacks = fallback;
 
     return &fallback->font;
 }
 
-static lv_font_t *try_font_at(const char *base, char *resolved, const int size) {
+static mux_font_t *try_font_at(const char *base, char *resolved, const int size) {
     char path[MAX_BUFFER_SIZE];
 
     static const char *const extensions[] = {".ttf", ".otf", ".ttc", ".pcf", ".bdf"};
-    lv_font_t *f = NULL;
+    mux_font_t *f = NULL;
     for (size_t i = 0; i < A_SIZE(extensions); i++) {
         snprintf(path, sizeof(path), "%s%s", base, extensions[i]);
         f = cache_lookup(path, size, 0, font_variation_key(&no_font_variations));
@@ -1140,13 +1086,17 @@ static lv_font_t *try_font_at(const char *base, char *resolved, const int size) 
     return NULL;
 }
 
-lv_font_t *load_font_pass_roller(void) {
+mux_font_t *load_font_notice(void) {
+    return load_font_cached_ttf(DEFAULT_FONT, get_font_size() * 3 / 5, 1);
+}
+
+mux_font_t *load_font_pass_roller(void) {
     const int size = device.mux.width >= 1280 ? 48 : 32;
 
     if (config.settings.advanced.font == 2 && config.settings.font.name[0]) {
         char path[MAX_BUFFER_SIZE];
         font_path_join(path, sizeof(path), INTERNAL_FONTS, font_leaf_name(config.settings.font.name));
-        lv_font_t *f = load_font_cached_face(path, size, 0, configured_font_face());
+        mux_font_t *f = load_font_cached_face(path, size, 0, configured_font_face());
         if (f) return f;
     }
 
@@ -1177,11 +1127,11 @@ static void build_font_candidate(
     snprintf(base + n, base_size - n, "/%s", name);
 }
 
-static lv_font_t *
+static mux_font_t *
 find_theme_font(const char *curr_lang, const char *section, const int use_grid, const int size, char *resolved) {
     char *dims[2] = {mux_dim, ""};
     char base[MAX_BUFFER_SIZE];
-    lv_font_t *font = NULL;
+    mux_font_t *font = NULL;
 
     const char *sections[2] = {section, NULL};
     const int section_count = section && section[0] ? 2 : 1;
@@ -1205,7 +1155,7 @@ find_theme_font(const char *curr_lang, const char *section, const int use_grid, 
     return font;
 }
 
-static void load_font_text_inner(lv_obj_t *screen) {
+static void load_font_text_inner(mux_item_t *screen) {
     const int eff_type = effective_type();
 
     int lang_size;
@@ -1238,7 +1188,7 @@ static void load_font_text_inner(lv_obj_t *screen) {
         }
         size = scale_font_size(size);
 
-        lv_font_t *font = load_font_cached_face(path, size, 1, configured_font_face());
+        mux_font_t *font = load_font_cached_face(path, size, 1, configured_font_face());
 
         if (!font && strcmp(name, DEFAULT_NAME) != 0) {
             snprintf(path, sizeof(path), DEFAULT_FONT);
@@ -1257,7 +1207,7 @@ static void load_font_text_inner(lv_obj_t *screen) {
         const int size = get_custom_section_size("");
 
         char resolved[MAX_BUFFER_SIZE];
-        lv_font_t *font = NULL;
+        mux_font_t *font = NULL;
 
         if (grid_mode_enabled) font = find_theme_font(curr_lang, NULL, 1, size, resolved);
         if (!font) font = find_theme_font(curr_lang, NULL, 0, size, resolved);
@@ -1273,13 +1223,13 @@ static void load_font_text_inner(lv_obj_t *screen) {
     apply_font(screen, guaranteed_font(lang_size));
 }
 
-void load_font_text(lv_obj_t *screen) {
+void load_font_text(mux_item_t *screen) {
     const uint64_t font_start = fe_perf_begin();
     load_font_text_inner(screen);
     fe_perf_end(fe_perf_stage_font, font_start);
 }
 
-void load_font_section(const char *section, lv_obj_t *element) {
+void load_font_section(const char *section, mux_item_t *element) {
     const int eff_type = effective_type();
 
     if (eff_type == 2 || eff_type == 3) {
@@ -1292,7 +1242,7 @@ void load_font_section(const char *section, lv_obj_t *element) {
             font_path_join(path, sizeof(path), INTERNAL_FONTS, name);
 
         const int size = get_custom_section_size(section);
-        lv_font_t *font = load_font_cached_face(path, size, 1, configured_font_face());
+        mux_font_t *font = load_font_cached_face(path, size, 1, configured_font_face());
 
         if (!font && strcmp(name, DEFAULT_NAME) != 0) {
             snprintf(path, sizeof(path), DEFAULT_FONT);
@@ -1308,7 +1258,7 @@ void load_font_section(const char *section, lv_obj_t *element) {
         if (strcmp(section, FONT_PANEL_DIR) != 0 || grid_mode_enabled) {
             apply_font(element, guaranteed_font(get_custom_section_size(section)));
         } else {
-            lv_obj_remove_local_style_prop(element, LV_STYLE_TEXT_FONT, MU_OBJ_MAIN_DEFAULT);
+            mux_clear_look(element, MUX_PROP_FONT, MUX_BODY);
         }
 
         return;
@@ -1319,7 +1269,7 @@ void load_font_section(const char *section, lv_obj_t *element) {
         if (strcmp(section, FONT_PANEL_DIR) != 0 || grid_mode_enabled) {
             apply_font(element, guaranteed_font(size));
         } else {
-            lv_obj_remove_local_style_prop(element, LV_STYLE_TEXT_FONT, MU_OBJ_MAIN_DEFAULT);
+            mux_clear_look(element, MUX_PROP_FONT, MUX_BODY);
         }
 
         return;
@@ -1329,7 +1279,7 @@ void load_font_section(const char *section, lv_obj_t *element) {
     const int size = get_custom_section_size(section);
 
     char resolved[MAX_BUFFER_SIZE];
-    lv_font_t *font = NULL;
+    mux_font_t *font = NULL;
 
     if (grid_mode_enabled) font = find_theme_font(curr_lang, section, 1, size, resolved);
     if (!font) font = find_theme_font(curr_lang, section, 0, size, resolved);
@@ -1343,11 +1293,11 @@ void load_font_section(const char *section, lv_obj_t *element) {
     if (strcmp(section, FONT_PANEL_DIR) != 0 || grid_mode_enabled) {
         apply_font(element, guaranteed_font(get_custom_section_size(section)));
     } else {
-        lv_obj_remove_local_style_prop(element, LV_STYLE_TEXT_FONT, MU_OBJ_MAIN_DEFAULT);
+        mux_clear_look(element, MUX_PROP_FONT, MUX_BODY);
     }
 }
 
-void load_font_section_scaled(const char *section, lv_obj_t *element, const int percent) {
+void load_font_section_scaled(const char *section, mux_item_t *element, const int percent) {
     section_percent = percent;
     load_font_section(section, element);
     section_percent = 100;

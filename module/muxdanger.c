@@ -30,7 +30,7 @@ static int emmc_supported(void) {
 }
 
 static int emmc_focused(void) {
-    return emmc_supported() && lv_group_get_focused(ui_group_value) == ui_dro_emmc_danger;
+    return emmc_supported() && mux_get_focused(ui_group_value) == ui_dro_emmc_danger;
 }
 
 static int compare_descending(const void *a, const void *b) {
@@ -114,8 +114,8 @@ static int frequency_index(const frequency_list *list, const char *value) {
     return 0;
 }
 
-static int save_frequency(lv_obj_t *dropdown, const int original, const frequency_list *list, const char *file) {
-    const int current = (int) lv_dropdown_get_selected(dropdown);
+static int save_frequency(mux_item_t *dropdown, const int original, const frequency_list *list, const char *file) {
+    const int current = (int) mux_option_get(dropdown);
     if (current == original || current < 0 || current >= list->count) return 0;
     return write_text_to_file_atomic(file, CHAR, list->values[current]) ? 1 : -1;
 }
@@ -142,19 +142,19 @@ static void show_help(void) {
 }
 
 static void init_dropdown_settings(void) {
-#define DANGER(NAME, UDATA) NAME##_original = lv_dropdown_get_selected(ui_dro_##NAME##_danger);
+#define DANGER(NAME, UDATA) NAME##_original = mux_option_get(ui_dro_##NAME##_danger);
     DANGER_ELEMENTS
 #undef DANGER
 }
 
 static void restore_danger_options(void) {
-    lv_dropdown_set_selected(ui_dro_kernel_log_danger, config.danger.kernel_log);
-    lv_dropdown_set_selected(ui_dro_io_stats_danger, config.danger.io_stats);
-    lv_dropdown_set_selected(ui_dro_idle_flush_danger, config.danger.idle_flush);
-    lv_dropdown_set_selected(ui_dro_child_first_danger, config.danger.child_first);
-    lv_dropdown_set_selected(ui_dro_tune_scale_danger, config.danger.tune_scale);
-    lv_dropdown_set_selected(ui_dro_page_cluster_danger, config.danger.page_cluster);
-    lv_dropdown_set_selected(ui_dro_emmc_danger, config.danger.emmc);
+    mux_option_set(ui_dro_kernel_log_danger, config.danger.kernel_log);
+    mux_option_set(ui_dro_io_stats_danger, config.danger.io_stats);
+    mux_option_set(ui_dro_idle_flush_danger, config.danger.idle_flush);
+    mux_option_set(ui_dro_child_first_danger, config.danger.child_first);
+    mux_option_set(ui_dro_tune_scale_danger, config.danger.tune_scale);
+    mux_option_set(ui_dro_page_cluster_danger, config.danger.page_cluster);
+    mux_option_set(ui_dro_emmc_danger, config.danger.emmc);
 
     map_drop_down_to_index(ui_dro_vm_swap_danger, config.danger.vm_swap, four_values, 26, 2);
     map_drop_down_to_index(ui_dro_dirty_ratio_danger, config.danger.dirty_ratio, four_values, 26, 4);
@@ -165,16 +165,24 @@ static void restore_danger_options(void) {
     map_drop_down_to_index(ui_dro_read_ahead_danger, config.danger.read_ahead, read_ahead_values, 9, 6);
     map_drop_down_to_index(ui_dro_time_slice_danger, config.danger.time_slice, time_slice_values, 11, 0);
 
-    lv_dropdown_set_selected(ui_dro_card_mode_danger, strcasecmp(config.danger.card_mode, "deadline") != 0);
-    lv_dropdown_set_selected(ui_dro_state_danger, strcasecmp(config.danger.state, "mem") != 0);
-    lv_dropdown_set_selected(
+    mux_option_set(ui_dro_card_mode_danger, strcasecmp(config.danger.card_mode, "deadline") != 0);
+    mux_option_set(ui_dro_state_danger, strcasecmp(config.danger.state, "mem") != 0);
+    mux_option_set(
         ui_dro_online_cores_danger, config.danger.online_cores >= 1 && config.danger.online_cores <= device.cpu.cores
                                         ? config.danger.online_cores
                                         : 0
     );
 
-    lv_dropdown_set_selected(ui_dro_overclock_danger, frequency_index(&cpu_frequencies, config.danger.cpu_max));
-    lv_dropdown_set_selected(ui_dro_gpu_overclock_danger, frequency_index(&gpu_frequencies, config.danger.gpu_max));
+    mux_option_set(ui_dro_overclock_danger, frequency_index(&cpu_frequencies, config.danger.cpu_max));
+    mux_option_set(ui_dro_gpu_overclock_danger, frequency_index(&gpu_frequencies, config.danger.gpu_max));
+}
+
+static int any_danger_modified(void) {
+#define DANGER(NAME, UDATA)                                                                                            \
+    if ((int) mux_option_get(ui_dro_##NAME##_danger) != NAME##_original) return 1;
+    DANGER_ELEMENTS
+#undef DANGER
+    return 0;
 }
 
 static void save_danger_options(void) {
@@ -190,7 +198,7 @@ static void save_danger_options(void) {
     CHECK_AND_SAVE_STD(danger, page_cluster, "danger/page_cluster", INT, 0);
     CHECK_AND_SAVE_STD(danger, emmc, "danger/emmc", INT, 0);
 
-    const int online_cores = lv_dropdown_get_selected(ui_dro_online_cores_danger);
+    const int online_cores = mux_option_get(ui_dro_online_cores_danger);
     if (online_cores != online_cores_original) {
         is_modified++;
         apply_now = 1;
@@ -239,10 +247,10 @@ static void save_danger_options(void) {
 }
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_value[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_value[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
     char *read_ahead_options[] = {"64", "128", "256", "512", "1024", "2048", "4096", "8192", "16384"};
     char *time_slice_values[] = {"10", "100", "200", "300", "400", "500", "600", "700", "800", "900", "1000"};
@@ -310,7 +318,7 @@ static void init_navigation_group(void) {
 
     int visible = 0;
     for (int i = 0; i < ui_count_dynamic; i++) {
-        if (!ui_objects_panel[i] || lv_obj_has_flag(ui_objects_panel[i], MU_OBJ_FLAG_HIDE_FLOAT)) continue;
+        if (!ui_objects_panel[i] || mux_is_hidden(ui_objects_panel[i])) continue;
         ui_objects[visible] = ui_objects[i];
         ui_objects_value[visible] = ui_objects_value[i];
         ui_objects_glyph[visible] = ui_objects_glyph[i];
@@ -330,12 +338,12 @@ static void handle_option_prev(void) {
     }
     if (msgbox_active) return;
 
-    if (emmc_focused() && lv_dropdown_get_selected(ui_dro_emmc_danger) == 0) {
+    if (emmc_focused() && mux_option_get(ui_dro_emmc_danger) == 0) {
         dialogue_open(&emmc_dlg, &theme);
         return;
     }
 
-    move_option(lv_group_get_focused(ui_group_value), -1);
+    move_option(mux_get_focused(ui_group_value), -1);
 }
 
 static void handle_option_next(void) {
@@ -345,19 +353,19 @@ static void handle_option_next(void) {
     }
     if (msgbox_active) return;
 
-    if (emmc_focused() && lv_dropdown_get_selected(ui_dro_emmc_danger) == 0) {
+    if (emmc_focused() && mux_option_get(ui_dro_emmc_danger) == 0) {
         dialogue_open(&emmc_dlg, &theme);
         return;
     }
 
-    move_option(lv_group_get_focused(ui_group_value), +1);
+    move_option(mux_get_focused(ui_group_value), +1);
 }
 
 static void handle_a(void) {
     if (dialogue_active(&emmc_dlg)) {
         const mux_confirm_opt selected = (mux_confirm_opt) emmc_dlg.selected;
         dialogue_dismiss(&emmc_dlg);
-        if (selected == mux_confirm_yep) lv_dropdown_set_selected(ui_dro_emmc_danger, 1);
+        if (selected == mux_confirm_yep) mux_option_set(ui_dro_emmc_danger, 1);
         return;
     }
     if (msgbox_active || hold_call) return;
@@ -365,8 +373,11 @@ static void handle_a(void) {
     handle_option_next();
 }
 
-static void handle_x(void) {
-    orientation_handle_skip();
+static void leave(const int save) {
+    if (save) save_danger_options();
+
+    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "general");
+    mux_input_stop();
 }
 
 static void handle_b(void) {
@@ -381,13 +392,8 @@ static void handle_b(void) {
         handle_msgbox_dismiss();
         return;
     }
-    play_sound(snd_back);
 
-    save_danger_options();
-
-    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "general");
-
-    mux_input_stop();
+    leave_settings(any_danger_modified(), leave);
 }
 
 static void handle_help(void) {
@@ -400,13 +406,9 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change}, {nav_btn_b, lang.generic.back}, {0}});
 
-#define DANGER(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_danger, UDATA);
+#define DANGER(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_danger, UDATA);
     DANGER_ELEMENTS
 #undef DANGER
 
@@ -457,8 +459,8 @@ int muxdanger_main(void) {
     init_ui_common_screen(&theme, &device, &lang, lang.muxdanger.title);
     init_muxdanger(ui_pnl_content);
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -478,7 +480,6 @@ int muxdanger_main(void) {
             {
                 [mux_input_a] = handle_a,
                 [mux_input_b] = handle_b,
-                [mux_input_x] = handle_x,
                 [mux_input_dpad_left] = handle_option_prev,
                 [mux_input_dpad_right] = handle_option_next,
                 [mux_input_dpad_up] = handle_list_up,

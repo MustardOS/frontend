@@ -21,6 +21,12 @@ typedef void (*mu_gl_bind_fn)(unsigned int target, unsigned int texture);
 #define MU_JOYSTICK_NONE                     0
 #define MU_WINDOW_FULLSCREEN_DESKTOP         SDL_WINDOW_FULLSCREEN
 #define MU_RENDER_TARGET_SUPPORTED(renderer) ((void) (renderer), 1)
+#define mu_draw_colour(renderer, colour)                                                                               \
+    SDL_SetRenderDrawColorFloat(renderer, (colour).r, (colour).g, (colour).b, (colour).a)
+
+static inline SDL_BlendMode mu_premultiplied_blend(void) {
+    return SDL_BLENDMODE_BLEND_PREMULTIPLIED;
+}
 
 static inline SDL_FColor mu_vertex_colour(const SDL_Color colour) {
     return (SDL_FColor) {colour.r / 255.0f, colour.g / 255.0f, colour.b / 255.0f, colour.a / 255.0f};

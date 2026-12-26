@@ -51,45 +51,30 @@ static int selected_is_removable(void) {
 
 static void refresh_nav(void) {
     const preset_browser_row *row = selected_row();
-    nav_show_lr(0);
-    lv_obj_add_flag(ui_lbl_nav_a, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_a_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+    nav_show(nav_btn_lr, 0);
+    nav_show(nav_btn_a, 0);
+    nav_show(nav_btn_x, 0);
+    nav_show(nav_btn_y, 0);
     if (!row || row->type == preset_browser_row_empty) {
-        setup_nav(
-            (struct nav_bar[]) {{ui_lbl_nav_b_glyph, "", 0}, {ui_lbl_nav_b, lang.generic.back, 0}, {NULL, NULL, 0}}
-        );
+        setup_nav((struct nav_bar[]) {{nav_btn_b, lang.generic.back}, {0}});
     } else if (!selected_is_item()) {
-        setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                      {ui_lbl_nav_a, lang.generic.select, 0},
-                                      {ui_lbl_nav_b_glyph, "", 0},
-                                      {ui_lbl_nav_b, lang.generic.back, 0},
-                                      {NULL, NULL, 0}});
+        setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {0}});
     } else {
         const int collected = preset_browser_is_collected(preset_browser_shader, row->key);
         struct nav_bar items[9];
         int count = 0;
-        items[count++] = (struct nav_bar) {ui_lbl_nav_a_glyph, "", 0};
-        items[count++] = (struct nav_bar) {ui_lbl_nav_a, lang.generic.select, 0};
-        items[count++] = (struct nav_bar) {ui_lbl_nav_b_glyph, "", 0};
-        items[count++] = (struct nav_bar) {ui_lbl_nav_b, lang.generic.back, 0};
-        items[count++] = (struct nav_bar) {ui_lbl_nav_x_glyph, "", 0};
-        items[count++] = (struct nav_bar) {ui_lbl_nav_x, lang.muxretro.shader_screen.adjust, 0};
+        items[count++] = (struct nav_bar) {nav_btn_a, lang.generic.select};
+        items[count++] = (struct nav_bar) {nav_btn_b, lang.generic.back};
+        items[count++] = (struct nav_bar) {nav_btn_x, lang.muxretro.shader_screen.adjust};
         if (browser.collection || selected_is_removable() || !collected) {
-            const char *action = browser.collection ? lang.generic.remove
-                                 : selected_is_removable()
-                                     ? (collected ? lang.muxretro.catalogue_screen.delete_label : lang.generic.actions)
-                                     : lang.generic.collect;
-            items[count++] = (struct nav_bar) {ui_lbl_nav_y_glyph, "", 0};
-            items[count++] = (struct nav_bar) {ui_lbl_nav_y, action, 0};
+            const char *action = browser.collection || collected ? lang.generic.remove
+                                 : selected_is_removable()       ? lang.generic.actions
+                                                                 : lang.generic.collect;
+            items[count++] = (struct nav_bar) {nav_btn_y, action};
         }
-        items[count] = (struct nav_bar) {NULL, NULL, 0};
+        items[count] = (struct nav_bar) {0};
         setup_nav(items);
     }
-    pause_menu_fix_nav_order();
 }
 
 static const char *shader_cost_label(const enum colour_shader_cost cost) {
@@ -162,10 +147,10 @@ static void append_metadata(char *output, const size_t output_size, const char *
 static void build_row(const int index) {
     const preset_browser_row *row = preset_browser_row_at(&browser, index);
     if (!row) return;
-    lv_obj_t *panel = lv_obj_create(ui_pnl_content);
-    lv_obj_t *label = lv_label_create(panel);
-    lv_obj_t *icon = lv_img_create(panel);
-    lv_obj_t *value = lv_label_create(panel);
+    mux_item_t *panel = mux_box_new(ui_pnl_content);
+    mux_item_t *label = mux_text_new(panel);
+    mux_item_t *icon = mux_image_new(panel);
+    mux_item_t *value = mux_text_new(panel);
     const char *text = row_text(row);
     char metadata[96] = "";
 
@@ -182,26 +167,26 @@ static void build_row(const int index) {
     int show_metadata = metadata[0] != '\0';
     apply_theme_option_item_label(&theme, label, text, show_metadata);
     if (show_metadata) {
-        lv_obj_update_layout(label);
-        const lv_font_t *font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
-        const lv_coord_t letter_space = lv_obj_get_style_text_letter_space(label, LV_PART_MAIN);
-        const lv_coord_t available = lv_obj_get_width(label) - lv_obj_get_style_pad_left(label, LV_PART_MAIN)
-                                     - lv_obj_get_style_pad_right(label, LV_PART_MAIN);
-        if (lv_txt_get_width(text, strlen(text), font, letter_space, LV_TEXT_FLAG_EXPAND) > available) {
+        mux_layout_now(label);
+        const mux_font_t *font = mux_get_look_font(label, MUX_BODY);
+        const mux_px_t letter_space = mux_get_look_letter_gap(label, MUX_BODY);
+        const mux_px_t available = mux_get_width(label) - mux_get_look_padding_left(label, MUX_BODY)
+                                   - mux_get_look_padding_right(label, MUX_BODY);
+        if (mux_measure_line(text, strlen(text), font, letter_space) > available) {
             show_metadata = 0;
-            const lv_coord_t full_width = theme.misc.content.width * OPTION_LABEL_ONLY_PCT / 100;
-            lv_obj_set_style_max_width(label, full_width, MU_OBJ_MAIN_DEFAULT);
-            lv_obj_set_width(label, full_width);
+            const mux_px_t full_width = theme.misc.content.width * OPTION_LABEL_ONLY_PCT / 100;
+            mux_look_max_width(label, full_width, MUX_BODY);
+            mux_set_width(label, full_width);
         }
     }
     apply_theme_list_glyph(&theme, icon, row_glyph_module(row), row_glyph(row));
     apply_theme_list_value(&theme, value, show_metadata ? metadata : "");
     apply_size_to_content(&theme, ui_pnl_content, label, icon, text);
     apply_text_long_dot(&theme, label);
-    lv_group_add_obj(ui_group, label);
-    lv_group_add_obj(ui_group_glyph, icon);
-    lv_group_add_obj(ui_group_panel, panel);
-    lv_group_add_obj(ui_group_value, value);
+    mux_focus_list_add(ui_group, label);
+    mux_focus_list_add(ui_group_glyph, icon);
+    mux_focus_list_add(ui_group_panel, panel);
+    mux_focus_list_add(ui_group_value, value);
 }
 
 static int refresh_browser(void) {
@@ -209,7 +194,7 @@ static int refresh_browser(void) {
 }
 
 static void rebuild_rows(void) {
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
     ui_count_static = 0;
     current_item_index = 0;
@@ -223,16 +208,16 @@ static void rebuild_rows(void) {
 static void focus_item(const int index) {
     if (index < 0 || index >= ui_count_static) return;
     current_item_index = index;
-    lv_obj_t *panel = lv_obj_get_child(ui_pnl_content, index);
+    mux_item_t *panel = mux_get_child(ui_pnl_content, index);
     if (!panel) return;
-    lv_obj_t *label = lv_obj_get_child(panel, 0);
-    lv_obj_t *glyph = lv_obj_get_child(panel, 1);
-    lv_obj_t *value = lv_obj_get_child(panel, 2);
+    mux_item_t *label = mux_get_child(panel, 0);
+    mux_item_t *glyph = mux_get_child(panel, 1);
+    mux_item_t *value = mux_get_child(panel, 2);
     nav_suppress_next_shake();
-    if (label) lv_group_focus_obj(label);
-    if (glyph) lv_group_focus_obj(glyph);
-    if (value) lv_group_focus_obj(value);
-    lv_group_focus_obj(panel);
+    if (label) mux_focus(label);
+    if (glyph) mux_focus(glyph);
+    if (value) mux_focus(value);
+    mux_focus(panel);
     update_scroll_position(
         theme.mux.item.count, theme.mux.item.panel, ui_count_static, current_item_index, ui_pnl_content
     );
@@ -316,7 +301,7 @@ void shader_menu_init(void) {
     );
     static const char *action_options[] = {"", "", ""};
     action_options[shader_action_collect] = lang.generic.collect;
-    action_options[shader_action_delete] = lang.muxretro.catalogue_screen.delete_label;
+    action_options[shader_action_delete] = lang.generic.remove;
     action_options[shader_action_cancel] = lang.generic.cancel;
     dialogue_init(
         &actions_dlg, &theme, ui_screen, lang.generic.actions, NULL, action_options, 3, lang.generic.select,

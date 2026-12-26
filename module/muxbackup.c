@@ -44,28 +44,28 @@ static void show_help(void) {
 }
 
 static void init_dropdown_settings(void) {
-#define BACKUP(NAME, UDATA) NAME##_original = lv_dropdown_get_selected(ui_dro_##NAME##_backup);
+#define BACKUP(NAME, UDATA) NAME##_original = mux_option_get(ui_dro_##NAME##_backup);
     BACKUP_ELEMENTS
 #undef BACKUP
 }
 
-static int is_toggle_option(const lv_obj_t *option) {
+static int is_toggle_option(const mux_item_t *option) {
     return option != ui_dro_target_backup && option != ui_dro_merge_backup && option != ui_dro_start_backup;
 }
 
 static void set_all_options(const int value) {
 #define BACKUP(NAME, UDATA)                                                                                            \
-    if (is_toggle_option(ui_dro_##NAME##_backup)) lv_dropdown_set_selected(ui_dro_##NAME##_backup, value);
+    if (is_toggle_option(ui_dro_##NAME##_backup)) mux_option_set(ui_dro_##NAME##_backup, value);
     BACKUP_ELEMENTS
 #undef BACKUP
 }
 
 static void restore_backup_options(void) {
-#define BACKUP(NAME, UDATA) lv_dropdown_set_selected(ui_dro_##NAME##_backup, config.backup.NAME);
+#define BACKUP(NAME, UDATA) mux_option_set(ui_dro_##NAME##_backup, config.backup.NAME);
     BACKUP_ELEMENTS
 #undef BACKUP
 
-    lv_dropdown_set_selected(ui_dro_target_backup, lv_dropdown_get_option_cnt(ui_dro_target_backup) - 1);
+    mux_option_set(ui_dro_target_backup, mux_option_get_count(ui_dro_target_backup) - 1);
 }
 
 static void save_backup_options(void) {
@@ -84,10 +84,10 @@ static void save_backup_options(void) {
     REPORT_SAVE_FAILURE();
 }
 
-static lv_obj_t *ui_objects[ui_count_dynamic];
-static lv_obj_t *ui_objects_value[ui_count_dynamic];
-static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+static mux_item_t *ui_objects[ui_count_dynamic];
+static mux_item_t *ui_objects_value[ui_count_dynamic];
+static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
 #define BACKUP_ACTION_SECTION 4
 
@@ -131,19 +131,19 @@ static void init_navigation_group(void) {
     if (!capable(cap_theme)) HIDE_OPTION_ITEM(backup, theme);
     if (!capable(cap_retroarch)) HIDE_OPTION_ITEM(backup, retroarch);
 
-    lv_dropdown_clear_options(ui_dro_target_backup);
+    mux_option_clear(ui_dro_target_backup);
     target_count = 0;
 
-    lv_dropdown_add_option(ui_dro_target_backup, lang.generic.primary, LV_DROPDOWN_POS_LAST);
+    mux_option_add(ui_dro_target_backup, lang.generic.primary);
     target_token[target_count++] = "SD1";
 
     if (is_partition_mounted(device.storage.sdcard.mount)) {
-        lv_dropdown_add_option(ui_dro_target_backup, lang.generic.secondary, LV_DROPDOWN_POS_LAST);
+        mux_option_add(ui_dro_target_backup, lang.generic.secondary);
         target_token[target_count++] = "SD2";
     }
 
     if (is_partition_mounted(device.storage.usb.mount)) {
-        lv_dropdown_add_option(ui_dro_target_backup, "USB", LV_DROPDOWN_POS_LAST);
+        mux_option_add(ui_dro_target_backup, "USB");
         target_token[target_count++] = "USB";
     }
 
@@ -178,14 +178,14 @@ static void init_navigation_group(void) {
 
 static int everything_included(void) {
     for (int i = 0; i < storage_count; i++)
-        if (lv_dropdown_get_selected(ui_objects_value[i]) == 0) return 0;
+        if (mux_option_get(ui_objects_value[i]) == 0) return 0;
 
     return 1;
 }
 
 static mux_dialogue bulk_dlg;
 
-static void start_backup(lv_obj_t *e_focused);
+static void start_backup(mux_item_t *e_focused);
 
 static void handle_frame_prev(void) {
     if (msgbox_active) return;
@@ -214,7 +214,7 @@ static void handle_option_prev(void) {
         return;
     }
 
-    move_option(lv_group_get_focused(ui_group_value), -1);
+    move_option(mux_get_focused(ui_group_value), -1);
 }
 
 static void handle_option_next(void) {
@@ -228,7 +228,7 @@ static void handle_option_next(void) {
         return;
     }
 
-    move_option(lv_group_get_focused(ui_group_value), +1);
+    move_option(mux_get_focused(ui_group_value), +1);
 }
 
 static int task_pending = 0;
@@ -331,10 +331,10 @@ static void handle_a(void) {
         return;
     }
 
-    lv_obj_t *e_focused = lv_group_get_focused(ui_group);
+    mux_item_t *e_focused = mux_get_focused(ui_group);
 
     if (list_frame_focused() || e_focused == ui_lbl_merge_backup || e_focused == ui_lbl_target_backup
-        || (e_focused != ui_lbl_start_backup && lv_dropdown_get_selected(lv_group_get_focused(ui_group_value)) == 0))
+        || (e_focused != ui_lbl_start_backup && mux_option_get(mux_get_focused(ui_group_value)) == 0))
         return;
 
     // Everything at once can be quite huge, which is worth saying before it starts!
@@ -349,11 +349,11 @@ static void handle_a(void) {
     start_backup(e_focused);
 }
 
-static void start_backup(lv_obj_t *e_focused) {
+static void start_backup(mux_item_t *e_focused) {
 
     save_backup_options();
 
-    const uint16_t target_index = lv_dropdown_get_selected(ui_dro_target_backup);
+    const uint16_t target_index = mux_option_get(ui_dro_target_backup);
     const char *target_value = target_index < target_count ? target_token[target_index] : "SD1";
 
     char datetime[64];
@@ -370,22 +370,22 @@ static void start_backup(lv_obj_t *e_focused) {
     // Write for batch backup
     char do_merge[4];
     if (e_focused == ui_lbl_start_backup) {
-        snprintf(do_merge, sizeof(do_merge), "%d", lv_dropdown_get_selected(ui_dro_merge_backup));
+        snprintf(do_merge, sizeof(do_merge), "%d", mux_option_get(ui_dro_merge_backup));
 
         fprintf(fp, "%s %s\n", "BATCH", target_value);
 
         for (int i = 0; i < storage_count; i++) {
             // Skip if set to NONE
-            if (lv_dropdown_get_selected(ui_objects_value[i]) == 0) continue;
+            if (mux_option_get(ui_objects_value[i]) == 0) continue;
 
-            char *runner = lv_obj_get_user_data(ui_objects[i]);
+            char *runner = mux_get_data(ui_objects[i]);
             fprintf(fp, "%s %s\n", target_value, runner);
         }
     } else { // For other backup paths, write the focused label and its path suffix
         snprintf(do_merge, sizeof(do_merge), "%d", 0);
         fprintf(fp, "%s %s\n", "INDIVIDUAL", target_value);
 
-        char *runner = lv_obj_get_user_data(e_focused);
+        char *runner = mux_get_data(e_focused);
         fprintf(fp, "%s %s\n", target_value, runner);
     }
     fclose(fp);
@@ -416,14 +416,13 @@ static void start_backup(lv_obj_t *e_focused) {
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
     if (msgbox_active || hold_call) return;
 
     if (list_frame_current() == BACKUP_ACTION_SECTION) return;
 
     play_sound(snd_confirm);
 
-    const int value = lv_dropdown_get_selected(ui_dro_apps_backup);
+    const int value = mux_option_get(ui_dro_apps_backup);
     set_all_options(value == 0 ? 1 : 0);
 
     nav_moved = 1;
@@ -441,17 +440,13 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.launch, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.toggle_all, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change},
+                                  {nav_btn_a, lang.generic.launch},
+                                  {nav_btn_b, lang.generic.back},
+                                  {nav_btn_x, lang.generic.toggle_all},
+                                  {0}});
 
-#define BACKUP(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_backup, UDATA);
+#define BACKUP(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_backup, UDATA);
     BACKUP_ELEMENTS
 #undef BACKUP
 
@@ -459,45 +454,39 @@ static void init_elements(void) {
 }
 
 static void nav_refresh(void) {
-    const struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
+    const mux_item_t *e_focused = mux_get_focused(ui_group);
 
     if (list_frame_focused() || e_focused == ui_lbl_merge_backup || e_focused == ui_lbl_target_backup) {
-        lv_obj_add_flag(ui_lbl_nav_a, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(ui_lbl_nav_a_glyph, LV_OBJ_FLAG_HIDDEN);
+        nav_show(nav_btn_a, 0);
     } else {
-        lv_obj_clear_flag(ui_lbl_nav_a, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(ui_lbl_nav_a_glyph, LV_OBJ_FLAG_HIDDEN);
+        nav_show(nav_btn_a, 1);
     }
 
     if (list_frame_current() == BACKUP_ACTION_SECTION) {
-        lv_obj_add_flag(ui_lbl_nav_x, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, LV_OBJ_FLAG_HIDDEN);
+        nav_show(nav_btn_x, 0);
     } else {
-        lv_obj_clear_flag(ui_lbl_nav_x, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(ui_lbl_nav_x_glyph, LV_OBJ_FLAG_HIDDEN);
+        nav_show(nav_btn_x, 1);
     }
 
     if (e_focused == ui_lbl_start_backup) {
-        lv_obj_add_flag(ui_lbl_nav_lr, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(ui_lbl_nav_lr_glyph, LV_OBJ_FLAG_HIDDEN);
+        nav_show(nav_btn_lr, 0);
     } else {
-        lv_obj_clear_flag(ui_lbl_nav_lr, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(ui_lbl_nav_lr_glyph, LV_OBJ_FLAG_HIDDEN);
+        nav_show(nav_btn_lr, 1);
     }
 
-    footer_nav_check_scroll();
+    footer_check_scroll();
 }
 
-static void ui_refresh_task(lv_timer_t *timer __attribute__((unused))) {
+static void ui_refresh_task(mux_timer_t *timer __attribute__((unused))) {
     task_progress_tick();
 
     if (nav_moved) {
-        if (lv_group_get_obj_count(ui_group) > 0) adjust_wallpaper_element(ui_group, 0, wall_general);
+        if (mux_focus_list_count(ui_group) > 0) adjust_wallpaper_element(ui_group, 0, wall_general);
         adjust_gen_panel();
 
         nav_refresh();
 
-        lv_obj_invalidate(ui_pnl_content);
+        mux_repaint(ui_pnl_content);
         nav_moved = 0;
     }
 }
@@ -510,8 +499,8 @@ int muxbackup_main(void) {
     init_muxbackup(ui_pnl_content);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 

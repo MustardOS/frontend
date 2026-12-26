@@ -2,8 +2,8 @@
 
 Formally known as _muRetro_ internally.
 
-MustardOS's own Libretro core hosting frontend. It uses `dlopen()` to open a Libretro core directly and renders through the same LVGL/SDL2 stack the rest of the
-frontend uses, The goal is a "MustardOS Libretro" core kind with its own pause menu, core options, save states, cheats, and display settings that look and feel
+MustardOS's own Libretro core hosting frontend. It uses `dlopen()` to open a Libretro core directly and renders through the same display library the rest of the
+frontend uses. The goal is a "MustardOS Libretro" core kind with its own pause menu, core options, save states, cheats, and display settings that look and feel
 like the rest of the frontend, for systems where the full RetroArch is not required.
 
 ## Invocation

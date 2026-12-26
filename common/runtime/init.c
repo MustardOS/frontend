@@ -3,8 +3,8 @@
 #include <string.h>
 #include <unistd.h>
 #include <time.h>
-#include <lvgl/lvgl.h>
-#include <lvgl/src/draw/sdl/lv_draw_sdl.h>
+#include <mux/mux.h>
+#include <mux/mux_sdl.h>
 #include <common/platform/display.h>
 #include <common/runtime/init.h>
 #include <common/runtime/perf.h>
@@ -16,6 +16,7 @@
 #include <common/ui/cache.h>
 #include <common/runtime/log.h>
 #include <common/ui/common.h>
+#include <common/ui/footer.h>
 #include <common/ui/nav.h>
 #include <common/ui/notify.h>
 #include <common/display/anim.h>
@@ -37,19 +38,18 @@
 #include <common/display/datetime.h>
 #include <common/platform/sysinfo.h>
 
-static uint64_t start_ms = 0;
-static lv_timer_t *mux_refresh_timer = NULL;
+static mux_timer_t *mux_refresh_timer = NULL;
 
-static void (*status_sysinfo_cb)(const lv_timer_t *) = NULL;
+static void (*status_sysinfo_cb)(const mux_timer_t *) = NULL;
 
-lv_timer_t *timer_ui_refresh;
-lv_timer_t *timer_status;
-lv_timer_t *timer_idle;
+mux_timer_t *timer_ui_refresh;
+mux_timer_t *timer_status;
+mux_timer_t *timer_idle;
 
 char mux_module[MAX_BUFFER_SIZE];
 char mux_dim[15];
 int msgbox_active;
-lv_obj_t *msgbox_element;
+mux_item_t *msgbox_element;
 int progress_onscreen = -1;
 int block_input;
 int page_nav_blocked;
@@ -76,21 +76,11 @@ unsigned volume_config_changes = 0;
 int hdmi_mode = 0;
 int g350_menu_pressed = 0;
 
-static lv_timer_t **const timers[] = {
+static mux_timer_t **const timers[] = {
     &timer_ui_refresh,
     &timer_status,
     &timer_idle,
 };
-
-uint64_t mux_tick(void) {
-    struct timespec tv_now;
-    clock_gettime(CLOCK_MONOTONIC, &tv_now);
-
-    const uint64_t now_ms = (uint64_t) tv_now.tv_sec * 1000 + tv_now.tv_nsec / 1000000;
-    if (!start_ms) start_ms = now_ms;
-
-    return now_ms - start_ms;
-}
 
 void inotify_init(void) {
     ino_proc = inotify_create();
@@ -133,16 +123,16 @@ void detach_parent_process(void) {
     if (setsid() < 0) exit(EXIT_FAILURE);
 }
 
-void mux_set_refresh_timer(lv_timer_t *timer) {
+void mux_set_refresh_timer(mux_timer_t *timer) {
     mux_refresh_timer = timer;
 }
 
-lv_timer_t *mux_get_refresh_timer(void) {
+mux_timer_t *mux_get_refresh_timer(void) {
     return mux_refresh_timer;
 }
 
-static void mux_idle_poll(lv_timer_t *timer) {
-    LV_UNUSED(timer);
+static void mux_idle_poll(mux_timer_t *timer) {
+    (void) timer;
 
     static unsigned last_idle_changes_seen = 0;
     if (ino_proc && idle_state_changes == last_idle_changes_seen) return;
@@ -153,31 +143,31 @@ static void mux_idle_poll(lv_timer_t *timer) {
 
     // Screensaver is disabled so we'll just pause the frontend
     if (!config.settings.power.saver_type) {
-        lv_timer_t *display_timer = mux_get_refresh_timer();
+        mux_timer_t *display_timer = mux_get_refresh_timer();
 
         if (idle) {
-            lv_timer_set_period(display_timer, IDLE_FZ);
-            lv_timer_pause(display_timer);
+            mux_timer_set_every(display_timer, IDLE_FZ);
+            mux_timer_hold(display_timer);
         } else {
-            lv_timer_resume(display_timer);
-            lv_timer_set_period(display_timer, IDLE_MS);
-            lv_timer_ready(display_timer);
+            mux_timer_release(display_timer);
+            mux_timer_set_every(display_timer, IDLE_MS);
+            mux_timer_make_due(display_timer);
         }
     }
 
     last_idle = idle;
 }
 
-void refresh_screen(const lv_obj_t *screen, const int flush) {
+void refresh_screen(const mux_item_t *screen, const int flush) {
     const uint64_t task_start = fe_perf_begin();
 
     for (int i = 0, n = flush > 0 ? flush : 1; i < n; i++) {
-        lv_obj_invalidate(screen);
-        lv_refr_now(NULL);
-        lv_task_handler();
+        mux_repaint(screen);
+        mux_draw_now();
+        mux_run_timers();
     }
 
-    fe_perf_end(fe_perf_stage_lv_task, task_start);
+    fe_perf_end(fe_perf_stage_mux_task, task_start);
 }
 
 void safe_quit(const int exit_status) {
@@ -203,11 +193,6 @@ void init_module(const char *module) {
     load_lang(&lang);
     crash_init(mux_module);
     common_var_init();
-}
-
-static void clear_cb(lv_disp_drv_t *drv, uint8_t *buf, const uint32_t size) {
-    LV_UNUSED(drv);
-    memset(buf, 0, size);
 }
 
 void init_display(void) {
@@ -251,8 +236,8 @@ void init_display(void) {
         }
     }
 
-    lv_init();
-    LOG_INFO("video", "LVGL initialised");
+    mux_start();
+    LOG_INFO("video", "Display library initialised");
 
     img_init();
     svg_init();
@@ -261,97 +246,15 @@ void init_display(void) {
     sdl_init();
     LOG_INFO("video", "SDL video initialised");
 
-    static lv_disp_drv_t disp_drv;
-    static lv_disp_draw_buf_t disp_buf;
+    mux_display_open(&(mux_display_t) {
+        .renderer = display_get_renderer(),
+        .width = device.mux.width,
+        .height = device.mux.height,
+        .antialias = theme.misc.antialiasing,
+        .present = display_present,
+    });
 
-    const int double_buffer = config.settings.advanced.double_buffer;
-    const size_t draw_buffer_budget = 2u * 1024u * 1024u;
-
-    uint32_t disp_buf_lines = (uint32_t) (draw_buffer_budget / ((size_t) device.mux.width * sizeof(lv_color_t)));
-    if (disp_buf_lines < 16u) disp_buf_lines = 16u;
-    if (disp_buf_lines > (uint32_t) device.mux.height) disp_buf_lines = (uint32_t) device.mux.height;
-
-    const uint32_t disp_buf_size = (uint32_t) device.mux.width * disp_buf_lines;
-    const size_t disp_buf_bytes = (size_t) disp_buf_size * sizeof(lv_color_t);
-
-    LOG_INFO(
-        "init", "Draw buffer: %s, %u lines (%lu KB)", double_buffer ? "double" : "single", disp_buf_lines,
-        disp_buf_bytes / 1024
-    );
-
-    static lv_color_t *disp_buf_s1 = NULL;
-    static lv_color_t *disp_buf_s2 = NULL;
-    static uint32_t disp_buf_pixels = 0;
-    static int disp_buf_double = -1;
-
-    if (disp_buf_size != disp_buf_pixels || double_buffer != disp_buf_double) {
-        free(disp_buf_s1);
-        free(disp_buf_s2);
-
-        disp_buf_s1 = NULL;
-        disp_buf_s2 = NULL;
-
-        if (posix_memalign((void **) &disp_buf_s1, 64, disp_buf_bytes) != 0) disp_buf_s1 = NULL;
-        if (double_buffer && posix_memalign((void **) &disp_buf_s2, 64, disp_buf_bytes) != 0) disp_buf_s2 = NULL;
-
-        if (!disp_buf_s1 || (double_buffer && !disp_buf_s2)) {
-            LOG_ERROR("init", "Failed to allocate display buffer(s)!");
-            LOG_ERROR("init", "Requested %zu KB each. Out of memory?", disp_buf_bytes / 1024);
-
-            free(disp_buf_s1);
-            disp_buf_s1 = NULL;
-
-            free(disp_buf_s2);
-            disp_buf_s2 = NULL;
-
-            exit(EXIT_FAILURE);
-        }
-
-        memset(disp_buf_s1, 0, disp_buf_bytes);
-        if (disp_buf_s2) memset(disp_buf_s2, 0, disp_buf_bytes);
-
-        disp_buf_pixels = disp_buf_size;
-        disp_buf_double = double_buffer;
-    }
-
-    lv_disp_draw_buf_init(&disp_buf, disp_buf_s1, disp_buf_s2, disp_buf_size);
-    lv_disp_drv_init(&disp_drv);
-
-    static lv_draw_sdl_drv_param_t sdl_drv_param;
-    sdl_drv_param.renderer = display_get_renderer();
-    disp_drv.user_data = &sdl_drv_param;
-    disp_drv.draw_ctx_init = lv_draw_sdl_init_ctx;
-    disp_drv.draw_ctx_deinit = lv_draw_sdl_deinit_ctx;
-    disp_drv.draw_ctx_size = sizeof(lv_draw_sdl_ctx_t);
-
-    disp_drv.draw_buf = &disp_buf;
-    disp_drv.flush_cb = display_flush;
-    disp_drv.hor_res = device.mux.width;
-    disp_drv.ver_res = device.mux.height;
-    disp_drv.physical_hor_res = -1;
-    disp_drv.physical_ver_res = -1;
-    disp_drv.offset_x = 0;
-    disp_drv.offset_y = 0;
-    disp_drv.full_refresh = 0;
-    disp_drv.direct_mode = 0;
-    disp_drv.antialiasing = theme.misc.antialiasing;
-    disp_drv.color_chroma_key = lv_color_hex(0xFF00FF);
-    disp_drv.clear_cb = clear_cb;
-    disp_drv.screen_transp = 1;
-
-    lv_disp_t *disp = lv_disp_drv_register(&disp_drv);
-
-    if (!disp) {
-        LOG_ERROR("init", "No display could be drawn to!");
-        exit(EXIT_FAILURE);
-    }
-
-    {
-        lv_draw_sdl_ctx_t *draw_ctx = (lv_draw_sdl_ctx_t *) disp->driver->draw_ctx;
-        if (draw_ctx) draw_ctx->shadow_layer = display_get_shadow_layer();
-    }
-
-    mux_set_refresh_timer(disp->refr_timer);
+    mux_set_refresh_timer(mux_get_draw_timer());
 }
 
 void init_input(mux_input_options *opts, const int def_combo) {
@@ -396,38 +299,38 @@ void init_input(mux_input_options *opts, const int def_combo) {
     if (opts->idle_handler == NULL) opts->idle_handler = ui_common_handle_idle;
 }
 
-static lv_timer_t *timer_ensure(lv_timer_t **timer, const lv_timer_cb_t cb, const uint32_t period) {
+static mux_timer_t *timer_ensure(mux_timer_t **timer, const mux_timer_fn cb, const uint32_t period) {
     if (*timer == NULL) {
-        *timer = lv_timer_create(cb, period, NULL);
+        *timer = mux_timer_new(period, cb, NULL);
         return *timer;
     }
 
-    if ((*timer)->timer_cb != cb) lv_timer_set_cb(*timer, cb);
-    if ((*timer)->period != period) lv_timer_set_period(*timer, period);
+    if ((*timer)->call != cb) mux_timer_set_call(*timer, cb);
+    if ((*timer)->every != period) mux_timer_set_every(*timer, period);
 
-    lv_timer_resume(*timer);
+    mux_timer_release(*timer);
 
     return *timer;
 }
 
-static void timer_suspend(lv_timer_t **timer) {
-    if (*timer) lv_timer_pause(*timer);
+static void timer_suspend(mux_timer_t **timer) {
+    if (*timer) mux_timer_hold(*timer);
 }
 
-static void timer_resume(lv_timer_t **timer) {
-    if (*timer) lv_timer_resume(*timer);
+static void timer_resume(mux_timer_t **timer) {
+    if (*timer) mux_timer_release(*timer);
 }
 
-static void timer_destroy(lv_timer_t **timer) {
+static void timer_destroy(mux_timer_t **timer) {
     if (*timer) {
-        lv_timer_del(*timer);
+        mux_timer_stop(*timer);
         *timer = NULL;
     }
 }
 
 void timer_action(const int action) {
     for (size_t i = 0; i < A_SIZE(timers); ++i) {
-        lv_timer_t **t = timers[i];
+        mux_timer_t **t = timers[i];
         if (!t || !*t) continue;
 
         switch (action) {
@@ -446,7 +349,7 @@ void timer_action(const int action) {
     }
 }
 
-static void (*ui_refresh_cb)(lv_timer_t *) = NULL;
+static void (*ui_refresh_cb)(mux_timer_t *) = NULL;
 
 static int64_t clock_ns(const clockid_t clock) {
     struct timespec now;
@@ -467,32 +370,32 @@ int system_woke(int64_t *suspended_ns) {
 }
 
 void redraw_after_wake(void) {
-    lv_obj_invalidate(lv_scr_act());
-    lv_obj_invalidate(lv_layer_top());
-    lv_obj_invalidate(lv_layer_sys());
+    mux_repaint(mux_get_screen());
+    mux_repaint(mux_get_overlay());
+    mux_repaint(mux_get_top_overlay());
 }
 
 static void refresh_pace(const uint32_t period) {
-    if (timer_ui_refresh && timer_ui_refresh->period != period) lv_timer_set_period(timer_ui_refresh, period);
+    if (timer_ui_refresh && timer_ui_refresh->every != period) mux_timer_set_every(timer_ui_refresh, period);
 
-    lv_timer_t *display_timer = mux_get_refresh_timer();
-    if (display_timer && !display_timer->paused && display_timer->period != period)
-        lv_timer_set_period(display_timer, period);
+    mux_timer_t *display_timer = mux_get_refresh_timer();
+    if (display_timer && !display_timer->held && display_timer->every != period)
+        mux_timer_set_every(display_timer, period);
 }
 
 void mux_refresh_wake(void) {
     video_wallpaper_freeze(0);
-    if (!timer_ui_refresh || timer_ui_refresh->period == TIMER_REFRESH) return;
+    if (!timer_ui_refresh || timer_ui_refresh->every == TIMER_REFRESH) return;
 
     refresh_pace(TIMER_REFRESH);
-    lv_timer_ready(timer_ui_refresh);
+    mux_timer_make_due(timer_ui_refresh);
 }
 
-static void ui_refresh_tick(lv_timer_t *timer) {
+static void ui_refresh_tick(mux_timer_t *timer) {
     const uint32_t quiet = mux_input_quiet_ms();
     video_wallpaper_freeze(quiet > WALLPAPER_FREEZE_MS);
 
-    const int slow = quiet > INPUT_QUIET_MS && !lv_anim_count_running() && !anim_is_active() && !video_playing();
+    const int slow = quiet > INPUT_QUIET_MS && !mux_motion_count() && !anim_is_active() && !video_playing();
     refresh_pace(slow ? TIMER_REFRESH_QUIET : TIMER_REFRESH);
 
     static int64_t suspended_ns = -1;
@@ -515,7 +418,7 @@ static void ui_refresh_tick(lv_timer_t *timer) {
 #define GLYPH_BLINK_MS     600
 
 typedef struct {
-    lv_obj_t *glyph;
+    mux_item_t *glyph;
     int blinking;
 } glyph_blink;
 
@@ -523,44 +426,42 @@ static glyph_blink network_blink = {0};
 static glyph_blink bluetooth_blink = {0};
 
 static void glyph_blink_cb(void *object, const int32_t value) {
-    lv_obj_set_style_opa(object, (lv_opa_t) value, MU_OBJ_MAIN_DEFAULT);
+    mux_look_alpha(object, (mux_alpha_t) value, MUX_BODY);
 }
 
 static int
-set_glyph_blink(glyph_blink *blink, lv_obj_t *glyph, const int active, const uint32_t colour, const int16_t alpha) {
-    if (!glyph || !lv_obj_is_valid(glyph)) return 0;
+set_glyph_blink(glyph_blink *blink, mux_item_t *glyph, const int active, const uint32_t colour, const int16_t alpha) {
+    if (!glyph || !mux_exists(glyph)) return 0;
 
     if (blink->glyph != glyph) {
         blink->glyph = glyph;
         blink->blinking = 0;
     }
 
-    if (blink->blinking && !lv_anim_get(glyph, glyph_blink_cb)) blink->blinking = 0;
+    if (blink->blinking && !mux_motion_find(glyph, glyph_blink_cb)) blink->blinking = 0;
 
     if (active) {
-        lv_obj_set_style_img_recolor(glyph, lv_color_hex(colour), MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_img_recolor_opa(glyph, (lv_opa_t) alpha, MU_OBJ_MAIN_DEFAULT);
+        mux_look_image_tint(glyph, mux_hex(colour), MUX_BODY);
+        mux_look_image_tint_alpha(glyph, (mux_alpha_t) alpha, MUX_BODY);
     }
 
     if (blink->blinking == active) return 0;
 
     blink->blinking = active;
-    lv_anim_del(glyph, glyph_blink_cb);
+    mux_motion_stop(glyph, glyph_blink_cb);
 
     if (!active) {
-        lv_obj_set_style_opa(glyph, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
+        mux_look_alpha(glyph, MUX_ALPHA_FULL, MUX_BODY);
         return 1;
     }
 
-    lv_anim_t anim;
-    lv_anim_init(&anim);
-    lv_anim_set_var(&anim, glyph);
-    lv_anim_set_exec_cb(&anim, glyph_blink_cb);
-    lv_anim_set_values(&anim, LV_OPA_COVER, LV_OPA_20);
-    lv_anim_set_time(&anim, GLYPH_BLINK_MS);
-    lv_anim_set_playback_time(&anim, GLYPH_BLINK_MS);
-    lv_anim_set_repeat_count(&anim, LV_ANIM_REPEAT_INFINITE);
-    lv_anim_start(&anim);
+    mux_motion_start(&(mux_motion_t) {.target = glyph,
+                                      .apply = glyph_blink_cb,
+                                      .from = MUX_ALPHA_FULL,
+                                      .to = MUX_ALPHA(20),
+                                      .time = GLYPH_BLINK_MS,
+                                      .back_time = GLYPH_BLINK_MS,
+                                      .times = MUX_FOREVER});
     return 0;
 }
 
@@ -587,14 +488,14 @@ static void connecting_tick(void) {
         update_bluetooth_status(ui_sta_bluetooth, &theme);
 }
 
-static void status_tick(lv_timer_t *timer) {
+static void status_tick(mux_timer_t *timer) {
     static unsigned ticks = 0;
     ticks++;
 
     status_task(timer);
     if (status_sysinfo_cb && ticks % 2u == 1) status_sysinfo_cb(timer);
 
-    footer_nav_check_scroll();
+    footer_check_scroll();
     connecting_tick();
 
     if (ticks % 4u == 0 && device.board.has_network && config.visual.network) network_task(timer);
@@ -606,7 +507,7 @@ static void status_tick(lv_timer_t *timer) {
 
 uint32_t screen_switch_start = 0;
 
-void init_timer(void (*ui_refresh_task)(lv_timer_t *), void (*update_system_info)(const lv_timer_t *)) {
+void init_timer(void (*ui_refresh_task)(mux_timer_t *), void (*update_system_info)(const mux_timer_t *)) {
     status_sysinfo_cb = update_system_info;
     ui_refresh_cb = ui_refresh_task;
 
@@ -614,10 +515,10 @@ void init_timer(void (*ui_refresh_task)(lv_timer_t *), void (*update_system_info
     timer_ensure(&timer_status, status_tick, TIMER_STATUS);
     timer_ensure(&timer_idle, mux_idle_poll, TIMER_IDLE);
 
-    lv_refr_now(NULL);
+    mux_draw_now();
 
     if (screen_switch_start) {
-        LOG_DEBUG(mux_module, "Screen ready in %u ms", lv_tick_get() - screen_switch_start);
+        LOG_DEBUG(mux_module, "Screen ready in %u ms", mux_clock() - screen_switch_start);
         screen_switch_start = 0;
     }
 }
@@ -639,17 +540,15 @@ static int init_fonts_first_call = 1;
 
 void apply_list_shadows(void) {
     const int new_shadow = config.visual.render_shadows;
-    lv_shadow_set(
-        new_shadow, lv_color_hex(theme.list_default.shadow_colour), (lv_opa_t) theme.list_default.shadow_alpha,
-        theme.list_default.shadow_x_offset, theme.list_default.shadow_y_offset,
-        lv_color_hex(theme.list_focus.shadow_colour), (lv_opa_t) theme.list_focus.shadow_alpha,
-        theme.list_focus.shadow_x_offset, theme.list_focus.shadow_y_offset
+    mux_set_text_shadow(
+        new_shadow, mux_hex(theme.list_default.shadow_colour), (mux_alpha_t) theme.list_default.shadow_alpha,
+        theme.list_default.shadow_x_offset, theme.list_default.shadow_y_offset, mux_hex(theme.list_focus.shadow_colour),
+        (mux_alpha_t) theme.list_focus.shadow_alpha, theme.list_focus.shadow_x_offset, theme.list_focus.shadow_y_offset
     );
-    lv_glyph_shadow_set(
-        new_shadow, lv_color_hex(theme.list_default.shadow_colour), (lv_opa_t) theme.list_default.shadow_alpha,
-        theme.list_default.shadow_x_offset, theme.list_default.shadow_y_offset,
-        lv_color_hex(theme.list_focus.shadow_colour), (lv_opa_t) theme.list_focus.shadow_alpha,
-        theme.list_focus.shadow_x_offset, theme.list_focus.shadow_y_offset
+    mux_set_image_shadow(
+        new_shadow, mux_hex(theme.list_default.shadow_colour), (mux_alpha_t) theme.list_default.shadow_alpha,
+        theme.list_default.shadow_x_offset, theme.list_default.shadow_y_offset, mux_hex(theme.list_focus.shadow_colour),
+        (mux_alpha_t) theme.list_focus.shadow_alpha, theme.list_focus.shadow_x_offset, theme.list_focus.shadow_y_offset
     );
 }
 
@@ -682,7 +581,7 @@ static void init_fonts_ex(const int allow_clear) {
     crash_ui_apply_font(ui_screen);
     power_loss_ui_apply_font(ui_screen);
 
-    if (prev_shadow != new_shadow) lv_obj_invalidate(ui_screen);
+    if (prev_shadow != new_shadow) mux_repaint(ui_screen);
     prev_shadow = new_shadow;
 }
 
@@ -708,24 +607,24 @@ void init_theme(const int panel_init, const int long_mode) {
         init_glyph_style(&theme);
     }
 
-    if (long_mode && theme.list_default.label_long_mode != LV_LABEL_LONG_WRAP) init_item_animation();
+    if (long_mode && theme.list_default.label_long_mode != MUX_FIT_WRAP) init_item_animation();
 }
 
-void status_task(const lv_timer_t *timer) {
-    LV_UNUSED(timer);
+void status_task(const mux_timer_t *timer) {
+    (void) timer;
 
     if (progress_onscreen > 0) {
         --progress_onscreen;
         return;
     }
 
-    lv_obj_t *panels[] = {ui_pnl_progress_brightness, ui_pnl_progress_volume};
+    mux_item_t *panels[] = {ui_pnl_progress_brightness, ui_pnl_progress_volume};
 
     for (size_t i = 0; i < A_SIZE(panels); ++i) {
-        lv_obj_t *obj = panels[i];
-        if (obj && lv_obj_is_valid(obj)) {
-            if (!lv_obj_has_flag(obj, MU_OBJ_FLAG_HIDE_FLOAT)) {
-                ui_common_progress_fade_out(obj);
+        mux_item_t *item = panels[i];
+        if (item && mux_exists(item)) {
+            if (!mux_is_hidden(item)) {
+                ui_common_progress_fade_out(item);
             }
         }
     }
@@ -747,12 +646,12 @@ void battery_task(void) {
     if (config.visual.battery != 3 && battery_is_available()) battery_capacity_task(NULL);
 }
 
-void bluetooth_task(const lv_timer_t *timer) {
-    LV_UNUSED(timer);
+void bluetooth_task(const mux_timer_t *timer) {
+    (void) timer;
 
     static int last_ui_connected = -1;
 
-    if (!ui_sta_bluetooth || !lv_obj_is_valid(ui_sta_bluetooth)) return;
+    if (!ui_sta_bluetooth || !mux_exists(ui_sta_bluetooth)) return;
 
     const int connected = device.board.has_bluetooth && is_bluetooth_connected();
     if (connected == last_ui_connected) return;
@@ -761,13 +660,13 @@ void bluetooth_task(const lv_timer_t *timer) {
     update_bluetooth_status(ui_sta_bluetooth, &theme);
 }
 
-void network_task(const lv_timer_t *timer) {
-    LV_UNUSED(timer);
+void network_task(const mux_timer_t *timer) {
+    (void) timer;
 
     static int last_ui_connected = -1;
     static int last_signal_band = -2;
 
-    if (!ui_sta_network || !lv_obj_is_valid(ui_sta_network)) return;
+    if (!ui_sta_network || !mux_exists(ui_sta_network)) return;
     if (strcasecmp(mux_module, "muxnetwork") == 0) return;
 
     network_snapshot snapshot;

@@ -33,19 +33,27 @@ static void show_help(void) {
 }
 
 static void init_dropdown_settings(void) {
-#define HDMI(NAME, UDATA) NAME##_original = lv_dropdown_get_selected(ui_dro_##NAME##_hdmi);
+#define HDMI(NAME, UDATA) NAME##_original = mux_option_get(ui_dro_##NAME##_hdmi);
     HDMI_ELEMENTS
 #undef HDMI
 }
 
 static void restore_hdmi_options(void) {
-#define HDMI(NAME, UDATA) lv_dropdown_set_selected(ui_dro_##NAME##_hdmi, config.settings.hdmi.NAME);
+#define HDMI(NAME, UDATA) mux_option_set(ui_dro_##NAME##_hdmi, config.settings.hdmi.NAME);
     HDMI_ELEMENTS
 #undef HDMI
 
     map_drop_down_to_index(
         ui_dro_resolution_hdmi, config.settings.hdmi.resolution, hdmi_index, hdmi_resolution_count, hdmi_480p
     );
+}
+
+static int any_hdmi_modified(void) {
+#define HDMI(NAME, UDATA)                                                                                              \
+    if ((int) mux_option_get(ui_dro_##NAME##_hdmi) != NAME##_original) return 1;
+    HDMI_ELEMENTS
+#undef HDMI
+    return 0;
 }
 
 static void save_hdmi_options(void) {
@@ -68,10 +76,10 @@ static void save_hdmi_options(void) {
 }
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_value[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_value[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
     char *hdmi_resolution[] = {"480i", "576i", "480p", "576p", "720p + 50hz", "720p + 60hz"};
 
@@ -101,13 +109,13 @@ static void init_navigation_group(void) {
 static void handle_option_prev(void) {
     if (msgbox_active) return;
 
-    move_option(lv_group_get_focused(ui_group_value), -1);
+    move_option(mux_get_focused(ui_group_value), -1);
 }
 
 static void handle_option_next(void) {
     if (msgbox_active) return;
 
-    move_option(lv_group_get_focused(ui_group_value), +1);
+    move_option(mux_get_focused(ui_group_value), +1);
 }
 
 static void handle_a(void) {
@@ -116,8 +124,11 @@ static void handle_a(void) {
     handle_option_next();
 }
 
-static void handle_x(void) {
-    orientation_handle_skip();
+static void leave(const int save) {
+    if (save) save_hdmi_options();
+
+    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "hdmi");
+    mux_input_stop();
 }
 
 static void handle_b(void) {
@@ -128,12 +139,7 @@ static void handle_b(void) {
         return;
     }
 
-    play_sound(snd_back);
-
-    save_hdmi_options();
-    write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "hdmi");
-
-    mux_input_stop();
+    leave_settings(any_hdmi_modified(), leave);
 }
 
 static void handle_help(void) {
@@ -146,13 +152,9 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change}, {nav_btn_b, lang.generic.back}, {0}});
 
-#define HDMI(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_hdmi, UDATA);
+#define HDMI(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_hdmi, UDATA);
     HDMI_ELEMENTS
 #undef HDMI
 
@@ -167,8 +169,8 @@ int muxhdmi_main(void) {
     init_muxhdmi(ui_pnl_content);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
@@ -187,7 +189,6 @@ int muxhdmi_main(void) {
             {
                 [mux_input_a] = handle_a,
                 [mux_input_b] = handle_b,
-                [mux_input_x] = handle_x,
                 [mux_input_dpad_left] = handle_option_prev,
                 [mux_input_dpad_right] = handle_option_next,
                 [mux_input_dpad_up] = handle_list_nav_up,

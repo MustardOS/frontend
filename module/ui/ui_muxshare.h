@@ -1,56 +1,55 @@
 #pragma once
 
+#include <common/base/options.h>
+#include <mux/mux.h>
+
 #define CREATE_OPTION_ITEM(MODULE, NAME)                                                                               \
     do {                                                                                                               \
-        ui_pnl_##NAME##_##MODULE = lv_obj_create(ui_pnl_content);                                                      \
-        ui_lbl_##NAME##_##MODULE = lv_label_create(ui_pnl_##NAME##_##MODULE);                                          \
-        lv_label_set_text(ui_lbl_##NAME##_##MODULE, "");                                                               \
-        ui_ico_##NAME##_##MODULE = lv_img_create(ui_pnl_##NAME##_##MODULE);                                            \
-        ui_dro_##NAME##_##MODULE = lv_dropdown_create(ui_pnl_##NAME##_##MODULE);                                       \
-        lv_dropdown_clear_options(ui_dro_##NAME##_##MODULE);                                                           \
-        lv_obj_set_style_text_opa(ui_dro_##NAME##_##MODULE, LV_OPA_TRANSP, MU_OBJ_INDI_DEFAULT);                       \
+        ui_pnl_##NAME##_##MODULE = mux_box_new(ui_pnl_content);                                                        \
+        ui_lbl_##NAME##_##MODULE = mux_text_new(ui_pnl_##NAME##_##MODULE);                                             \
+        mux_text_set(ui_lbl_##NAME##_##MODULE, "");                                                                    \
+        ui_ico_##NAME##_##MODULE = mux_image_new(ui_pnl_##NAME##_##MODULE);                                            \
+        ui_dro_##NAME##_##MODULE = mux_option_new(ui_pnl_##NAME##_##MODULE);                                           \
+        mux_option_clear(ui_dro_##NAME##_##MODULE);                                                                    \
+        mux_look_text_alpha(ui_dro_##NAME##_##MODULE, MUX_ALPHA_NONE, MUX_FILL);                                       \
     } while (0)
 
 #define CREATE_STATIC_ITEM(MODULE, NAME)                                                                               \
     do {                                                                                                               \
-        ui_pnl_##NAME##_##MODULE = lv_obj_create(ui_pnl_content);                                                      \
-        ui_lbl_##NAME##_##MODULE = lv_label_create(ui_pnl_##NAME##_##MODULE);                                          \
-        lv_label_set_text(ui_lbl_##NAME##_##MODULE, "");                                                               \
-        ui_ico_##NAME##_##MODULE = lv_img_create(ui_pnl_##NAME##_##MODULE);                                            \
+        ui_pnl_##NAME##_##MODULE = mux_box_new(ui_pnl_content);                                                        \
+        ui_lbl_##NAME##_##MODULE = mux_text_new(ui_pnl_##NAME##_##MODULE);                                             \
+        mux_text_set(ui_lbl_##NAME##_##MODULE, "");                                                                    \
+        ui_ico_##NAME##_##MODULE = mux_image_new(ui_pnl_##NAME##_##MODULE);                                            \
     } while (0)
 
 #define CREATE_VALUE_ITEM(MODULE, NAME)                                                                                \
     do {                                                                                                               \
-        ui_pnl_##NAME##_##MODULE = lv_obj_create(ui_pnl_content);                                                      \
-        ui_lbl_##NAME##_##MODULE = lv_label_create(ui_pnl_##NAME##_##MODULE);                                          \
-        lv_label_set_text(ui_lbl_##NAME##_##MODULE, "");                                                               \
-        ui_ico_##NAME##_##MODULE = lv_img_create(ui_pnl_##NAME##_##MODULE);                                            \
-        ui_val_##NAME##_##MODULE = lv_label_create(ui_pnl_##NAME##_##MODULE);                                          \
-        lv_label_set_text(ui_val_##NAME##_##MODULE, "");                                                               \
+        ui_pnl_##NAME##_##MODULE = mux_box_new(ui_pnl_content);                                                        \
+        ui_lbl_##NAME##_##MODULE = mux_text_new(ui_pnl_##NAME##_##MODULE);                                             \
+        mux_text_set(ui_lbl_##NAME##_##MODULE, "");                                                                    \
+        ui_ico_##NAME##_##MODULE = mux_image_new(ui_pnl_##NAME##_##MODULE);                                            \
+        ui_val_##NAME##_##MODULE = mux_text_new(ui_pnl_##NAME##_##MODULE);                                             \
+        mux_text_set(ui_val_##NAME##_##MODULE, "");                                                                    \
     } while (0)
 
 #define CREATE_BAR_ITEM(MODULE, NAME)                                                                                  \
     do {                                                                                                               \
-        ui_pnl_##NAME##_##MODULE = lv_obj_create(ui_pnl_content);                                                      \
-        ui_pnl_##NAME##_bar_##MODULE = lv_obj_create(ui_pnl_content);                                                  \
-        ui_lbl_##NAME##_##MODULE = lv_label_create(ui_pnl_##NAME##_##MODULE);                                          \
-        ui_ico_##NAME##_##MODULE = lv_img_create(ui_pnl_##NAME##_##MODULE);                                            \
-        ui_val_##NAME##_##MODULE = lv_label_create(ui_pnl_##NAME##_##MODULE);                                          \
-        ui_bar_##NAME##_##MODULE = lv_bar_create(ui_pnl_##NAME##_bar_##MODULE);                                        \
-        lv_label_set_text(ui_lbl_##NAME##_##MODULE, "");                                                               \
-        lv_label_set_text(ui_val_##NAME##_##MODULE, "");                                                               \
-        lv_obj_set_height(ui_pnl_##NAME##_bar_##MODULE, 10);                                                           \
-        lv_obj_set_width(ui_pnl_##NAME##_bar_##MODULE, lv_pct(100));                                                   \
-        lv_obj_set_width(ui_bar_##NAME##_##MODULE, lv_pct(100));                                                       \
-        lv_bar_set_range(ui_bar_##NAME##_##MODULE, 0, device.mux.width);                                               \
-        lv_obj_set_style_bg_color(                                                                                     \
-            ui_bar_##NAME##_##MODULE, lv_color_hex(theme.verbose_boot.text), MU_OBJ_MAIN_DEFAULT                       \
-        );                                                                                                             \
-        lv_obj_set_style_bg_opa(ui_bar_##NAME##_##MODULE, 25, MU_OBJ_MAIN_DEFAULT);                                    \
-        lv_obj_set_style_bg_color(                                                                                     \
-            ui_bar_##NAME##_##MODULE, lv_color_hex(theme.verbose_boot.text), MU_OBJ_INDI_DEFAULT                       \
-        );                                                                                                             \
-        lv_obj_set_style_bg_opa(ui_bar_##NAME##_##MODULE, LV_OPA_COVER, MU_OBJ_INDI_DEFAULT);                          \
+        ui_pnl_##NAME##_##MODULE = mux_box_new(ui_pnl_content);                                                        \
+        ui_pnl_##NAME##_bar_##MODULE = mux_box_new(ui_pnl_content);                                                    \
+        ui_lbl_##NAME##_##MODULE = mux_text_new(ui_pnl_##NAME##_##MODULE);                                             \
+        ui_ico_##NAME##_##MODULE = mux_image_new(ui_pnl_##NAME##_##MODULE);                                            \
+        ui_val_##NAME##_##MODULE = mux_text_new(ui_pnl_##NAME##_##MODULE);                                             \
+        ui_bar_##NAME##_##MODULE = mux_bar_new(ui_pnl_##NAME##_bar_##MODULE);                                          \
+        mux_text_set(ui_lbl_##NAME##_##MODULE, "");                                                                    \
+        mux_text_set(ui_val_##NAME##_##MODULE, "");                                                                    \
+        mux_set_height(ui_pnl_##NAME##_bar_##MODULE, 10);                                                              \
+        mux_set_width(ui_pnl_##NAME##_bar_##MODULE, MUX_PERCENT(100));                                                 \
+        mux_set_width(ui_bar_##NAME##_##MODULE, MUX_PERCENT(100));                                                     \
+        mux_bar_set_limits(ui_bar_##NAME##_##MODULE, 0, device.mux.width);                                             \
+        mux_look_back_colour(ui_bar_##NAME##_##MODULE, mux_hex(theme.verbose_boot.text), MUX_BODY);                    \
+        mux_look_back_alpha(ui_bar_##NAME##_##MODULE, 25, MUX_BODY);                                                   \
+        mux_look_back_colour(ui_bar_##NAME##_##MODULE, mux_hex(theme.verbose_boot.text), MUX_FILL);                    \
+        mux_look_back_alpha(ui_bar_##NAME##_##MODULE, MUX_ALPHA_FULL, MUX_FILL);                                       \
     } while (0)
 
 #define APPCON_ELEMENTS                                                                                                \
@@ -663,7 +662,6 @@
 #define TWEAKADV_PERFORMANCE_ELEMENTS                                                                                  \
     TWEAKADV(thermal, "thermal")                                                                                       \
     TWEAKADV(max_gpu, "maxgpu")                                                                                        \
-    TWEAKADV(double_buffer, "doublebuffer")                                                                            \
     TWEAKADV(swapfile, "swapfile")                                                                                     \
     TWEAKADV(zramfile, "zramfile")                                                                                     \
     TWEAKADV(perf_counters, "perfcounters")

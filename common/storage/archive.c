@@ -8,6 +8,7 @@
 #include <common/storage/fileio.h>
 #include <common/storage/health.h>
 #include <common/base/util.h>
+#include <common/ui/image.h>
 #include <common/ui/nav.h>
 #define MINIZ_NO_ZLIB_COMPATIBLE_NAMES
 #include <miniz/miniz.h>
@@ -75,7 +76,7 @@ void extraction_poll(void) {
 
     hide_progress_bar();
 
-    if (result == MUX_EXTRACT_OK) lv_img_cache_invalidate_src(NULL);
+    if (result == MUX_EXTRACT_OK) image_caches_reset();
 
     if (cb) cb(result == MUX_EXTRACT_OK ? filename : NULL);
 

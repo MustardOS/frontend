@@ -108,18 +108,18 @@ static void load_namespace_level(const char *name_space) {
 static void add_list_row(const char *label, const char *user_data, const char *glyph) {
     ui_count_static++;
 
-    lv_obj_t *ui_pnl_row = lv_obj_create(ui_pnl_content);
+    mux_item_t *ui_pnl_row = mux_box_new(ui_pnl_content);
     apply_theme_list_panel(ui_pnl_row);
 
-    lv_obj_t *ui_lbl_row = lv_label_create(ui_pnl_row);
+    mux_item_t *ui_lbl_row = mux_text_new(ui_pnl_row);
     apply_theme_list_item(&theme, ui_lbl_row, label);
 
-    lv_obj_t *ui_lbl_row_glyph = lv_img_create(ui_pnl_row);
+    mux_item_t *ui_lbl_row_glyph = mux_image_new(ui_pnl_row);
     apply_theme_list_glyph(&theme, ui_lbl_row_glyph, mux_module, glyph);
 
-    lv_group_add_obj(ui_group, ui_lbl_row);
-    lv_group_add_obj(ui_group_glyph, ui_lbl_row_glyph);
-    lv_group_add_obj(ui_group_panel, ui_pnl_row);
+    mux_focus_list_add(ui_group, ui_lbl_row);
+    mux_focus_list_add(ui_group_glyph, ui_lbl_row_glyph);
+    mux_focus_list_add(ui_group_panel, ui_pnl_row);
 
     if (user_data) set_owned_user_data(ui_lbl_row, strdup(user_data));
 
@@ -138,7 +138,7 @@ static void create_namespace_items(void) {
         add_list_row(name, name, "system");
     }
 
-    if (ui_count_static > 0) lv_obj_update_layout(ui_pnl_content);
+    if (ui_count_static > 0) mux_layout_now(ui_pnl_content);
 }
 
 static void create_system_items(const char *name_space) {
@@ -153,7 +153,7 @@ static void create_system_items(const char *name_space) {
         add_list_row(system.name, system.id, "system");
     }
 
-    if (ui_count_static > 0) lv_obj_update_layout(ui_pnl_content);
+    if (ui_count_static > 0) mux_layout_now(ui_pnl_content);
 }
 
 static void stored_stem(const char *id, const enum core_runtime runtime, char *out, const size_t out_size) {
@@ -162,11 +162,11 @@ static void stored_stem(const char *id, const enum core_runtime runtime, char *o
 
 #define ASSIGN_VALUE_CHILD 2
 
-static lv_obj_t *row_value_label(const lv_obj_t *ui_lbl_item) {
-    lv_obj_t *panel = lv_obj_get_parent(ui_lbl_item);
-    if (!panel || lv_obj_get_child_cnt(panel) <= ASSIGN_VALUE_CHILD) return NULL;
+static mux_item_t *row_value_label(const mux_item_t *ui_lbl_item) {
+    mux_item_t *panel = mux_get_parent(ui_lbl_item);
+    if (!panel || mux_get_child_count(panel) <= ASSIGN_VALUE_CHILD) return NULL;
 
-    return lv_obj_get_child(panel, ASSIGN_VALUE_CHILD);
+    return mux_get_child(panel, ASSIGN_VALUE_CHILD);
 }
 
 static enum core_runtime shift_runtime(const int row, const int direction) {
@@ -180,19 +180,19 @@ static enum core_runtime shift_runtime(const int row, const int direction) {
     return from;
 }
 
-static void update_runtime_focus(lv_obj_t *previous) {
+static void update_runtime_focus(mux_item_t *previous) {
     if (!core_row_count) return;
-    lv_obj_t *value = lv_group_get_focused(ui_group_value);
-    if (previous && previous != value) lv_label_set_text(previous, "");
+    mux_item_t *value = mux_get_focused(ui_group_value);
+    if (previous && previous != value) mux_text_set(previous, "");
     if (!value) return;
 
     const enum core_runtime runtime = core_runtimes[current_item_index];
-    lv_label_set_text(value, coredb_runtime_label(runtime));
-    nav_show_lr(shift_runtime(current_item_index, 1) != runtime);
+    mux_text_set(value, coredb_runtime_label(runtime));
+    nav_show(nav_btn_lr, shift_runtime(current_item_index, 1) != runtime);
 }
 
 static void move_focus(const int steps, const int direction) {
-    lv_obj_t *previous = core_row_count ? lv_group_get_focused(ui_group_value) : NULL;
+    mux_item_t *previous = core_row_count ? mux_get_focused(ui_group_value) : NULL;
     gen_step_movement(steps, direction, 1, 0, 1);
     update_runtime_focus(previous);
 }
@@ -213,15 +213,15 @@ static void refresh_focused_runtime(const int direction) {
 
     core_runtimes[current_item_index] = moved;
 
-    lv_obj_t *focused = lv_group_get_focused(ui_group);
-    lv_obj_t *value = row_value_label(focused);
-    if (value) lv_label_set_text(value, coredb_runtime_label(moved));
+    mux_item_t *focused = mux_get_focused(ui_group);
+    mux_item_t *value = row_value_label(focused);
+    if (value) mux_text_set(value, coredb_runtime_label(moved));
 
     char stem[FILENAME_MAX];
     stored_stem(core_ids[current_item_index], moved, stem, sizeof(stem));
 
-    free(lv_obj_get_user_data(focused));
-    lv_obj_set_user_data(focused, strdup(stem));
+    free(mux_get_data(focused));
+    mux_set_data(focused, strdup(stem));
 
     play_sound(snd_navigate);
 }
@@ -324,24 +324,24 @@ static void create_core_items(const char *target) {
         if (match && (match == &from_file || assigned_row < 0)) assigned_row = ui_count_static - 1;
         if (!match && strcasecmp(core_ids[i], default_assign) == 0) initial_core_row = ui_count_static - 1;
 
-        lv_obj_t *ui_pnl_core = lv_obj_create(ui_pnl_content);
+        mux_item_t *ui_pnl_core = mux_box_new(ui_pnl_content);
         apply_theme_list_panel(ui_pnl_core);
 
-        lv_obj_t *ui_lbl_core_item = lv_label_create(ui_pnl_core);
+        mux_item_t *ui_lbl_core_item = mux_text_new(ui_pnl_core);
         apply_theme_option_item_label(&theme, ui_lbl_core_item, display_name, 1);
         set_owned_user_data(ui_lbl_core_item, strdup(stem));
 
-        lv_obj_t *ui_lbl_core_item_glyph = lv_img_create(ui_pnl_core);
+        mux_item_t *ui_lbl_core_item_glyph = mux_image_new(ui_pnl_core);
         const char *glyph = strcasecmp(core_ids[i], default_assign) == 0 ? "default" : "core";
         apply_theme_list_glyph(&theme, ui_lbl_core_item_glyph, mux_module, glyph);
 
-        lv_obj_t *ui_lbl_core_item_value = lv_label_create(ui_pnl_core);
+        mux_item_t *ui_lbl_core_item_value = mux_text_new(ui_pnl_core);
         apply_theme_list_value(&theme, ui_lbl_core_item_value, "");
 
-        lv_group_add_obj(ui_group, ui_lbl_core_item);
-        lv_group_add_obj(ui_group_value, ui_lbl_core_item_value);
-        lv_group_add_obj(ui_group_glyph, ui_lbl_core_item_glyph);
-        lv_group_add_obj(ui_group_panel, ui_pnl_core);
+        mux_focus_list_add(ui_group, ui_lbl_core_item);
+        mux_focus_list_add(ui_group_value, ui_lbl_core_item_value);
+        mux_focus_list_add(ui_group_glyph, ui_lbl_core_item_glyph);
+        mux_focus_list_add(ui_group_panel, ui_pnl_core);
 
         apply_text_long_dot(&theme, ui_lbl_core_item);
     }
@@ -353,7 +353,7 @@ static void create_core_items(const char *target) {
         );
     }
 
-    if (ui_count_static > 0) lv_obj_update_layout(ui_pnl_content);
+    if (ui_count_static > 0) mux_layout_now(ui_pnl_content);
 }
 
 static void load_return_module(void) {
@@ -372,10 +372,6 @@ static void leave_without_assignment(void) {
     load_return_module();
     remove(MUOS_SAA_LOAD);
     mux_input_stop();
-}
-
-static void handle_x(void) {
-    orientation_handle_skip();
 }
 
 static void handle_b(void) {
@@ -497,7 +493,7 @@ static void handle_a(void) {
 
         char log_msg[64];
         snprintf(log_msg, sizeof(log_msg), "Core Assignment Triggered (method %d)", method);
-        if (!assign_core(lv_obj_get_user_data(lv_group_get_focused(ui_group)), log_msg, method)) return;
+        if (!assign_core(mux_get_data(mux_get_focused(ui_group)), log_msg, method)) return;
 
         remove(MUOS_SYS_LOAD);
         remove(OPTION_SKIP);
@@ -511,8 +507,8 @@ static void handle_a(void) {
     if (strcasecmp(rom_system, "none") == 0 || level_is_namespace) {
         play_sound(snd_confirm);
 
-        const char *chosen = lv_obj_get_user_data(lv_group_get_focused(ui_group));
-        if (!chosen || !*chosen) chosen = lv_label_get_text(lv_group_get_focused(ui_group));
+        const char *chosen = mux_get_data(mux_get_focused(ui_group));
+        if (!chosen || !*chosen) chosen = mux_text_get(mux_get_focused(ui_group));
 
         if (level_is_namespace) {
             load_assign(MUOS_ASS_LOAD, rom_name, explore_dir, chosen, 0, 0);
@@ -615,15 +611,11 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
-    nav_show_lr(0);
-    nav_show_a(ui_count_static > 0, lang.generic.select);
+    setup_nav((struct nav_bar[]) {
+        {nav_btn_lr, lang.generic.change}, {nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {0}
+    });
+    nav_show(nav_btn_lr, 0);
+    nav_show_text(nav_btn_a, ui_count_static > 0 ? lang.generic.select : NULL);
 
     overlay_display();
 }
@@ -683,8 +675,8 @@ void muxassign_main(const int auto_assign, const char *name, const char *dir, co
 
     init_ui_common_screen(&theme, &device, &lang, lang.muxassign.title);
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
     init_fonts();
@@ -746,7 +738,7 @@ void muxassign_main(const int auto_assign, const char *name, const char *dir, co
         update_runtime_focus(NULL);
     } else {
         LOG_ERROR(mux_module, "No Cores Detected - Check Directory!");
-        lv_label_set_text(ui_lbl_screen_message, lang.muxassign.none);
+        mux_text_set(ui_lbl_screen_message, lang.muxassign.none);
     }
 
     init_timer(ui_gen_refresh_task, NULL);
@@ -757,7 +749,6 @@ void muxassign_main(const int auto_assign, const char *name, const char *dir, co
             {
                 [mux_input_a] = handle_a,
                 [mux_input_b] = handle_b,
-                [mux_input_x] = handle_x,
                 [mux_input_dpad_left] = handle_dpad_left,
                 [mux_input_dpad_right] = handle_dpad_right,
                 [mux_input_dpad_up] = handle_dpad_up,

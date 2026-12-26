@@ -187,6 +187,8 @@ void mux_input_reload_mappings(void);
 
 void mux_input_scan_devices(void);
 
+int mux_input_is_board_guid(SDL_GUID guid);
+
 void mux_input_watch_fd(int fd);
 
 void mux_input_task(const mux_input_options *opts);
@@ -270,7 +272,7 @@ mux_nav_type get_sticknav_mask(int sticknav_setting);
 
 void register_key_event_callback(key_event_callback cb);
 
-typedef int (*mux_input_gate)(mux_input_type type);
+typedef int (*mux_input_gate)(mux_input_type type, mux_input_action action);
 
 void mux_input_set_gate(mux_input_gate gate);
 

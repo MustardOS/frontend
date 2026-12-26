@@ -15,7 +15,7 @@ static uint32_t arc_hold_started = 0;
 static int arc_hold_fired = 0;
 
 static void show_confirm_dialog(const char *title) {
-    lv_label_set_text(confirm_dlg.title_label, title);
+    mux_text_set(confirm_dlg.title_label, title);
     dialogue_open(&confirm_dlg, &theme);
 }
 
@@ -49,9 +49,9 @@ static char *shown_labels[ui_count_dynamic];
 static char *shown_glyphs[ui_count_dynamic];
 static int moving = -1;
 static int layout_edit = 0;
-static lv_obj_t *layout_panel = NULL;
-static lv_obj_t *layout_heading = NULL;
-static lv_obj_t *layout_list = NULL;
+static mux_item_t *layout_panel = NULL;
+static mux_item_t *layout_heading = NULL;
+static mux_item_t *layout_list = NULL;
 
 #define LAYOUT_ROWS    20
 #define LAYOUT_VISIBLE 7
@@ -74,8 +74,8 @@ typedef struct {
     int field;
 } layout_row;
 
-static lv_obj_t *layout_values_shown[LAYOUT_ROWS];
-static lv_obj_t *layout_rows_shown[LAYOUT_ROWS];
+static mux_item_t *layout_values_shown[LAYOUT_ROWS];
+static mux_item_t *layout_rows_shown[LAYOUT_ROWS];
 static layout_row layout_rows[LAYOUT_ROWS];
 static int layout_row_count = 0;
 static int layout_selected = 0;
@@ -84,9 +84,9 @@ static int layout_pages = 1;
 static int layout_slots = 0;
 static int layout_target = tweak_target_override;
 static int layout_row_height = 0;
-static lv_timer_t *layout_timer = NULL;
+static mux_timer_t *layout_timer = NULL;
 static int layout_pending = 0;
-static lv_obj_t *page_dots[2];
+static mux_item_t *page_dots[2];
 
 static void list_nav_move(int steps, int direction);
 
@@ -107,9 +107,9 @@ static void show_help(void) {
 }
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
     char *item_labels[] = {lang.muxlaunch.explore, lang.muxlaunch.collection, lang.muxlaunch.history,
                            lang.muxlaunch.apps,    lang.muxlaunch.info,       lang.muxlaunch.config,
@@ -136,18 +136,16 @@ static void init_navigation_group(void) {
         char **names = grid_layout_full_names() ? shown_labels : shown_short;
         const int steps = init_grid_static(ui_count_dynamic, shown_labels, names, shown_glyphs);
         if (!config.settings.themeopt.menu_label || grid_layout_full_names()) {
-            lv_obj_add_flag(ui_pnl_grid_current_item, LV_OBJ_FLAG_HIDDEN);
+            mux_hide(ui_pnl_grid_current_item);
         }
         const int name_angle = menu_name_angle();
         if (name_angle) {
-            lv_obj_update_layout(ui_pnl_grid_current_item);
-            const lv_coord_t pivot_x = (lv_coord_t) (lv_obj_get_width(ui_pnl_grid_current_item) / 2);
-            const lv_coord_t pivot_y = (lv_coord_t) (lv_obj_get_height(ui_pnl_grid_current_item) / 2);
-            lv_obj_set_style_transform_pivot_x(ui_pnl_grid_current_item, pivot_x, MU_OBJ_MAIN_DEFAULT);
-            lv_obj_set_style_transform_pivot_y(ui_pnl_grid_current_item, pivot_y, MU_OBJ_MAIN_DEFAULT);
-            lv_obj_set_style_transform_angle(
-                ui_pnl_grid_current_item, (lv_coord_t) (-name_angle * 10), MU_OBJ_MAIN_DEFAULT
-            );
+            mux_layout_now(ui_pnl_grid_current_item);
+            const mux_px_t pivot_x = (mux_px_t) (mux_get_width(ui_pnl_grid_current_item) / 2);
+            const mux_px_t pivot_y = (mux_px_t) (mux_get_height(ui_pnl_grid_current_item) / 2);
+            mux_look_pivot_x(ui_pnl_grid_current_item, pivot_x, MUX_BODY);
+            mux_look_pivot_y(ui_pnl_grid_current_item, pivot_y, MUX_BODY);
+            mux_look_turn(ui_pnl_grid_current_item, (mux_px_t) (-name_angle * 10), MUX_BODY);
         }
         list_nav_move(steps, +1);
     } else {
@@ -162,7 +160,7 @@ static void init_navigation_group(void) {
                 default:
                     break;
             }
-            lv_obj_move_to_index(ui_objects_panel[i], i);
+            mux_set_order(ui_objects_panel[i], i);
         }
 
         add_ui_groups(ui_objects, NULL, ui_objects_glyph, ui_objects_panel, 0);
@@ -173,26 +171,26 @@ static void init_navigation_group(void) {
 
 #define WIGGLE_MAX 16
 
-static lv_obj_t *wiggle_panel[WIGGLE_MAX];
+static mux_item_t *wiggle_panel[WIGGLE_MAX];
 static int wiggle_angle[WIGGLE_MAX];
 
 static void wiggle_exec(void *var, const int32_t v) {
     for (int i = 0; i < WIGGLE_MAX; i++) {
         if (wiggle_panel[i] != var) continue;
-        lv_obj_set_style_transform_angle(var, (lv_coord_t) (wiggle_angle[i] + v), MU_OBJ_MAIN_DEFAULT);
+        mux_look_turn(var, (mux_px_t) (wiggle_angle[i] + v), MUX_BODY);
         return;
     }
 }
 
-static lv_obj_t *wiggle_container(void) {
+static mux_item_t *wiggle_container(void) {
     return grid_mode_enabled ? ui_pnl_grid : ui_pnl_content;
 }
 
-static int wiggle_item(lv_obj_t *panel, const int index) {
-    return grid_mode_enabled ? (int) IFU(lv_obj_get_user_data(panel)) : index;
+static int wiggle_item(mux_item_t *panel, const int index) {
+    return grid_mode_enabled ? (int) IFU(mux_get_data(panel)) : index;
 }
 
-static int wiggle_base(lv_obj_t *panel, const int index) {
+static int wiggle_base(mux_item_t *panel, const int index) {
     if (!grid_mode_enabled) return 0;
 
     const grid_layout_entry layout = find_grid_layout(wiggle_item(panel, index), index);
@@ -200,87 +198,85 @@ static int wiggle_base(lv_obj_t *panel, const int index) {
 }
 
 static void wiggle_stop(void) {
-    lv_obj_t *container = wiggle_container();
-    const int count = (int) lv_obj_get_child_cnt(container);
+    mux_item_t *container = wiggle_container();
+    const int count = (int) mux_get_child_count(container);
 
     for (int i = 0; i < count; i++) {
-        lv_obj_t *panel = lv_obj_get_child(container, i);
-        if (!lv_anim_del(panel, wiggle_exec)) continue;
-        lv_obj_set_style_transform_angle(panel, (lv_coord_t) wiggle_base(panel, i), MU_OBJ_MAIN_DEFAULT);
+        mux_item_t *panel = mux_get_child(container, i);
+        if (!mux_motion_stop(panel, wiggle_exec)) continue;
+        mux_look_turn(panel, (mux_px_t) wiggle_base(panel, i), MUX_BODY);
     }
 }
 
 static void wiggle_start(void) {
     if (config.visual.reduce_motion) return;
 
-    lv_obj_t *container = wiggle_container();
-    lv_obj_update_layout(container);
-    const int count = (int) lv_obj_get_child_cnt(container);
+    mux_item_t *container = wiggle_container();
+    mux_layout_now(container);
+    const int count = (int) mux_get_child_count(container);
 
     for (int i = 0; i < count && i < WIGGLE_MAX; i++) {
-        lv_obj_t *panel = lv_obj_get_child(container, i);
+        mux_item_t *panel = mux_get_child(container, i);
         wiggle_panel[i] = panel;
         wiggle_angle[i] = wiggle_base(panel, i);
-        if (wiggle_item(panel, i) == moving || lv_obj_has_flag(panel, LV_OBJ_FLAG_HIDDEN)) continue;
+        if (wiggle_item(panel, i) == moving || mux_is_hidden(panel)) continue;
 
-        const int width = lv_obj_get_width(panel);
-        const int swing = LV_CLAMP(5, 1700 / (width > 0 ? width : 1), 25);
+        const int width = mux_get_width(panel);
+        const int swing = MUX_LIMIT(1700 / (width > 0 ? width : 1), 5, 25);
         const int side = i % 2 ? 1 : -1;
 
-        lv_obj_set_style_transform_pivot_x(panel, (lv_coord_t) (width / 2), MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_transform_pivot_y(panel, (lv_coord_t) (lv_obj_get_height(panel) / 2), MU_OBJ_MAIN_DEFAULT);
+        mux_look_pivot_x(panel, (mux_px_t) (width / 2), MUX_BODY);
+        mux_look_pivot_y(panel, (mux_px_t) (mux_get_height(panel) / 2), MUX_BODY);
 
-        lv_anim_t anim;
-        lv_anim_init(&anim);
-        lv_anim_set_var(&anim, panel);
-        lv_anim_set_exec_cb(&anim, wiggle_exec);
-        lv_anim_set_values(&anim, -swing * side, swing * side);
-        lv_anim_set_time(&anim, 140);
-        lv_anim_set_playback_time(&anim, 140);
-        lv_anim_set_repeat_count(&anim, LV_ANIM_REPEAT_INFINITE);
-        lv_anim_set_delay(&anim, (uint32_t) (i * 37 % 140));
-        lv_anim_set_path_cb(&anim, lv_anim_path_ease_in_out);
-        lv_anim_start(&anim);
+        mux_motion_start(&(mux_motion_t) {.target = panel,
+                                          .apply = wiggle_exec,
+                                          .from = -swing * side,
+                                          .to = swing * side,
+                                          .time = 140,
+                                          .delay = (uint32_t) (i * 37 % 140),
+                                          .back_time = 140,
+                                          .times = MUX_FOREVER,
+                                          .curve = mux_curve_in_out});
     }
 }
 
-static void paged_repaint(lv_event_t *e) {
-    LV_UNUSED(e);
-    lv_obj_invalidate(ui_screen);
+static void paged_repaint(mux_signal_t *e) {
+    (void) e;
+    mux_repaint(ui_screen);
 }
 
 static void paged_update(const int animate) {
     if (!menu_style_paged_active() || !ui_pnl_grid) return;
 
     if (!page_dots[0]) {
-        lv_obj_add_event_cb(ui_pnl_grid, paged_repaint, LV_EVENT_SCROLL, NULL);
-        lv_obj_add_event_cb(ui_pnl_grid, paged_repaint, LV_EVENT_SCROLL_END, NULL);
+        mux_listen(ui_pnl_grid, MUX_ON_SCROLL, paged_repaint, NULL);
+        mux_listen(ui_pnl_grid, MUX_ON_SCROLL_STOP, paged_repaint, NULL);
     }
 
-    lv_coord_t dots_y = (lv_coord_t) (device.mux.height - theme.footer.height - 30);
-    lv_obj_t *first = lv_obj_get_child(ui_pnl_grid, 0);
+    mux_px_t dots_y = (mux_px_t) (device.mux.height - theme.footer.height - 30);
+    mux_item_t *first = mux_get_child(ui_pnl_grid, 0);
     if (first) {
-        lv_area_t cell;
-        lv_obj_update_layout(ui_pnl_grid);
-        lv_obj_get_coords(first, &cell);
-        dots_y = (lv_coord_t) (cell.y2 + 14);
+        mux_rect_t cell;
+        mux_layout_now(ui_pnl_grid);
+        mux_get_rect(first, &cell);
+        dots_y = (mux_px_t) (cell.bottom + 14);
     }
 
     const int page = current_item_index / 4;
-    lv_obj_scroll_to_x(ui_pnl_grid, (lv_coord_t) (page * device.mux.width), animate ? LV_ANIM_ON : LV_ANIM_OFF);
+    mux_scroll_to_x(ui_pnl_grid, (mux_px_t) (page * device.mux.width), animate ? MUX_GLIDE : MUX_JUMP);
 
     for (int i = 0; i < 2; i++) {
         if (!page_dots[i]) {
-            page_dots[i] = lv_obj_create(ui_screen);
-            lv_obj_remove_style_all(page_dots[i]);
-            lv_obj_set_size(page_dots[i], 10, 10);
-            lv_obj_set_style_radius(page_dots[i], LV_RADIUS_CIRCLE, MU_OBJ_MAIN_DEFAULT);
-            lv_obj_set_style_bg_opa(page_dots[i], LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
+            page_dots[i] = mux_box_new(ui_screen);
+            mux_clear_looks(page_dots[i]);
+            mux_set_size(page_dots[i], 10, 10);
+            mux_look_corner(page_dots[i], MUX_ROUND, MUX_BODY);
+            mux_look_back_alpha(page_dots[i], MUX_ALPHA_FULL, MUX_BODY);
         }
-        lv_obj_align(page_dots[i], LV_ALIGN_TOP_MID, (lv_coord_t) (i * 20 - 10), dots_y);
+        mux_place(page_dots[i], MUX_AT_TOP, (mux_px_t) (i * 20 - 10), dots_y);
         const int active = i == page;
-        lv_obj_set_style_bg_color(page_dots[i], lv_color_hex(theme.grid.cell_focus.background), MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_bg_opa(page_dots[i], active ? LV_OPA_COVER : LV_OPA_40, MU_OBJ_MAIN_DEFAULT);
+        mux_look_back_colour(page_dots[i], mux_hex(theme.grid.cell_focus.background), MUX_BODY);
+        mux_look_back_alpha(page_dots[i], active ? MUX_ALPHA_FULL : MUX_ALPHA(40), MUX_BODY);
     }
 }
 
@@ -298,7 +294,7 @@ static void list_nav_move(const int steps, const int direction) {
     }
 
     for (int step = 0; step < steps; ++step) {
-        if (!grid_mode_enabled) apply_text_long_dot(&theme, lv_group_get_focused(ui_group));
+        if (!grid_mode_enabled) apply_text_long_dot(&theme, mux_get_focused(ui_group));
 
         if (direction < 0) {
             current_item_index = current_item_index == 0 ? ui_count_dynamic - 1 : current_item_index - 1;
@@ -322,15 +318,15 @@ static void list_nav_move(const int steps, const int direction) {
         update_scroll_position(
             theme.mux.item.count, theme.mux.item.panel, ui_count_dynamic, current_item_index, ui_pnl_content
         );
-        set_label_long_mode(&theme, lv_group_get_focused(ui_group), config.visual.name_scroll);
+        set_label_long_mode(&theme, mux_get_focused(ui_group), config.visual.name_scroll);
     } else {
-        lv_label_set_text(ui_lbl_grid_current_item, items[current_item_index].name);
+        mux_text_set(ui_lbl_grid_current_item, items[current_item_index].name);
     }
 
     if (moving >= 0) wiggle_start();
     paged_update(!opening);
     if (grid_mode_enabled && !is_carousel_grid_mode()) {
-        mascot_follow(ui_screen, lv_group_get_focused(ui_group_panel));
+        mascot_follow(ui_screen, mux_get_focused(ui_group_panel));
     } else {
         mascot_remove();
     }
@@ -503,7 +499,7 @@ static const edit_range cascade_ranges[CASCADE_FIELD_COUNT] = {
 };
 
 static int edit_step(const int value, const int direction, const edit_range range) {
-    return LV_CLAMP(range.min, value + direction * range.step, range.max);
+    return MUX_LIMIT(value + direction * range.step, range.min, range.max);
 }
 
 static int edit_first_position(void) {
@@ -711,7 +707,7 @@ static void layout_title(void) {
 
     char shown[MAX_BUFFER_SIZE];
     snprintf(shown, sizeof(shown), "%s  %d / %d", title, layout_page + 1, layout_pages);
-    lv_label_set_text(layout_heading, shown);
+    mux_text_set(layout_heading, shown);
 }
 
 static void layout_paint(void) {
@@ -719,54 +715,53 @@ static void layout_paint(void) {
         const int selected = i == layout_selected;
         char value[MAX_BUFFER_SIZE];
         edit_row_value(value, sizeof(value), &layout_rows[i]);
-        lv_label_set_text(layout_values_shown[i], value);
+        mux_text_set(layout_values_shown[i], value);
 
-        lv_obj_set_style_bg_opa(
-            layout_rows_shown[i], selected ? (lv_opa_t) theme.dialogue.selection_alpha : LV_OPA_TRANSP,
-            MU_OBJ_MAIN_DEFAULT
+        mux_look_back_alpha(
+            layout_rows_shown[i], selected ? (mux_alpha_t) theme.dialogue.selection_alpha : MUX_ALPHA_NONE, MUX_BODY
         );
-        const lv_color_t text = lv_color_hex(selected ? theme.dialogue.option : theme.dialogue.content);
-        lv_obj_t *labels[] = {lv_obj_get_child(layout_rows_shown[i], 0), layout_values_shown[i]};
+        const mux_colour_t text = mux_hex(selected ? theme.dialogue.option : theme.dialogue.content);
+        mux_item_t *labels[] = {mux_get_child(layout_rows_shown[i], 0), layout_values_shown[i]};
         for (size_t j = 0; j < A_SIZE(labels); j++) {
-            lv_obj_set_style_text_color(labels[j], text, MU_OBJ_MAIN_DEFAULT);
+            mux_look_text_colour(labels[j], text, MUX_BODY);
             if (selected) {
-                lv_obj_add_state(labels[j], LV_STATE_CHECKED);
+                mux_set_state(labels[j], MUX_CHECKED);
             } else {
-                lv_obj_clear_state(labels[j], LV_STATE_CHECKED);
+                mux_clear_state(labels[j], MUX_CHECKED);
             }
         }
     }
 
-    const int top = LV_CLAMP(0, layout_selected - LAYOUT_VISIBLE / 2, LV_MAX(0, layout_row_count - LAYOUT_VISIBLE));
-    lv_obj_scroll_to_y(layout_list, (lv_coord_t) (top * layout_row_height), LV_ANIM_OFF);
+    const int top = MUX_LIMIT(layout_selected - LAYOUT_VISIBLE / 2, 0, MUX_MAX(0, layout_row_count - LAYOUT_VISIBLE));
+    mux_scroll_to_y(layout_list, (mux_px_t) (top * layout_row_height), MUX_JUMP);
 }
 
 static void layout_fill(void) {
     edit_rows_build();
     layout_selected = 0;
-    lv_obj_clean(layout_list);
+    mux_remove_children(layout_list);
 
-    const lv_font_t *font = lv_obj_get_style_text_font(layout_panel, LV_PART_MAIN);
-    const int row_height = lv_font_get_line_height(font) + 10;
+    const mux_font_t *font = mux_get_look_font(layout_panel, MUX_BODY);
+    const int row_height = font->height + 10;
     layout_row_height = row_height;
     const int shown = layout_row_count < LAYOUT_VISIBLE ? layout_row_count : LAYOUT_VISIBLE;
-    lv_obj_set_height(layout_list, (lv_coord_t) (shown * row_height));
+    mux_set_height(layout_list, (mux_px_t) (shown * row_height));
 
     for (int i = 0; i < layout_row_count; i++) {
-        lv_obj_t *row = lv_obj_create(layout_list);
-        lv_obj_remove_style_all(row);
-        lv_obj_set_size(row, LV_PCT(100), (lv_coord_t) (row_height - 2));
-        lv_obj_set_style_pad_hor(row, 10, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_radius(row, theme.dialogue.radius.selected, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_bg_color(row, lv_color_hex(theme.dialogue.selection), MU_OBJ_MAIN_DEFAULT);
-        lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+        mux_item_t *row = mux_box_new(layout_list);
+        mux_clear_looks(row);
+        mux_set_size(row, MUX_PERCENT(100), (mux_px_t) (row_height - 2));
+        mux_look_padding_x(row, 10, MUX_BODY);
+        mux_look_corner(row, theme.dialogue.radius.selected, MUX_BODY);
+        mux_look_back_colour(row, mux_hex(theme.dialogue.selection), MUX_BODY);
+        mux_clear_trait(row, MUX_SCROLLS);
 
-        lv_obj_t *name = lv_label_create(row);
-        lv_label_set_text(name, edit_row_name(&layout_rows[i]));
-        lv_obj_align(name, LV_ALIGN_LEFT_MID, 0, 0);
+        mux_item_t *name = mux_text_new(row);
+        mux_text_set(name, edit_row_name(&layout_rows[i]));
+        mux_place(name, MUX_AT_LEFT, 0, 0);
 
-        layout_values_shown[i] = lv_label_create(row);
-        lv_obj_align(layout_values_shown[i], LV_ALIGN_RIGHT_MID, 0, 0);
+        layout_values_shown[i] = mux_text_new(row);
+        mux_place(layout_values_shown[i], MUX_AT_RIGHT, 0, 0);
         layout_rows_shown[i] = row;
     }
 
@@ -786,100 +781,98 @@ static void layout_open(void) {
         return;
     }
 
-    layout_panel = lv_obj_create(ui_screen);
-    lv_obj_remove_style_all(layout_panel);
-    lv_obj_set_size(layout_panel, (lv_coord_t) (device.mux.width * 0.8), LV_SIZE_CONTENT);
-    lv_obj_align(layout_panel, LV_ALIGN_CENTER, 0, 0);
-    lv_obj_set_flex_flow(layout_panel, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_all(layout_panel, 8, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_row(layout_panel, 4, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_radius(layout_panel, theme.dialogue.radius.main, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_color(layout_panel, lv_color_hex(theme.dialogue.background), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(layout_panel, (lv_opa_t) theme.dialogue.background_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(layout_panel, lv_color_hex(theme.dialogue.border), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(layout_panel, (lv_opa_t) theme.dialogue.border_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(layout_panel, 2, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_clear_flag(layout_panel, LV_OBJ_FLAG_SCROLLABLE);
-    lv_shadow_zone_register(
-        layout_panel, lv_color_hex(theme.dialogue.shadow_colour), (lv_opa_t) theme.dialogue.shadow_alpha,
+    layout_panel = mux_box_new(ui_screen);
+    mux_clear_looks(layout_panel);
+    mux_set_size(layout_panel, (mux_px_t) (device.mux.width * 0.8), MUX_HUG);
+    mux_place(layout_panel, MUX_AT_CENTRE, 0, 0);
+    mux_set_flow(layout_panel, MUX_FLOW_DOWN);
+    mux_look_padding(layout_panel, 8, MUX_BODY);
+    mux_look_row_gap(layout_panel, 4, MUX_BODY);
+    mux_look_corner(layout_panel, theme.dialogue.radius.main, MUX_BODY);
+    mux_look_back_colour(layout_panel, mux_hex(theme.dialogue.background), MUX_BODY);
+    mux_look_back_alpha(layout_panel, (mux_alpha_t) theme.dialogue.background_alpha, MUX_BODY);
+    mux_look_border_colour(layout_panel, mux_hex(theme.dialogue.border), MUX_BODY);
+    mux_look_border_alpha(layout_panel, (mux_alpha_t) theme.dialogue.border_alpha, MUX_BODY);
+    mux_look_border_width(layout_panel, 2, MUX_BODY);
+    mux_clear_trait(layout_panel, MUX_SCROLLS);
+    mux_shadow_zone_add(
+        layout_panel, mux_hex(theme.dialogue.shadow_colour), (mux_alpha_t) theme.dialogue.shadow_alpha,
         (int8_t) theme.dialogue.shadow_x_offset, (int8_t) theme.dialogue.shadow_y_offset,
-        lv_color_hex(theme.dialogue.shadow_colour_focus), (lv_opa_t) theme.dialogue.shadow_alpha_focus,
+        mux_hex(theme.dialogue.shadow_colour_focus), (mux_alpha_t) theme.dialogue.shadow_alpha_focus,
         (int8_t) theme.dialogue.shadow_x_offset_focus, (int8_t) theme.dialogue.shadow_y_offset_focus
     );
 
-    lv_obj_t *header = lv_obj_create(layout_panel);
-    lv_obj_remove_style_all(header);
-    lv_obj_set_size(header, LV_PCT(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(header, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(header, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_clear_flag(header, LV_OBJ_FLAG_SCROLLABLE);
+    mux_item_t *header = mux_box_new(layout_panel);
+    mux_clear_looks(header);
+    mux_set_size(header, MUX_PERCENT(100), MUX_HUG);
+    mux_set_flow(header, MUX_FLOW_ACROSS);
+    mux_set_pack(header, MUX_PACK_BETWEEN, MUX_PACK_CENTRE, MUX_PACK_CENTRE);
+    mux_clear_trait(header, MUX_SCROLLS);
 
     const char *shoulders[] = {"l1", NULL, "r1"};
     for (size_t i = 0; i < A_SIZE(shoulders); i++) {
         if (!shoulders[i]) {
-            layout_heading = lv_label_create(header);
-            lv_obj_set_flex_grow(layout_heading, 1);
-            lv_obj_set_style_text_align(layout_heading, LV_TEXT_ALIGN_CENTER, MU_OBJ_MAIN_DEFAULT);
-            lv_obj_set_style_text_color(layout_heading, lv_color_hex(theme.dialogue.title), MU_OBJ_MAIN_DEFAULT);
+            layout_heading = mux_text_new(header);
+            mux_set_grow(layout_heading, 1);
+            mux_look_text_side(layout_heading, MUX_TEXT_CENTRE, MUX_BODY);
+            mux_look_text_colour(layout_heading, mux_hex(theme.dialogue.title), MUX_BODY);
             continue;
         }
 
-        lv_obj_t *glyph = create_footer_glyph(header, &theme, shoulders[i], theme.nav.lr, 0);
-        lv_obj_set_style_pad_all(glyph, 0, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_pad_hor(glyph, 4, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_img_recolor(glyph, lv_color_hex(theme.dialogue.title), MU_OBJ_MAIN_DEFAULT);
-        if (layout_pages < 2) lv_obj_add_flag(glyph, LV_OBJ_FLAG_HIDDEN);
+        mux_item_t *glyph = create_footer_glyph(header, shoulders[i], &theme.nav.lr, 0);
+        mux_look_padding(glyph, 0, MUX_BODY);
+        mux_look_padding_x(glyph, 4, MUX_BODY);
+        mux_look_image_tint(glyph, mux_hex(theme.dialogue.title), MUX_BODY);
+        if (layout_pages < 2) mux_hide(glyph);
     }
 
-    layout_list = lv_obj_create(layout_panel);
-    lv_obj_remove_style_all(layout_list);
-    lv_obj_set_width(layout_list, LV_PCT(100));
-    lv_obj_set_flex_flow(layout_list, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(layout_list, 2, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_scrollbar_mode(layout_list, LV_SCROLLBAR_MODE_OFF);
+    layout_list = mux_box_new(layout_panel);
+    mux_clear_looks(layout_list);
+    mux_set_width(layout_list, MUX_PERCENT(100));
+    mux_set_flow(layout_list, MUX_FLOW_DOWN);
+    mux_look_row_gap(layout_list, 2, MUX_BODY);
+    mux_set_scrollbar(layout_list, MUX_SCROLLBAR_OFF);
 
     layout_fill();
 }
 
 static int layout_shown(void) {
-    return layout_edit && layout_panel && !lv_obj_has_flag(layout_panel, LV_OBJ_FLAG_HIDDEN);
+    return layout_edit && layout_panel && !mux_is_hidden(layout_panel);
 }
 
-static void restyle_list_item(lv_obj_t *panel, lv_obj_t *label, lv_obj_t *glyph, const char *text) {
-    static const lv_text_align_t aligns[] = {LV_TEXT_ALIGN_LEFT, LV_TEXT_ALIGN_CENTER, LV_TEXT_ALIGN_RIGHT};
+static void restyle_list_item(mux_item_t *panel, mux_item_t *label, mux_item_t *glyph, const char *text) {
+    static const mux_text_side_t aligns[] = {MUX_TEXT_LEFT, MUX_TEXT_CENTRE, MUX_TEXT_RIGHT};
 
-    lv_obj_remove_local_style_prop(panel, LV_STYLE_WIDTH, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_remove_local_style_prop(label, LV_STYLE_WIDTH, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_remove_local_style_prop(label, LV_STYLE_PAD_RIGHT, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_remove_local_style_prop(label, LV_STYLE_TEXT_ALIGN, MU_OBJ_MAIN_DEFAULT);
+    mux_clear_look(panel, MUX_PROP_WIDTH, MUX_BODY);
+    mux_clear_look(label, MUX_PROP_WIDTH, MUX_BODY);
+    mux_clear_look(label, MUX_PROP_PADDING_RIGHT, MUX_BODY);
+    mux_clear_look(label, MUX_PROP_TEXT_SIDE, MUX_BODY);
 
-    lv_obj_remove_local_style_prop(label, LV_STYLE_PAD_LEFT, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_remove_local_style_prop(glyph, LV_STYLE_ALIGN, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_remove_local_style_prop(glyph, LV_STYLE_X, MU_OBJ_MAIN_DEFAULT);
+    mux_clear_look(label, MUX_PROP_PADDING_LEFT, MUX_BODY);
+    mux_clear_look(glyph, MUX_PROP_ANCHOR, MUX_BODY);
+    mux_clear_look(glyph, MUX_PROP_X, MUX_BODY);
 
-    const int alignment = LV_CLAMP(0, theme.misc.content.alignment, 2);
+    const int alignment = MUX_LIMIT(theme.misc.content.alignment, 0, 2);
     const int fit = theme.misc.content.size_to_content;
-    if (!fit && alignment) lv_obj_set_style_text_align(label, aligns[alignment], MU_OBJ_MAIN_DEFAULT);
-    lv_label_set_text(label, text);
+    if (!fit && alignment) mux_look_text_side(label, aligns[alignment], MUX_BODY);
+    mux_text_set(label, text);
     apply_size_to_content(&theme, ui_pnl_content, label, glyph, text);
 
-    const int edge = LV_MAX(theme.font.list_pad_right, 12);
+    const int edge = MUX_MAX(theme.font.list_pad_right, 12);
     if (menu_layout_value(layout_glyph)) {
-        lv_obj_set_style_align(glyph, LV_ALIGN_RIGHT_MID, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_x(glyph, (lv_coord_t) -theme.list_default.glyph_padding_left, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_pad_left(label, (lv_coord_t) (fit ? theme.font.list_pad_right : edge), MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_pad_right(label, (lv_coord_t) theme.font.list_pad_left, MU_OBJ_MAIN_DEFAULT);
+        mux_look_anchor(glyph, MUX_AT_RIGHT, MUX_BODY);
+        mux_look_x(glyph, (mux_px_t) -theme.list_default.glyph_padding_left, MUX_BODY);
+        mux_look_padding_left(label, (mux_px_t) (fit ? theme.font.list_pad_right : edge), MUX_BODY);
+        mux_look_padding_right(label, (mux_px_t) theme.font.list_pad_left, MUX_BODY);
     } else if (!fit && alignment == 2) {
-        lv_obj_set_style_pad_right(label, (lv_coord_t) edge, MU_OBJ_MAIN_DEFAULT);
+        mux_look_padding_right(label, (mux_px_t) edge, MUX_BODY);
     }
 }
 
 static void restyle_list(void) {
     apply_content_alignment(&theme, ui_pnl_content);
     if (theme.misc.content.alignment == 2 && theme.misc.content.size_to_content) {
-        lv_obj_set_style_pad_right(
-            ui_pnl_content, (lv_coord_t) LV_MAX(theme.misc.content.padding_left, 10), MU_OBJ_MAIN_DEFAULT
-        );
+        mux_look_padding_right(ui_pnl_content, (mux_px_t) MUX_MAX(theme.misc.content.padding_left, 10), MUX_BODY);
     }
 #define LAUNCH(NAME, UDATA)                                                                                            \
     restyle_list_item(ui_pnl_##NAME##_launch, ui_lbl_##NAME##_launch, ui_ico_##NAME##_launch, lang.muxlaunch.NAME);
@@ -897,13 +890,13 @@ static void layout_relayout(void) {
         return;
     }
 
-    lv_obj_clean(ui_pnl_grid);
+    mux_remove_children(ui_pnl_grid);
     free_items(&items, &item_count);
     current_item_index = 0;
     first_open = 1;
     init_navigation_group();
 
-    if (layout_panel) lv_obj_move_foreground(layout_panel);
+    if (layout_panel) mux_to_front(layout_panel);
 }
 
 static void layout_focus_item(void) {
@@ -914,7 +907,7 @@ static void layout_focus_item(void) {
     if (target < current_item_index) list_nav_prev(current_item_index - target);
 }
 
-static void layout_settle(lv_timer_t *timer);
+static void layout_settle(mux_timer_t *timer);
 
 static void layout_apply(const int throttle) {
     layout_pending = 0;
@@ -922,12 +915,12 @@ static void layout_apply(const int throttle) {
     layout_focus_item();
     if (!throttle) return;
 
-    layout_timer = lv_timer_create(layout_settle, 120, NULL);
-    lv_timer_set_repeat_count(layout_timer, 1);
+    layout_timer = mux_timer_new(120, layout_settle, NULL);
+    mux_timer_set_times(layout_timer, 1);
 }
 
-static void layout_settle(lv_timer_t *timer) {
-    LV_UNUSED(timer);
+static void layout_settle(mux_timer_t *timer) {
+    (void) timer;
     layout_timer = NULL;
     if (layout_pending) layout_apply(1);
 }
@@ -944,7 +937,7 @@ static void layout_queue(void) {
 static void layout_flush(void) {
     if (!layout_timer) return;
 
-    lv_timer_del(layout_timer);
+    mux_timer_stop(layout_timer);
     layout_timer = NULL;
     if (layout_pending) layout_apply(0);
 }
@@ -977,10 +970,10 @@ static int change_row = -1;
 static int change_streak = 0;
 
 static int layout_accel(void) {
-    const int same = change_row == layout_selected && lv_tick_elaps(change_tick) < 300;
+    const int same = change_row == layout_selected && mux_clock_since(change_tick) < 300;
     change_streak = same ? change_streak + 1 : 0;
     change_row = layout_selected;
-    change_tick = lv_tick_get();
+    change_tick = mux_clock();
     return change_streak < 6 ? 1 : change_streak < 16 ? 4 : change_streak < 30 ? 10 : 25;
 }
 
@@ -998,11 +991,11 @@ static void layout_change(const int direction) {
         case row_number: {
             const edit_number *number = &numbers[row->field];
             const int value = style_number_value(row->field) + fast * number->step;
-            tweaks->number[row->field] = LV_CLAMP(number->min, value, number->max);
+            tweaks->number[row->field] = MUX_LIMIT(value, number->min, number->max);
             if (row->field == number_textx) {
-                tweaks->number[row->field] = LV_CLAMP(-device.mux.width / 2, value, device.mux.width / 2);
+                tweaks->number[row->field] = MUX_LIMIT(value, -device.mux.width / 2, device.mux.width / 2);
             } else if (row->field == number_texty) {
-                tweaks->number[row->field] = LV_CLAMP(0, value, device.mux.height);
+                tweaks->number[row->field] = MUX_LIMIT(value, 0, device.mux.height);
             }
             const unsigned bit = 1u << row->field;
             const style_tweaks *package = style_tweaks_package();
@@ -1015,15 +1008,15 @@ static void layout_change(const int direction) {
         }
         case row_nudge: {
             int *nudge = row->field ? &tweaks->mascot_y : &tweaks->mascot_x;
-            *nudge = LV_CLAMP(-300, *nudge + fast, 300);
+            *nudge = MUX_LIMIT(*nudge + fast, -300, 300);
             break;
         }
         case row_bounce:
             if (row->field) {
-                tweaks->bounce_speed = LV_CLAMP(100, style_bounce_speed() + fast * 10, 3000);
+                tweaks->bounce_speed = MUX_LIMIT(style_bounce_speed() + fast * 10, 100, 3000);
                 tweaks->bounce_height = style_bounce_height();
             } else {
-                tweaks->bounce_height = LV_CLAMP(0, style_bounce_height() + fast, 100);
+                tweaks->bounce_height = MUX_LIMIT(style_bounce_height() + fast, 0, 100);
                 tweaks->bounce_speed = style_bounce_speed();
             }
             tweaks->bounce_set = 3;
@@ -1035,11 +1028,11 @@ static void layout_change(const int direction) {
             tweaks->motion = (tweaks->motion + direction + MOTION_COUNT) % MOTION_COUNT;
             break;
         case row_time:
-            tweaks->time = tweaks->time + fast * 10 < 50 ? 0 : LV_CLAMP(50, tweaks->time + fast * 10, 3000);
+            tweaks->time = tweaks->time + fast * 10 < 50 ? 0 : MUX_LIMIT(tweaks->time + fast * 10, 50, 3000);
             if (!tweaks->time && direction > 0) tweaks->time = 50;
             break;
         case row_swell:
-            tweaks->swell = tweaks->swell + fast < 100 ? -1 : LV_CLAMP(100, tweaks->swell + fast, 250);
+            tweaks->swell = tweaks->swell + fast < 100 ? -1 : MUX_LIMIT(tweaks->swell + fast, 100, 250);
             if (tweaks->swell < 0 && direction > 0) tweaks->swell = 100;
             break;
         case row_target:
@@ -1162,10 +1155,10 @@ static void handle_y(void) {
     if (!layout_edit || !layout_panel) return;
 
     layout_flush();
-    if (lv_obj_has_flag(layout_panel, LV_OBJ_FLAG_HIDDEN)) {
-        lv_obj_clear_flag(layout_panel, LV_OBJ_FLAG_HIDDEN);
+    if (mux_is_hidden(layout_panel)) {
+        mux_show(layout_panel);
     } else {
-        lv_obj_add_flag(layout_panel, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(layout_panel);
     }
     update_nav();
 }
@@ -1371,20 +1364,11 @@ static void handle_y_hold(void) {
 }
 
 static void handle_x_press(void) {
-    if (layout_edit) {
-        layout_reset();
-        return;
-    }
-
-    if (dialogue_active(&tour_dlg)) return;
-
-    orientation_handle_skip();
+    if (layout_edit) layout_reset();
 }
 
 static void handle_x(void) {
     if (layout_edit || dialogue_active(&tour_dlg)) return;
-
-    if (orientation_handle_skip()) return;
 
     if (msgbox_active || hold_call) return;
 
@@ -1701,76 +1685,37 @@ static void handle_right_hold(void) {
     }
 }
 
-static void layout_nav_visible(void) {
-    const int swap = config.settings.remap.layout;
-    const char *names[] = {"lr", swap ? "y" : "x", swap ? "x" : "y", swap ? "a" : "b", "start"};
-    lv_obj_t *glyphs[] = {
-        ui_lbl_nav_lr_glyph, ui_lbl_nav_x_glyph, ui_lbl_nav_y_glyph, ui_lbl_nav_b_glyph, ui_lbl_nav_start_glyph
-    };
-    lv_obj_t *labels[] = {ui_lbl_nav_lr, ui_lbl_nav_x, ui_lbl_nav_y, ui_lbl_nav_b, ui_lbl_nav_start};
-    for (size_t i = 0; i < A_SIZE(glyphs); i++) {
-        char path[MAX_BUFFER_SIZE];
-        char embed[MAX_BUFFER_SIZE];
-        if (!lv_img_get_src(glyphs[i])
-            && generate_image_embed(mux_dim, "footer", names[i], path, sizeof(path), embed, sizeof(embed))) {
-            set_footer_glyph_image(glyphs[i], embed);
-        }
-        lv_obj_set_style_img_opa(glyphs[i], LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_text_opa(labels[i], LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_width(glyphs[i], LV_SIZE_CONTENT);
-        lv_obj_set_width(labels[i], LV_SIZE_CONTENT);
-    }
-}
-
 static void update_nav(void) {
     nav_hide_all();
-    if (layout_edit) layout_nav_visible();
 
-    if (layout_edit && !layout_panel) {
-        setup_nav(
-            (struct nav_bar[]) {{ui_lbl_nav_b_glyph, "", 0}, {ui_lbl_nav_b, lang.generic.back, 0}, {NULL, NULL, 0}}
-        );
+    if (!layout_edit) {
+        if (moving < 0) {
+            setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select}, {0}});
+        } else {
+            setup_nav(
+                (struct nav_bar[]) {{nav_btn_a, lang.muxlaunch.move_swap}, {nav_btn_b, lang.generic.cancel}, {0}}
+            );
+        }
         return;
     }
 
-    if (layout_edit && !layout_shown()) {
-        setup_nav((struct nav_bar[]) {{ui_lbl_nav_y_glyph, "", 0},
-                                      {ui_lbl_nav_y, lang.muxlaunch.layout.show, 0},
-                                      {ui_lbl_nav_b_glyph, "", 0},
-                                      {ui_lbl_nav_b, lang.generic.save, 0},
-                                      {ui_lbl_nav_start_glyph, "", 0},
-                                      {ui_lbl_nav_start, lang.muxlaunch.layout.discard, 0},
-                                      {NULL, NULL, 0}});
-        return;
+    if (!layout_panel) {
+        setup_nav((struct nav_bar[]) {{nav_btn_b, lang.generic.back}, {0}});
+    } else if (!layout_shown()) {
+        setup_nav((struct nav_bar[]) {{nav_btn_y, lang.muxlaunch.layout.show},
+                                      {nav_btn_b, lang.generic.save},
+                                      {nav_btn_start, lang.generic.discard},
+                                      {0}});
+    } else {
+        setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change},
+                                      {nav_btn_x, lang.generic.reset},
+                                      {nav_btn_y, lang.generic.preview},
+                                      {nav_btn_b, lang.generic.save},
+                                      {nav_btn_start, lang.generic.discard},
+                                      {0}});
     }
 
-    if (layout_edit) {
-        setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                      {ui_lbl_nav_lr, lang.muxlaunch.layout.change, 0},
-                                      {ui_lbl_nav_x_glyph, "", 0},
-                                      {ui_lbl_nav_x, lang.muxlaunch.layout.reset, 0},
-                                      {ui_lbl_nav_y_glyph, "", 0},
-                                      {ui_lbl_nav_y, lang.muxlaunch.layout.preview, 0},
-                                      {ui_lbl_nav_b_glyph, "", 0},
-                                      {ui_lbl_nav_b, lang.generic.save, 0},
-                                      {ui_lbl_nav_start_glyph, "", 0},
-                                      {ui_lbl_nav_start, lang.muxlaunch.layout.discard, 0},
-                                      {NULL, NULL, 0}});
-        return;
-    }
-
-    if (moving < 0) {
-        setup_nav(
-            (struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0}, {ui_lbl_nav_a, lang.generic.select, 0}, {NULL, NULL, 0}}
-        );
-        return;
-    }
-
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.muxlaunch.move_swap, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.cancel, 0},
-                                  {NULL, NULL, 0}});
+    footer_force_visible();
 }
 
 static void init_elements(void) {
@@ -1778,7 +1723,7 @@ static void init_elements(void) {
 
     update_nav();
 
-#define LAUNCH(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_launch, UDATA);
+#define LAUNCH(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_launch, UDATA);
     LAUNCH_ELEMENTS
 #undef LAUNCH
 
@@ -1795,8 +1740,8 @@ int muxlaunch_main(void) {
     init_muxlaunch(ui_pnl_content);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     init_fonts();
     init_navigation_group();

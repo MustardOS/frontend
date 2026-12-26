@@ -21,7 +21,7 @@ MODULE_DIR = .
 SRCS := $(foreach mod,$(MODULES), \
     $(wildcard $(MODULE_DIR)/$(mod).c) \
     $(wildcard $(MODULE_DIR)/ui/ui_$(mod).c) \
-)
+) ../vendor/qrcodegen/qrcodegen.c
 
 OBJS = $(SRCS:.c=.o)
 SHARE_OBJS = muxshare.o

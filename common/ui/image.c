@@ -20,21 +20,20 @@
 #include <common/display/theme.h>
 #include <common/base/image_ext.h>
 #include <module/muxshare.h>
-#include <lvgl/src/draw/sdl/lv_draw_sdl_texture_cache.h>
 #include <common/ui/nav/menu_style.h>
 
 char current_wall[MAX_BUFFER_SIZE];
 static int wallpaper_generation;
 
 static void read_image_dims(const char *path, int *w, int *h);
-static void free_scaled_raster(lv_obj_t *ui_img_obj);
+static void free_scaled_raster(mux_item_t *ui_img_item);
 
 #define IMAGE_JOB_CAPACITY 16
 #define IMAGE_CACHE_COUNT  6
 #define IMAGE_CACHE_BUDGET (24u * 1024u * 1024u)
 
 typedef struct {
-    lv_obj_t *obj;
+    mux_item_t *item;
     uint64_t generation;
     char path[MAX_BUFFER_SIZE];
     int tw, th, align, pad_l, pad_r, pad_t, pad_b;
@@ -53,7 +52,7 @@ typedef struct {
 } image_result_t;
 
 typedef struct {
-    lv_obj_t *obj;
+    mux_item_t *item;
     uint64_t generation;
 } image_generation_t;
 
@@ -98,29 +97,29 @@ static void image_buffer_release(image_buffer_t *buffer) {
     if (buffer && atomic_fetch_sub_explicit(&buffer->refs, 1, memory_order_acq_rel) == 1) free(buffer);
 }
 
-static uint64_t image_next_generation(lv_obj_t *obj) {
+static uint64_t image_next_generation(mux_item_t *item) {
     uint64_t generation = 1;
     pthread_mutex_lock(&image_lock);
     int slot = -1;
     for (size_t i = 0; i < A_SIZE(image_generations); i++) {
-        if (image_generations[i].obj == obj) {
+        if (image_generations[i].item == item) {
             slot = (int) i;
             break;
         }
-        if (slot < 0 && !image_generations[i].obj) slot = (int) i;
+        if (slot < 0 && !image_generations[i].item) slot = (int) i;
     }
     if (slot < 0) slot = (int) (image_generation_replace++ % A_SIZE(image_generations));
-    image_generations[slot].obj = obj;
+    image_generations[slot].item = item;
     generation = ++image_generations[slot].generation;
     pthread_mutex_unlock(&image_lock);
     return generation;
 }
 
-static int image_generation_current(lv_obj_t *obj, const uint64_t generation) {
+static int image_generation_current(mux_item_t *item, const uint64_t generation) {
     int current = 0;
     pthread_mutex_lock(&image_lock);
     for (size_t i = 0; i < A_SIZE(image_generations); i++) {
-        if (image_generations[i].obj == obj) {
+        if (image_generations[i].item == item) {
             current = image_generations[i].generation == generation;
             break;
         }
@@ -130,7 +129,7 @@ static int image_generation_current(lv_obj_t *obj, const uint64_t generation) {
 }
 
 static image_buffer_t *image_scale_bgra(const image_job_t *job) {
-    if (!image_generation_current(job->obj, job->generation)) return NULL;
+    if (!image_generation_current(job->item, job->generation)) return NULL;
 
     struct stat st;
     if (stat(job->path, &st) != 0 || st.st_size <= 0 || st.st_size > 32 * 1024 * 1024) return NULL;
@@ -153,7 +152,7 @@ static image_buffer_t *image_scale_bgra(const image_job_t *job) {
         if (loaded) SDL_DestroySurface(loaded);
         return NULL;
     }
-    if (!image_generation_current(job->obj, job->generation)) {
+    if (!image_generation_current(job->item, job->generation)) {
         SDL_DestroySurface(loaded);
         return NULL;
     }
@@ -189,7 +188,7 @@ static image_buffer_t *image_scale_bgra(const image_job_t *job) {
     }
 
     for (int y = 0; y < job->th; y++) {
-        if ((y & 15) == 0 && !image_generation_current(job->obj, job->generation)) {
+        if ((y & 15) == 0 && !image_generation_current(job->item, job->generation)) {
             image_buffer_release(buffer);
             free(sx0);
             free(sx1);
@@ -293,7 +292,7 @@ static void *image_worker(void *unused) {
         image_buffer_t *buffer = image_scale_bgra(&job);
         const double work_ms =
             (double) (SDL_GetPerformanceCounter() - start) * 1000.0 / (double) SDL_GetPerformanceFrequency();
-        const int current = buffer && image_generation_current(job.obj, job.generation);
+        const int current = buffer && image_generation_current(job.item, job.generation);
 
         pthread_mutex_lock(&image_lock);
         if (current) {
@@ -321,7 +320,7 @@ static int image_async_enqueue(const image_job_t *job) {
         return 0;
     }
     for (int i = image_job_count - 1; i >= 0; i--) {
-        if (image_jobs[i].obj != job->obj) continue;
+        if (image_jobs[i].item != job->item) continue;
         memmove(&image_jobs[i], &image_jobs[i + 1], (size_t) (image_job_count - i - 1) * sizeof(*image_jobs));
         image_job_count--;
     }
@@ -347,32 +346,30 @@ void image_async_tick(void) {
         pthread_mutex_unlock(&image_lock);
 
         fe_perf_record(fe_perf_stage_image, result.work_ms);
-        if (!image_generation_current(result.job.obj, result.job.generation) || !lv_obj_is_valid(result.job.obj)) {
+        if (!image_generation_current(result.job.item, result.job.generation) || !mux_exists(result.job.item)) {
             image_buffer_release(result.buffer);
             continue;
         }
 
-        lv_img_dsc_t *dsc = lv_img_buf_alloc(result.job.tw, result.job.th, LV_IMG_CF_TRUE_COLOR_ALPHA);
-        if (!dsc
-            || result.buffer->bytes != (size_t) result.job.tw * (size_t) result.job.th * LV_IMG_PX_SIZE_ALPHA_BYTE) {
-            if (dsc) lv_img_buf_free(dsc);
+        mux_bitmap_t *look = mux_bitmap_new(result.job.tw, result.job.th, MUX_PIXELS_ALPHA);
+        if (!look || result.buffer->bytes != (size_t) result.job.tw * (size_t) result.job.th * MUX_PIXEL_BYTES) {
+            if (look) mux_bitmap_free(look);
             image_buffer_release(result.buffer);
             continue;
         }
-        memcpy((void *) dsc->data, result.buffer->pixels, result.buffer->bytes);
+        memcpy((void *) look->data, result.buffer->pixels, result.buffer->bytes);
         image_buffer_release(result.buffer);
 
-        free_scaled_raster(result.job.obj);
-        lv_obj_set_user_data(result.job.obj, dsc);
-        lv_img_set_size_mode(result.job.obj, LV_IMG_SIZE_MODE_VIRTUAL);
-        lv_img_set_zoom(result.job.obj, LV_IMG_ZOOM_NONE);
-        if (result.job.align >= 0) lv_obj_set_align(result.job.obj, result.job.align);
-        lv_obj_set_style_pad_left(result.job.obj, result.job.pad_l, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_pad_right(result.job.obj, result.job.pad_r, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_pad_top(result.job.obj, result.job.pad_t, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_pad_bottom(result.job.obj, result.job.pad_b, MU_OBJ_MAIN_DEFAULT);
-        lv_img_set_src(result.job.obj, dsc);
-        lv_obj_move_foreground(result.job.obj);
+        free_scaled_raster(result.job.item);
+        mux_set_data(result.job.item, look);
+        mux_image_set_zoom(result.job.item, MUX_FULL_SIZE);
+        if (result.job.align >= 0) mux_set_anchor(result.job.item, result.job.align);
+        mux_look_padding_left(result.job.item, result.job.pad_l, MUX_BODY);
+        mux_look_padding_right(result.job.item, result.job.pad_r, MUX_BODY);
+        mux_look_padding_top(result.job.item, result.job.pad_t, MUX_BODY);
+        mux_look_padding_bottom(result.job.item, result.job.pad_b, MUX_BODY);
+        mux_image_set(result.job.item, look);
+        mux_to_front(result.job.item);
     }
 }
 
@@ -656,17 +653,17 @@ static int override_wallpaper(const char *program, const char *element, char *pa
     return 0;
 }
 
-char *get_wallpaper_path(lv_obj_t *ui_screen, lv_group_t *ui_group, const int wall_type) {
-    const char *program = lv_obj_get_user_data(ui_screen);
+char *get_wallpaper_path(mux_item_t *ui_screen, mux_focus_list_t *ui_group, const int wall_type) {
+    const char *program = mux_get_data(ui_screen);
 
     static char wall_image_path[MAX_BUFFER_SIZE];
     static char wall_image_embed[MAX_BUFFER_SIZE];
 
     const char *element = "";
-    if (ui_group != NULL && lv_group_get_obj_count(ui_group) > 0) {
-        struct _lv_obj_t *e_focused = lv_group_get_focused(ui_group);
+    if (ui_group != NULL && mux_focus_list_count(ui_group) > 0) {
+        mux_item_t *e_focused = mux_get_focused(ui_group);
         if (e_focused != NULL) {
-            const char *ud = lv_obj_get_user_data(e_focused);
+            const char *ud = mux_get_data(e_focused);
             if (ud) element = ud;
         }
     }
@@ -701,14 +698,8 @@ char *get_wallpaper_path(lv_obj_t *ui_screen, lv_group_t *ui_group, const int wa
 
 #define TRY_EMBED(path_buf)                                                                                            \
     do {                                                                                                               \
-        const char *embed_path = (path_buf);                                                                           \
-        if (strncmp(embed_path, "M:", 2) != 0) {                                                                       \
-            int embed_len = snprintf(wall_image_embed, sizeof(wall_image_embed), "M:%s", embed_path);                  \
-            if (embed_len < 0 || (size_t) embed_len >= sizeof(wall_image_embed)) wall_image_embed[0] = '\0';           \
-        } else {                                                                                                       \
-            int embed_len = snprintf(wall_image_embed, sizeof(wall_image_embed), "%s", embed_path);                    \
-            if (embed_len < 0 || (size_t) embed_len >= sizeof(wall_image_embed)) wall_image_embed[0] = '\0';           \
-        }                                                                                                              \
+        int embed_len = snprintf(wall_image_embed, sizeof(wall_image_embed), "%s", (path_buf));                        \
+        if (embed_len < 0 || (size_t) embed_len >= sizeof(wall_image_embed)) wall_image_embed[0] = '\0';               \
     } while (0)
 
     if (override_wallpaper(program, element, wall_image_path, sizeof(wall_image_path))) {
@@ -759,7 +750,7 @@ char *get_wallpaper_path(lv_obj_t *ui_screen, lv_group_t *ui_group, const int wa
         }
     }
 
-    if (ui_group != NULL && lv_group_get_obj_count(ui_group) > 0) {
+    if (ui_group != NULL && mux_focus_list_count(ui_group) > 0) {
         const char *catalogue = NULL;
         switch (wall_type) {
             case wall_application:
@@ -806,21 +797,20 @@ char *get_wallpaper_path(lv_obj_t *ui_screen, lv_group_t *ui_group, const int wa
     return wall_image_embed;
 }
 
-void load_wallpaper(lv_obj_t *ui_screen, lv_group_t *ui_group, lv_obj_t *ui_img_wall, const int wall_type) {
+void load_wallpaper(mux_item_t *ui_screen, mux_focus_list_t *ui_group, mux_item_t *ui_img_wall, const int wall_type) {
     static char new_wall[MAX_BUFFER_SIZE];
     snprintf(new_wall, sizeof(new_wall), "%s", get_wallpaper_path(ui_screen, ui_group, wall_type));
 
     if (strcasecmp(new_wall, current_wall) != 0) {
         snprintf(current_wall, sizeof(current_wall), "%s", new_wall);
-        if (strlen(new_wall) > 3) {
+        if (new_wall[0]) {
             const size_t wall_len = strlen(new_wall);
             const int wall_is_mp4 = wall_len > 6 && strcasecmp(new_wall + wall_len - 4, ".mp4") == 0;
             if (wall_is_mp4) {
-                const char *mp4_path = new_wall + 2;
-                LOG_DEBUG(mux_module, "Wallpaper video chosen: %s", mp4_path);
-                video_wallpaper_play_still(mp4_path, config.visual.video_wallpaper == 2);
-                lv_img_set_src(ui_img_wall, &ui_img_blank);
-                lv_obj_set_style_bg_opa(ui_screen_container, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
+                LOG_DEBUG(mux_module, "Wallpaper video chosen: %s", new_wall);
+                video_wallpaper_play_still(new_wall, config.visual.video_wallpaper == 2);
+                mux_image_set(ui_img_wall, &ui_img_blank);
+                mux_look_back_alpha(ui_screen_container, MUX_ALPHA_NONE, MUX_BODY);
                 set_video_wallpaper_background(video_wallpaper_active());
             } else {
                 if (video_wallpaper_active()) video_wallpaper_stop();
@@ -830,24 +820,24 @@ void load_wallpaper(lv_obj_t *ui_screen, lv_group_t *ui_group, lv_obj_t *ui_img_
                 if (wlen > 4 && strcmp(new_wall + wlen - 4, ".svg") == 0) {
                     char svg_wall[MAX_BUFFER_SIZE];
                     snprintf(svg_wall, sizeof(svg_wall), "%s?%dx%d", new_wall, device.mux.width, device.mux.height);
-                    lv_img_set_src(ui_img_wall, svg_wall);
+                    mux_image_set(ui_img_wall, svg_wall);
                 } else {
-                    lv_img_set_zoom(ui_img_wall, LV_IMG_ZOOM_NONE);
-                    lv_img_set_src(ui_img_wall, new_wall);
+                    mux_image_set_zoom(ui_img_wall, MUX_FULL_SIZE);
+                    mux_image_set(ui_img_wall, new_wall);
                     if (config.visual.background_scale > 0) {
                         int iw = 0, ih = 0;
-                        read_image_dims(new_wall + 2, &iw, &ih);
+                        read_image_dims(new_wall, &iw, &ih);
                         if (iw > 0 && ih > 0) {
                             const float wr = (float) device.mux.width / (float) iw;
                             const float hr = (float) device.mux.height / (float) ih;
                             const float zr = config.visual.background_scale == 2 ? (wr > hr ? wr : hr)
                                              : wr < hr                           ? wr
                                                                                  : hr;
-                            uint16_t zoom = (uint16_t) (zr * (float) LV_IMG_ZOOM_NONE);
+                            uint16_t zoom = (uint16_t) (zr * (float) MUX_FULL_SIZE);
                             if (zoom < 1) zoom = 1;
-                            lv_img_set_zoom(ui_img_wall, zoom);
-                            lv_img_set_pivot(ui_img_wall, iw / 2, ih / 2);
-                            lv_obj_align(ui_img_wall, LV_ALIGN_CENTER, 0, 0);
+                            mux_image_set_zoom(ui_img_wall, zoom);
+                            mux_image_set_pivot(ui_img_wall, iw / 2, ih / 2);
+                            mux_place(ui_img_wall, MUX_AT_CENTRE, 0, 0);
                         }
                     }
                 }
@@ -856,19 +846,19 @@ void load_wallpaper(lv_obj_t *ui_screen, lv_group_t *ui_group, lv_obj_t *ui_img_
             if (video_wallpaper_active()) video_wallpaper_stop();
             set_gradient_visible(1);
             set_video_wallpaper_background(0);
-            lv_img_set_src(ui_img_wall, &ui_img_blank);
+            mux_image_set(ui_img_wall, &ui_img_blank);
         }
     }
 }
 
-char *load_static_image(lv_obj_t *ui_screen, lv_group_t *ui_group, const int wall_type) {
-    const char *program = lv_obj_get_user_data(ui_screen);
+char *load_static_image(mux_item_t *ui_screen, mux_focus_list_t *ui_group, const int wall_type) {
+    const char *program = mux_get_data(ui_screen);
 
     static char static_image_path[MAX_BUFFER_SIZE];
     static char static_image_embed[MAX_BUFFER_SIZE];
 
-    if (lv_group_get_obj_count(ui_group) > 0) {
-        const char *element = lv_obj_get_user_data(lv_group_get_focused(ui_group));
+    if (mux_focus_list_count(ui_group) > 0) {
+        const char *element = mux_get_data(mux_get_focused(ui_group));
         switch (wall_type) {
             case wall_application:
                 if (grid_mode_enabled && config.visual.box_art_hide) {
@@ -879,7 +869,7 @@ char *load_static_image(lv_obj_t *ui_screen, lv_group_t *ui_group, const int wal
                         sizeof(static_image_path)
                     )) {
                     const int written =
-                        snprintf(static_image_embed, sizeof(static_image_embed), "M:%s", static_image_path);
+                        snprintf(static_image_embed, sizeof(static_image_embed), "%s", static_image_path);
                     if (written < 0 || (size_t) written >= sizeof(static_image_embed)) return "";
                     return static_image_embed;
                 }
@@ -889,7 +879,7 @@ char *load_static_image(lv_obj_t *ui_screen, lv_group_t *ui_group, const int wal
                         "Archive", element, "", "default", mux_dim, "box", static_image_path, sizeof(static_image_path)
                     )) {
                     const int written =
-                        snprintf(static_image_embed, sizeof(static_image_embed), "M:%s", static_image_path);
+                        snprintf(static_image_embed, sizeof(static_image_embed), "%s", static_image_path);
                     if (written < 0 || (size_t) written >= sizeof(static_image_embed)) return "";
                     return static_image_embed;
                 }
@@ -899,7 +889,7 @@ char *load_static_image(lv_obj_t *ui_screen, lv_group_t *ui_group, const int wal
                         "Task", element, "", "default", mux_dim, "box", static_image_path, sizeof(static_image_path)
                     )) {
                     const int written =
-                        snprintf(static_image_embed, sizeof(static_image_embed), "M:%s", static_image_path);
+                        snprintf(static_image_embed, sizeof(static_image_embed), "%s", static_image_path);
                     if (written < 0 || (size_t) written >= sizeof(static_image_embed)) return "";
                     return static_image_embed;
                 }
@@ -913,7 +903,7 @@ char *load_static_image(lv_obj_t *ui_screen, lv_group_t *ui_group, const int wal
                     )) {
 
                     const int written =
-                        snprintf(static_image_embed, sizeof(static_image_embed), "M:%s", static_image_path);
+                        snprintf(static_image_embed, sizeof(static_image_embed), "%s", static_image_path);
                     if (written < 0 || (size_t) written >= sizeof(static_image_embed)) return "";
                     return static_image_embed;
                 }
@@ -946,10 +936,10 @@ static int find_theme_overlay(const char *program, char *path, const size_t path
     return 0;
 }
 
-void load_overlay_image(lv_obj_t *ui_screen, lv_obj_t *overlay_image) {
+void load_overlay_image(mux_item_t *ui_screen, mux_item_t *overlay_image) {
     if (config.visual.overlay_image == 0) return;
 
-    const char *program = lv_obj_get_user_data(ui_screen);
+    const char *program = mux_get_data(ui_screen);
 
     static char static_image_path[MAX_BUFFER_SIZE];
     static char static_image_embed[MAX_BUFFER_SIZE];
@@ -957,7 +947,7 @@ void load_overlay_image(lv_obj_t *ui_screen, lv_obj_t *overlay_image) {
     switch (config.visual.overlay_image) {
         case 1:
             if (find_theme_overlay(program, static_image_path, sizeof(static_image_path))) {
-                const int written = snprintf(static_image_embed, sizeof(static_image_embed), "M:%s", static_image_path);
+                const int written = snprintf(static_image_embed, sizeof(static_image_embed), "%s", static_image_path);
                 if (written < 0 || (size_t) written >= sizeof(static_image_embed)) return;
             } else {
                 return;
@@ -965,7 +955,7 @@ void load_overlay_image(lv_obj_t *ui_screen, lv_obj_t *overlay_image) {
             break;
         default: {
             resolve_overlay_pattern_image(config.visual.overlay_image, static_image_path, sizeof(static_image_path));
-            const int written = snprintf(static_image_embed, sizeof(static_image_embed), "M:%s", static_image_path);
+            const int written = snprintf(static_image_embed, sizeof(static_image_embed), "%s", static_image_path);
             if (written < 0 || (size_t) written >= sizeof(static_image_embed)) return;
             break;
         }
@@ -973,17 +963,17 @@ void load_overlay_image(lv_obj_t *ui_screen, lv_obj_t *overlay_image) {
 
     if (!file_exist(static_image_path)) return;
 
-    lv_obj_set_size(overlay_image, device.screen.width, device.screen.height);
-    lv_obj_set_pos(overlay_image, 0, 0);
-    lv_obj_set_style_bg_opa(overlay_image, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(overlay_image, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_shadow_width(overlay_image, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_all(overlay_image, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_img_src(overlay_image, static_image_embed, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_img_tiled(overlay_image, 1, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_img_opa(overlay_image, config.visual.overlay_transparency, MU_OBJ_MAIN_DEFAULT);
+    mux_set_size(overlay_image, device.screen.width, device.screen.height);
+    mux_set_position(overlay_image, 0, 0);
+    mux_look_back_alpha(overlay_image, MUX_ALPHA_NONE, MUX_BODY);
+    mux_look_border_width(overlay_image, 0, MUX_BODY);
+    mux_look_shadow_blur(overlay_image, 0, MUX_BODY);
+    mux_look_padding(overlay_image, 0, MUX_BODY);
+    mux_look_back_image(overlay_image, static_image_embed, MUX_BODY);
+    mux_look_back_image_tiled(overlay_image, 1, MUX_BODY);
+    mux_look_back_image_alpha(overlay_image, config.visual.overlay_transparency, MUX_BODY);
     mu_img_no_shadow(overlay_image);
-    lv_obj_move_foreground(overlay_image);
+    mux_to_front(overlay_image);
 }
 
 void load_overlay_image_sdl(void) {
@@ -992,7 +982,7 @@ void load_overlay_image_sdl(void) {
         return;
     }
 
-    const char *program = lv_obj_get_user_data(ui_screen);
+    const char *program = mux_get_data(ui_screen);
     char image_path[MAX_BUFFER_SIZE];
 
     switch (config.visual.overlay_image) {
@@ -1010,8 +1000,8 @@ void load_overlay_image_sdl(void) {
     if (tex) display_set_theme_overlay(tex, (uint8_t) config.visual.overlay_transparency);
 }
 
-void load_kiosk_image(lv_obj_t *ui_screen, lv_obj_t *kiosk_image) {
-    const char *program = lv_obj_get_user_data(ui_screen);
+void load_kiosk_image(mux_item_t *ui_screen, mux_item_t *kiosk_image) {
+    const char *program = mux_get_data(ui_screen);
 
     static char static_image_path[MAX_BUFFER_SIZE];
     static char static_image_embed[MAX_BUFFER_SIZE];
@@ -1019,12 +1009,12 @@ void load_kiosk_image(lv_obj_t *ui_screen, lv_obj_t *kiosk_image) {
     if (load_image_specifics(mux_dim, program, "kiosk", "png", static_image_path, sizeof(static_image_path))
         || load_image_specifics("", program, "kiosk", "png", static_image_path, sizeof(static_image_path))) {
 
-        const int written = snprintf(static_image_embed, sizeof(static_image_embed), "M:%s", static_image_path);
+        const int written = snprintf(static_image_embed, sizeof(static_image_embed), "%s", static_image_path);
         if (written < 0 || (size_t) written >= sizeof(static_image_embed)) return;
 
-        lv_img_set_src(kiosk_image, static_image_embed);
+        mux_image_set(kiosk_image, static_image_embed);
         mu_img_no_shadow(kiosk_image);
-        lv_obj_move_foreground(kiosk_image);
+        mux_to_front(kiosk_image);
     }
 }
 
@@ -1043,25 +1033,12 @@ void wallpaper_forget(const char *path) {
     wallpaper_generation++;
     current_wall[0] = '\0';
     asset_cache_clear();
-    lv_img_cache_invalidate_src(NULL);
-
-    const lv_disp_t *disp = lv_disp_get_default();
-    if (!path || !disp || !disp->driver || !disp->driver->draw_ctx) return;
-
-    char source[MAX_BUFFER_SIZE];
-    snprintf(source, sizeof(source), "M:%s", path);
-    lv_draw_sdl_texture_cache_remove_src((lv_draw_sdl_ctx_t *) disp->driver->draw_ctx, source);
+    mux_image_forget(path);
 }
 
 void image_caches_reset(void) {
+    video_wallpaper_forget();
     wallpaper_forget(NULL);
-
-    const lv_disp_t *disp = lv_disp_get_default();
-    if (!disp || !disp->driver || !disp->driver->draw_ctx) return;
-
-    lv_draw_sdl_ctx_t *ctx = (lv_draw_sdl_ctx_t *) disp->driver->draw_ctx;
-    lv_draw_sdl_texture_cache_deinit(ctx);
-    lv_draw_sdl_texture_cache_init(ctx);
 }
 
 void unload_image_animation(void) {
@@ -1114,108 +1091,107 @@ static void read_image_dims(const char *path, int *w, int *h) {
 
     if (*w <= 0 || *h <= 0) {
         char source[MAX_BUFFER_SIZE];
-        lv_img_header_t header;
-        const int written = snprintf(source, sizeof(source), "M:%s", path);
-        if (written > 0 && (size_t) written < sizeof(source) && lv_img_decoder_get_info(source, &header) == LV_RES_OK) {
-            *w = header.w;
-            *h = header.h;
+        mux_image_info_t header;
+        const int written = snprintf(source, sizeof(source), "%s", path);
+        if (written > 0 && (size_t) written < sizeof(source) && mux_image_probe(source, &header)) {
+            *w = header.width;
+            *h = header.height;
         }
     }
 }
 
-static void free_scaled_raster(lv_obj_t *ui_img_obj) {
-    lv_img_dsc_t *old_dsc = lv_obj_get_user_data(ui_img_obj);
-    if (old_dsc) {
-        lv_img_cache_invalidate_src(old_dsc);
-
-        const lv_disp_t *disp = lv_disp_get_default();
-        if (disp && disp->driver && disp->driver->draw_ctx) {
-            lv_draw_sdl_texture_cache_remove_src((lv_draw_sdl_ctx_t *) disp->driver->draw_ctx, old_dsc);
-        }
-
-        lv_img_buf_free(old_dsc);
-        lv_obj_set_user_data(ui_img_obj, NULL);
+static void free_scaled_raster(mux_item_t *ui_img_item) {
+    mux_bitmap_t *previous = mux_get_data(ui_img_item);
+    if (previous) {
+        mux_image_forget(previous);
+        mux_bitmap_free(previous);
+        mux_set_data(ui_img_item, NULL);
     }
 }
 
-void image_take_raster(lv_obj_t *from, lv_obj_t *to) {
-    lv_img_set_src(to, lv_img_get_src(from));
-    lv_obj_set_user_data(to, lv_obj_get_user_data(from));
-    lv_obj_set_user_data(from, NULL);
+static void canvas_deleted(mux_signal_t *e) {
+    mux_bitmap_t *image = e->data;
+    mux_image_forget(image);
+    free(image);
+}
+
+mux_item_t *canvas_create(mux_item_t *parent) {
+    mux_item_t *canvas = mux_image_new(parent);
+    mux_bitmap_t *image = malloc(sizeof(*image));
+    *image = ui_img_blank;
+    mux_image_set(canvas, image);
+    mux_listen(canvas, MUX_ON_REMOVE, canvas_deleted, image);
+    return canvas;
+}
+
+void canvas_set_pixels(
+    mux_item_t *canvas, const void *pixels, const int width, const int height, const mux_pixels_t format
+) {
+    mux_bitmap_t *image = (mux_bitmap_t *) mux_image_get(canvas);
+    *image = (mux_bitmap_t) {.info = {format, (uint32_t) width, (uint32_t) height},
+                             .size = (uint32_t) (width * height * MUX_PIXEL_BYTES),
+                             .data = pixels};
+    mux_image_forget(image);
+    mux_image_set(canvas, image);
+}
+
+void canvas_changed(mux_item_t *canvas) {
+    mux_image_forget(mux_image_get(canvas));
+    mux_repaint(canvas);
+}
+
+void image_take_raster(mux_item_t *from, mux_item_t *to) {
+    mux_image_set(to, mux_image_get(from));
+    mux_set_data(to, mux_get_data(from));
+    mux_set_data(from, NULL);
     image_next_generation(from);
-    lv_img_set_src(from, &ui_img_blank);
+    mux_image_set(from, &ui_img_blank);
 }
 
-void image_release_raster(lv_obj_t *ui_img_obj) {
-    free_scaled_raster(ui_img_obj);
+void image_release_raster(mux_item_t *ui_img_item) {
+    free_scaled_raster(ui_img_item);
 }
 
-void clear_image(lv_obj_t *ui_img_obj) {
-    if (!ui_img_obj) return;
-    image_next_generation(ui_img_obj);
-    lv_img_set_src(ui_img_obj, &ui_img_blank);
-    free_scaled_raster(ui_img_obj);
+void clear_image(mux_item_t *ui_img_item) {
+    if (!ui_img_item) return;
+    image_next_generation(ui_img_item);
+    mux_image_set(ui_img_item, &ui_img_blank);
+    free_scaled_raster(ui_img_item);
 }
 
 static void scale_and_set_raster(
-    lv_obj_t *ui_img_obj, const char *image_path, const int tw, const int th, const int align, const int pad_l,
+    mux_item_t *ui_img_item, const char *image_path, const int tw, const int th, const int align, const int pad_l,
     const int pad_r, const int pad_t, const int pad_b
 ) {
-    char lvgl_path[MAX_BUFFER_SIZE];
-    snprintf(lvgl_path, sizeof(lvgl_path), "M:%s", image_path);
+    mux_loading_t loading;
+    if (!mux_image_open(&loading, image_path)) return;
 
-    lv_img_decoder_dsc_t decode_dsc = {0};
-    if (lv_img_decoder_open(&decode_dsc, lvgl_path, lv_color_white(), 0) != LV_RES_OK) return;
-
-    const int sw = (int) decode_dsc.header.w;
-    const int sh = (int) decode_dsc.header.h;
+    const int sw = (int) loading.info.width;
+    const int sh = (int) loading.info.height;
     if (sw <= 0 || sh <= 0) {
-        lv_img_decoder_close(&decode_dsc);
+        mux_image_close(&loading);
         return;
     }
 
-    uint8_t *src_buf = NULL;
-    int src_allocated = 0;
-    if (decode_dsc.img_data) {
-        src_buf = (uint8_t *) decode_dsc.img_data;
-    } else {
-        src_buf = lv_mem_alloc((size_t) sw * sh * LV_IMG_PX_SIZE_ALPHA_BYTE);
-        if (!src_buf) {
-            lv_img_decoder_close(&decode_dsc);
-            return;
-        }
-
-        src_allocated = 1;
-        for (int y = 0; y < sh; y++) {
-            if (lv_img_decoder_read_line(&decode_dsc, 0, y, sw, src_buf + (size_t) y * sw * LV_IMG_PX_SIZE_ALPHA_BYTE)
-                != LV_RES_OK) {
-                lv_mem_free(src_buf);
-                lv_img_decoder_close(&decode_dsc);
-                return;
-            }
-        }
-    }
-
-    lv_img_dsc_t *scaled_dsc = lv_img_buf_alloc(tw, th, LV_IMG_CF_TRUE_COLOR_ALPHA);
-    if (!scaled_dsc) {
-        if (src_allocated) lv_mem_free(src_buf);
-        lv_img_decoder_close(&decode_dsc);
+    const uint8_t *src_buf = loading.pixels;
+    mux_bitmap_t *scaled = mux_bitmap_new(tw, th, MUX_PIXELS_ALPHA);
+    if (!scaled) {
+        mux_image_close(&loading);
         return;
     }
 
-    int *sx0 = lv_mem_alloc(sizeof(int) * (size_t) tw);
-    int *sx1 = lv_mem_alloc(sizeof(int) * (size_t) tw);
-    int *sy0 = lv_mem_alloc(sizeof(int) * (size_t) th);
-    int *sy1 = lv_mem_alloc(sizeof(int) * (size_t) th);
+    int *sx0 = malloc(sizeof(int) * (size_t) tw);
+    int *sx1 = malloc(sizeof(int) * (size_t) tw);
+    int *sy0 = malloc(sizeof(int) * (size_t) th);
+    int *sy1 = malloc(sizeof(int) * (size_t) th);
 
     if (!sx0 || !sx1 || !sy0 || !sy1) {
-        lv_mem_free(sx0);
-        lv_mem_free(sx1);
-        lv_mem_free(sy0);
-        lv_mem_free(sy1);
-        if (src_allocated) lv_mem_free(src_buf);
-        lv_img_buf_free(scaled_dsc);
-        lv_img_decoder_close(&decode_dsc);
+        free(sx0);
+        free(sx1);
+        free(sy0);
+        free(sy1);
+        mux_bitmap_free(scaled);
+        mux_image_close(&loading);
         return;
     }
 
@@ -1230,18 +1206,18 @@ static void scale_and_set_raster(
         if (sy1[dy] <= sy0[dy]) sy1[dy] = sy0[dy] + 1;
     }
 
-    uint8_t *dst = (uint8_t *) scaled_dsc->data;
+    uint8_t *dst = (uint8_t *) scaled->data;
     for (int dy = 0; dy < th; dy++) {
-        uint8_t *out_row = dst + (size_t) dy * tw * LV_IMG_PX_SIZE_ALPHA_BYTE;
+        uint8_t *out_row = dst + (size_t) dy * tw * MUX_PIXEL_BYTES;
 
         for (int dx = 0; dx < tw; dx++) {
             uint32_t acc0 = 0, acc1 = 0, acc2 = 0, acc3 = 0;
 
             for (int sy = sy0[dy]; sy < sy1[dy]; sy++) {
-                const uint8_t *row = src_buf + (size_t) sy * sw * LV_IMG_PX_SIZE_ALPHA_BYTE;
+                const uint8_t *row = src_buf + (size_t) sy * sw * MUX_PIXEL_BYTES;
 
                 for (int sx = sx0[dx]; sx < sx1[dx]; sx++) {
-                    const uint8_t *px = row + (size_t) sx * LV_IMG_PX_SIZE_ALPHA_BYTE;
+                    const uint8_t *px = row + (size_t) sx * MUX_PIXEL_BYTES;
 
                     acc0 += px[0];
                     acc1 += px[1];
@@ -1251,7 +1227,7 @@ static void scale_and_set_raster(
             }
 
             const uint32_t n = (uint32_t) (sx1[dx] - sx0[dx]) * (uint32_t) (sy1[dy] - sy0[dy]);
-            uint8_t *out = out_row + (size_t) dx * LV_IMG_PX_SIZE_ALPHA_BYTE;
+            uint8_t *out = out_row + (size_t) dx * MUX_PIXEL_BYTES;
 
             out[0] = (uint8_t) (acc0 / n);
             out[1] = (uint8_t) (acc1 / n);
@@ -1260,31 +1236,29 @@ static void scale_and_set_raster(
         }
     }
 
-    lv_mem_free(sx0);
-    lv_mem_free(sx1);
-    lv_mem_free(sy0);
-    lv_mem_free(sy1);
+    free(sx0);
+    free(sx1);
+    free(sy0);
+    free(sy1);
 
-    if (src_allocated) lv_mem_free(src_buf);
-    lv_img_decoder_close(&decode_dsc);
+    mux_image_close(&loading);
 
-    lv_obj_set_user_data(ui_img_obj, scaled_dsc);
-    lv_img_set_size_mode(ui_img_obj, LV_IMG_SIZE_MODE_VIRTUAL);
-    lv_img_set_zoom(ui_img_obj, LV_IMG_ZOOM_NONE);
+    mux_set_data(ui_img_item, scaled);
+    mux_image_set_zoom(ui_img_item, MUX_FULL_SIZE);
 
-    if (align >= 0) lv_obj_set_align(ui_img_obj, align);
+    if (align >= 0) mux_set_anchor(ui_img_item, align);
 
-    lv_obj_set_style_pad_left(ui_img_obj, pad_l, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_right(ui_img_obj, pad_r, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_top(ui_img_obj, pad_t, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_bottom(ui_img_obj, pad_b, MU_OBJ_MAIN_DEFAULT);
+    mux_look_padding_left(ui_img_item, pad_l, MUX_BODY);
+    mux_look_padding_right(ui_img_item, pad_r, MUX_BODY);
+    mux_look_padding_top(ui_img_item, pad_t, MUX_BODY);
+    mux_look_padding_bottom(ui_img_item, pad_b, MUX_BODY);
 
-    lv_img_set_src(ui_img_obj, scaled_dsc);
-    lv_obj_move_foreground(ui_img_obj);
+    mux_image_set(ui_img_item, scaled);
+    mux_to_front(ui_img_item);
 }
 
-static void update_image_inner(lv_obj_t *ui_img_obj, const struct image_settings image_settings) {
-    clear_image(ui_img_obj);
+static void update_image_inner(mux_item_t *ui_img_item, const struct image_settings image_settings) {
+    clear_image(ui_img_item);
 
     if (file_exist(image_settings.image_path)) {
         const size_t plen = strlen(image_settings.image_path);
@@ -1304,8 +1278,8 @@ static void update_image_inner(lv_obj_t *ui_img_obj, const struct image_settings
 
                 if (tw > 0 && th > 0) {
                     image_job_t job = {
-                        .obj = ui_img_obj,
-                        .generation = image_next_generation(ui_img_obj),
+                        .item = ui_img_item,
+                        .generation = image_next_generation(ui_img_item),
                         .tw = tw,
                         .th = th,
                         .align = image_settings.align,
@@ -1317,7 +1291,7 @@ static void update_image_inner(lv_obj_t *ui_img_obj, const struct image_settings
                     snprintf(job.path, sizeof(job.path), "%s", image_settings.image_path);
                     if (!image_async_enqueue(&job)) {
                         scale_and_set_raster(
-                            ui_img_obj, image_settings.image_path, tw, th, image_settings.align,
+                            ui_img_item, image_settings.image_path, tw, th, image_settings.align,
                             image_settings.pad_left, image_settings.pad_right, image_settings.pad_top,
                             image_settings.pad_bottom
                         );
@@ -1334,25 +1308,24 @@ static void update_image_inner(lv_obj_t *ui_img_obj, const struct image_settings
                 image_settings.max_height
             );
         } else {
-            snprintf(image_path, sizeof(image_path), "M:%s", image_settings.image_path);
+            snprintf(image_path, sizeof(image_path), "%s", image_settings.image_path);
         }
 
-        lv_img_set_size_mode(ui_img_obj, LV_IMG_SIZE_MODE_VIRTUAL);
-        lv_img_set_zoom(ui_img_obj, LV_IMG_ZOOM_NONE);
+        mux_image_set_zoom(ui_img_item, MUX_FULL_SIZE);
 
-        if (image_settings.align >= 0) lv_obj_set_align(ui_img_obj, image_settings.align);
-        lv_obj_set_style_pad_left(ui_img_obj, image_settings.pad_left, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_pad_right(ui_img_obj, image_settings.pad_right, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_pad_top(ui_img_obj, image_settings.pad_top, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_pad_bottom(ui_img_obj, image_settings.pad_bottom, MU_OBJ_MAIN_DEFAULT);
+        if (image_settings.align >= 0) mux_set_anchor(ui_img_item, image_settings.align);
+        mux_look_padding_left(ui_img_item, image_settings.pad_left, MUX_BODY);
+        mux_look_padding_right(ui_img_item, image_settings.pad_right, MUX_BODY);
+        mux_look_padding_top(ui_img_item, image_settings.pad_top, MUX_BODY);
+        mux_look_padding_bottom(ui_img_item, image_settings.pad_bottom, MUX_BODY);
 
-        lv_img_set_src(ui_img_obj, image_path);
-        lv_obj_move_foreground(ui_img_obj);
+        mux_image_set(ui_img_item, image_path);
+        mux_to_front(ui_img_item);
     }
 }
 
-void update_image(lv_obj_t *ui_img_obj, const struct image_settings image_settings) {
+void update_image(mux_item_t *ui_img_item, const struct image_settings image_settings) {
     const uint64_t image_start = fe_perf_begin();
-    update_image_inner(ui_img_obj, image_settings);
+    update_image_inner(ui_img_item, image_settings);
     fe_perf_end(fe_perf_stage_image, image_start);
 }

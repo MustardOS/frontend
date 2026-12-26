@@ -1,13 +1,13 @@
 #pragma once
 
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 #include <common/runtime/task_exec.h>
 #include <common/display/theme.h>
 #include <common/ui/dialogue.h>
 
 #define TASK_PROMPT_MAX_OPTIONS TASK_OPTION_MAX
 
-void task_prompt_init(struct theme_config *t, lv_obj_t *parent);
+void task_prompt_init(struct theme_config *t, mux_item_t *parent);
 
 int task_prompt_active(void);
 

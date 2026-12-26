@@ -1,10 +1,10 @@
 #pragma once
 
-#include <lvgl/lvgl.h>
+#include <mux/mux.h>
 #include <common/runtime/task_exec.h>
 #include <common/display/theme.h>
 
-void task_progress_init(struct theme_config *t, lv_obj_t *parent);
+void task_progress_init(struct theme_config *t, mux_item_t *parent);
 
 void task_progress_show(void);
 

@@ -17,51 +17,31 @@ float sdl_smoothstep01(const float t) {
     return t * t * (3.0f - 2.0f * t);
 }
 
+static SDL_Surface *add_shadow(SDL_Surface *text, const int shadow_offset) {
+    if (!text) return NULL;
+
+    SDL_Surface *out = SDL_CreateSurface(text->w + shadow_offset, text->h + shadow_offset, SDL_PIXELFORMAT_RGBA32);
+    if (out) {
+        for (int y = 0; y < text->h; y++) {
+            const Uint32 *from = (const Uint32 *) ((const Uint8 *) text->pixels + (size_t) y * (size_t) text->pitch);
+            Uint32 *to = (Uint32 *) ((Uint8 *) out->pixels + (size_t) (y + shadow_offset) * (size_t) out->pitch);
+
+            for (int x = 0; x < text->w; x++)
+                to[x + shadow_offset] = (from[x] >> 24) * TXT_SHADOW_ALPHA / 255 << 24;
+        }
+
+        SDL_SetSurfaceBlendMode(text, SDL_BLENDMODE_BLEND);
+        SDL_BlitSurface(text, NULL, out, NULL);
+    }
+
+    SDL_DestroySurface(text);
+    return out;
+}
+
 SDL_Surface *sdl_render_text_surface(TTF_Font *font, const char *text, const SDL_Color col, const int shadow_offset) {
     if (!text || !*text) return NULL;
 
-    const SDL_Color shadow_col = {0, 0, 0, 255};
-
-    SDL_Surface *shadow = TTF_RenderText_Blended(font, text, 0, shadow_col);
-    if (!shadow) return NULL;
-
-    SDL_Surface *front = TTF_RenderText_Blended(font, text, 0, col);
-    if (!front) {
-        SDL_DestroySurface(shadow);
-        return NULL;
-    }
-
-    SDL_Surface *out = SDL_CreateSurface(front->w + shadow_offset, front->h + shadow_offset, SDL_PIXELFORMAT_RGBA32);
-    if (!out) {
-        SDL_DestroySurface(front);
-        SDL_DestroySurface(shadow);
-        return NULL;
-    }
-
-    SDL_FillSurfaceRect(out, NULL, SDL_MapSurfaceRGBA(out, 0, 0, 0, 0));
-
-    SDL_Rect dst;
-    dst.x = shadow_offset;
-    dst.y = shadow_offset;
-    dst.w = shadow->w;
-    dst.h = shadow->h;
-
-    SDL_SetSurfaceBlendMode(shadow, SDL_BLENDMODE_BLEND);
-    SDL_SetSurfaceAlphaMod(shadow, TXT_SHADOW_ALPHA);
-    SDL_BlitSurface(shadow, NULL, out, &dst);
-
-    dst.x = 0;
-    dst.y = 0;
-    dst.w = front->w;
-    dst.h = front->h;
-
-    SDL_SetSurfaceBlendMode(front, SDL_BLENDMODE_BLEND);
-    SDL_BlitSurface(front, NULL, out, &dst);
-
-    SDL_DestroySurface(front);
-    SDL_DestroySurface(shadow);
-
-    return out;
+    return add_shadow(TTF_RenderText_Blended(font, text, 0, col), shadow_offset);
 }
 
 SDL_Surface *sdl_render_text_wrapped_surface(
@@ -69,50 +49,9 @@ SDL_Surface *sdl_render_text_wrapped_surface(
 ) {
     if (!text || !*text) return NULL;
 
-    const SDL_Color shadow_col = {0, 0, 0, 255};
-
     TTF_SetFontWrapAlignment(font, TTF_HORIZONTAL_ALIGN_CENTER);
 
-    SDL_Surface *shadow = TTF_RenderText_Blended_Wrapped(font, text, 0, shadow_col, wrap_w);
-    if (!shadow) return NULL;
-
-    SDL_Surface *front = TTF_RenderText_Blended_Wrapped(font, text, 0, col, wrap_w);
-    if (!front) {
-        SDL_DestroySurface(shadow);
-        return NULL;
-    }
-
-    SDL_Surface *out = SDL_CreateSurface(front->w + shadow_offset, front->h + shadow_offset, SDL_PIXELFORMAT_RGBA32);
-    if (!out) {
-        SDL_DestroySurface(front);
-        SDL_DestroySurface(shadow);
-        return NULL;
-    }
-
-    SDL_FillSurfaceRect(out, NULL, SDL_MapSurfaceRGBA(out, 0, 0, 0, 0));
-
-    SDL_Rect dst;
-    dst.x = shadow_offset;
-    dst.y = shadow_offset;
-    dst.w = shadow->w;
-    dst.h = shadow->h;
-
-    SDL_SetSurfaceBlendMode(shadow, SDL_BLENDMODE_BLEND);
-    SDL_SetSurfaceAlphaMod(shadow, TXT_SHADOW_ALPHA);
-    SDL_BlitSurface(shadow, NULL, out, &dst);
-
-    dst.x = 0;
-    dst.y = 0;
-    dst.w = front->w;
-    dst.h = front->h;
-
-    SDL_SetSurfaceBlendMode(front, SDL_BLENDMODE_BLEND);
-    SDL_BlitSurface(front, NULL, out, &dst);
-
-    SDL_DestroySurface(front);
-    SDL_DestroySurface(shadow);
-
-    return out;
+    return add_shadow(TTF_RenderText_Blended_Wrapped(font, text, 0, col, wrap_w), shadow_offset);
 }
 
 SDL_Texture *sdl_render_text(

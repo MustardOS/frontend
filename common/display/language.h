@@ -21,23 +21,14 @@ extern char *scroll_speed[];
 struct mux_lang {
     struct {
         char no_joy_general[MAX_BUFFER_SIZE];
-        char no_joy_power[MAX_BUFFER_SIZE];
-        char no_joy_volume[MAX_BUFFER_SIZE];
-        char no_joy_extra[MAX_BUFFER_SIZE];
         char fail_allocate_mem[MAX_BUFFER_SIZE];
         char fail_dup_string[MAX_BUFFER_SIZE];
         char fail_dir_open[MAX_BUFFER_SIZE];
         char fail_file_open[MAX_BUFFER_SIZE];
         char fail_file_write[MAX_BUFFER_SIZE];
-        char fail_file_read[MAX_BUFFER_SIZE];
         char fail_fork[MAX_BUFFER_SIZE];
         char fail_run_command[MAX_BUFFER_SIZE];
-        char fail_read_command[MAX_BUFFER_SIZE];
-        char fail_close_command[MAX_BUFFER_SIZE];
         char fail_delete_file[MAX_BUFFER_SIZE];
-        char fail_create_file[MAX_BUFFER_SIZE];
-        char fail_stat[MAX_BUFFER_SIZE];
-        char fail_proc_part[MAX_BUFFER_SIZE];
         char fail_int16_length[MAX_BUFFER_SIZE];
     } system;
 
@@ -76,10 +67,7 @@ struct mux_lang {
         char forget[MAX_BUFFER_SIZE];
         char hidden[MAX_BUFFER_SIZE];
         char hold[MAX_BUFFER_SIZE];
-        char hold_remove[MAX_BUFFER_SIZE];
-        char hold_reset[MAX_BUFFER_SIZE];
         char included[MAX_BUFFER_SIZE];
-        char info[MAX_BUFFER_SIZE];
         char information[MAX_BUFFER_SIZE];
         char open_folder[MAX_BUFFER_SIZE];
         char launch_set[MAX_BUFFER_SIZE];
@@ -99,7 +87,6 @@ struct mux_lang {
         char scope_directory[MAX_BUFFER_SIZE];
         char scope_subdirs[MAX_BUFFER_SIZE];
         char scope_none[MAX_BUFFER_SIZE];
-        char install[MAX_BUFFER_SIZE];
         char kiosk_disable[MAX_BUFFER_SIZE];
         char launch[MAX_BUFFER_SIZE];
         char loading[MAX_BUFFER_SIZE];
@@ -143,9 +130,7 @@ struct mux_lang {
         char press[MAX_BUFFER_SIZE];
         char preview[MAX_BUFFER_SIZE];
         char previous[MAX_BUFFER_SIZE];
-        char read[MAX_BUFFER_SIZE];
         char rebooting[MAX_BUFFER_SIZE];
-        char recursive[MAX_BUFFER_SIZE];
         char refresh[MAX_BUFFER_SIZE];
         char refresh_run[MAX_BUFFER_SIZE];
         char remove[MAX_BUFFER_SIZE];
@@ -185,15 +170,12 @@ struct mux_lang {
         char yes[MAX_BUFFER_SIZE];
         char no[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
-        char section_options[MAX_BUFFER_SIZE];
         char understand[MAX_BUFFER_SIZE];
         char warning[MAX_BUFFER_SIZE];
         char skip_confirm[MAX_BUFFER_SIZE];
         char unsafe_archive[MAX_BUFFER_SIZE];
-        char clean[MAX_BUFFER_SIZE];
         char discard[MAX_BUFFER_SIZE];
         char assign_desc[MAX_BUFFER_SIZE];
-        char modified[MAX_BUFFER_SIZE];
         char icon_only[MAX_BUFFER_SIZE];
         char text_only[MAX_BUFFER_SIZE];
         char text_icon[MAX_BUFFER_SIZE];
@@ -206,8 +188,6 @@ struct mux_lang {
         char high[MAX_BUFFER_SIZE];
         char minimal[MAX_BUFFER_SIZE];
         char maximum[MAX_BUFFER_SIZE];
-        char horizontal[MAX_BUFFER_SIZE];
-        char vertical[MAX_BUFFER_SIZE];
         char up[MAX_BUFFER_SIZE];
         char down[MAX_BUFFER_SIZE];
         char left[MAX_BUFFER_SIZE];
@@ -238,7 +218,6 @@ struct mux_lang {
         char help[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
         char none_hint[MAX_BUFFER_SIZE];
-        char info[MAX_BUFFER_SIZE];
         char unique[MAX_BUFFER_SIZE];
         char removed[MAX_BUFFER_SIZE];
         struct {
@@ -294,7 +273,6 @@ struct mux_lang {
                 char regular[MAX_BUFFER_SIZE];
             } local;
             struct {
-                char label[MAX_BUFFER_SIZE];
                 char casual[MAX_BUFFER_SIZE];
                 char core[MAX_BUFFER_SIZE];
                 char explorer[MAX_BUFFER_SIZE];
@@ -315,15 +293,10 @@ struct mux_lang {
         char load_app[MAX_BUFFER_SIZE];
         char no_app[MAX_BUFFER_SIZE];
         char none_hint[MAX_BUFFER_SIZE];
-        char archive[MAX_BUFFER_SIZE];
-        char terminal[MAX_BUFFER_SIZE];
-        char video[MAX_BUFFER_SIZE];
-        char task[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         struct {
             char archive[MAX_BUFFER_SIZE];
             char terminal[MAX_BUFFER_SIZE];
-            char video[MAX_BUFFER_SIZE];
             char task[MAX_BUFFER_SIZE];
         } help;
         struct {
@@ -360,7 +333,6 @@ struct mux_lang {
             char unreadable[MAX_BUFFER_SIZE];
         } backup;
         char overview[MAX_BUFFER_SIZE];
-        char installed[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
         char none_hint[MAX_BUFFER_SIZE];
         char title[MAX_BUFFER_SIZE];
@@ -373,7 +345,6 @@ struct mux_lang {
         char help[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
         char title[MAX_BUFFER_SIZE];
-        char core_down[MAX_BUFFER_SIZE];
         char misconfigured[MAX_BUFFER_SIZE];
         char invalid[MAX_BUFFER_SIZE];
     } muxassign;
@@ -489,7 +460,6 @@ struct mux_lang {
         struct {
             char remove_file[MAX_BUFFER_SIZE];
             char remove_dir[MAX_BUFFER_SIZE];
-            char load[MAX_BUFFER_SIZE];
         } error;
     } muxcollect;
 
@@ -498,20 +468,16 @@ struct mux_lang {
         char custom[MAX_BUFFER_SIZE];
         char general[MAX_BUFFER_SIZE];
         char access[MAX_BUFFER_SIZE];
-        char language[MAX_BUFFER_SIZE];
         char storage[MAX_BUFFER_SIZE];
         char power[MAX_BUFFER_SIZE];
-        char interface[MAX_BUFFER_SIZE];
         char backup[MAX_BUFFER_SIZE];
         struct {
             char connect[MAX_BUFFER_SIZE];
             char custom[MAX_BUFFER_SIZE];
             char general[MAX_BUFFER_SIZE];
             char access[MAX_BUFFER_SIZE];
-            char language[MAX_BUFFER_SIZE];
             char storage[MAX_BUFFER_SIZE];
             char power[MAX_BUFFER_SIZE];
-            char interface[MAX_BUFFER_SIZE];
             char backup[MAX_BUFFER_SIZE];
         } help;
         char overview[MAX_BUFFER_SIZE];
@@ -607,14 +573,9 @@ struct mux_lang {
         char none[MAX_BUFFER_SIZE];
         char none_hint[MAX_BUFFER_SIZE];
         char loading[MAX_BUFFER_SIZE];
-        char forget[MAX_BUFFER_SIZE];
-        char connect[MAX_BUFFER_SIZE];
-        char disconnect[MAX_BUFFER_SIZE];
         char connected[MAX_BUFFER_SIZE];
         char disconnected[MAX_BUFFER_SIZE];
-        char forget_confirm[MAX_BUFFER_SIZE];
         char starting[MAX_BUFFER_SIZE];
-        char unavailable[MAX_BUFFER_SIZE];
     } muxbtall;
 
     struct {
@@ -625,7 +586,6 @@ struct mux_lang {
         char info[MAX_BUFFER_SIZE];
         char help[MAX_BUFFER_SIZE];
         char connect[MAX_BUFFER_SIZE];
-        char disconnect[MAX_BUFFER_SIZE];
     } muxbtcon;
 
     struct {
@@ -674,7 +634,6 @@ struct mux_lang {
 
     struct {
         char title[MAX_BUFFER_SIZE];
-        char overview[MAX_BUFFER_SIZE];
         char shuffle[MAX_BUFFER_SIZE];
         char full_width[MAX_BUFFER_SIZE];
         char grid_mode[MAX_BUFFER_SIZE];
@@ -690,7 +649,6 @@ struct mux_lang {
             char front[MAX_BUFFER_SIZE];
             char fs_behind[MAX_BUFFER_SIZE];
             char fs_front[MAX_BUFFER_SIZE];
-            char original[MAX_BUFFER_SIZE];
             char scale[MAX_BUFFER_SIZE];
             char padding[MAX_BUFFER_SIZE];
             char placeholder[MAX_BUFFER_SIZE];
@@ -736,20 +694,6 @@ struct mux_lang {
             char history[MAX_BUFFER_SIZE];
             char both[MAX_BUFFER_SIZE];
         } save_screenshot;
-        struct {
-            char launch_swap[MAX_BUFFER_SIZE];
-            char shuffle[MAX_BUFFER_SIZE];
-            char box_art_image[MAX_BUFFER_SIZE];
-            char box_art_align[MAX_BUFFER_SIZE];
-            char full_width[MAX_BUFFER_SIZE];
-            char grid_mode[MAX_BUFFER_SIZE];
-            char grid_mode_art[MAX_BUFFER_SIZE];
-            char box_art_scale[MAX_BUFFER_SIZE];
-            char box_art_padding[MAX_BUFFER_SIZE];
-            char box_art_placeholder[MAX_BUFFER_SIZE];
-            char box_art_transition[MAX_BUFFER_SIZE];
-            char save_screenshot[MAX_BUFFER_SIZE];
-        } help;
     } muxcontent;
 
     struct {
@@ -763,9 +707,7 @@ struct mux_lang {
         char logo[MAX_BUFFER_SIZE];
         char overview[MAX_BUFFER_SIZE];
         char config[MAX_BUFFER_SIZE];
-        char gridmodecontent[MAX_BUFFER_SIZE];
         char theme[MAX_BUFFER_SIZE];
-        char themeopt[MAX_BUFFER_SIZE];
         char themeresolution[MAX_BUFFER_SIZE];
         char themescaling[MAX_BUFFER_SIZE];
         char screen[MAX_BUFFER_SIZE];
@@ -840,34 +782,8 @@ struct mux_lang {
         char pickles_startup_messages[MAX_BUFFER_SIZE];
         char pickles_achievement[MAX_BUFFER_SIZE];
         char power_off[MAX_BUFFER_SIZE];
-        char shuffle[MAX_BUFFER_SIZE];
         char chime[MAX_BUFFER_SIZE];
         char track_notice[MAX_BUFFER_SIZE];
-        char contentwidth[MAX_BUFFER_SIZE];
-        char content[MAX_BUFFER_SIZE];
-        struct {
-            char title[MAX_BUFFER_SIZE];
-            char behind[MAX_BUFFER_SIZE];
-            char front[MAX_BUFFER_SIZE];
-            char hide_grid_mode[MAX_BUFFER_SIZE];
-            char fs_behind[MAX_BUFFER_SIZE];
-            char fs_front[MAX_BUFFER_SIZE];
-            struct {
-                char title[MAX_BUFFER_SIZE];
-                char b_left[MAX_BUFFER_SIZE];
-                char b_mid[MAX_BUFFER_SIZE];
-                char b_right[MAX_BUFFER_SIZE];
-                char m_left[MAX_BUFFER_SIZE];
-                char m_mid[MAX_BUFFER_SIZE];
-                char m_right[MAX_BUFFER_SIZE];
-                char t_left[MAX_BUFFER_SIZE];
-                char t_mid[MAX_BUFFER_SIZE];
-                char t_right[MAX_BUFFER_SIZE];
-            } align;
-        } box_art;
-        struct {
-            char title[MAX_BUFFER_SIZE];
-        } font;
         struct {
             char title[MAX_BUFFER_SIZE];
             char volume[MAX_BUFFER_SIZE];
@@ -892,13 +808,6 @@ struct mux_lang {
             char exit[MAX_BUFFER_SIZE];
         } power;
         struct {
-            char title[MAX_BUFFER_SIZE];
-            char press_a[MAX_BUFFER_SIZE];
-            char hold_a[MAX_BUFFER_SIZE];
-            char load_state[MAX_BUFFER_SIZE];
-            char start_fresh[MAX_BUFFER_SIZE];
-        } launch_swap;
-        struct {
             char no_scale[MAX_BUFFER_SIZE];
             char scale[MAX_BUFFER_SIZE];
             char stretch[MAX_BUFFER_SIZE];
@@ -906,9 +815,7 @@ struct mux_lang {
         struct {
             char catalogue[MAX_BUFFER_SIZE];
             char config[MAX_BUFFER_SIZE];
-            char gridmodecontent[MAX_BUFFER_SIZE];
             char theme[MAX_BUFFER_SIZE];
-            char theme_opt[MAX_BUFFER_SIZE];
             char theme_scaling[MAX_BUFFER_SIZE];
             char theme_resolution[MAX_BUFFER_SIZE];
             char theme_alternate[MAX_BUFFER_SIZE];
@@ -925,21 +832,13 @@ struct mux_lang {
             char menu_adjust[MAX_BUFFER_SIZE];
             char video_wallpaper[MAX_BUFFER_SIZE];
             char background_scale[MAX_BUFFER_SIZE];
-            char boxartimage[MAX_BUFFER_SIZE];
-            char boxartalign[MAX_BUFFER_SIZE];
-            char boxarthide[MAX_BUFFER_SIZE];
-            char contentwidth[MAX_BUFFER_SIZE];
             char black_fade[MAX_BUFFER_SIZE];
-            char shuffle[MAX_BUFFER_SIZE];
-            char launchswap[MAX_BUFFER_SIZE];
-            char font[MAX_BUFFER_SIZE];
             char music[MAX_BUFFER_SIZE];
             char music_volume[MAX_BUFFER_SIZE];
             char sound[MAX_BUFFER_SIZE];
             char sound_volume[MAX_BUFFER_SIZE];
             char chime[MAX_BUFFER_SIZE];
             char track_notice[MAX_BUFFER_SIZE];
-            char content_options[MAX_BUFFER_SIZE];
             char header_height[MAX_BUFFER_SIZE];
             char footer_height[MAX_BUFFER_SIZE];
             char content_item_count[MAX_BUFFER_SIZE];
@@ -955,7 +854,6 @@ struct mux_lang {
 
     struct {
         char title[MAX_BUFFER_SIZE];
-        char overview[MAX_BUFFER_SIZE];
         char type[MAX_BUFFER_SIZE];
         char font_directory[MAX_BUFFER_SIZE];
         char directory_root[MAX_BUFFER_SIZE];
@@ -1022,7 +920,6 @@ struct mux_lang {
         char emmc[MAX_BUFFER_SIZE];
         char emmc_warning[MAX_BUFFER_SIZE];
         char highest[MAX_BUFFER_SIZE];
-        char warn[MAX_BUFFER_SIZE];
         struct {
             char vm_swap[MAX_BUFFER_SIZE];
             char dirty_ratio[MAX_BUFFER_SIZE];
@@ -1049,11 +946,6 @@ struct mux_lang {
 
     struct {
         char overview[MAX_BUFFER_SIZE];
-        char serial[MAX_BUFFER_SIZE];
-        char display[MAX_BUFFER_SIZE];
-        char tasks[MAX_BUFFER_SIZE];
-        char cores[MAX_BUFFER_SIZE];
-        char speed_range[MAX_BUFFER_SIZE];
         char day[MAX_BUFFER_SIZE];
         char hour[MAX_BUFFER_SIZE];
         char minute[MAX_BUFFER_SIZE];
@@ -1061,7 +953,6 @@ struct mux_lang {
         char memory_drop[MAX_BUFFER_SIZE];
         char edit_blocked[MAX_BUFFER_SIZE];
         char save_host[MAX_BUFFER_SIZE];
-        char report_ok[MAX_BUFFER_SIZE];
         char report_saved[MAX_BUFFER_SIZE];
         char report_fail[MAX_BUFFER_SIZE];
 
@@ -1164,7 +1055,6 @@ struct mux_lang {
             char temp[MAX_BUFFER_SIZE];
             char fan[MAX_BUFFER_SIZE];
             char cpu[MAX_BUFFER_SIZE];
-            char cores[MAX_BUFFER_SIZE];
             char speed[MAX_BUFFER_SIZE];
             char speed_range[MAX_BUFFER_SIZE];
             char governor[MAX_BUFFER_SIZE];
@@ -1554,7 +1444,6 @@ struct mux_lang {
     struct {
         char overview[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
-        char save[MAX_BUFFER_SIZE];
         char help[MAX_BUFFER_SIZE];
         char downloading[MAX_BUFFER_SIZE];
         char error_get_data[MAX_BUFFER_SIZE];
@@ -1608,7 +1497,6 @@ struct mux_lang {
             char name_angle[MAX_BUFFER_SIZE];
             char name_back[MAX_BUFFER_SIZE];
             char mascot_size[MAX_BUFFER_SIZE];
-            char discard[MAX_BUFFER_SIZE];
             char radius[MAX_BUFFER_SIZE];
             char glyph_scale[MAX_BUFFER_SIZE];
             char name_width[MAX_BUFFER_SIZE];
@@ -1633,8 +1521,6 @@ struct mux_lang {
             char centre[MAX_BUFFER_SIZE];
             char right[MAX_BUFFER_SIZE];
             char up[MAX_BUFFER_SIZE];
-            char change[MAX_BUFFER_SIZE];
-            char hide[MAX_BUFFER_SIZE];
             char show[MAX_BUFFER_SIZE];
             char page[MAX_BUFFER_SIZE];
             char slot[MAX_BUFFER_SIZE];
@@ -1665,8 +1551,6 @@ struct mux_lang {
             char depth[MAX_BUFFER_SIZE];
             char opacity[MAX_BUFFER_SIZE];
             char glyph[MAX_BUFFER_SIZE];
-            char reset[MAX_BUFFER_SIZE];
-            char preview[MAX_BUFFER_SIZE];
         } layout;
         struct {
             char app[MAX_BUFFER_SIZE];
@@ -1678,10 +1562,6 @@ struct mux_lang {
             char shutdown[MAX_BUFFER_SIZE];
             char reboot[MAX_BUFFER_SIZE];
         } abbr;
-        struct {
-            char error[MAX_BUFFER_SIZE];
-            char process[MAX_BUFFER_SIZE];
-        } kiosk;
         struct {
             char apps[MAX_BUFFER_SIZE];
             char config[MAX_BUFFER_SIZE];
@@ -1859,11 +1739,9 @@ struct mux_lang {
         char not_connected[MAX_BUFFER_SIZE];
         char deny_modify[MAX_BUFFER_SIZE];
         char deny_forget[MAX_BUFFER_SIZE];
-        char save[MAX_BUFFER_SIZE];
         char dhcp[MAX_BUFFER_SIZE];
         char statc[MAX_BUFFER_SIZE];
         char subnet[MAX_BUFFER_SIZE];
-        char profiles[MAX_BUFFER_SIZE];
         char connect_try[MAX_BUFFER_SIZE];
         char connect_deny[MAX_BUFFER_SIZE];
         char password[MAX_BUFFER_SIZE];
@@ -1875,13 +1753,10 @@ struct mux_lang {
         char identifier[MAX_BUFFER_SIZE];
         char profile_name[MAX_BUFFER_SIZE];
         char priority[MAX_BUFFER_SIZE];
-        char disabled[MAX_BUFFER_SIZE];
         char type[MAX_BUFFER_SIZE];
         char check[MAX_BUFFER_SIZE];
         char forget[MAX_BUFFER_SIZE];
         char forget_confirm[MAX_BUFFER_SIZE];
-        char wifi[MAX_BUFFER_SIZE];
-        char internet[MAX_BUFFER_SIZE];
         char status_label[MAX_BUFFER_SIZE];
         struct {
             char associating[MAX_BUFFER_SIZE];
@@ -1964,7 +1839,6 @@ struct mux_lang {
         char name[MAX_BUFFER_SIZE];
         char time[MAX_BUFFER_SIZE];
         char launch[MAX_BUFFER_SIZE];
-        char current[MAX_BUFFER_SIZE];
         char core[MAX_BUFFER_SIZE];
         char governor[MAX_BUFFER_SIZE];
         char control[MAX_BUFFER_SIZE];
@@ -1976,7 +1850,6 @@ struct mux_lang {
         char remcore[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
         char not_assigned[MAX_BUFFER_SIZE];
-        char storage[MAX_BUFFER_SIZE];
         char folder[MAX_BUFFER_SIZE];
         char primary[MAX_BUFFER_SIZE];
         char secondary[MAX_BUFFER_SIZE];
@@ -2001,7 +1874,6 @@ struct mux_lang {
         char overview[MAX_BUFFER_SIZE];
         char help[MAX_BUFFER_SIZE];
         char active[MAX_BUFFER_SIZE];
-        char reset[MAX_BUFFER_SIZE];
         char scope[MAX_BUFFER_SIZE];
         char scope_global[MAX_BUFFER_SIZE];
         struct {
@@ -2069,11 +1941,6 @@ struct mux_lang {
         char overview[MAX_BUFFER_SIZE];
         char catalogue[MAX_BUFFER_SIZE];
         char config[MAX_BUFFER_SIZE];
-        char theme[MAX_BUFFER_SIZE];
-        char theme_down[MAX_BUFFER_SIZE];
-        char invalid_ver[MAX_BUFFER_SIZE];
-        char invalid_res[MAX_BUFFER_SIZE];
-        char protected[MAX_BUFFER_SIZE];
         struct {
             char credit[MAX_BUFFER_SIZE];
             char custom[MAX_BUFFER_SIZE];
@@ -2082,7 +1949,6 @@ struct mux_lang {
             char catalogue_hint[MAX_BUFFER_SIZE];
             char config[MAX_BUFFER_SIZE];
             char config_hint[MAX_BUFFER_SIZE];
-            char theme[MAX_BUFFER_SIZE];
         } none;
     } muxpicker;
 
@@ -2334,9 +2200,7 @@ struct mux_lang {
 
     struct {
         char overview[MAX_BUFFER_SIZE];
-        char none[MAX_BUFFER_SIZE];
         char waiting[MAX_BUFFER_SIZE];
-        char saved[MAX_BUFFER_SIZE];
         char already_used[MAX_BUFFER_SIZE];
         char core_missing[MAX_BUFFER_SIZE];
         char input_label[MAX_BUFFER_SIZE];
@@ -2359,7 +2223,6 @@ struct mux_lang {
         char bios_ignore[MAX_BUFFER_SIZE];
         char core_process_stopped[MAX_BUFFER_SIZE];
         char core_process_stopped_help[MAX_BUFFER_SIZE];
-        char information_loading[MAX_BUFFER_SIZE];
         char resume[MAX_BUFFER_SIZE];
         char game_state[MAX_BUFFER_SIZE];
         char core_options[MAX_BUFFER_SIZE];
@@ -2518,7 +2381,6 @@ struct mux_lang {
             char sign_out[MAX_BUFFER_SIZE];
             char signed_out[MAX_BUFFER_SIZE];
             char account_score[MAX_BUFFER_SIZE];
-            char progress[MAX_BUFFER_SIZE];
             char not_entered[MAX_BUFFER_SIZE];
             char session_saved[MAX_BUFFER_SIZE];
             char signing_in[MAX_BUFFER_SIZE];
@@ -2542,7 +2404,6 @@ struct mux_lang {
             char progress_points[MAX_BUFFER_SIZE];
             char points_rarity[MAX_BUFFER_SIZE];
             char achievement_default[MAX_BUFFER_SIZE];
-            char leaderboard_default[MAX_BUFFER_SIZE];
             char no_achievements[MAX_BUFFER_SIZE];
             char no_leaderboards[MAX_BUFFER_SIZE];
             char leaderboard_loading[MAX_BUFFER_SIZE];
@@ -2608,7 +2469,6 @@ struct mux_lang {
             char section_states[MAX_BUFFER_SIZE];
             char trash[MAX_BUFFER_SIZE];
             char trash_none[MAX_BUFFER_SIZE];
-            char restore[MAX_BUFFER_SIZE];
             char restore_failed[MAX_BUFFER_SIZE];
             char purge[MAX_BUFFER_SIZE];
             char purge_title[MAX_BUFFER_SIZE];
@@ -2694,7 +2554,6 @@ struct mux_lang {
             char button_mapping_desc[MAX_BUFFER_SIZE];
         } save;
         struct {
-            char swap[MAX_BUFFER_SIZE];
             char inserted[MAX_BUFFER_SIZE];
             char disc[MAX_BUFFER_SIZE];
             char eject[MAX_BUFFER_SIZE];
@@ -2715,7 +2574,6 @@ struct mux_lang {
             char anti_flicker[MAX_BUFFER_SIZE];
             char run_ahead[MAX_BUFFER_SIZE];
             char run_ahead_failed[MAX_BUFFER_SIZE];
-            char refresh_mismatch[MAX_BUFFER_SIZE];
             char rumble[MAX_BUFFER_SIZE];
             char volume[MAX_BUFFER_SIZE];
             char show_fps[MAX_BUFFER_SIZE];
@@ -2880,8 +2738,6 @@ struct mux_lang {
             char category_display[MAX_BUFFER_SIZE];
             char category_sound[MAX_BUFFER_SIZE];
             char category_input[MAX_BUFFER_SIZE];
-            char category_performance[MAX_BUFFER_SIZE];
-            char category_hud[MAX_BUFFER_SIZE];
             char category_storage[MAX_BUFFER_SIZE];
             char category_advanced[MAX_BUFFER_SIZE];
             char port_1[MAX_BUFFER_SIZE];
@@ -2962,14 +2818,12 @@ struct mux_lang {
             char manual[MAX_BUFFER_SIZE];
             char enabled_combo[MAX_BUFFER_SIZE];
             char mode_combo[MAX_BUFFER_SIZE];
-            char reassigned_combo[MAX_BUFFER_SIZE];
             char unbound_combo[MAX_BUFFER_SIZE];
         } hotkeys_screen;
         struct {
             char miscellaneous[MAX_BUFFER_SIZE];
         } options_screen;
         struct {
-            char no_cheats[MAX_BUFFER_SIZE];
             char empty_help[MAX_BUFFER_SIZE];
             char toggle[MAX_BUFFER_SIZE];
             char manage[MAX_BUFFER_SIZE];
@@ -3007,7 +2861,6 @@ struct mux_lang {
             char overlay[MAX_BUFFER_SIZE];
             char overlay_pattern[MAX_BUFFER_SIZE];
             char overlay_opacity[MAX_BUFFER_SIZE];
-            char viewport[MAX_BUFFER_SIZE];
             char vignette[MAX_BUFFER_SIZE];
         } display_screen;
         struct {
@@ -3027,7 +2880,6 @@ struct mux_lang {
             char download_failed[MAX_BUFFER_SIZE];
             char integrity_failed[MAX_BUFFER_SIZE];
             char installed_done[MAX_BUFFER_SIZE];
-            char delete_label[MAX_BUFFER_SIZE];
             char delete_confirm[MAX_BUFFER_SIZE];
             char delete_done[MAX_BUFFER_SIZE];
             char delete_failed[MAX_BUFFER_SIZE];
@@ -3138,9 +2990,6 @@ struct mux_lang {
             char bios_optional[MAX_BUFFER_SIZE];
             char bios_required[MAX_BUFFER_SIZE];
             char checklist[MAX_BUFFER_SIZE];
-            char game_ready[MAX_BUFFER_SIZE];
-            char game_attention[MAX_BUFFER_SIZE];
-            char game_limited[MAX_BUFFER_SIZE];
             char available[MAX_BUFFER_SIZE];
             char save_protection[MAX_BUFFER_SIZE];
             char save_space[MAX_BUFFER_SIZE];
@@ -3173,24 +3022,15 @@ struct mux_lang {
             } pause;
             struct {
                 char core_options[MAX_BUFFER_SIZE];
-                char play_profile[MAX_BUFFER_SIZE];
                 char profile_safe[MAX_BUFFER_SIZE];
                 char profile_balanced[MAX_BUFFER_SIZE];
                 char profile_quality[MAX_BUFFER_SIZE];
                 char profile_user[MAX_BUFFER_SIZE];
                 char profile_save_current[MAX_BUFFER_SIZE];
-                char video[MAX_BUFFER_SIZE];
-                char sound[MAX_BUFFER_SIZE];
-                char input[MAX_BUFFER_SIZE];
-                char performance[MAX_BUFFER_SIZE];
-                char hud[MAX_BUFFER_SIZE];
-                char storage[MAX_BUFFER_SIZE];
-                char cheevo[MAX_BUFFER_SIZE];
                 char save_all[MAX_BUFFER_SIZE];
                 char save_desc[MAX_BUFFER_SIZE];
                 char readtime[MAX_BUFFER_SIZE];
                 char reset[MAX_BUFFER_SIZE];
-                char advanced[MAX_BUFFER_SIZE];
             } settings;
             struct {
                 char volume[MAX_BUFFER_SIZE];
@@ -3232,9 +3072,6 @@ struct mux_lang {
                 char state_thumbnail[MAX_BUFFER_SIZE];
             } performance;
             struct {
-                char viewport[MAX_BUFFER_SIZE];
-                char display[MAX_BUFFER_SIZE];
-                char overlay[MAX_BUFFER_SIZE];
                 char scaling[MAX_BUFFER_SIZE];
                 char rotate[MAX_BUFFER_SIZE];
                 char mirrored[MAX_BUFFER_SIZE];
@@ -3419,7 +3256,6 @@ struct mux_lang {
         char mode[MAX_BUFFER_SIZE];
         char colour[MAX_BUFFER_SIZE];
         char bright[MAX_BUFFER_SIZE];
-        char backend[MAX_BUFFER_SIZE];
         char zone_l[MAX_BUFFER_SIZE];
         char zone_sticks[MAX_BUFFER_SIZE];
         char zone_l_arc1[MAX_BUFFER_SIZE];
@@ -3443,12 +3279,6 @@ struct mux_lang {
             char theme[MAX_BUFFER_SIZE];
             char external[MAX_BUFFER_SIZE];
         } mode_name;
-        struct {
-            char autom[MAX_BUFFER_SIZE];
-            char sysfs[MAX_BUFFER_SIZE];
-            char serial[MAX_BUFFER_SIZE];
-            char joypad[MAX_BUFFER_SIZE];
-        } backend_name;
         struct {
             char mode[MAX_BUFFER_SIZE];
             char zone[MAX_BUFFER_SIZE];
@@ -3514,7 +3344,6 @@ struct mux_lang {
         char overview[MAX_BUFFER_SIZE];
         char help[MAX_BUFFER_SIZE];
         char none[MAX_BUFFER_SIZE];
-        char preview[MAX_BUFFER_SIZE];
         char loading[MAX_BUFFER_SIZE];
         char error_preview[MAX_BUFFER_SIZE];
         char default_name[MAX_BUFFER_SIZE];
@@ -3531,7 +3360,6 @@ struct mux_lang {
         char unreadable_hint[MAX_BUFFER_SIZE];
         char internal_emmc[MAX_BUFFER_SIZE];
         struct {
-            char module[MAX_BUFFER_SIZE];
             char primary[MAX_BUFFER_SIZE];
             char secondary[MAX_BUFFER_SIZE];
             char external[MAX_BUFFER_SIZE];
@@ -3685,7 +3513,6 @@ struct mux_lang {
         char saved[MAX_BUFFER_SIZE];
         char reset[MAX_BUFFER_SIZE];
         char enter[MAX_BUFFER_SIZE];
-        char layer[MAX_BUFFER_SIZE];
         char hint_light[MAX_BUFFER_SIZE];
         char hint_mono[MAX_BUFFER_SIZE];
         struct {
@@ -3756,7 +3583,6 @@ struct mux_lang {
         char quit[MAX_BUFFER_SIZE];
         char open_failed[MAX_BUFFER_SIZE];
         char page_failed[MAX_BUFFER_SIZE];
-        char page_count[MAX_BUFFER_SIZE];
         char loading[MAX_BUFFER_SIZE];
         char bookmarks[MAX_BUFFER_SIZE];
         char bookmark_add[MAX_BUFFER_SIZE];
@@ -3805,9 +3631,7 @@ struct mux_lang {
         char buffering_live_tv[MAX_BUFFER_SIZE];
         char loading_more[MAX_BUFFER_SIZE];
         char live_tv_unavailable[MAX_BUFFER_SIZE];
-        char resume[MAX_BUFFER_SIZE];
         char deinterlace[MAX_BUFFER_SIZE];
-        char history[MAX_BUFFER_SIZE];
         char play[MAX_BUFFER_SIZE];
         char bookmark_name[MAX_BUFFER_SIZE];
         char bookmark_remove[MAX_BUFFER_SIZE];
@@ -3817,11 +3641,6 @@ struct mux_lang {
         char idle_screensaver[MAX_BUFFER_SIZE];
         char auto_play[MAX_BUFFER_SIZE];
         char continue_playback[MAX_BUFFER_SIZE];
-        char stop_playback[MAX_BUFFER_SIZE];
-        char screen_information[MAX_BUFFER_SIZE];
-        char play_time[MAX_BUFFER_SIZE];
-        char overlay_scanlines[MAX_BUFFER_SIZE];
-        char overlay_grid[MAX_BUFFER_SIZE];
         char resolution[MAX_BUFFER_SIZE];
         char queued_frames[MAX_BUFFER_SIZE];
         char dropped_frames[MAX_BUFFER_SIZE];
@@ -3960,14 +3779,11 @@ struct mux_lang {
         char overview[MAX_BUFFER_SIZE];
         char theme_removed[MAX_BUFFER_SIZE];
         char theme_extracting[MAX_BUFFER_SIZE];
-        char none[MAX_BUFFER_SIZE];
-        char download[MAX_BUFFER_SIZE];
         struct {
             char theme[MAX_BUFFER_SIZE];
             char data[MAX_BUFFER_SIZE];
             char preview[MAX_BUFFER_SIZE];
         } down;
-        char remove[MAX_BUFFER_SIZE];
         char error_get_data[MAX_BUFFER_SIZE];
         char no_credit[MAX_BUFFER_SIZE];
     } muxthemedown;
@@ -3989,13 +3805,11 @@ struct mux_lang {
             char grid[MAX_BUFFER_SIZE];
             char hdmi[MAX_BUFFER_SIZE];
             char language[MAX_BUFFER_SIZE];
-            char lookup[MAX_BUFFER_SIZE];
         } help;
     } muxthemefilter;
 
     struct {
         char title[MAX_BUFFER_SIZE];
-        char overview[MAX_BUFFER_SIZE];
         char header_height[MAX_BUFFER_SIZE];
         char footer_height[MAX_BUFFER_SIZE];
         char content_item_count[MAX_BUFFER_SIZE];
@@ -4008,8 +3822,6 @@ struct mux_lang {
         char glyph_native[MAX_BUFFER_SIZE];
         char label_width[MAX_BUFFER_SIZE];
         struct {
-            char header_height[MAX_BUFFER_SIZE];
-            char footer_height[MAX_BUFFER_SIZE];
             char content_item_count[MAX_BUFFER_SIZE];
             char glyph_list[MAX_BUFFER_SIZE];
             char glyph_footer[MAX_BUFFER_SIZE];
@@ -4068,7 +3880,6 @@ struct mux_lang {
         char incbright[MAX_BUFFER_SIZE];
         char incvolume[MAX_BUFFER_SIZE];
         char maxgpu[MAX_BUFFER_SIZE];
-        char doublebuffer[MAX_BUFFER_SIZE];
         char audioready[MAX_BUFFER_SIZE];
         char audioswap[MAX_BUFFER_SIZE];
         char audiosuspend[MAX_BUFFER_SIZE];
@@ -4146,7 +3957,6 @@ struct mux_lang {
             char inc_bright[MAX_BUFFER_SIZE];
             char inc_volume[MAX_BUFFER_SIZE];
             char max_gpu[MAX_BUFFER_SIZE];
-            char double_buffer[MAX_BUFFER_SIZE];
             char audio_ready[MAX_BUFFER_SIZE];
             char audio_swap[MAX_BUFFER_SIZE];
             char audio_suspend[MAX_BUFFER_SIZE];
@@ -4209,7 +4019,6 @@ struct mux_lang {
             char hk_shot[MAX_BUFFER_SIZE];
             char audio_sink[MAX_BUFFER_SIZE];
             char soundfont[MAX_BUFFER_SIZE];
-            char resolution[MAX_BUFFER_SIZE];
             char input_remap[MAX_BUFFER_SIZE];
             char pass_code[MAX_BUFFER_SIZE];
             char display_temp[MAX_BUFFER_SIZE];
@@ -4221,19 +4030,6 @@ struct mux_lang {
         char dflt[MAX_BUFFER_SIZE];
         char collection[MAX_BUFFER_SIZE];
         char history[MAX_BUFFER_SIZE];
-        char abandoned[MAX_BUFFER_SIZE];
-        char alternate[MAX_BUFFER_SIZE];
-        char backlog[MAX_BUFFER_SIZE];
-        char complected[MAX_BUFFER_SIZE];
-        char completed[MAX_BUFFER_SIZE];
-        char cursed[MAX_BUFFER_SIZE];
-        char experimental[MAX_BUFFER_SIZE];
-        char homebrew[MAX_BUFFER_SIZE];
-        char inprogress[MAX_BUFFER_SIZE];
-        char patched[MAX_BUFFER_SIZE];
-        char replay[MAX_BUFFER_SIZE];
-        char romhack[MAX_BUFFER_SIZE];
-        char translated[MAX_BUFFER_SIZE];
         struct {
             char dflt[MAX_BUFFER_SIZE];
             char collection[MAX_BUFFER_SIZE];
@@ -4243,7 +4039,6 @@ struct mux_lang {
     } muxsort;
 
     struct {
-        char title[MAX_BUFFER_SIZE];
         struct {
             char header_bar[MAX_BUFFER_SIZE];
             char appearance[MAX_BUFFER_SIZE];
@@ -4255,7 +4050,6 @@ struct mux_lang {
             char launching[MAX_BUFFER_SIZE];
             char font[MAX_BUFFER_SIZE];
         } section;
-        char overview[MAX_BUFFER_SIZE];
         char sort[MAX_BUFFER_SIZE];
         char battery[MAX_BUFFER_SIZE];
         char clock[MAX_BUFFER_SIZE];
@@ -4355,7 +4149,6 @@ struct mux_lang {
             char rem_sqpa[MAX_BUFFER_SIZE];
         } name;
         struct {
-            char sort[MAX_BUFFER_SIZE];
             char battery[MAX_BUFFER_SIZE];
             char clock[MAX_BUFFER_SIZE];
             char network[MAX_BUFFER_SIZE];
@@ -4407,7 +4200,6 @@ struct mux_lang {
             char power_off[MAX_BUFFER_SIZE];
             char grid_mode_content[MAX_BUFFER_SIZE];
             char box_art_hide[MAX_BUFFER_SIZE];
-            char font[MAX_BUFFER_SIZE];
         } help;
     } muxvisual;
 

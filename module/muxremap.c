@@ -32,10 +32,10 @@ static const remap_slot_def slot_defs[REMAP_SLOT_COUNT] = {
     {"start", "Start", 0},
     {"back", "Select", 0},
     {"guide", "Menu", 0},
-    {"dpup", "DPAD Up", 0},
-    {"dpdown", "DPAD Down", 0},
-    {"dpleft", "DPAD Left", 0},
-    {"dpright", "DPAD Right", 0},
+    {"dpup", "D-pad Up", 0},
+    {"dpdown", "D-pad Down", 0},
+    {"dpleft", "D-pad Left", 0},
+    {"dpright", "D-pad Right", 0},
     {"leftx", "Left X", 1},
     {"lefty", "Left Y", 1},
     {"rightx", "Right X", 1},
@@ -44,22 +44,22 @@ static const remap_slot_def slot_defs[REMAP_SLOT_COUNT] = {
 
 static char phys[REMAP_SLOT_COUNT][32];
 
-static lv_obj_t *item_panels[REMAP_SLOT_COUNT];
-static lv_obj_t *item_labels[REMAP_SLOT_COUNT];
-static lv_obj_t *item_values[REMAP_SLOT_COUNT];
-static lv_obj_t *item_glyphs[REMAP_SLOT_COUNT];
+static mux_item_t *item_panels[REMAP_SLOT_COUNT];
+static mux_item_t *item_labels[REMAP_SLOT_COUNT];
+static mux_item_t *item_values[REMAP_SLOT_COUNT];
+static mux_item_t *item_glyphs[REMAP_SLOT_COUNT];
 
-static lv_obj_t *device_panel = NULL;
-static lv_obj_t *device_label = NULL;
-static lv_obj_t *device_value = NULL;
-static lv_obj_t *device_glyph = NULL;
+static mux_item_t *device_panel = NULL;
+static mux_item_t *device_label = NULL;
+static mux_item_t *device_value = NULL;
+static mux_item_t *device_glyph = NULL;
 
-static lv_obj_t *layout_panel = NULL;
-static lv_obj_t *layout_label = NULL;
-static lv_obj_t *layout_value = NULL;
-static lv_obj_t *layout_glyph = NULL;
+static mux_item_t *layout_panel = NULL;
+static mux_item_t *layout_label = NULL;
+static mux_item_t *layout_value = NULL;
+static mux_item_t *layout_glyph = NULL;
 
-static int has_device_item = 0;
+static int ctrl_is_board = 0;
 
 static char ctrl_guid[64] = "";
 static char ctrl_name[128] = "";
@@ -68,7 +68,7 @@ static int remap_dev_idx = 0;
 static volatile int capture_active = 0;
 static int capture_target = -1;
 static int capture_pending_clear = 0;
-static lv_timer_t *capture_timeout_timer = NULL;
+static mux_timer_t *capture_timeout_timer = NULL;
 static int capture_timeout_seconds = 0;
 
 #define AXIS_CAPTURE_THRESHOLD  16384
@@ -76,19 +76,32 @@ static int capture_timeout_seconds = 0;
 #define CAPTURE_TIMEOUT_SECONDS 3
 
 static int remap_layout = 0; // 0 = Retro, 1 = Modern
-static int pending_layout = -1;
 
 static int entry_layout = 0;
 
 static int mapping_modified = 0;
-static mux_dialogue save_dlg;
 
-static void detect_device_at(const int idx) {
-    ctrl_guid[0] = '\0';
-    ctrl_name[0] = '\0';
+static int has_other_device(void) {
+    return mu_joystick_count() > 1;
+}
 
-    // Pull GUID from the board SDL map for the primary device if available
-    if (idx == 0 && device.board.sdl_map[0] != '\0') {
+static int find_board_index(void) {
+    int num = 0;
+    int found = 0;
+    SDL_JoystickID *ids = SDL_GetJoysticks(&num);
+
+    for (int i = 0; ids && i < num; i++) {
+        if (!mux_input_is_board_guid(SDL_GetJoystickGUIDForID(ids[i]))) continue;
+        found = i;
+        break;
+    }
+
+    SDL_free(ids);
+    return found;
+}
+
+static void read_board_guid(void) {
+    if (device.board.sdl_map[0] != '\0') {
         const char *c1 = strchr(device.board.sdl_map, ',');
         if (c1) {
             const size_t gl = (size_t) (c1 - device.board.sdl_map);
@@ -98,6 +111,11 @@ static void detect_device_at(const int idx) {
             }
         }
     }
+}
+
+static void detect_device_at(const int idx) {
+    ctrl_guid[0] = '\0';
+    ctrl_name[0] = '\0';
 
     SDL_SetGamepadEventsEnabled(true);
     SDL_SetJoystickEventsEnabled(true);
@@ -108,13 +126,15 @@ static void detect_device_at(const int idx) {
     SDL_JoystickID *ids = SDL_GetJoysticks(&num);
     if (!ids || idx >= num) {
         SDL_free(ids);
+        ctrl_is_board = 1;
+        read_board_guid();
         return;
     }
 
-    if (ctrl_guid[0] == '\0') {
-        const SDL_GUID guid = SDL_GetJoystickGUIDForID(ids[idx]);
-        SDL_GUIDToString(guid, ctrl_guid, sizeof(ctrl_guid));
-    }
+    const SDL_GUID guid = SDL_GetJoystickGUIDForID(ids[idx]);
+    ctrl_is_board = mux_input_is_board_guid(guid);
+    if (ctrl_is_board) read_board_guid();
+    if (ctrl_guid[0] == '\0') SDL_GUIDToString(guid, ctrl_guid, sizeof(ctrl_guid));
 
     // Use the actual SDL input name (e.g. "muOS-Keys"), not the board internal name...
     const char *name = SDL_GetJoystickNameForID(ids[idx]);
@@ -156,10 +176,10 @@ static int slot_index_for_key(const char *gc_key) {
     return -1;
 }
 
-// The boards own built-in controls are always device index 0 and is the only source
+// The boards own built-in controls are the only source
 // of a sane fallback physical input we can trust for a cleared critical slot, very important!
 static int get_board_default_phys(const int idx, char *out) {
-    if (remap_dev_idx != 0 || !device.board.sdl_map[0]) return 0;
+    if (!ctrl_is_board || !device.board.sdl_map[0]) return 0;
 
     parse_gcdb_value(device.board.sdl_map, slot_defs[idx].gc_key, out);
     return strcmp(out, EMPTY_SLOT) != 0;
@@ -273,10 +293,13 @@ static void load_current_mapping(void) {
                                                 : OPT_PATH "share/info/gamecontrollerdb/retro.txt";
     if (ctrl_guid[0] && load_from_file(layout_file, ctrl_guid)) return;
 
-    if (remap_dev_idx == 0 && device.board.sdl_map[0]) {
-        for (int i = 0; i < REMAP_SLOT_COUNT; i++)
-            parse_gcdb_slot(device.board.sdl_map, i);
-    }
+    char *active = ctrl_is_board ? NULL : SDL_GetGamepadMappingForGUID(SDL_StringToGUID(ctrl_guid));
+    const char *line = ctrl_is_board ? device.board.sdl_map : active;
+
+    for (int i = 0; line && line[0] && i < REMAP_SLOT_COUNT; i++)
+        parse_gcdb_slot(line, i);
+
+    SDL_free(active);
 }
 
 static void build_mapping_line(char *buf) {
@@ -296,85 +319,28 @@ static void build_mapping_line(char *buf) {
 }
 
 static int focused_slot(void) {
-    lv_obj_t *panel = lv_group_get_focused(ui_group_panel);
+    mux_item_t *panel = mux_get_focused(ui_group_panel);
     if (!panel) return REMAP_DEVICE_ITEM;
 
-    return (int) (intptr_t) lv_obj_get_user_data(panel);
+    return (int) (intptr_t) mux_get_data(panel);
 }
 
 static void refresh_slot_labels(void) {
     char label[PHYS_LABEL_SIZE];
     for (int i = 0; i < REMAP_SLOT_COUNT; i++) {
         phys_to_label(phys[i], label);
-        lv_label_set_text(item_values[i], label);
+        mux_text_set(item_values[i], label);
     }
 }
 
 static void check_focus(void) {
     const int slot = focused_slot();
+    const int is_button = slot != REMAP_DEVICE_ITEM && slot != REMAP_LAYOUT_ITEM;
 
-    lv_label_set_text(ui_lbl_nav_b, mapping_modified ? lang.generic.save : lang.generic.back);
-    lv_obj_clear_flag(ui_lbl_nav_b, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_clear_flag(ui_lbl_nav_b_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-
-    if (slot == REMAP_DEVICE_ITEM) {
-        if (has_device_item) {
-            lv_label_set_text(ui_lbl_nav_a, lang.generic.change);
-            lv_obj_clear_flag(ui_lbl_nav_a, MU_OBJ_FLAG_HIDE_FLOAT);
-            lv_obj_clear_flag(ui_lbl_nav_a_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-            lv_obj_clear_flag(ui_lbl_nav_lr, MU_OBJ_FLAG_HIDE_FLOAT);
-            lv_obj_clear_flag(ui_lbl_nav_lr_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        } else {
-            lv_obj_add_flag(ui_lbl_nav_a, MU_OBJ_FLAG_HIDE_FLOAT);
-            lv_obj_add_flag(ui_lbl_nav_a_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-            lv_obj_add_flag(ui_lbl_nav_lr, MU_OBJ_FLAG_HIDE_FLOAT);
-            lv_obj_add_flag(ui_lbl_nav_lr_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        }
-        lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else if (slot == REMAP_LAYOUT_ITEM) {
-        lv_label_set_text(ui_lbl_nav_a, lang.generic.change);
-        lv_obj_clear_flag(ui_lbl_nav_a, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_a_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_lr, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_lr_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_label_set_text(ui_lbl_nav_a, lang.generic.select);
-        lv_obj_clear_flag(ui_lbl_nav_a, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_a_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_lr, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_lr_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
-}
-
-static void update_footer_glyph(lv_obj_t *glyph, const char *name) {
-    if (!glyph) return;
-
-    char image_path[MAX_BUFFER_SIZE];
-    char image_embed[MAX_BUFFER_SIZE];
-
-    if (generate_image_embed(
-            mux_dim, "footer", name, image_path, sizeof(image_path), image_embed, sizeof(image_embed)
-        )) {
-        const int footer_target = resolve_glyph_size(
-            config.settings.themeopt.glyph_size_footer, theme.glyph.footer, theme.footer.height * 3 / 4
-        );
-
-        append_glyph_size_hint(image_embed, sizeof(image_embed), footer_target);
-        set_footer_glyph_image(glyph, image_embed);
-    }
-
-    lv_obj_update_layout(glyph);
+    nav_show(nav_btn_lr, slot == REMAP_LAYOUT_ITEM || (slot == REMAP_DEVICE_ITEM && has_other_device()));
+    nav_show(nav_btn_a, is_button);
+    nav_show(nav_btn_x, is_button);
+    nav_show(nav_btn_y, is_button);
 }
 
 static void apply_layout(const int layout) {
@@ -390,12 +356,9 @@ static void apply_layout(const int layout) {
     check_focus();
 
     if (layout_value)
-        lv_label_set_text(layout_value, remap_layout == 1 ? lang.muxremap.layout_modern : lang.muxremap.layout_retro);
+        mux_text_set(layout_value, remap_layout == 1 ? lang.muxremap.layout_modern : lang.muxremap.layout_retro);
 
-    update_footer_glyph(ui_lbl_nav_a_glyph, remap_layout ? "b" : "a");
-    update_footer_glyph(ui_lbl_nav_b_glyph, remap_layout ? "a" : "b");
-    update_footer_glyph(ui_lbl_nav_x_glyph, remap_layout ? "y" : "x");
-    update_footer_glyph(ui_lbl_nav_y_glyph, remap_layout ? "x" : "y");
+    footer_reload_glyphs();
 }
 
 static void cycle_to_next_device(void) {
@@ -414,9 +377,9 @@ static void cycle_to_next_device(void) {
     mapping_modified = 0;
     check_focus();
 
-    if (device_value) lv_label_set_text(device_value, ctrl_name[0] ? ctrl_name : lang.generic.unknown);
+    if (device_value) mux_text_set(device_value, ctrl_name[0] ? ctrl_name : lang.generic.unknown);
 
-    lv_label_set_text(ui_lbl_title, ctrl_name[0] ? ctrl_name : lang.muxtweakgen.inputremap);
+    mux_text_set(ui_lbl_title, ctrl_name[0] ? ctrl_name : lang.muxtweakgen.inputremap);
 
     play_sound(snd_navigate);
 }
@@ -426,16 +389,11 @@ static void close_remap_module(void) {
     mux_input_stop();
 }
 
-static void hide_save_dialog(void) {
-    dialogue_dismiss(&save_dlg);
-    check_focus();
-}
-
 static void clear_capture_state(void) {
     capture_active = 0;
     capture_target = -1;
     capture_pending_clear = 0;
-    SAFE_DELETE(capture_timeout_timer, lv_timer_del);
+    SAFE_DELETE(capture_timeout_timer, mux_timer_stop);
 }
 
 static void set_capture_countdown_label(void) {
@@ -443,10 +401,10 @@ static void set_capture_countdown_label(void) {
 
     char label[PHYS_LABEL_SIZE];
     snprintf(label, sizeof(label), "%s (%d)", lang.muxremap.waiting, capture_timeout_seconds);
-    lv_label_set_text(item_values[capture_target], label);
+    mux_text_set(item_values[capture_target], label);
 }
 
-static void capture_timeout_cb(lv_timer_t *t) {
+static void capture_timeout_cb(mux_timer_t *t) {
     capture_timeout_seconds--;
 
     if (capture_timeout_seconds > 0) {
@@ -454,13 +412,13 @@ static void capture_timeout_cb(lv_timer_t *t) {
         return;
     }
 
-    lv_timer_del(t);
+    mux_timer_stop(t);
     capture_timeout_timer = NULL;
 
     if (capture_target >= 0 && capture_target < REMAP_SLOT_COUNT) {
         char label[PHYS_LABEL_SIZE];
         phys_to_label(phys[capture_target], label);
-        lv_label_set_text(item_values[capture_target], label);
+        mux_text_set(item_values[capture_target], label);
     }
 
     clear_capture_state();
@@ -482,7 +440,7 @@ static void raw_event_capture(const SDL_Event *ev) {
         return;
     }
 
-    if (!capture_active || capture_target < 0 || dialogue_active(&save_dlg)) return;
+    if (!capture_active || capture_target < 0) return;
 
     char phys_str[32] = "";
 
@@ -524,26 +482,13 @@ static void raw_event_capture(const SDL_Event *ev) {
     snprintf(phys[capture_target], sizeof(phys[0]), "%s", phys_str);
     char label[PHYS_LABEL_SIZE];
     phys_to_label(phys[capture_target], label);
-    lv_label_set_text(item_values[capture_target], label);
+    mux_text_set(item_values[capture_target], label);
 
     mapping_modified = 1;
     capture_pending_clear = 1;
-    SAFE_DELETE(capture_timeout_timer, lv_timer_del);
+    SAFE_DELETE(capture_timeout_timer, mux_timer_stop);
 
     check_focus();
-}
-
-static void cycle_layout(void) {
-    const int new_layout = 1 - remap_layout;
-    if (mapping_modified) {
-        pending_layout = new_layout;
-        play_sound(snd_info_open);
-        dialogue_open(&save_dlg, &theme);
-        return;
-    }
-
-    apply_layout(new_layout);
-    play_sound(snd_navigate);
 }
 
 // This is a fallback catch... So DPAD and A+B must never all be capable of ending up unmapped,
@@ -593,43 +538,38 @@ static int do_save(void) {
     return 1;
 }
 
+static void leave(const int save) {
+    if (save && mapping_modified && !do_save()) return;
+    if (!save) apply_layout(entry_layout);
+
+    close_remap_module();
+}
+
+static void switch_layout(const int save) {
+    if (save && mapping_modified) {
+        if (!do_save()) return;
+        entry_layout = remap_layout;
+    }
+
+    apply_layout(1 - remap_layout);
+}
+
+static void cycle_layout(void) {
+    if (ask_unsaved(mapping_modified, NULL, switch_layout)) return;
+
+    play_sound(snd_navigate);
+    switch_layout(1);
+}
+
 static void handle_a(void) {
     if (hold_call) return;
-
-    if (dialogue_active(&save_dlg)) {
-        const mux_unsaved_opt opt = (mux_unsaved_opt) save_dlg.selected;
-
-        dialogue_mark_silent(&save_dlg);
-        hide_save_dialog();
-
-        if (opt == mux_unsaved_save) {
-            if (!do_save()) {
-                pending_layout = -1;
-                check_focus();
-                return;
-            }
-
-            entry_layout = remap_layout;
-        }
-
-        if (pending_layout >= 0) {
-            apply_layout(pending_layout);
-            pending_layout = -1;
-            play_sound(snd_navigate);
-        } else {
-            if (opt == mux_unsaved_discard) apply_layout(entry_layout);
-            play_sound(opt == mux_unsaved_save ? snd_confirm : snd_back);
-            close_remap_module();
-        }
-        return;
-    }
 
     if (capture_active) return;
 
     const int slot = focused_slot();
 
     if (slot == REMAP_DEVICE_ITEM) {
-        if (has_device_item) cycle_to_next_device();
+        if (has_other_device()) cycle_to_next_device();
         return;
     }
 
@@ -643,7 +583,7 @@ static void handle_a(void) {
     capture_target = slot;
     capture_active = 1;
     capture_timeout_seconds = CAPTURE_TIMEOUT_SECONDS;
-    capture_timeout_timer = lv_timer_create(capture_timeout_cb, CAPTURE_TIMEOUT_TICK_MS, NULL);
+    capture_timeout_timer = mux_timer_new(CAPTURE_TIMEOUT_TICK_MS, capture_timeout_cb, NULL);
 
     set_capture_countdown_label();
     play_sound(snd_confirm);
@@ -657,27 +597,11 @@ static void handle_b(void) {
         return;
     }
 
-    if (dialogue_active(&save_dlg)) {
-        dialogue_mark_cancelled(&save_dlg);
-        hide_save_dialog();
-        return;
-    }
-
-    if (mapping_modified) {
-        pending_layout = -1;
-        play_sound(snd_info_open);
-        dialogue_open(&save_dlg, &theme);
-        return;
-    }
-
-    play_sound(snd_back);
-    close_remap_module();
+    leave_settings(mapping_modified, leave);
 }
 
 static void handle_x(void) {
-    if (orientation_handle_skip()) return;
-
-    if (hold_call || capture_active || dialogue_active(&save_dlg)) return;
+    if (hold_call || capture_active) return;
 
     const int slot = focused_slot();
     if (slot < 0 || slot >= REMAP_SLOT_COUNT) return;
@@ -685,14 +609,14 @@ static void handle_x(void) {
     play_sound(snd_info_close);
 
     snprintf(phys[slot], sizeof(phys[0]), EMPTY_SLOT);
-    lv_label_set_text(item_values[slot], phys[slot]);
+    mux_text_set(item_values[slot], phys[slot]);
     mapping_modified = 1;
 
     check_focus();
 }
 
 static void handle_y(void) {
-    if (hold_call || capture_active || dialogue_active(&save_dlg)) return;
+    if (hold_call || capture_active) return;
 
     play_sound(snd_info_close);
 
@@ -704,10 +628,10 @@ static void handle_y(void) {
 }
 
 static void handle_dpad_left(void) {
-    if (capture_active || dialogue_active(&save_dlg)) return;
+    if (capture_active) return;
     const int slot = focused_slot();
 
-    if (slot == REMAP_DEVICE_ITEM && has_device_item) {
+    if (slot == REMAP_DEVICE_ITEM && has_other_device()) {
         cycle_to_next_device();
     } else if (slot == REMAP_LAYOUT_ITEM) {
         cycle_layout();
@@ -715,10 +639,10 @@ static void handle_dpad_left(void) {
 }
 
 static void handle_dpad_right(void) {
-    if (capture_active || dialogue_active(&save_dlg)) return;
+    if (capture_active) return;
     const int slot = focused_slot();
 
-    if (slot == REMAP_DEVICE_ITEM && has_device_item) {
+    if (slot == REMAP_DEVICE_ITEM && has_other_device()) {
         cycle_to_next_device();
     } else if (slot == REMAP_LAYOUT_ITEM) {
         cycle_layout();
@@ -728,12 +652,6 @@ static void handle_dpad_right(void) {
 static void handle_dpad_up(void) {
     if (capture_active) return;
 
-    if (dialogue_active(&save_dlg)) {
-        dialogue_navigate(&save_dlg, &theme, -1);
-        play_sound(snd_navigate);
-        return;
-    }
-
     handle_list_nav_up();
     check_focus();
 }
@@ -741,45 +659,29 @@ static void handle_dpad_up(void) {
 static void handle_dpad_down(void) {
     if (capture_active) return;
 
-    if (dialogue_active(&save_dlg)) {
-        dialogue_navigate(&save_dlg, &theme, +1);
-        play_sound(snd_navigate);
-        return;
-    }
-
     handle_list_nav_down();
     check_focus();
 }
 
 static void handle_dpad_up_hold(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad_hold(&save_dlg, &theme, -1, !swap_axis);
-        return;
-    }
-
     handle_list_nav_up_hold();
     check_focus();
 }
 
 static void handle_dpad_down_hold(void) {
-    if (dialogue_active(&save_dlg)) {
-        dialogue_handle_dpad_hold(&save_dlg, &theme, +1, !swap_axis);
-        return;
-    }
-
     handle_list_nav_down_hold();
     check_focus();
 }
 
 static void handle_page_up(void) {
-    if (capture_active || dialogue_active(&save_dlg)) return;
+    if (capture_active) return;
 
     handle_list_nav_page_up();
     check_focus();
 }
 
 static void handle_page_down(void) {
-    if (capture_active || dialogue_active(&save_dlg)) return;
+    if (capture_active) return;
 
     handle_list_nav_page_down();
     check_focus();
@@ -788,74 +690,71 @@ static void handle_page_down(void) {
 static void init_navigation_group(void) {
     reset_ui_groups();
 
-    const int num_joy = mu_joystick_count();
-    has_device_item = num_joy > 1;
-
     {
-        device_panel = lv_obj_create(ui_pnl_content);
+        device_panel = mux_box_new(ui_pnl_content);
         apply_theme_list_panel(device_panel);
 
-        device_label = lv_label_create(device_panel);
+        device_label = mux_text_new(device_panel);
         apply_theme_option_item_label(&theme, device_label, lang.muxremap.input_label, 1);
 
-        device_value = lv_label_create(device_panel);
+        device_value = mux_text_new(device_panel);
         apply_theme_list_value(&theme, device_value, ctrl_name[0] ? ctrl_name : lang.generic.unknown);
 
-        device_glyph = lv_img_create(device_panel);
+        device_glyph = mux_image_new(device_panel);
         apply_theme_list_glyph(&theme, device_glyph, mux_module, "input");
 
-        lv_obj_set_user_data(device_panel, (void *) (intptr_t) REMAP_DEVICE_ITEM);
+        mux_set_data(device_panel, (void *) (intptr_t) REMAP_DEVICE_ITEM);
 
-        lv_group_add_obj(ui_group, device_label);
-        lv_group_add_obj(ui_group_value, device_value);
-        lv_group_add_obj(ui_group_glyph, device_glyph);
-        lv_group_add_obj(ui_group_panel, device_panel);
+        mux_focus_list_add(ui_group, device_label);
+        mux_focus_list_add(ui_group_value, device_value);
+        mux_focus_list_add(ui_group_glyph, device_glyph);
+        mux_focus_list_add(ui_group_panel, device_panel);
     }
 
     {
-        layout_panel = lv_obj_create(ui_pnl_content);
+        layout_panel = mux_box_new(ui_pnl_content);
         apply_theme_list_panel(layout_panel);
 
-        layout_label = lv_label_create(layout_panel);
+        layout_label = mux_text_new(layout_panel);
         apply_theme_option_item_label(&theme, layout_label, lang.muxremap.layout_label, 1);
 
-        layout_value = lv_label_create(layout_panel);
+        layout_value = mux_text_new(layout_panel);
         apply_theme_list_value(
             &theme, layout_value, remap_layout == 1 ? lang.muxremap.layout_modern : lang.muxremap.layout_retro
         );
 
-        layout_glyph = lv_img_create(layout_panel);
+        layout_glyph = mux_image_new(layout_panel);
         apply_theme_list_glyph(&theme, layout_glyph, mux_module, "layout");
 
-        lv_group_add_obj(ui_group, layout_label);
-        lv_group_add_obj(ui_group_value, layout_value);
-        lv_group_add_obj(ui_group_glyph, layout_glyph);
-        lv_group_add_obj(ui_group_panel, layout_panel);
+        mux_focus_list_add(ui_group, layout_label);
+        mux_focus_list_add(ui_group_value, layout_value);
+        mux_focus_list_add(ui_group_glyph, layout_glyph);
+        mux_focus_list_add(ui_group_panel, layout_panel);
 
-        lv_obj_set_user_data(layout_panel, (void *) (intptr_t) REMAP_LAYOUT_ITEM);
+        mux_set_data(layout_panel, (void *) (intptr_t) REMAP_LAYOUT_ITEM);
     }
 
     for (int i = 0; i < REMAP_SLOT_COUNT; i++) {
-        lv_obj_t *panel = lv_obj_create(ui_pnl_content);
+        mux_item_t *panel = mux_box_new(ui_pnl_content);
         apply_theme_list_panel(panel);
 
-        lv_obj_t *label = lv_label_create(panel);
+        mux_item_t *label = mux_text_new(panel);
         apply_theme_option_item_label(&theme, label, slot_defs[i].label, 1);
 
         char val_label[PHYS_LABEL_SIZE];
         phys_to_label(phys[i], val_label);
-        lv_obj_t *value = lv_label_create(panel);
+        mux_item_t *value = mux_text_new(panel);
         apply_theme_list_value(&theme, value, val_label);
 
-        lv_obj_t *glyph = lv_img_create(panel);
+        mux_item_t *glyph = mux_image_new(panel);
         apply_theme_list_glyph(&theme, glyph, mux_module, "input");
 
-        lv_group_add_obj(ui_group, label);
-        lv_group_add_obj(ui_group_value, value);
-        lv_group_add_obj(ui_group_glyph, glyph);
-        lv_group_add_obj(ui_group_panel, panel);
+        mux_focus_list_add(ui_group, label);
+        mux_focus_list_add(ui_group_value, value);
+        mux_focus_list_add(ui_group_glyph, glyph);
+        mux_focus_list_add(ui_group_panel, panel);
 
-        lv_obj_set_user_data(panel, (void *) (intptr_t) i);
+        mux_set_data(panel, (void *) (intptr_t) i);
 
         item_panels[i] = panel;
         item_labels[i] = label;
@@ -865,7 +764,7 @@ static void init_navigation_group(void) {
 
     ui_count_static = REMAP_SLOT_COUNT + 2;
 
-    lv_obj_update_layout(ui_pnl_content);
+    mux_layout_now(ui_pnl_content);
     gen_step_movement(0, +1, 2, 0, 1);
     check_focus();
 }
@@ -873,19 +772,14 @@ static void init_navigation_group(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.clear, 0},
-                                  {ui_lbl_nav_y_glyph, "", 0},
-                                  {ui_lbl_nav_y, lang.generic.reset, 0},
-                                  {ui_lbl_nav_lr_glyph, "", 0},
-                                  {ui_lbl_nav_lr, lang.generic.change, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select},
+                                  {nav_btn_b, lang.generic.back},
+                                  {nav_btn_x, lang.generic.clear},
+                                  {nav_btn_y, lang.generic.reset},
+                                  {nav_btn_lr, lang.generic.change},
+                                  {0}});
 
-    lv_label_set_text(ui_lbl_screen_message, "");
+    mux_text_set(ui_lbl_screen_message, "");
 
     overlay_display();
 }
@@ -896,7 +790,6 @@ int muxremap_main(void) {
 
     remap_layout = config.settings.remap.layout == 1 ? 1 : 0;
     entry_layout = remap_layout;
-    pending_layout = -1;
     mapping_modified = 0;
     capture_active = 0;
     capture_target = -1;
@@ -904,24 +797,19 @@ int muxremap_main(void) {
 
     init_ui_common_screen(&theme, &device, &lang, lang.muxtweakgen.inputremap);
 
-    remap_dev_idx = 0;
-    detect_device_at(0);
+    remap_dev_idx = find_board_index();
+    detect_device_at(remap_dev_idx);
     load_current_mapping();
 
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 
     init_fonts();
     init_navigation_group();
-
-    dialogue_init_unsaved(
-        &save_dlg, &theme, ui_screen, lang.generic.unsaved, NULL, lang.generic.save, lang.generic.discard,
-        lang.generic.select, lang.generic.cancel
-    );
 
     init_timer(ui_gen_refresh_task, NULL);
 

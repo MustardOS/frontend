@@ -33,15 +33,15 @@ typedef struct {
 
 static theme_ini_cache_entry *ini_cache = NULL;
 
-static lv_style_t style_list_panel_default;
-static lv_style_t style_list_panel_focused;
+static mux_sheet_t style_list_panel_default;
+static mux_sheet_t style_list_panel_focused;
 
-static lv_anim_t style_list_item_animation;
-static lv_style_t style_list_item_default;
-static lv_style_t style_list_item_focused;
+static const mux_motion_t style_list_item_animation = {.delay = 250};
+static mux_sheet_t style_list_item_default;
+static mux_sheet_t style_list_item_focused;
 
-static lv_style_t style_list_glyph_default;
-static lv_style_t style_list_glyph_focused;
+static mux_sheet_t style_list_glyph_default;
+static mux_sheet_t style_list_glyph_focused;
 
 int load_scheme(
     const char *theme_base, const char *mux_dim, const char *file_name, char *scheme, const size_t scheme_size
@@ -55,7 +55,7 @@ int load_scheme(
 void init_theme_config(struct theme_config *theme, const struct mux_device *device) {
     theme->system.background = 0xC69200;
     theme->system.background_alpha = 255;
-    theme->system.background_gradient_color = 0xC69200;
+    theme->system.background_gradient_colour = 0xC69200;
     theme->system.background_gradient_start = 0;
     theme->system.background_gradient_stop = 200;
     theme->system.background_gradient_direction = 0;
@@ -235,7 +235,7 @@ void init_theme_config(struct theme_config *theme, const struct mux_device *devi
     theme->grid.row_padding = 0;
     theme->grid.enabled = 0;
 
-    theme->grid.current_item_label.alignment = LV_ALIGN_BOTTOM_MID;
+    theme->grid.current_item_label.alignment = MUX_AT_BOTTOM;
     theme->grid.current_item_label.width = (int16_t) (device->mux.width * .8);
     theme->grid.current_item_label.height = 0;
     theme->grid.current_item_label.offset_x = 0;
@@ -246,7 +246,7 @@ void init_theme_config(struct theme_config *theme, const struct mux_device *devi
     theme->grid.current_item_label.border_alpha = 0;
     theme->grid.current_item_label.background = 0xF7E318;
     theme->grid.current_item_label.background_alpha = 0;
-    theme->grid.current_item_label.background_gradient_color = 0xF7E318;
+    theme->grid.current_item_label.background_gradient_colour = 0xF7E318;
     theme->grid.current_item_label.background_gradient_start = 255;
     theme->grid.current_item_label.background_gradient_stop = 255;
     theme->grid.current_item_label.background_gradient_direction = 0;
@@ -254,10 +254,10 @@ void init_theme_config(struct theme_config *theme, const struct mux_device *devi
     theme->grid.current_item_label.shadow_width = 0;
     theme->grid.current_item_label.shadow_x_offset = 10;
     theme->grid.current_item_label.shadow_y_offset = 10;
-    theme->grid.current_item_label.label_long_mode = LV_LABEL_LONG_WRAP;
+    theme->grid.current_item_label.label_long_mode = MUX_FIT_WRAP;
     theme->grid.current_item_label.text = 0x100808;
     theme->grid.current_item_label.text_alpha = 0;
-    theme->grid.current_item_label.text_alignment = LV_TEXT_ALIGN_CENTER;
+    theme->grid.current_item_label.text_alignment = MUX_TEXT_CENTRE;
     theme->grid.current_item_label.text_line_spacing = 0;
     theme->grid.current_item_label.text_padding_bottom = 0;
     theme->grid.current_item_label.text_padding_left = 0;
@@ -270,8 +270,8 @@ void init_theme_config(struct theme_config *theme, const struct mux_device *devi
     theme->grid.animation_time = 0;
     theme->grid.column_width = 0;
 
-    theme->grid.cell.column_align = LV_GRID_ALIGN_CENTER;
-    theme->grid.cell.row_align = LV_GRID_ALIGN_CENTER;
+    theme->grid.cell.column_align = MUX_CELL_CENTRE;
+    theme->grid.cell.row_align = MUX_CELL_CENTRE;
     theme->grid.cell.width = 200;
     theme->grid.cell.height = 200;
     theme->grid.cell.radius = 10;
@@ -285,11 +285,11 @@ void init_theme_config(struct theme_config *theme, const struct mux_device *devi
     theme->grid.cell.text_padding_bottom = 5;
     theme->grid.cell.text_padding_side = 5;
     theme->grid.cell.text_line_spacing = 0;
-    theme->grid.cell.label_long_mode = LV_LABEL_LONG_WRAP;
+    theme->grid.cell.label_long_mode = MUX_FIT_WRAP;
 
     theme->grid.cell_default.background = 0xC69200;
     theme->grid.cell_default.background_alpha = 255;
-    theme->grid.cell_default.background_gradient_color = 0xC69200;
+    theme->grid.cell_default.background_gradient_colour = 0xC69200;
     theme->grid.cell_default.background_gradient_start = 0;
     theme->grid.cell_default.background_gradient_stop = 200;
     theme->grid.cell_default.background_gradient_direction = 0;
@@ -303,7 +303,7 @@ void init_theme_config(struct theme_config *theme, const struct mux_device *devi
 
     theme->grid.cell_focus.background = 0xF7E318;
     theme->grid.cell_focus.background_alpha = 255;
-    theme->grid.cell_focus.background_gradient_color = 0xF7E318;
+    theme->grid.cell_focus.background_gradient_colour = 0xF7E318;
     theme->grid.cell_focus.background_gradient_start = 0;
     theme->grid.cell_focus.background_gradient_stop = 200;
     theme->grid.cell_focus.background_gradient_direction = 0;
@@ -325,7 +325,7 @@ void init_theme_config(struct theme_config *theme, const struct mux_device *devi
     theme->list_default.gradient_stop = 200;
     theme->list_default.gradient_direction = 0;
     theme->list_default.border_width = 5;
-    theme->list_default.border_side = LV_BORDER_SIDE_LEFT;
+    theme->list_default.border_side = MUX_EDGE_LEFT;
     theme->list_default.indicator = 0xA5B2B5;
     theme->list_default.indicator_alpha = 255;
     theme->list_default.text = 0xFFFFFF;
@@ -336,7 +336,7 @@ void init_theme_config(struct theme_config *theme, const struct mux_device *devi
     theme->list_default.glyph_alpha = 255;
     theme->list_default.glyph_recolour = 0xFFFFFF;
     theme->list_default.glyph_recolour_alpha = 0;
-    theme->list_default.label_long_mode = LV_LABEL_LONG_SCROLL_CIRCULAR;
+    theme->list_default.label_long_mode = MUX_FIT_LOOP;
     theme->list_default.shadow_colour = 0x000000;
     theme->list_default.shadow_alpha = 255;
     theme->list_default.shadow_x_offset = 2;
@@ -351,7 +351,7 @@ void init_theme_config(struct theme_config *theme, const struct mux_device *devi
     theme->list_focus.gradient_stop = 200;
     theme->list_focus.gradient_direction = 0;
     theme->list_focus.border_width = 5;
-    theme->list_focus.border_side = LV_BORDER_SIDE_LEFT;
+    theme->list_focus.border_side = MUX_EDGE_LEFT;
     theme->list_focus.indicator = 0xF7E318;
     theme->list_focus.indicator_alpha = 255;
     theme->list_focus.text = 0x100808;
@@ -544,7 +544,7 @@ static const theme_field theme_fields[] = {
     // background
     {"background", "BACKGROUND", THEME_OFF(system.background), theme_hex},
     {"background", "BACKGROUND_ALPHA", THEME_OFF(system.background_alpha), theme_int},
-    {"background", "BACKGROUND_GRADIENT_COLOR", THEME_OFF(system.background_gradient_color), theme_hex},
+    {"background", "BACKGROUND_GRADIENT_COLOR", THEME_OFF(system.background_gradient_colour), theme_hex},
     {"background", "BACKGROUND_GRADIENT_START", THEME_OFF(system.background_gradient_start), theme_int},
     {"background", "BACKGROUND_GRADIENT_STOP", THEME_OFF(system.background_gradient_stop), theme_int},
     {"background", "BACKGROUND_GRADIENT_DIRECTION", THEME_OFF(system.background_gradient_direction), theme_int},
@@ -740,7 +740,7 @@ static const theme_field theme_fields[] = {
     {"grid", "CURRENT_ITEM_LABEL_BORDER_ALPHA", THEME_OFF(grid.current_item_label.border_alpha), theme_int},
     {"grid", "CURRENT_ITEM_LABEL_BACKGROUND", THEME_OFF(grid.current_item_label.background), theme_hex},
     {"grid", "CURRENT_ITEM_LABEL_BACKGROUND_ALPHA", THEME_OFF(grid.current_item_label.background_alpha), theme_int},
-    {"grid", "CURRENT_ITEM_LABEL_BACKGROUND_GRADIENT_COLOR", THEME_OFF(grid.current_item_label.background_gradient_color), theme_hex},
+    {"grid", "CURRENT_ITEM_LABEL_BACKGROUND_GRADIENT_COLOR", THEME_OFF(grid.current_item_label.background_gradient_colour), theme_hex},
     {"grid", "CURRENT_ITEM_LABEL_BACKGROUND_GRADIENT_START", THEME_OFF(grid.current_item_label.background_gradient_start), theme_int},
     {"grid", "CURRENT_ITEM_LABEL_BACKGROUND_GRADIENT_STOP", THEME_OFF(grid.current_item_label.background_gradient_stop), theme_int},
     {"grid", "CURRENT_ITEM_LABEL_BACKGROUND_GRADIENT_DIRECTION", THEME_OFF(grid.current_item_label.background_gradient_direction), theme_int},
@@ -777,7 +777,7 @@ static const theme_field theme_fields[] = {
     {"grid", "CELL_SHADOW_Y_OFFSET", THEME_OFF(grid.cell.shadow_y_offset), theme_int},
     {"grid", "CELL_DEFAULT_BACKGROUND", THEME_OFF(grid.cell_default.background), theme_hex},
     {"grid", "CELL_DEFAULT_BACKGROUND_ALPHA", THEME_OFF(grid.cell_default.background_alpha), theme_int},
-    {"grid", "CELL_DEFAULT_BACKGROUND_GRADIENT_COLOR", THEME_OFF(grid.cell_default.background_gradient_color), theme_hex},
+    {"grid", "CELL_DEFAULT_BACKGROUND_GRADIENT_COLOR", THEME_OFF(grid.cell_default.background_gradient_colour), theme_hex},
     {"grid", "CELL_DEFAULT_BACKGROUND_GRADIENT_START", THEME_OFF(grid.cell_default.background_gradient_start), theme_int},
     {"grid", "CELL_DEFAULT_BACKGROUND_GRADIENT_STOP", THEME_OFF(grid.cell_default.background_gradient_stop), theme_int},
     {"grid", "CELL_DEFAULT_BACKGROUND_GRADIENT_DIRECTION", THEME_OFF(grid.cell_default.background_gradient_direction), theme_int},
@@ -790,7 +790,7 @@ static const theme_field theme_fields[] = {
     {"grid", "CELL_DEFAULT_TEXT_ALPHA", THEME_OFF(grid.cell_default.text_alpha), theme_int},
     {"grid", "CELL_FOCUS_BACKGROUND", THEME_OFF(grid.cell_focus.background), theme_hex},
     {"grid", "CELL_FOCUS_BACKGROUND_ALPHA", THEME_OFF(grid.cell_focus.background_alpha), theme_int},
-    {"grid", "CELL_FOCUS_BACKGROUND_GRADIENT_COLOR", THEME_OFF(grid.cell_focus.background_gradient_color), theme_hex},
+    {"grid", "CELL_FOCUS_BACKGROUND_GRADIENT_COLOR", THEME_OFF(grid.cell_focus.background_gradient_colour), theme_hex},
     {"grid", "CELL_FOCUS_BACKGROUND_GRADIENT_START", THEME_OFF(grid.cell_focus.background_gradient_start), theme_int},
     {"grid", "CELL_FOCUS_BACKGROUND_GRADIENT_STOP", THEME_OFF(grid.cell_focus.background_gradient_stop), theme_int},
     {"grid", "CELL_FOCUS_BACKGROUND_GRADIENT_DIRECTION", THEME_OFF(grid.cell_focus.background_gradient_direction), theme_int},
@@ -1101,6 +1101,7 @@ void load_theme_from_scheme(const char *scheme, struct theme_config *theme, cons
 static void load_theme_from_json(const struct json scheme, struct theme_config *theme) {
     if (json_type(scheme) != JSON_OBJECT) return;
 
+    theme_json_index(scheme);
     const char *indexed = NULL;
     int indexed_count = 0;
 
@@ -1108,7 +1109,7 @@ static void load_theme_from_json(const struct json scheme, struct theme_config *
         const theme_field *f = &theme_fields[i];
         if (!indexed || strcmp(indexed, f->section) != 0) {
             indexed = f->section;
-            indexed_count = theme_json_index_group(scheme, indexed);
+            indexed_count = theme_json_index_group(indexed);
         }
         if (!indexed_count) continue;
 
@@ -1507,7 +1508,7 @@ uint32_t theme_background_gradient(void) {
 }
 
 static uint32_t background_bottom(const struct theme_config *theme) {
-    return theme->system.background_gradient_direction ? theme->system.background_gradient_color
+    return theme->system.background_gradient_direction ? theme->system.background_gradient_colour
                                                        : theme->system.background;
 }
 
@@ -1536,7 +1537,7 @@ static void apply_footer_colour(struct theme_config *theme, const uint32_t colou
 
 static void apply_background_colours(struct theme_config *theme, const uint32_t top, const uint32_t bottom) {
     theme->system.background = top;
-    theme->system.background_gradient_color = bottom;
+    theme->system.background_gradient_colour = bottom;
     theme->list_default.background = top;
     theme->list_default.background_gradient = top;
     theme->grid.background = top;
@@ -1545,7 +1546,7 @@ static void apply_background_colours(struct theme_config *theme, const uint32_t 
 
     if (top == bottom) return;
 
-    theme->system.background_gradient_direction = LV_GRAD_DIR_VER;
+    theme->system.background_gradient_direction = MUX_BLEND_DOWN;
     theme->system.background_gradient_dither = 1;
     theme->system.background_gradient_start = 0;
     theme->system.background_gradient_stop = 255;
@@ -1681,7 +1682,7 @@ static void apply_custom_colours(struct theme_config *theme) {
         theme->list_focus.indicator = colour;
         theme->dialogue.selection = colour;
         theme->grid.cell_focus.background = colour;
-        theme->grid.cell_focus.background_gradient_color = colour;
+        theme->grid.cell_focus.background_gradient_colour = colour;
         theme->grid.cell_focus.border = colour;
         theme->grid.cell_focus.glow = colour;
         theme->osk.item.background_focus = colour;
@@ -1788,7 +1789,7 @@ static void apply_accessibility(struct theme_config *theme) {
         theme->grid.cell_default.text_alpha = 255;
         theme->grid.cell_default.background = 0x000000;
         theme->grid.cell_default.background_alpha = 255;
-        theme->grid.cell_default.background_gradient_color = 0x000000;
+        theme->grid.cell_default.background_gradient_colour = 0x000000;
         theme->grid.cell_default.border = 0xFFFFFF;
         theme->grid.cell_default.border_alpha = 130;
         theme->grid.cell_default.image_recolour_alpha = 0;
@@ -1797,7 +1798,7 @@ static void apply_accessibility(struct theme_config *theme) {
         theme->grid.cell_focus.text_alpha = 255;
         theme->grid.cell_focus.background = 0xFFFFFF;
         theme->grid.cell_focus.background_alpha = 255;
-        theme->grid.cell_focus.background_gradient_color = 0xFFFFFF;
+        theme->grid.cell_focus.background_gradient_colour = 0xFFFFFF;
         theme->grid.cell_focus.border = 0xFFFFFF;
         theme->grid.cell_focus.border_alpha = 255;
         theme->grid.cell_focus.image_recolour_alpha = 0;
@@ -2001,9 +2002,9 @@ void load_theme(struct theme_config *theme, const struct mux_config *config, str
         theme->list_default.radius = max_radius;
     }
 
-    if (theme->list_default.gradient_direction < 0 || theme->list_default.gradient_direction > LV_GRAD_DIR_HOR)
+    if (theme->list_default.gradient_direction < 0 || theme->list_default.gradient_direction > MUX_BLEND_ACROSS)
         theme->list_default.gradient_direction = 0;
-    if (theme->list_focus.gradient_direction < 0 || theme->list_focus.gradient_direction > LV_GRAD_DIR_HOR)
+    if (theme->list_focus.gradient_direction < 0 || theme->list_focus.gradient_direction > MUX_BLEND_ACROSS)
         theme->list_focus.gradient_direction = 0;
 
     theme_before_colours = *theme;
@@ -2016,187 +2017,181 @@ void preview_custom_colours(struct theme_config *theme) {
     apply_custom_colours(theme);
     apply_accessibility(theme);
 
-    lv_style_set_bg_color(&style_list_panel_default, lv_color_hex(theme->list_default.background));
-    lv_style_set_bg_opa(&style_list_panel_default, theme->list_default.background_alpha);
-    lv_style_set_bg_grad_color(&style_list_panel_default, lv_color_hex(theme->list_default.background_gradient));
-    lv_style_set_border_color(&style_list_panel_default, lv_color_hex(theme->list_default.indicator));
-    lv_style_set_bg_color(&style_list_panel_focused, lv_color_hex(theme->list_focus.background));
-    lv_style_set_bg_opa(&style_list_panel_focused, theme->list_focus.background_alpha);
-    lv_style_set_bg_grad_color(&style_list_panel_focused, lv_color_hex(theme->list_focus.background_gradient));
-    lv_style_set_border_color(&style_list_panel_focused, lv_color_hex(theme->list_focus.indicator));
-    lv_style_set_text_color(&style_list_item_default, lv_color_hex(theme->list_default.text));
-    lv_style_set_text_color(&style_list_item_focused, lv_color_hex(theme->list_focus.text));
-    lv_style_set_img_recolor(&style_list_glyph_default, lv_color_hex(theme->list_default.glyph_recolour));
-    lv_style_set_img_recolor_opa(&style_list_glyph_default, theme->list_default.glyph_recolour_alpha);
-    lv_style_set_img_recolor(&style_list_glyph_focused, lv_color_hex(theme->list_focus.glyph_recolour));
-    lv_obj_report_style_change(NULL);
+    mux_sheet_back_colour(&style_list_panel_default, mux_hex(theme->list_default.background));
+    mux_sheet_back_alpha(&style_list_panel_default, theme->list_default.background_alpha);
+    mux_sheet_back_blend(&style_list_panel_default, mux_hex(theme->list_default.background_gradient));
+    mux_sheet_border_colour(&style_list_panel_default, mux_hex(theme->list_default.indicator));
+    mux_sheet_back_colour(&style_list_panel_focused, mux_hex(theme->list_focus.background));
+    mux_sheet_back_alpha(&style_list_panel_focused, theme->list_focus.background_alpha);
+    mux_sheet_back_blend(&style_list_panel_focused, mux_hex(theme->list_focus.background_gradient));
+    mux_sheet_border_colour(&style_list_panel_focused, mux_hex(theme->list_focus.indicator));
+    mux_sheet_text_colour(&style_list_item_default, mux_hex(theme->list_default.text));
+    mux_sheet_text_colour(&style_list_item_focused, mux_hex(theme->list_focus.text));
+    mux_sheet_image_tint(&style_list_glyph_default, mux_hex(theme->list_default.glyph_recolour));
+    mux_sheet_image_tint_alpha(&style_list_glyph_default, theme->list_default.glyph_recolour_alpha);
+    mux_sheet_image_tint(&style_list_glyph_focused, mux_hex(theme->list_focus.glyph_recolour));
+    mux_sheet_changed(NULL);
 }
 
-static void apply_label_scroll_speed(lv_obj_t *ui_lbl_item, const int is_bounce) {
-    static int inited = 0;
-    static lv_anim_t tpl[3][2]; // [speed_idx][is_bounce]
-
-    if (!inited) {
-        static const uint32_t delays_cont[3] = {2000, 1000, 500};
-        static const uint32_t delays_bounce[3] = {3000, 2000, 1000};
-        for (int s = 0; s < 3; s++) {
-            lv_anim_init(&tpl[s][0]);
-            lv_anim_set_delay(&tpl[s][0], delays_cont[s]);
-            lv_anim_init(&tpl[s][1]);
-            lv_anim_set_delay(&tpl[s][1], delays_bounce[s]);
-        }
-        inited = 1;
-    }
+static void apply_label_scroll_speed(mux_item_t *ui_lbl_item, const int is_bounce) {
+    static const mux_motion_t pauses[3][2] = {
+        {{.delay = 2000}, {.delay = 3000}},
+        {{.delay = 1000}, {.delay = 2000}},
+        {{.delay = 500}, {.delay = 1000}},
+    };
+    static const uint32_t px_per_sec[3] = {25, 60, 100};
 
     int speed_level = config.visual.label_scroll_speed;
     if (speed_level < 1 || speed_level > 3) speed_level = 2;
-    const int idx = speed_level - 1;
-
-    static const uint32_t px_per_sec[3] = {25, 60, 100};
-    lv_obj_set_style_anim(ui_lbl_item, &tpl[idx][is_bounce ? 1 : 0], 0);
-    lv_obj_set_style_anim_speed(ui_lbl_item, px_per_sec[idx], 0);
+    mux_look_motion(ui_lbl_item, &pauses[speed_level - 1][is_bounce ? 1 : 0], MUX_BODY);
+    mux_look_motion_speed(ui_lbl_item, px_per_sec[speed_level - 1], MUX_BODY);
 }
 
-void set_label_long_mode(const struct theme_config *theme, lv_obj_t *ui_lbl_item, const int scroll_mode) {
-    if (!ui_lbl_item || !lv_obj_is_valid(ui_lbl_item)) return;
-    if (theme->list_default.label_long_mode == LV_LABEL_LONG_WRAP) return;
+void set_label_long_mode(const struct theme_config *theme, mux_item_t *ui_lbl_item, const int scroll_mode) {
+    if (!ui_lbl_item || !mux_exists(ui_lbl_item)) return;
+    if (theme->list_default.label_long_mode == MUX_FIT_WRAP) return;
     if (scroll_mode == 0 || config.visual.label_scroll_speed == 0) return;
 
     // Only do the scroll animation if the label is dotted
-    lv_obj_update_layout(ui_lbl_item);
-    lv_label_set_long_mode(ui_lbl_item, LV_LABEL_LONG_DOT);
-    if (!lv_label_is_text_dotted(ui_lbl_item)) return;
+    mux_layout_now(ui_lbl_item);
+    mux_text_set_fit(ui_lbl_item, MUX_FIT_DOTS);
+    if (!mux_text_is_dotted(ui_lbl_item)) return;
 
     const int is_bounce = scroll_mode == 2;
     apply_label_scroll_speed(ui_lbl_item, is_bounce);
-    lv_label_set_long_mode(ui_lbl_item, is_bounce ? LV_LABEL_LONG_SCROLL : LV_LABEL_LONG_SCROLL_CIRCULAR);
+    mux_text_set_fit(ui_lbl_item, is_bounce ? MUX_FIT_SWAY : MUX_FIT_LOOP);
 }
 
-void set_label_scroll_always(lv_obj_t *ui_lbl_item) {
+void set_label_scroll_always(mux_item_t *ui_lbl_item) {
     const int scroll_mode = config.visual.name_scroll;
     if (scroll_mode == 0 || config.visual.label_scroll_speed == 0) {
-        lv_label_set_long_mode(ui_lbl_item, LV_LABEL_LONG_DOT);
+        mux_text_set_fit(ui_lbl_item, MUX_FIT_DOTS);
         return;
     }
 
     const int is_bounce = scroll_mode == 2;
     apply_label_scroll_speed(ui_lbl_item, is_bounce);
-    lv_label_set_long_mode(ui_lbl_item, is_bounce ? LV_LABEL_LONG_SCROLL : LV_LABEL_LONG_SCROLL_CIRCULAR);
+    mux_text_set_fit(ui_lbl_item, is_bounce ? MUX_FIT_SWAY : MUX_FIT_LOOP);
 }
 
-void apply_text_long_dot(const struct theme_config *theme, lv_obj_t *ui_lbl_item) {
-    if (!ui_lbl_item || !lv_obj_is_valid(ui_lbl_item)) return;
-    if (theme->list_default.label_long_mode == LV_LABEL_LONG_WRAP) return;
+void apply_text_long_dot(const struct theme_config *theme, mux_item_t *ui_lbl_item) {
+    if (!ui_lbl_item || !mux_exists(ui_lbl_item)) return;
+    if (theme->list_default.label_long_mode == MUX_FIT_WRAP) return;
 
-    lv_label_set_long_mode(ui_lbl_item, LV_LABEL_LONG_DOT);
+    mux_text_set_fit(ui_lbl_item, MUX_FIT_DOTS);
 }
 
 void apply_size_to_content(
-    const struct theme_config *c_theme, const lv_obj_t *ui_pnl_content, lv_obj_t *ui_lbl_item,
-    lv_obj_t *ui_lbl_item_glyph, const char *item_text
+    const struct theme_config *c_theme, const mux_item_t *ui_pnl_content, mux_item_t *ui_lbl_item,
+    mux_item_t *ui_lbl_item_glyph, const char *item_text
 ) {
     if (c_theme->misc.content.size_to_content) {
-        lv_obj_t *ui_pnl_item = lv_obj_get_parent(ui_lbl_item);
-        const uint32_t child_object_count = lv_obj_get_child_cnt(ui_pnl_item);
+        mux_item_t *ui_pnl_item = mux_get_parent(ui_lbl_item);
+        const uint32_t child_object_count = mux_get_child_count(ui_pnl_item);
         if (child_object_count > 2) return;
-        lv_obj_set_width(ui_pnl_item, LV_SIZE_CONTENT);
-        lv_obj_get_style_max_width(ui_pnl_item, c_theme->misc.content.width);
+        mux_set_width(ui_pnl_item, MUX_HUG);
+        mux_get_look_max_width(ui_pnl_item, c_theme->misc.content.width);
 
-        const lv_font_t *font = lv_obj_get_style_text_font(ui_pnl_content, LV_PART_MAIN);
-        const lv_coord_t letter_space = lv_obj_get_style_text_letter_space(ui_pnl_content, LV_PART_MAIN);
+        const mux_font_t *font = mux_get_look_font(ui_pnl_content, MUX_BODY);
+        const mux_px_t letter_space = mux_get_look_letter_gap(ui_pnl_content, MUX_BODY);
 
         char measured[MAX_BUFFER_SIZE];
         rich_text_strip(item_text, measured, sizeof(measured));
 
-        const lv_coord_t act_line_length =
-            lv_txt_get_width(measured, strlen(measured), font, letter_space, LV_TEXT_FLAG_EXPAND);
-        const int item_width = LV_MIN(
+        const mux_px_t act_line_length = mux_measure_line(measured, strlen(measured), font, letter_space);
+        const int item_width = MUX_MIN(
             c_theme->font.list_pad_left + act_line_length + c_theme->font.list_pad_right,
             c_theme->misc.content.width - (c_theme->list_default.border_width * 2)
         );
 
         // When using size to content right padding needs to be zero to prevent text from wrapping.
         // The overall width of the control will include the right padding
-        lv_obj_set_style_pad_right(ui_lbl_item, 0, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_width(ui_lbl_item, item_width);
+        mux_look_padding_right(ui_lbl_item, 0, MUX_BODY);
+        mux_set_width(ui_lbl_item, item_width);
     }
 }
 
-void apply_theme_list_panel(lv_obj_t *ui_pnl_list) {
-    lv_obj_set_scrollbar_mode(ui_pnl_list, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_add_style(ui_pnl_list, &style_list_panel_default, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_add_style(ui_pnl_list, &style_list_panel_focused, MU_OBJ_MAIN_FOCUS);
+void apply_theme_list_panel(mux_item_t *ui_pnl_list) {
+    mux_set_scrollbar(ui_pnl_list, MUX_SCROLLBAR_OFF);
+
+    mux_add_sheet(ui_pnl_list, &style_list_panel_default, MUX_BODY);
+    mux_add_sheet(ui_pnl_list, &style_list_panel_focused, MUX_BODY | MUX_FOCUSED);
 }
 
-void apply_theme_list_item(const struct theme_config *theme, lv_obj_t *ui_lbl_item, const char *item_text) {
-    rich_text_label_set(ui_lbl_item, item_text);
-    lv_label_set_long_mode(ui_lbl_item, LV_LABEL_LONG_WRAP);
+static void set_font_height(mux_item_t *item) {
+    mux_set_height(item, (mux_get_look_font(item, MUX_BODY))->height);
+}
 
-    lv_obj_add_style(ui_lbl_item, &style_list_item_default, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_add_style(ui_lbl_item, &style_list_item_focused, MU_OBJ_MAIN_FOCUS);
+void apply_theme_list_item(const struct theme_config *theme, mux_item_t *ui_lbl_item, const char *item_text) {
+    mux_add_sheet(ui_lbl_item, &style_list_item_default, MUX_BODY);
+    mux_add_sheet(ui_lbl_item, &style_list_item_focused, MUX_BODY | MUX_FOCUSED);
 
-    if (theme->list_default.label_long_mode == LV_LABEL_LONG_WRAP) {
-        lv_obj_set_height(ui_lbl_item, LV_SIZE_CONTENT);
+    if (theme->list_default.label_long_mode == MUX_FIT_WRAP) {
+        mux_set_height(ui_lbl_item, MUX_HUG);
     } else {
-        lv_obj_set_height(ui_lbl_item, lv_font_get_line_height(lv_obj_get_style_text_font(ui_lbl_item, LV_PART_MAIN)));
+        set_font_height(ui_lbl_item);
     }
+
+    mux_text_set_fit(ui_lbl_item, MUX_FIT_WRAP);
+    rich_text_label_set(ui_lbl_item, item_text);
 }
 
-static lv_coord_t option_label_max_width(const struct theme_config *theme) {
+static mux_px_t option_label_max_width(const struct theme_config *theme) {
     return theme->misc.content.width * OPTION_COLUMN_PCT / 100;
 }
 
 void apply_theme_option_item_label(
-    const struct theme_config *theme, lv_obj_t *ui_lbl_item, const char *item_text, const int has_value
+    const struct theme_config *theme, mux_item_t *ui_lbl_item, const char *item_text, const int has_value
 ) {
-    apply_theme_list_item(theme, ui_lbl_item, item_text);
-
     const int label_pct = has_value ? OPTION_COLUMN_PCT : OPTION_LABEL_ONLY_PCT;
-    const lv_coord_t max_w = theme->misc.content.width * label_pct / 100;
+    const mux_px_t max_w = theme->misc.content.width * label_pct / 100;
 
-    lv_obj_set_style_max_width(ui_lbl_item, max_w, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_width(ui_lbl_item, max_w);
+    mux_add_sheet(ui_lbl_item, &style_list_item_default, MUX_BODY);
+    mux_add_sheet(ui_lbl_item, &style_list_item_focused, MUX_BODY | MUX_FOCUSED);
+    mux_look_max_width(ui_lbl_item, max_w, MUX_BODY);
+    mux_set_width(ui_lbl_item, max_w);
+    set_font_height(ui_lbl_item);
 
-    lv_label_set_long_mode(ui_lbl_item, LV_LABEL_LONG_DOT);
-    lv_obj_set_height(ui_lbl_item, lv_font_get_line_height(lv_obj_get_style_text_font(ui_lbl_item, LV_PART_MAIN)));
+    mux_text_set_fit(ui_lbl_item, MUX_FIT_DOTS);
+    rich_text_label_set(ui_lbl_item, item_text);
 }
 
-void apply_option_label_long_dot(lv_obj_t *ui_lbl_item) {
+void apply_option_label_long_dot(mux_item_t *ui_lbl_item) {
     if (!ui_lbl_item) return;
 
-    lv_label_set_long_mode(ui_lbl_item, LV_LABEL_LONG_DOT);
+    mux_text_set_fit(ui_lbl_item, MUX_FIT_DOTS);
 }
 
-void set_option_label_scroll_mode(lv_obj_t *ui_lbl_item) {
+void set_option_label_scroll_mode(mux_item_t *ui_lbl_item) {
     if (!ui_lbl_item) return;
 
     const int scroll_mode = config.visual.name_scroll;
     if (scroll_mode == 0 || config.visual.label_scroll_speed == 0) return;
 
     const int is_bounce = scroll_mode == 2;
-    const lv_label_long_mode_t wanted = is_bounce ? LV_LABEL_LONG_SCROLL : LV_LABEL_LONG_SCROLL_CIRCULAR;
+    const mux_text_fit_t wanted = is_bounce ? MUX_FIT_SWAY : MUX_FIT_LOOP;
 
-    if (lv_label_get_long_mode(ui_lbl_item) == wanted) return;
+    if (mux_text_get_fit(ui_lbl_item) == wanted) return;
     apply_label_scroll_speed(ui_lbl_item, is_bounce);
 
-    lv_obj_update_layout(ui_lbl_item);
-    lv_label_set_long_mode(ui_lbl_item, LV_LABEL_LONG_DOT);
-    if (!lv_label_is_text_dotted(ui_lbl_item)) return;
+    mux_layout_now(ui_lbl_item);
+    mux_text_set_fit(ui_lbl_item, MUX_FIT_DOTS);
+    if (!mux_text_is_dotted(ui_lbl_item)) return;
 
-    lv_label_set_long_mode(ui_lbl_item, wanted);
+    mux_text_set_fit(ui_lbl_item, wanted);
 }
 
-void apply_option_value_long_dot(lv_obj_t *ui_value_item) {
+void apply_option_value_long_dot(mux_item_t *ui_value_item) {
     if (!ui_value_item) return;
 
-    if (lv_obj_check_type(ui_value_item, &lv_dropdown_class)) {
-        lv_dropdown_set_text_scroll(ui_value_item, 0);
+    if (mux_is_kind(ui_value_item, &mux_option_kind)) {
+        mux_option_set_scroll(ui_value_item, 0);
     } else {
-        lv_label_set_long_mode(ui_value_item, LV_LABEL_LONG_DOT);
+        mux_text_set_fit(ui_value_item, MUX_FIT_DOTS);
     }
 }
 
-void set_option_value_scroll_mode(lv_obj_t *ui_value_item) {
+void set_option_value_scroll_mode(mux_item_t *ui_value_item) {
     if (!ui_value_item) return;
 
     const int scroll_mode = config.visual.name_scroll;
@@ -2204,110 +2199,102 @@ void set_option_value_scroll_mode(lv_obj_t *ui_value_item) {
 
     const int is_bounce = scroll_mode == 2;
 
-    if (lv_obj_check_type(ui_value_item, &lv_dropdown_class)) {
+    if (mux_is_kind(ui_value_item, &mux_option_kind)) {
         apply_label_scroll_speed(ui_value_item, is_bounce);
-        lv_dropdown_set_text_scroll(ui_value_item, scroll_mode);
+        mux_option_set_scroll(ui_value_item, scroll_mode);
         return;
     }
 
-    const lv_label_long_mode_t wanted = is_bounce ? LV_LABEL_LONG_SCROLL : LV_LABEL_LONG_SCROLL_CIRCULAR;
-    if (lv_label_get_long_mode(ui_value_item) == wanted) return;
+    const mux_text_fit_t wanted = is_bounce ? MUX_FIT_SWAY : MUX_FIT_LOOP;
+    if (mux_text_get_fit(ui_value_item) == wanted) return;
 
     apply_label_scroll_speed(ui_value_item, is_bounce);
 
-    lv_obj_update_layout(ui_value_item);
-    lv_label_set_long_mode(ui_value_item, LV_LABEL_LONG_DOT);
-    if (!lv_label_is_text_dotted(ui_value_item)) return;
+    mux_layout_now(ui_value_item);
+    mux_text_set_fit(ui_value_item, MUX_FIT_DOTS);
+    if (!mux_text_is_dotted(ui_value_item)) return;
 
-    lv_label_set_long_mode(ui_value_item, wanted);
+    mux_text_set_fit(ui_value_item, wanted);
 }
 
-static void list_3d_face_values(lv_obj_t *value) {
-    for (lv_obj_t *parent = value ? lv_obj_get_parent(value) : NULL; parent; parent = lv_obj_get_parent(parent)) {
-        if (!lv_obj_has_transform_3d(parent)) continue;
+static void list_3d_face_values(mux_item_t *value) {
+    for (mux_item_t *parent = value ? mux_get_parent(value) : NULL; parent; parent = mux_get_parent(parent)) {
+        if (!mux_is_tilted(parent)) continue;
 
-        if (parent->spec_attr->rotate_y) lv_obj_set_transform_3d_anchor(parent, 2);
+        if (parent->tilt->rotate_y) mux_set_tilt_anchor(parent, 2);
         return;
     }
 }
 
-void apply_theme_list_value(const struct theme_config *lv_theme, lv_obj_t *ui_lbl_item_value, const char *item_text) {
+void apply_theme_list_value(
+    const struct theme_config *mux_theme, mux_item_t *ui_lbl_item_value, const char *item_text
+) {
     list_3d_face_values(ui_lbl_item_value);
-    lv_label_set_text(ui_lbl_item_value, item_text);
 
-    lv_obj_set_width(ui_lbl_item_value, option_label_max_width(lv_theme));
-    const lv_font_t *font = lv_obj_get_style_text_font(ui_lbl_item_value, LV_PART_MAIN);
-    const lv_coord_t font_height = lv_font_get_line_height(font);
-    lv_obj_set_height(ui_lbl_item_value, font_height);
-    lv_obj_set_align(ui_lbl_item_value, LV_ALIGN_RIGHT_MID);
+    mux_set_width(ui_lbl_item_value, option_label_max_width(mux_theme));
+    set_font_height(ui_lbl_item_value);
+    mux_set_anchor(ui_lbl_item_value, MUX_AT_RIGHT);
 
-    lv_obj_set_style_text_color(ui_lbl_item_value, lv_color_hex(lv_theme->list_default.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_opa(ui_lbl_item_value, lv_theme->list_default.text_alpha, MU_OBJ_MAIN_DEFAULT);
+    mux_look_text_colour(ui_lbl_item_value, mux_hex(mux_theme->list_default.text), MUX_BODY);
+    mux_look_text_alpha(ui_lbl_item_value, mux_theme->list_default.text_alpha, MUX_BODY);
 
-    lv_obj_set_style_text_color(ui_lbl_item_value, lv_color_hex(lv_theme->list_focus.text), MU_OBJ_MAIN_FOCUS);
-    lv_obj_set_style_text_opa(ui_lbl_item_value, lv_theme->list_focus.text_alpha, MU_OBJ_MAIN_FOCUS);
+    mux_look_text_colour(ui_lbl_item_value, mux_hex(mux_theme->list_focus.text), MUX_BODY | MUX_FOCUSED);
+    mux_look_text_alpha(ui_lbl_item_value, mux_theme->list_focus.text_alpha, MUX_BODY | MUX_FOCUSED);
 
-    lv_obj_set_style_pad_left(ui_lbl_item_value, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_right(ui_lbl_item_value, lv_theme->font.list_pad_right, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_top(ui_lbl_item_value, lv_theme->font.list_pad_top, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_bottom(ui_lbl_item_value, lv_theme->font.list_pad_bottom, MU_OBJ_MAIN_DEFAULT);
+    mux_look_padding_left(ui_lbl_item_value, 0, MUX_BODY);
+    mux_look_padding_right(ui_lbl_item_value, mux_theme->font.list_pad_right, MUX_BODY);
+    mux_look_padding_top(ui_lbl_item_value, mux_theme->font.list_pad_top, MUX_BODY);
+    mux_look_padding_bottom(ui_lbl_item_value, mux_theme->font.list_pad_bottom, MUX_BODY);
 
-    lv_obj_set_style_text_line_space(ui_lbl_item_value, 16, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_align(ui_lbl_item_value, LV_TEXT_ALIGN_RIGHT, MU_OBJ_MAIN_DEFAULT);
-    lv_label_set_long_mode(ui_lbl_item_value, LV_LABEL_LONG_DOT);
+    mux_look_line_gap(ui_lbl_item_value, 16, MUX_BODY);
+    mux_look_text_side(ui_lbl_item_value, MUX_TEXT_RIGHT, MUX_BODY);
+    mux_look_corner(ui_lbl_item_value, mux_theme->list_default.radius, MUX_BODY);
 
-    lv_obj_set_style_radius(ui_lbl_item_value, lv_theme->list_default.radius, MU_OBJ_MAIN_DEFAULT);
+    mux_text_set_fit(ui_lbl_item_value, MUX_FIT_DOTS);
+    mux_text_set(ui_lbl_item_value, item_text);
 }
 
 void apply_theme_list_drop_down(
-    const struct theme_config *d_theme, lv_obj_t *ui_lbl_item, lv_obj_t *ui_lbl_item_value, const char *options
+    const struct theme_config *d_theme, mux_item_t *ui_lbl_item, mux_item_t *ui_lbl_item_value, const char *options
 ) {
     list_3d_face_values(ui_lbl_item_value);
-    lv_dropdown_set_dir(ui_lbl_item_value, LV_DIR_LEFT);
-    if (options != NULL) lv_dropdown_set_options(ui_lbl_item_value, options);
-    lv_dropdown_set_selected_highlight(ui_lbl_item_value, 0);
-
-    lv_obj_set_width(ui_lbl_item_value, option_label_max_width(d_theme));
+    mux_option_set_way(ui_lbl_item_value, MUX_LEFTWARD);
+    if (options != NULL) mux_option_set_list(ui_lbl_item_value, options);
 
     if (ui_lbl_item) {
-        const int label_pct =
-            lv_dropdown_get_option_cnt(ui_lbl_item_value) > 0 ? OPTION_COLUMN_PCT : OPTION_LABEL_ONLY_PCT;
-        const lv_coord_t label_w = d_theme->misc.content.width * label_pct / 100;
-        lv_obj_set_style_max_width(ui_lbl_item, label_w, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_width(ui_lbl_item, label_w);
+        const int label_pct = mux_option_get_count(ui_lbl_item_value) > 0 ? OPTION_COLUMN_PCT : OPTION_LABEL_ONLY_PCT;
+        const mux_px_t label_w = d_theme->misc.content.width * label_pct / 100;
+        mux_look_max_width(ui_lbl_item, label_w, MUX_BODY);
+        mux_set_width(ui_lbl_item, label_w);
     }
 
-    const lv_font_t *font = lv_obj_get_style_text_font(ui_lbl_item_value, LV_PART_MAIN);
-    const lv_coord_t font_height = lv_font_get_line_height(font);
-    lv_obj_set_height(ui_lbl_item_value, font_height);
-    lv_obj_set_align(ui_lbl_item_value, LV_ALIGN_RIGHT_MID);
-    lv_obj_clear_flag(ui_lbl_item_value, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
-    lv_obj_set_scrollbar_mode(ui_lbl_item_value, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_set_scroll_dir(ui_lbl_item_value, LV_DIR_RIGHT);
-    lv_obj_set_style_text_color(ui_lbl_item_value, lv_color_hex(d_theme->list_default.text), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_opa(ui_lbl_item_value, d_theme->list_default.text_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_color(ui_lbl_item_value, lv_color_hex(d_theme->list_focus.text), MU_OBJ_MAIN_FOCUS);
-    lv_obj_set_style_text_opa(ui_lbl_item_value, d_theme->list_focus.text_alpha, MU_OBJ_MAIN_FOCUS);
-    lv_obj_set_style_bg_color(ui_lbl_item_value, lv_color_hex(0x403A03), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_lbl_item_value, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_left(ui_lbl_item_value, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_right(ui_lbl_item_value, d_theme->font.list_pad_right, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_top(ui_lbl_item_value, d_theme->font.list_pad_top, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_bottom(ui_lbl_item_value, d_theme->font.list_pad_bottom, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_color(ui_lbl_item_value, lv_color_hex(0xF7E318), MU_OBJ_MAIN_SCROLL);
-    lv_obj_set_style_text_opa(ui_lbl_item_value, LV_OPA_COVER, MU_OBJ_MAIN_SCROLL);
-    lv_obj_set_style_text_color(ui_lbl_item_value, lv_color_hex(0x808080), MU_OBJ_INDI_DEFAULT);
-    lv_obj_set_style_text_opa(ui_lbl_item_value, LV_OPA_TRANSP, MU_OBJ_INDI_DEFAULT);
-    lv_obj_set_style_bg_color(lv_dropdown_get_list(ui_lbl_item_value), lv_color_hex(0x02080D), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(lv_dropdown_get_list(ui_lbl_item_value), LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_color(lv_dropdown_get_list(ui_lbl_item_value), lv_color_hex(0xF8E008), MU_OBJ_SELECT_DEFAULT);
-    lv_obj_set_style_bg_opa(lv_dropdown_get_list(ui_lbl_item_value), LV_OPA_COVER, MU_OBJ_SELECT_DEFAULT);
+    mux_clear_trait(ui_lbl_item_value, MUX_FOLLOWS_FOCUS);
+    mux_set_scrollbar(ui_lbl_item_value, MUX_SCROLLBAR_OFF);
+    mux_set_scroll_axis(ui_lbl_item_value, MUX_RIGHTWARD);
+
+    mux_set_width(ui_lbl_item_value, option_label_max_width(d_theme));
+    set_font_height(ui_lbl_item_value);
+    mux_set_anchor(ui_lbl_item_value, MUX_AT_RIGHT);
+    mux_look_text_colour(ui_lbl_item_value, mux_hex(d_theme->list_default.text), MUX_BODY);
+    mux_look_text_alpha(ui_lbl_item_value, d_theme->list_default.text_alpha, MUX_BODY);
+    mux_look_text_colour(ui_lbl_item_value, mux_hex(d_theme->list_focus.text), MUX_BODY | MUX_FOCUSED);
+    mux_look_text_alpha(ui_lbl_item_value, d_theme->list_focus.text_alpha, MUX_BODY | MUX_FOCUSED);
+    mux_look_back_colour(ui_lbl_item_value, mux_hex(0x403A03), MUX_BODY);
+    mux_look_back_alpha(ui_lbl_item_value, MUX_ALPHA_NONE, MUX_BODY);
+    mux_look_padding_left(ui_lbl_item_value, 0, MUX_BODY);
+    mux_look_padding_right(ui_lbl_item_value, d_theme->font.list_pad_right, MUX_BODY);
+    mux_look_padding_top(ui_lbl_item_value, d_theme->font.list_pad_top, MUX_BODY);
+    mux_look_padding_bottom(ui_lbl_item_value, d_theme->font.list_pad_bottom, MUX_BODY);
+    mux_look_text_colour(ui_lbl_item_value, mux_hex(0xF7E318), MUX_BODY | MUX_SCROLLED);
+    mux_look_text_alpha(ui_lbl_item_value, MUX_ALPHA_FULL, MUX_BODY | MUX_SCROLLED);
+    mux_look_text_colour(ui_lbl_item_value, mux_hex(0x808080), MUX_FILL);
+    mux_look_text_alpha(ui_lbl_item_value, MUX_ALPHA_NONE, MUX_FILL);
 }
 
 void apply_theme_list_glyph(
-    const struct theme_config *theme, lv_obj_t *ui_lbl_item_glyph, const char *screen_name, const char *item_glyph
+    const struct theme_config *theme, mux_item_t *ui_lbl_item_glyph, const char *screen_name, const char *item_glyph
 ) {
-    if (!theme || !ui_lbl_item_glyph || !lv_obj_is_valid(ui_lbl_item_glyph)) return;
+    if (!theme || !ui_lbl_item_glyph || !mux_exists(ui_lbl_item_glyph)) return;
     if (!config.visual.list_glyph) return;
     if (theme->list_default.glyph_alpha == 0 && theme->list_focus.glyph_alpha == 0) return;
 
@@ -2315,257 +2302,120 @@ void apply_theme_list_glyph(
     if (get_glyph_path(screen_name, item_glyph, glyph_image_embed, MAX_BUFFER_SIZE)) {
         set_list_glyph_image(ui_lbl_item_glyph, glyph_image_embed);
     } else {
-        lv_img_set_src(ui_lbl_item_glyph, &ui_img_blank);
+        mux_image_set(ui_lbl_item_glyph, &ui_img_blank);
     }
 
-    lv_obj_remove_style(ui_lbl_item_glyph, &style_list_glyph_default, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_remove_style(ui_lbl_item_glyph, &style_list_glyph_focused, MU_OBJ_MAIN_FOCUS);
-    lv_obj_add_style(ui_lbl_item_glyph, &style_list_glyph_default, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_add_style(ui_lbl_item_glyph, &style_list_glyph_focused, MU_OBJ_MAIN_FOCUS);
+    mux_remove_sheet(ui_lbl_item_glyph, &style_list_glyph_default, MUX_BODY);
+    mux_remove_sheet(ui_lbl_item_glyph, &style_list_glyph_focused, MUX_BODY | MUX_FOCUSED);
+    mux_add_sheet(ui_lbl_item_glyph, &style_list_glyph_default, MUX_BODY);
+    mux_add_sheet(ui_lbl_item_glyph, &style_list_glyph_focused, MUX_BODY | MUX_FOCUSED);
 }
 
-void apply_pass_theme(
-    lv_obj_t *ui_rol_combo_one, lv_obj_t *ui_rol_combo_two, lv_obj_t *ui_rol_combo_three, lv_obj_t *ui_rol_combo_four,
-    lv_obj_t *ui_rol_combo_five, lv_obj_t *ui_rol_combo_six
-) {
-    const struct pt_big roll_text_elements[] = {
-        {ui_rol_combo_one, theme.roll.text},   {ui_rol_combo_two, theme.roll.text},
-        {ui_rol_combo_three, theme.roll.text}, {ui_rol_combo_four, theme.roll.text},
-        {ui_rol_combo_five, theme.roll.text},  {ui_rol_combo_six, theme.roll.text},
-    };
-    for (size_t i = 0; i < A_SIZE(roll_text_elements); ++i) {
-        lv_obj_set_style_text_color(
-            roll_text_elements[i].e, lv_color_hex(roll_text_elements[i].c), MU_OBJ_MAIN_DEFAULT
-        );
-    }
+void apply_pass_theme(mux_item_t *roller) {
+    static const mux_where_t select_focus = MUX_CHOICE | MUX_FOCUSED;
 
-    const struct pt_big roll_selected_text_elements[] = {
-        {ui_rol_combo_one, theme.roll.select_text},   {ui_rol_combo_two, theme.roll.select_text},
-        {ui_rol_combo_three, theme.roll.select_text}, {ui_rol_combo_four, theme.roll.select_text},
-        {ui_rol_combo_five, theme.roll.select_text},  {ui_rol_combo_six, theme.roll.select_text},
-    };
-    for (size_t i = 0; i < A_SIZE(roll_selected_text_elements); ++i) {
-        lv_obj_set_style_text_color(
-            roll_selected_text_elements[i].e, lv_color_hex(roll_selected_text_elements[i].c), MU_OBJ_SELECT_DEFAULT
-        );
-    }
+    mux_look_text_colour(roller, mux_hex(theme.roll.text), MUX_BODY);
+    mux_look_text_alpha(roller, theme.roll.text_alpha, MUX_BODY);
 
-    const struct pt_big roll_text_alpha_elements[] = {
-        {ui_rol_combo_one, theme.roll.text_alpha},   {ui_rol_combo_two, theme.roll.text_alpha},
-        {ui_rol_combo_three, theme.roll.text_alpha}, {ui_rol_combo_four, theme.roll.text_alpha},
-        {ui_rol_combo_five, theme.roll.text_alpha},  {ui_rol_combo_six, theme.roll.text_alpha},
-    };
-    for (size_t i = 0; i < A_SIZE(roll_text_alpha_elements); ++i) {
-        lv_obj_set_style_text_opa(roll_text_alpha_elements[i].e, roll_text_alpha_elements[i].c, MU_OBJ_MAIN_DEFAULT);
-    }
+    mux_look_text_colour(roller, mux_hex(theme.roll.select_text), MUX_CHOICE);
+    mux_look_text_alpha(roller, theme.roll.select_text_alpha, MUX_CHOICE);
+    mux_look_back_colour(roller, mux_hex(theme.roll.background), MUX_CHOICE);
+    mux_look_back_alpha(roller, theme.roll.background_alpha, MUX_CHOICE);
+    mux_look_corner(roller, theme.roll.radius, MUX_CHOICE);
 
-    const struct pt_big roll_selected_text_alpha_elements[] = {
-        {ui_rol_combo_one, theme.roll.select_text_alpha},   {ui_rol_combo_two, theme.roll.select_text_alpha},
-        {ui_rol_combo_three, theme.roll.select_text_alpha}, {ui_rol_combo_four, theme.roll.select_text_alpha},
-        {ui_rol_combo_five, theme.roll.select_text_alpha},  {ui_rol_combo_six, theme.roll.select_text_alpha},
-    };
-    for (size_t i = 0; i < A_SIZE(roll_selected_text_alpha_elements); ++i) {
-        lv_obj_set_style_text_opa(
-            roll_selected_text_alpha_elements[i].e, roll_selected_text_alpha_elements[i].c, MU_OBJ_SELECT_DEFAULT
-        );
-    }
+    mux_look_back_colour(roller, mux_hex(theme.roll.select_background), select_focus);
+    mux_look_back_alpha(roller, theme.roll.select_background_alpha, select_focus);
+    mux_look_corner(roller, theme.roll.select_radius, select_focus);
 
-    const struct pt_big roll_background_elements[] = {
-        {ui_rol_combo_one, theme.roll.background},   {ui_rol_combo_two, theme.roll.background},
-        {ui_rol_combo_three, theme.roll.background}, {ui_rol_combo_four, theme.roll.background},
-        {ui_rol_combo_five, theme.roll.background},  {ui_rol_combo_six, theme.roll.background},
-    };
-    for (size_t i = 0; i < A_SIZE(roll_background_elements); ++i) {
-        lv_obj_set_style_bg_color(
-            roll_background_elements[i].e, lv_color_hex(roll_background_elements[i].c), MU_OBJ_SELECT_DEFAULT
-        );
-    }
-
-    const struct pt_small roll_background_alpha_elements[] = {
-        {ui_rol_combo_one, theme.roll.background_alpha},   {ui_rol_combo_two, theme.roll.background_alpha},
-        {ui_rol_combo_three, theme.roll.background_alpha}, {ui_rol_combo_four, theme.roll.background_alpha},
-        {ui_rol_combo_five, theme.roll.background_alpha},  {ui_rol_combo_six, theme.roll.background_alpha},
-    };
-    for (size_t i = 0; i < A_SIZE(roll_background_alpha_elements); ++i) {
-        lv_obj_set_style_bg_opa(
-            roll_background_alpha_elements[i].e, roll_background_alpha_elements[i].c, MU_OBJ_SELECT_DEFAULT
-        );
-    }
-
-    const struct pt_big roll_selected_background_elements[] = {
-        {ui_rol_combo_one, theme.roll.select_background},   {ui_rol_combo_two, theme.roll.select_background},
-        {ui_rol_combo_three, theme.roll.select_background}, {ui_rol_combo_four, theme.roll.select_background},
-        {ui_rol_combo_five, theme.roll.select_background},  {ui_rol_combo_six, theme.roll.select_background},
-    };
-    for (size_t i = 0; i < A_SIZE(roll_selected_background_elements); ++i) {
-        lv_obj_set_style_bg_color(
-            roll_selected_background_elements[i].e, lv_color_hex(roll_selected_background_elements[i].c),
-            LV_PART_SELECTED | LV_STATE_FOCUSED
-        );
-    }
-
-    const struct pt_small roll_selected_background_alpha_elements[] = {
-        {ui_rol_combo_one, theme.roll.select_background_alpha},
-        {ui_rol_combo_two, theme.roll.select_background_alpha},
-        {ui_rol_combo_three, theme.roll.select_background_alpha},
-        {ui_rol_combo_four, theme.roll.select_background_alpha},
-        {ui_rol_combo_five, theme.roll.select_background_alpha},
-        {ui_rol_combo_six, theme.roll.select_background_alpha},
-    };
-    for (size_t i = 0; i < A_SIZE(roll_selected_background_alpha_elements); ++i) {
-        lv_obj_set_style_bg_opa(
-            roll_selected_background_alpha_elements[i].e, roll_selected_background_alpha_elements[i].c,
-            LV_PART_SELECTED | LV_STATE_FOCUSED
-        );
-    }
-
-    const struct pt_small roll_radius_elements[] = {
-        {ui_rol_combo_one, theme.roll.radius},   {ui_rol_combo_two, theme.roll.radius},
-        {ui_rol_combo_three, theme.roll.radius}, {ui_rol_combo_four, theme.roll.radius},
-        {ui_rol_combo_five, theme.roll.radius},  {ui_rol_combo_six, theme.roll.radius},
-    };
-    for (size_t i = 0; i < A_SIZE(roll_radius_elements); ++i) {
-        lv_obj_set_style_radius(roll_radius_elements[i].e, roll_radius_elements[i].c, MU_OBJ_SELECT_DEFAULT);
-    }
-    const struct pt_small roll_selected_radius_elements[] = {
-        {ui_rol_combo_one, theme.roll.select_radius},   {ui_rol_combo_two, theme.roll.select_radius},
-        {ui_rol_combo_three, theme.roll.select_radius}, {ui_rol_combo_four, theme.roll.select_radius},
-        {ui_rol_combo_five, theme.roll.select_radius},  {ui_rol_combo_six, theme.roll.select_radius},
-    };
-    for (size_t i = 0; i < A_SIZE(roll_selected_radius_elements); ++i) {
-        lv_obj_set_style_radius(
-            roll_selected_radius_elements[i].e, roll_selected_radius_elements[i].c, LV_PART_SELECTED | LV_STATE_FOCUSED
-        );
-    }
-
-    const struct pt_small roll_border_radius_elements[] = {
-        {ui_rol_combo_one, theme.roll.border_radius},   {ui_rol_combo_two, theme.roll.border_radius},
-        {ui_rol_combo_three, theme.roll.border_radius}, {ui_rol_combo_four, theme.roll.border_radius},
-        {ui_rol_combo_five, theme.roll.border_radius},  {ui_rol_combo_six, theme.roll.border_radius},
-    };
-    for (size_t i = 0; i < A_SIZE(roll_border_radius_elements); ++i) {
-        lv_obj_set_style_radius(roll_border_radius_elements[i].e, roll_border_radius_elements[i].c, MU_OBJ_MAIN_FOCUS);
-    }
-
-    const struct pt_big roll_border_colour_elements[] = {
-        {ui_rol_combo_one, theme.roll.border_colour},   {ui_rol_combo_two, theme.roll.border_colour},
-        {ui_rol_combo_three, theme.roll.border_colour}, {ui_rol_combo_four, theme.roll.border_colour},
-        {ui_rol_combo_five, theme.roll.border_colour},  {ui_rol_combo_six, theme.roll.border_colour},
-    };
-    for (size_t i = 0; i < A_SIZE(roll_border_colour_elements); ++i) {
-        lv_obj_set_style_outline_color(
-            roll_border_colour_elements[i].e, lv_color_hex(roll_border_colour_elements[i].c), MU_OBJ_MAIN_FOCUS
-        );
-    }
-
-    const struct pt_small roll_border_alpha_elements[] = {
-        {ui_rol_combo_one, theme.roll.border_alpha},   {ui_rol_combo_two, theme.roll.border_alpha},
-        {ui_rol_combo_three, theme.roll.border_alpha}, {ui_rol_combo_four, theme.roll.border_alpha},
-        {ui_rol_combo_five, theme.roll.border_alpha},  {ui_rol_combo_six, theme.roll.border_alpha},
-    };
-    for (size_t i = 0; i < A_SIZE(roll_border_alpha_elements); ++i) {
-        lv_obj_set_style_outline_opa(
-            roll_border_alpha_elements[i].e, roll_border_alpha_elements[i].c, MU_OBJ_MAIN_FOCUS
-        );
-    }
-}
-
-static void style_renew(lv_style_t *style) {
-#if LV_USE_ASSERT_STYLE
-    if (style->sentinel == LV_STYLE_SENTINEL_VALUE) {
-        lv_style_reset(style);
-        return;
-    }
-#endif
-    lv_style_init(style);
+    mux_look_corner(roller, theme.roll.border_radius, MUX_BODY | MUX_FOCUSED);
+    mux_look_outline_colour(roller, mux_hex(theme.roll.border_colour), MUX_BODY | MUX_FOCUSED);
+    mux_look_outline_alpha(roller, theme.roll.border_alpha, MUX_BODY | MUX_FOCUSED);
 }
 
 void init_panel_style(const struct theme_config *theme) {
-    style_renew(&style_list_panel_default);
-    style_renew(&style_list_panel_focused);
+    mux_sheet_clear(&style_list_panel_default);
+    mux_sheet_clear(&style_list_panel_focused);
 
     // List panel default style
-    lv_style_set_width(&style_list_panel_default, theme->misc.content.width);
-    lv_style_set_height(&style_list_panel_default, theme->mux.item.height);
+    mux_sheet_width(&style_list_panel_default, theme->misc.content.width);
+    mux_sheet_height(&style_list_panel_default, theme->mux.item.height);
 
-    lv_style_set_border_width(&style_list_panel_default, theme->list_default.border_width);
-    lv_style_set_border_side(&style_list_panel_default, theme->list_default.border_side);
-    lv_style_set_border_color(&style_list_panel_default, lv_color_hex(theme->list_default.indicator));
-    lv_style_set_border_opa(&style_list_panel_default, theme->list_default.indicator_alpha);
+    mux_sheet_border_width(&style_list_panel_default, theme->list_default.border_width);
+    mux_sheet_border_edges(&style_list_panel_default, theme->list_default.border_side);
+    mux_sheet_border_colour(&style_list_panel_default, mux_hex(theme->list_default.indicator));
+    mux_sheet_border_alpha(&style_list_panel_default, theme->list_default.indicator_alpha);
 
-    lv_style_set_bg_main_stop(&style_list_panel_default, theme->list_default.gradient_start);
-    lv_style_set_bg_color(&style_list_panel_default, lv_color_hex(theme->list_default.background));
-    lv_style_set_bg_opa(&style_list_panel_default, theme->list_default.background_alpha);
+    mux_sheet_back_blend_from(&style_list_panel_default, theme->list_default.gradient_start);
+    mux_sheet_back_colour(&style_list_panel_default, mux_hex(theme->list_default.background));
+    mux_sheet_back_alpha(&style_list_panel_default, theme->list_default.background_alpha);
 
-    lv_style_set_bg_grad_color(&style_list_panel_default, lv_color_hex(theme->list_default.background_gradient));
-    lv_style_set_bg_grad_dir(&style_list_panel_default, theme->list_default.gradient_direction);
-    lv_style_set_bg_grad_stop(&style_list_panel_default, theme->list_default.gradient_stop);
+    mux_sheet_back_blend(&style_list_panel_default, mux_hex(theme->list_default.background_gradient));
+    mux_sheet_back_blend_way(&style_list_panel_default, theme->list_default.gradient_direction);
+    mux_sheet_back_blend_to(&style_list_panel_default, theme->list_default.gradient_stop);
 
-    lv_style_set_pad_left(&style_list_panel_default, 0);
-    lv_style_set_pad_right(&style_list_panel_default, 0);
-    lv_style_set_pad_top(&style_list_panel_default, 0);
-    lv_style_set_pad_bottom(&style_list_panel_default, 0);
-    lv_style_set_pad_row(&style_list_panel_default, 0);
-    lv_style_set_pad_column(&style_list_panel_default, 0);
+    mux_sheet_padding_left(&style_list_panel_default, 0);
+    mux_sheet_padding_right(&style_list_panel_default, 0);
+    mux_sheet_padding_top(&style_list_panel_default, 0);
+    mux_sheet_padding_bottom(&style_list_panel_default, 0);
+    mux_sheet_row_gap(&style_list_panel_default, 0);
+    mux_sheet_column_gap(&style_list_panel_default, 0);
 
-    lv_style_set_radius(&style_list_panel_default, theme->list_default.radius);
+    mux_sheet_corner(&style_list_panel_default, theme->list_default.radius);
 
     // List panel focused style
-    lv_style_set_border_width(&style_list_panel_focused, theme->list_focus.border_width);
-    lv_style_set_border_side(&style_list_panel_focused, theme->list_focus.border_side);
-    lv_style_set_border_color(&style_list_panel_focused, lv_color_hex(theme->list_focus.indicator));
-    lv_style_set_border_opa(&style_list_panel_focused, theme->list_focus.indicator_alpha);
+    mux_sheet_border_width(&style_list_panel_focused, theme->list_focus.border_width);
+    mux_sheet_border_edges(&style_list_panel_focused, theme->list_focus.border_side);
+    mux_sheet_border_colour(&style_list_panel_focused, mux_hex(theme->list_focus.indicator));
+    mux_sheet_border_alpha(&style_list_panel_focused, theme->list_focus.indicator_alpha);
 
-    lv_style_set_bg_main_stop(&style_list_panel_focused, theme->list_focus.gradient_start);
-    lv_style_set_bg_color(&style_list_panel_focused, lv_color_hex(theme->list_focus.background));
-    lv_style_set_bg_opa(&style_list_panel_focused, theme->list_focus.background_alpha);
+    mux_sheet_back_blend_from(&style_list_panel_focused, theme->list_focus.gradient_start);
+    mux_sheet_back_colour(&style_list_panel_focused, mux_hex(theme->list_focus.background));
+    mux_sheet_back_alpha(&style_list_panel_focused, theme->list_focus.background_alpha);
 
-    lv_style_set_bg_grad_color(&style_list_panel_focused, lv_color_hex(theme->list_focus.background_gradient));
-    lv_style_set_bg_grad_dir(&style_list_panel_focused, theme->list_focus.gradient_direction);
-    lv_style_set_bg_grad_stop(&style_list_panel_focused, theme->list_focus.gradient_stop);
+    mux_sheet_back_blend(&style_list_panel_focused, mux_hex(theme->list_focus.background_gradient));
+    mux_sheet_back_blend_way(&style_list_panel_focused, theme->list_focus.gradient_direction);
+    mux_sheet_back_blend_to(&style_list_panel_focused, theme->list_focus.gradient_stop);
 }
 
 void init_item_animation(void) {
-    lv_anim_init(&style_list_item_animation);
-    lv_anim_set_delay(&style_list_item_animation, 250);
-    lv_style_set_anim(&style_list_item_default, &style_list_item_animation);
-    lv_style_set_anim_speed(&style_list_item_default, 60);
+    mux_sheet_motion(&style_list_item_default, &style_list_item_animation);
+    mux_sheet_motion_speed(&style_list_item_default, 60);
 }
 
 void init_item_style(struct theme_config *theme) {
-    style_renew(&style_list_item_default);
-    style_renew(&style_list_item_focused);
+    mux_sheet_clear(&style_list_item_default);
+    mux_sheet_clear(&style_list_item_focused);
 
-    lv_style_set_width(&style_list_item_default, theme->misc.content.width - theme->font.list_pad_right);
-    lv_style_set_align(&style_list_item_default, LV_ALIGN_LEFT_MID);
+    mux_sheet_width(&style_list_item_default, theme->misc.content.width - theme->font.list_pad_right);
+    mux_sheet_anchor(&style_list_item_default, MUX_AT_LEFT);
 
-    lv_style_set_text_color(&style_list_item_default, lv_color_hex(theme->list_default.text));
-    lv_style_set_text_opa(&style_list_item_default, theme->list_default.text_alpha);
+    mux_sheet_text_colour(&style_list_item_default, mux_hex(theme->list_default.text));
+    mux_sheet_text_alpha(&style_list_item_default, theme->list_default.text_alpha);
 
-    lv_style_set_pad_left(&style_list_item_default, theme->font.list_pad_left);
-    lv_style_set_pad_top(&style_list_item_default, theme->font.list_pad_top);
+    mux_sheet_padding_left(&style_list_item_default, theme->font.list_pad_left);
+    mux_sheet_padding_top(&style_list_item_default, theme->font.list_pad_top);
 
-    lv_style_set_text_color(&style_list_item_focused, lv_color_hex(theme->list_focus.text));
-    lv_style_set_text_opa(&style_list_item_focused, theme->list_focus.text_alpha);
+    mux_sheet_text_colour(&style_list_item_focused, mux_hex(theme->list_focus.text));
+    mux_sheet_text_alpha(&style_list_item_focused, theme->list_focus.text_alpha);
 }
 
 void init_glyph_style(const struct theme_config *theme) {
-    style_renew(&style_list_glyph_default);
-    style_renew(&style_list_glyph_focused);
+    mux_sheet_clear(&style_list_glyph_default);
+    mux_sheet_clear(&style_list_glyph_focused);
 
-    lv_style_set_x(&style_list_glyph_default, theme->list_default.glyph_padding_left);
-    lv_style_set_align(&style_list_glyph_default, LV_ALIGN_LEFT_MID);
+    mux_sheet_x(&style_list_glyph_default, theme->list_default.glyph_padding_left);
+    mux_sheet_anchor(&style_list_glyph_default, MUX_AT_LEFT);
 
-    lv_style_set_img_opa(&style_list_glyph_default, theme->list_default.glyph_alpha);
-    lv_style_set_img_recolor(&style_list_glyph_default, lv_color_hex(theme->list_default.glyph_recolour));
-    lv_style_set_img_recolor_opa(&style_list_glyph_default, theme->list_default.glyph_recolour_alpha);
+    mux_sheet_image_alpha(&style_list_glyph_default, theme->list_default.glyph_alpha);
+    mux_sheet_image_tint(&style_list_glyph_default, mux_hex(theme->list_default.glyph_recolour));
+    mux_sheet_image_tint_alpha(&style_list_glyph_default, theme->list_default.glyph_recolour_alpha);
 
-    lv_style_set_pad_top(&style_list_glyph_default, theme->font.list_icon_pad_top);
-    lv_style_set_pad_bottom(&style_list_glyph_default, theme->font.list_icon_pad_bottom);
+    mux_sheet_padding_top(&style_list_glyph_default, theme->font.list_icon_pad_top);
+    mux_sheet_padding_bottom(&style_list_glyph_default, theme->font.list_icon_pad_bottom);
 
-    lv_style_set_img_opa(&style_list_glyph_focused, theme->list_focus.glyph_alpha);
-    lv_style_set_img_recolor(&style_list_glyph_focused, lv_color_hex(theme->list_focus.glyph_recolour));
-    lv_style_set_img_recolor_opa(&style_list_glyph_focused, theme->list_focus.glyph_recolour_alpha);
+    mux_sheet_image_alpha(&style_list_glyph_focused, theme->list_focus.glyph_alpha);
+    mux_sheet_image_tint(&style_list_glyph_focused, mux_hex(theme->list_focus.glyph_recolour));
+    mux_sheet_image_tint_alpha(&style_list_glyph_focused, theme->list_focus.glyph_recolour_alpha);
 }
 
 int get_theme_preview_path(

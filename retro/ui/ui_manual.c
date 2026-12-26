@@ -51,12 +51,12 @@ static nav_repeat_t rpt_right = {0};
 static nav_repeat_t rpt_l1 = {0};
 static nav_repeat_t rpt_r1 = {0};
 
-static lv_obj_t *ui_canvas_manual = NULL;
+static mux_item_t *ui_canvas_manual = NULL;
 static uint8_t *canvas_buf = NULL;
 static size_t canvas_buf_cap = 0;
 
-static lv_obj_t *ui_bar_track = NULL;
-static lv_obj_t *ui_bar_thumb = NULL;
+static mux_item_t *ui_bar_track = NULL;
+static mux_item_t *ui_bar_thumb = NULL;
 
 static TTF_Font *manual_font = NULL;
 static int manual_font_size = MANUAL_FONT_DEF;
@@ -282,8 +282,8 @@ static SDL_Surface *render_styled_line(const size_t offset, const size_t length,
 
 static int content_wrap_width(void) {
     const int reserved = MANUAL_SCROLLBAR_WIDTH + MANUAL_SCROLLBAR_GAP;
-    const int w = lv_obj_get_width(ui_pnl_content) - reserved;
-    return w > 0 ? w : lv_obj_get_width(ui_pnl_content);
+    const int w = mux_get_width(ui_pnl_content) - reserved;
+    return w > 0 ? w : mux_get_width(ui_pnl_content);
 }
 
 static void free_lines(void) {
@@ -415,7 +415,7 @@ static size_t current_text_offset(void) {
 
 static int visible_rows(void) {
     const int line_h = manual_font ? TTF_GetFontLineSkip(manual_font) : 0;
-    int rows = line_h > 0 ? lv_obj_get_height(ui_pnl_content) / line_h : 1;
+    int rows = line_h > 0 ? mux_get_height(ui_pnl_content) / line_h : 1;
     if (rows < 1) rows = 1;
     if (rows > MANUAL_MAX_VISIBLE_ROWS) rows = MANUAL_MAX_VISIBLE_ROWS;
 
@@ -450,18 +450,18 @@ static void blit_surface_swap_rb(
 static void set_scrollbar(const double frac_start, const double frac_span) {
     if (!ui_bar_thumb) return;
 
-    const int content_h = lv_obj_get_height(ui_pnl_content);
+    const int content_h = mux_get_height(ui_pnl_content);
 
-    lv_coord_t thumb_h = (lv_coord_t) (frac_span * content_h);
+    mux_px_t thumb_h = (mux_px_t) (frac_span * content_h);
     if (thumb_h < MANUAL_SCROLLBAR_MIN_H) thumb_h = MANUAL_SCROLLBAR_MIN_H;
     if (thumb_h > content_h) thumb_h = content_h;
 
-    lv_coord_t thumb_y = (lv_coord_t) (frac_start * content_h);
+    mux_px_t thumb_y = (mux_px_t) (frac_start * content_h);
     if (thumb_y + thumb_h > content_h) thumb_y = content_h - thumb_h;
     if (thumb_y < 0) thumb_y = 0;
 
-    lv_obj_set_height(ui_bar_thumb, thumb_h);
-    lv_obj_align(ui_bar_thumb, LV_ALIGN_TOP_RIGHT, 0, thumb_y);
+    mux_set_height(ui_bar_thumb, thumb_h);
+    mux_place(ui_bar_thumb, MUX_AT_TOP_RIGHT, 0, thumb_y);
 }
 
 static void update_scrollbar(void) {
@@ -536,9 +536,9 @@ static void render_view(void) {
         SDL_DestroySurface(ls);
     }
 
-    lv_canvas_set_buffer(ui_canvas_manual, canvas_buf, content_w, canvas_h, LV_IMG_CF_TRUE_COLOR_ALPHA);
-    lv_obj_set_size(ui_canvas_manual, content_w, canvas_h);
-    canvas_invalidate_gpu_texture(ui_canvas_manual);
+    canvas_set_pixels(ui_canvas_manual, canvas_buf, content_w, canvas_h, MUX_PIXELS_ALPHA);
+    mux_set_size(ui_canvas_manual, content_w, canvas_h);
+    canvas_changed(ui_canvas_manual);
 
     update_scrollbar();
 }
@@ -554,7 +554,7 @@ static int ensure_canvas_buf(const size_t needed) {
 }
 
 static int view_height(void) {
-    return lv_obj_get_height(ui_pnl_content);
+    return mux_get_height(ui_pnl_content);
 }
 
 static void pdf_close_doc(void) {
@@ -654,9 +654,9 @@ static void pdf_blit(void) {
         }
     }
 
-    lv_canvas_set_buffer(ui_canvas_manual, canvas_buf, view_w, view_h, LV_IMG_CF_TRUE_COLOR_ALPHA);
-    lv_obj_set_size(ui_canvas_manual, view_w, view_h);
-    canvas_invalidate_gpu_texture(ui_canvas_manual);
+    canvas_set_pixels(ui_canvas_manual, canvas_buf, view_w, view_h, MUX_PIXELS_ALPHA);
+    mux_set_size(ui_canvas_manual, view_w, view_h);
+    canvas_changed(ui_canvas_manual);
 
     const double page_frac = 1.0 / (double) pdf_page_count;
     const double shown = pix_h > view_h ? (double) view_h / (double) pix_h : 1.0;
@@ -840,31 +840,31 @@ static void change_font_size(const int delta) {
 }
 
 static void create_scrollbar(void) {
-    ui_bar_track = lv_obj_create(ui_pnl_content);
-    lv_obj_remove_style_all(ui_bar_track);
-    lv_obj_set_size(ui_bar_track, MANUAL_SCROLLBAR_WIDTH, LV_PCT(100));
-    lv_obj_align(ui_bar_track, LV_ALIGN_TOP_RIGHT, 0, 0);
-    lv_obj_set_style_bg_color(ui_bar_track, lv_color_hex(0xFFFFFF), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_bar_track, 40, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_radius(ui_bar_track, MANUAL_SCROLLBAR_WIDTH / 2, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_clear_flag(ui_bar_track, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_flag(ui_bar_track, LV_OBJ_FLAG_IGNORE_LAYOUT);
+    ui_bar_track = mux_box_new(ui_pnl_content);
+    mux_clear_looks(ui_bar_track);
+    mux_set_size(ui_bar_track, MANUAL_SCROLLBAR_WIDTH, MUX_PERCENT(100));
+    mux_place(ui_bar_track, MUX_AT_TOP_RIGHT, 0, 0);
+    mux_look_back_colour(ui_bar_track, mux_hex(0xFFFFFF), MUX_BODY);
+    mux_look_back_alpha(ui_bar_track, 40, MUX_BODY);
+    mux_look_corner(ui_bar_track, MANUAL_SCROLLBAR_WIDTH / 2, MUX_BODY);
+    mux_clear_trait(ui_bar_track, MUX_SCROLLS);
+    mux_set_trait(ui_bar_track, MUX_LOOSE);
 
-    ui_bar_thumb = lv_obj_create(ui_pnl_content);
-    lv_obj_remove_style_all(ui_bar_thumb);
-    lv_obj_set_width(ui_bar_thumb, MANUAL_SCROLLBAR_WIDTH);
-    lv_obj_set_style_bg_color(ui_bar_thumb, lv_color_hex(0xFFFFFF), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_bar_thumb, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_radius(ui_bar_thumb, MANUAL_SCROLLBAR_WIDTH / 2, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_clear_flag(ui_bar_thumb, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_flag(ui_bar_thumb, LV_OBJ_FLAG_IGNORE_LAYOUT);
+    ui_bar_thumb = mux_box_new(ui_pnl_content);
+    mux_clear_looks(ui_bar_thumb);
+    mux_set_width(ui_bar_thumb, MANUAL_SCROLLBAR_WIDTH);
+    mux_look_back_colour(ui_bar_thumb, mux_hex(0xFFFFFF), MUX_BODY);
+    mux_look_back_alpha(ui_bar_thumb, MUX_ALPHA_FULL, MUX_BODY);
+    mux_look_corner(ui_bar_thumb, MANUAL_SCROLLBAR_WIDTH / 2, MUX_BODY);
+    mux_clear_trait(ui_bar_thumb, MUX_SCROLLS);
+    mux_set_trait(ui_bar_thumb, MUX_LOOSE);
 }
 
 static void build_txt_view(void) {
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
 
-    ui_canvas_manual = lv_canvas_create(ui_pnl_content);
-    lv_obj_clear_flag(ui_canvas_manual, LV_OBJ_FLAG_SCROLLABLE);
+    ui_canvas_manual = canvas_create(ui_pnl_content);
+    mux_clear_trait(ui_canvas_manual, MUX_SCROLLS);
 
     create_scrollbar();
 
@@ -890,10 +890,10 @@ static void build_txt_view(void) {
 }
 
 static int build_pdf_view(void) {
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
 
-    ui_canvas_manual = lv_canvas_create(ui_pnl_content);
-    lv_obj_clear_flag(ui_canvas_manual, LV_OBJ_FLAG_SCROLLABLE);
+    ui_canvas_manual = canvas_create(ui_pnl_content);
+    mux_clear_trait(ui_canvas_manual, MUX_SCROLLS);
 
     create_scrollbar();
 
@@ -919,7 +919,7 @@ static int build_pdf_view(void) {
 }
 
 static void teardown_manual(void) {
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     ui_canvas_manual = NULL;
     ui_bar_track = NULL;
     ui_bar_thumb = NULL;
@@ -940,10 +940,8 @@ static void teardown_manual(void) {
 
     active = 0;
 
-    lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-    lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
+    nav_show(nav_btn_x, 0);
+    nav_show(nav_btn_y, 0);
 
     pause_menu_show_nav_hints();
     pause_menu_toggle();
@@ -987,17 +985,12 @@ void manual_menu_open(void) {
         build_txt_view();
     }
 
-    nav_show_a(0, "");
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.top, 0},
-                                  {ui_lbl_nav_y_glyph, "", 0},
-                                  {ui_lbl_nav_y,
-                                   pdf_mode ? lang.muxretro.manual_screen.fit : lang.muxretro.manual_screen.wrap, 0},
-                                  {NULL, NULL, 0}});
-
-    pause_menu_fix_nav_order();
+    nav_show(nav_btn_a, 0);
+    setup_nav((struct nav_bar[]) {{nav_btn_b, lang.generic.back},
+                                  {nav_btn_x, lang.generic.top},
+                                  {nav_btn_y,
+                                   pdf_mode ? lang.muxretro.manual_screen.fit : lang.muxretro.manual_screen.wrap},
+                                  {0}});
 }
 
 int manual_menu_is_active(void) {

@@ -104,14 +104,14 @@ static uint32_t ambient_tick;
 #define AMBIENT_INNER_GAIN 0.85f
 
 static void create_audio_background_texture(void) {
-    if (!renderer || audio_background_texture || theme.system.background_gradient_direction == LV_GRAD_DIR_NONE) return;
+    if (!renderer || audio_background_texture || theme.system.background_gradient_direction == MUX_BLEND_NONE) return;
     void *pixels = NULL;
     int width = 0;
     int height = 0;
     ui_common_get_gradient_buffer(&pixels, &width, &height);
     if (!pixels || width < 1 || height < 1) return;
     SDL_Surface *surface =
-        SDL_CreateSurfaceFrom(width, height, SDL_PIXELFORMAT_XRGB8888, pixels, width * (int) sizeof(lv_color_t));
+        SDL_CreateSurfaceFrom(width, height, SDL_PIXELFORMAT_XRGB8888, pixels, width * (int) sizeof(mux_colour_t));
     if (!surface) return;
     audio_background_texture = SDL_CreateTextureFromSurface(renderer, surface);
     SDL_DestroySurface(surface);
@@ -230,8 +230,8 @@ static void update_geometry(void) {
     source =
         (SDL_Rect) {crop_left, crop_top, source_width - crop_left - crop_right, source_height - crop_top - crop_bottom};
 
-    const int screen_width = lv_disp_get_hor_res(NULL);
-    const int screen_height = lv_disp_get_ver_res(NULL);
+    const int screen_width = mux_screen_width();
+    const int screen_height = mux_screen_height();
     const int quarter_turn = config.video.rotation & 1;
     const int canvas_width = quarter_turn ? screen_height : screen_width;
     const int canvas_height = quarter_turn ? screen_width : screen_height;
@@ -312,8 +312,8 @@ static void update_geometry(void) {
 }
 
 static void update_vignette(void) {
-    const int screen_width = lv_disp_get_hor_res(NULL);
-    const int screen_height = lv_disp_get_ver_res(NULL);
+    const int screen_width = mux_screen_width();
+    const int screen_height = mux_screen_height();
     const int width = destination.w < screen_width ? destination.w : screen_width;
     const int height = destination.h < screen_height ? destination.h : screen_height;
     const int strength = config.video.vignette_strength;
@@ -386,8 +386,8 @@ static void update_vignette(void) {
 }
 
 static void update_overlay(void) {
-    const int width = lv_disp_get_hor_res(NULL);
-    const int height = lv_disp_get_ver_res(NULL);
+    const int width = mux_screen_width();
+    const int height = mux_screen_height();
     const int mode = config.video.overlay_mode == 1   ? config.video.overlay_pattern + 1
                      : config.video.overlay_mode == 2 ? 100
                      : config.video.overlay_mode == 3 ? 101

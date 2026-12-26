@@ -34,32 +34,10 @@ static editor_stage editor = editor_closed;
 static int editing_index = -1;
 static char draft_name[CHEAT_DESC_MAX];
 static char draft_code[CHEAT_CODE_MAX];
-static lv_obj_t *entry_panel;
-static lv_obj_t *entry_heading;
-static lv_obj_t *entry_text;
+static mux_item_t *entry_panel;
+static mux_item_t *entry_heading;
+static mux_item_t *entry_text;
 static uint64_t modal_prev_mask;
-
-static void nav_show_x(const int show, const char *text) {
-    if (show) {
-        lv_label_set_text(ui_lbl_nav_x, text);
-        lv_obj_clear_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
-}
-
-static void nav_show_y(const int show, const char *text) {
-    if (show) {
-        lv_label_set_text(ui_lbl_nav_y, text);
-        lv_obj_clear_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
-}
 
 static uint64_t current_nav_mask(void) {
     const int confirm = mux_input_pressed(mux_input_a);
@@ -78,10 +56,10 @@ static const char *row_value_text(const int row) {
 }
 
 static void build_cheat_row(const int row) {
-    lv_obj_t *panel = lv_obj_create(ui_pnl_content);
-    lv_obj_t *label = lv_label_create(panel);
-    lv_obj_t *icon = lv_img_create(panel);
-    lv_obj_t *value = lv_label_create(panel);
+    mux_item_t *panel = mux_box_new(ui_pnl_content);
+    mux_item_t *label = mux_text_new(panel);
+    mux_item_t *icon = mux_image_new(panel);
+    mux_item_t *value = mux_text_new(panel);
 
     apply_theme_list_panel(panel);
     apply_theme_option_item_label(&theme, label, cheats_list[row].desc, 1);
@@ -90,36 +68,34 @@ static void build_cheat_row(const int row) {
     apply_size_to_content(&theme, ui_pnl_content, label, icon, cheats_list[row].desc);
     apply_text_long_dot(&theme, label);
 
-    lv_group_add_obj(ui_group, label);
-    lv_group_add_obj(ui_group_glyph, icon);
-    lv_group_add_obj(ui_group_panel, panel);
-    lv_group_add_obj(ui_group_value, value);
+    mux_focus_list_add(ui_group, label);
+    mux_focus_list_add(ui_group_glyph, icon);
+    mux_focus_list_add(ui_group_panel, panel);
+    mux_focus_list_add(ui_group_value, value);
 }
 
 static void refresh_row(const int row, const enum nav_direction shake_dir) {
-    lv_obj_t *panel = lv_obj_get_child(ui_pnl_content, row);
+    mux_item_t *panel = mux_get_child(ui_pnl_content, row);
     if (!panel) return;
 
-    lv_obj_t *value = lv_obj_get_child(panel, 2);
+    mux_item_t *value = mux_get_child(panel, 2);
     if (!value) return;
 
-    lv_label_set_text(value, row_value_text(row));
+    mux_text_set(value, row_value_text(row));
     nav_play_shake(value, shake_dir);
 }
 
 static void apply_list_nav(void) {
-    nav_show_a(cheats_count > 0, lang.muxretro.cheats_screen.toggle);
-    nav_show_x(cheats_count > 0, lang.muxretro.cheats_screen.manage);
-    nav_show_y(cheats_count < CHEAT_MAX, lang.generic.add);
-    nav_show_lr(cheats_count > 0);
-    if (cheats_count > 0) lv_label_set_text(ui_lbl_nav_lr, lang.generic.change);
+    nav_show_text(nav_btn_a, cheats_count > 0 ? lang.muxretro.cheats_screen.toggle : NULL);
+    nav_show_text(nav_btn_x, cheats_count > 0 ? lang.muxretro.cheats_screen.manage : NULL);
+    nav_show_text(nav_btn_y, cheats_count < CHEAT_MAX ? lang.generic.add : NULL);
+    nav_show_text(nav_btn_lr, cheats_count > 0 ? lang.generic.change : NULL);
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_b_glyph, "", 0}, {ui_lbl_nav_b, lang.generic.back, 0}, {NULL, NULL, 0}});
-    pause_menu_fix_nav_order();
+    setup_nav((struct nav_bar[]) {{nav_btn_b, lang.generic.back}, {0}});
 }
 
 static void rebuild_cheat_rows_at(const int focus) {
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
 
     ui_count_static = 0;
@@ -131,7 +107,7 @@ static void rebuild_cheat_rows_at(const int focus) {
     ui_count_static = cheats_count;
     first_open = 0;
 
-    lv_label_set_text(ui_lbl_screen_message, cheats_count > 0 ? "" : lang.muxretro.cheats_screen.empty_help);
+    mux_text_set(ui_lbl_screen_message, cheats_count > 0 ? "" : lang.muxretro.cheats_screen.empty_help);
 
     if (cheats_count > 0 && focus > 0) {
         const int wanted = focus < cheats_count ? focus : cheats_count - 1;
@@ -147,9 +123,9 @@ static void rebuild_cheat_rows(void) {
 
 static void close_cheats(void) {
     active = 0;
-    lv_label_set_text(ui_lbl_screen_message, "");
-    nav_show_x(0, NULL);
-    nav_show_y(0, NULL);
+    mux_text_set(ui_lbl_screen_message, "");
+    nav_show(nav_btn_x, 0);
+    nav_show(nav_btn_y, 0);
 
     pause_menu_rebuild();
     pause_menu_focus_cheats_item();
@@ -158,35 +134,35 @@ static void close_cheats(void) {
 }
 
 static void create_editor_objects(void) {
-    entry_panel = lv_obj_create(ui_screen);
-    lv_obj_set_width(entry_panel, device.mux.width);
-    lv_obj_set_height(entry_panel, device.mux.height);
-    lv_obj_set_align(entry_panel, LV_ALIGN_CENTER);
-    lv_obj_set_flex_flow(entry_panel, LV_FLEX_FLOW_COLUMN_WRAP);
-    lv_obj_set_flex_align(entry_panel, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_add_flag(entry_panel, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(entry_panel, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_radius(entry_panel, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_color(entry_panel, lv_color_hex(0x000000), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(entry_panel, 192, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(entry_panel, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_all(entry_panel, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_row(entry_panel, 5, MU_OBJ_MAIN_DEFAULT);
+    entry_panel = mux_box_new(ui_screen);
+    mux_set_width(entry_panel, device.mux.width);
+    mux_set_height(entry_panel, device.mux.height);
+    mux_set_anchor(entry_panel, MUX_AT_CENTRE);
+    mux_set_flow(entry_panel, MUX_FLOW_DOWN_WRAP);
+    mux_set_pack(entry_panel, MUX_PACK_CENTRE, MUX_PACK_CENTRE, MUX_PACK_CENTRE);
+    mux_hide(entry_panel);
+    mux_clear_trait(entry_panel, MUX_SCROLLS);
+    mux_look_corner(entry_panel, 0, MUX_BODY);
+    mux_look_back_colour(entry_panel, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_alpha(entry_panel, 192, MUX_BODY);
+    mux_look_border_width(entry_panel, 0, MUX_BODY);
+    mux_look_padding(entry_panel, 5, MUX_BODY);
+    mux_look_row_gap(entry_panel, 5, MUX_BODY);
 
-    entry_heading = lv_label_create(entry_panel);
-    lv_obj_set_width(entry_heading, device.mux.width * 5 / 6);
-    lv_obj_set_style_text_align(entry_heading, LV_TEXT_ALIGN_CENTER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_text_color(entry_heading, lv_color_hex(theme.osk.text), MU_OBJ_MAIN_DEFAULT);
+    entry_heading = mux_text_new(entry_panel);
+    mux_set_width(entry_heading, device.mux.width * 5 / 6);
+    mux_look_text_side(entry_heading, MUX_TEXT_CENTRE, MUX_BODY);
+    mux_look_text_colour(entry_heading, mux_hex(theme.osk.text), MUX_BODY);
 
-    entry_text = lv_textarea_create(entry_panel);
-    lv_obj_set_width(entry_text, device.mux.width * 5 / 6);
-    lv_obj_set_height(entry_text, LV_SIZE_CONTENT);
-    lv_obj_set_align(entry_text, LV_ALIGN_CENTER);
-    lv_textarea_set_one_line(entry_text, 1);
-    lv_obj_set_style_radius(entry_text, theme.osk.radius, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(entry_text, lv_color_hex(theme.osk.border), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(entry_text, theme.osk.border_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(entry_text, 2, MU_OBJ_MAIN_DEFAULT);
+    entry_text = mux_field_new(entry_panel);
+    mux_set_width(entry_text, device.mux.width * 5 / 6);
+    mux_set_height(entry_text, MUX_HUG);
+    mux_set_anchor(entry_text, MUX_AT_CENTRE);
+    mux_field_set_one_line(entry_text, 1);
+    mux_look_corner(entry_text, theme.osk.radius, MUX_BODY);
+    mux_look_border_colour(entry_text, mux_hex(theme.osk.border), MUX_BODY);
+    mux_look_border_alpha(entry_text, theme.osk.border_alpha, MUX_BODY);
+    mux_look_border_width(entry_text, 2, MUX_BODY);
 }
 
 static void trim_entry(char *value) {
@@ -202,13 +178,13 @@ static void trim_entry(char *value) {
 
 static void open_editor_stage(const editor_stage stage, const char *seed) {
     editor = stage;
-    lv_label_set_text(
+    mux_text_set(
         entry_heading, stage == editor_name ? lang.muxretro.cheats_screen.name : lang.muxretro.cheats_screen.code
     );
     init_osk(entry_panel, entry_text, 0, 0, (uint16_t) ((stage == editor_name ? CHEAT_DESC_MAX : CHEAT_CODE_MAX) - 1));
     key_show = 1;
     osk_show(entry_panel);
-    lv_textarea_set_text(entry_text, seed ? seed : "");
+    mux_field_set(entry_text, seed ? seed : "");
     modal_prev_mask = current_nav_mask();
 }
 
@@ -235,8 +211,8 @@ static void hide_editor(void) {
     editor = editor_closed;
     key_show = 0;
     reset_osk(key_entry);
-    lv_textarea_set_text(entry_text, "");
-    lv_group_set_focus_cb(ui_group, NULL);
+    mux_field_set(entry_text, "");
+    mux_focus_list_watch(ui_group, NULL);
     osk_hide(entry_panel);
 }
 
@@ -250,7 +226,7 @@ static void cancel_editor(void) {
 }
 
 static void finish_editor_stage(void) {
-    const char *text = lv_textarea_get_text(entry_text);
+    const char *text = mux_field_get(entry_text);
 
     if (editor == editor_name) {
         snprintf(draft_name, sizeof(draft_name), "%s", text ? text : "");
@@ -281,7 +257,7 @@ static void finish_editor_stage(void) {
     prev_nav_mask = current_nav_mask();
 }
 
-static lv_obj_t *active_keyboard(void) {
+static mux_item_t *active_keyboard(void) {
     return key_show == 2 && num_entry ? num_entry : key_entry;
 }
 
@@ -293,12 +269,12 @@ static void tick_editor(const uint64_t edge, const uint64_t mask) {
 
     if (edge & BIT(4)) {
         play_sound(snd_keypress);
-        lv_obj_t *keyboard = active_keyboard();
-        const char *key = keyboard ? lv_btnmatrix_get_btn_text(keyboard, key_curr) : NULL;
+        mux_item_t *keyboard = active_keyboard();
+        const char *key = keyboard ? mux_keys_get_text(keyboard, key_curr) : NULL;
         if (key && strcasecmp(key, OSK_DONE) == 0)
             finish_editor_stage();
         else if (keyboard)
-            lv_event_send(keyboard, LV_EVENT_CLICKED, &key_curr);
+            mux_send(keyboard, MUX_ON_PRESS, &key_curr);
         return;
     }
 

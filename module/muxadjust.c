@@ -22,7 +22,7 @@ static mux_dialogue *open_dialogue(void) {
 static void show_folder_count(void) {
     char count[16];
     snprintf(count, sizeof(count), "%d", folder_custom_count());
-    lv_dropdown_set_options(ui_dro_folders_adjust, count);
+    mux_option_set_list(ui_dro_folders_adjust, count);
 }
 
 static void show_help(void) {
@@ -66,10 +66,10 @@ static void list_nav_next(const int steps) {
 }
 
 static void init_navigation_group(void) {
-    static lv_obj_t *ui_objects[ui_count_dynamic];
-    static lv_obj_t *ui_objects_value[ui_count_dynamic];
-    static lv_obj_t *ui_objects_glyph[ui_count_dynamic];
-    static lv_obj_t *ui_objects_panel[ui_count_dynamic];
+    static mux_item_t *ui_objects[ui_count_dynamic];
+    static mux_item_t *ui_objects_value[ui_count_dynamic];
+    static mux_item_t *ui_objects_glyph[ui_count_dynamic];
+    static mux_item_t *ui_objects_panel[ui_count_dynamic];
 
     INIT_OPTION_ITEM(-1, adjust, colours, lang.muxcustom.customcolours, "customcolour", NULL, 0);
     INIT_OPTION_ITEM(-1, adjust, menu, lang.muxcustom.menu_adjust, "menuadjust", NULL, 0);
@@ -153,7 +153,7 @@ static void handle_a(void) {
         return;
     }
 
-    const lv_obj_t *focused = lv_group_get_focused(ui_group);
+    const mux_item_t *focused = mux_get_focused(ui_group);
     if (focused == ui_lbl_colours_adjust) {
         open_module("colour");
     } else if (focused == ui_lbl_menu_adjust) {
@@ -210,13 +210,9 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {0}});
 
-#define ADJUST(NAME, UDATA) lv_obj_set_user_data(ui_lbl_##NAME##_adjust, UDATA);
+#define ADJUST(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_adjust, UDATA);
     ADJUST_ELEMENTS
 #undef ADJUST
 
@@ -231,8 +227,8 @@ int muxadjust_main(void) {
     init_muxadjust(ui_pnl_content);
     init_elements();
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
 

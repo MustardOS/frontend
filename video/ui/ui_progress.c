@@ -19,63 +19,59 @@ typedef enum {
     progress_pulse
 } progress_style;
 
-static lv_obj_t *progress_object(lv_obj_t *parent, const int active) {
-    lv_obj_t *object = lv_obj_create(parent);
-    lv_obj_remove_style_all(object);
-    lv_obj_set_style_bg_color(
-        object, lv_color_hex(active ? theme.bar.progress_active_background : theme.bar.progress_main_background),
-        MU_OBJ_MAIN_DEFAULT
+static mux_item_t *progress_object(mux_item_t *parent, const int active) {
+    mux_item_t *object = mux_box_new(parent);
+    mux_clear_looks(object);
+    mux_look_back_colour(
+        object, mux_hex(active ? theme.bar.progress_active_background : theme.bar.progress_main_background), MUX_BODY
     );
-    lv_obj_set_style_bg_opa(
-        object, active ? theme.bar.progress_active_background_alpha : theme.bar.progress_main_background_alpha,
-        MU_OBJ_MAIN_DEFAULT
+    mux_look_back_alpha(
+        object, active ? theme.bar.progress_active_background_alpha : theme.bar.progress_main_background_alpha, MUX_BODY
     );
-    lv_obj_clear_flag(object, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    mux_clear_trait(object, MUX_SCROLLS);
     return object;
 }
 
-static void progress_active(lv_obj_t *object, const int active) {
+static void progress_active(mux_item_t *object, const int active) {
     if (!object) return;
-    lv_obj_set_style_bg_color(
-        object, lv_color_hex(active ? theme.bar.progress_active_background : theme.bar.progress_main_background),
-        MU_OBJ_MAIN_DEFAULT
+    mux_look_back_colour(
+        object, mux_hex(active ? theme.bar.progress_active_background : theme.bar.progress_main_background), MUX_BODY
     );
-    lv_obj_set_style_bg_opa(
-        object, active ? theme.bar.progress_active_background_alpha : theme.bar.progress_main_background_alpha,
-        MU_OBJ_MAIN_DEFAULT
+    mux_look_back_alpha(
+        object, active ? theme.bar.progress_active_background_alpha : theme.bar.progress_main_background_alpha, MUX_BODY
     );
 }
 
-static void progress_opacity(lv_obj_t *object, const int opacity) {
+static void progress_opacity(mux_item_t *object, const int opacity) {
     if (!object) return;
-    lv_obj_set_style_bg_color(object, lv_color_hex(theme.bar.progress_active_background), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(object, (lv_opa_t) opacity, MU_OBJ_MAIN_DEFAULT);
+    mux_look_back_colour(object, mux_hex(theme.bar.progress_active_background), MUX_BODY);
+    mux_look_back_alpha(object, (mux_alpha_t) opacity, MUX_BODY);
 }
 
-static void progress_rect(lv_obj_t *object, const int x, const int y, const int width, const int height) {
+static void progress_rect(mux_item_t *object, const int x, const int y, const int width, const int height) {
     if (!object) return;
     if (width < 1 || height < 1) {
-        lv_obj_add_flag(object, LV_OBJ_FLAG_HIDDEN);
+        mux_hide(object);
         return;
     }
-    lv_obj_clear_flag(object, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_pos(object, x, y);
-    lv_obj_set_size(object, width, height);
+    mux_show(object);
+    mux_set_position(object, x, y);
+    mux_set_size(object, width, height);
 }
 
 static void progress_part_add(
-    wasabi_progress *progress, lv_obj_t *parent, const int x, const int y, const int width, const int height,
+    wasabi_progress *progress, mux_item_t *parent, const int x, const int y, const int width, const int height,
     const int radius
 ) {
     if (progress->part_count >= WASABI_PROGRESS_PART_CAPACITY) return;
-    lv_obj_t *part = progress_object(parent, 0);
-    lv_obj_set_pos(part, x, y);
-    lv_obj_set_size(part, width, height);
-    lv_obj_set_style_radius(part, radius, MU_OBJ_MAIN_DEFAULT);
+    mux_item_t *part = progress_object(parent, 0);
+    mux_set_position(part, x, y);
+    mux_set_size(part, width, height);
+    mux_look_corner(part, radius, MUX_BODY);
     progress->parts[progress->part_count++] = part;
 }
 
-void wasabi_progress_init(wasabi_progress *progress, lv_obj_t *parent, const int width) {
+void wasabi_progress_init(wasabi_progress *progress, mux_item_t *parent, const int width) {
     static const signed char curve[] = {1, 0, -2, -4, -6, -8, -9, -9, -8, -6, -3, 0,  3,  6,  8, 9,
                                         9, 8, 6,  3,  0,  -3, -6, -8, -9, -9, -8, -6, -4, -2, 0, 1};
     if (!progress || !parent || width < 1) return;
@@ -91,33 +87,33 @@ void wasabi_progress_init(wasabi_progress *progress, lv_obj_t *parent, const int
                                                             : 7;
 
     if (style == progress_classic) {
-        progress->bar = lv_bar_create(parent);
-        lv_obj_set_pos(progress->bar, 0, (28 - base_height) / 2);
-        lv_obj_set_size(progress->bar, width, base_height);
-        lv_bar_set_range(progress->bar, 0, 1000);
-        lv_bar_set_value(progress->bar, 0, LV_ANIM_OFF);
-        lv_obj_set_style_bg_color(progress->bar, lv_color_hex(theme.bar.progress_main_background), LV_PART_MAIN);
-        lv_obj_set_style_bg_opa(progress->bar, theme.bar.progress_main_background_alpha, LV_PART_MAIN);
-        lv_obj_set_style_radius(progress->bar, theme.bar.progress_radius, LV_PART_MAIN);
-        lv_obj_set_style_bg_color(progress->bar, lv_color_hex(theme.bar.progress_active_background), LV_PART_INDICATOR);
-        lv_obj_set_style_bg_opa(progress->bar, theme.bar.progress_active_background_alpha, LV_PART_INDICATOR);
-        lv_obj_set_style_radius(progress->bar, theme.bar.progress_radius, LV_PART_INDICATOR);
+        progress->bar = mux_bar_new(parent);
+        mux_set_position(progress->bar, 0, (28 - base_height) / 2);
+        mux_set_size(progress->bar, width, base_height);
+        mux_bar_set_limits(progress->bar, 0, 1000);
+        mux_bar_set(progress->bar, 0);
+        mux_look_back_colour(progress->bar, mux_hex(theme.bar.progress_main_background), MUX_BODY);
+        mux_look_back_alpha(progress->bar, theme.bar.progress_main_background_alpha, MUX_BODY);
+        mux_look_corner(progress->bar, theme.bar.progress_radius, MUX_BODY);
+        mux_look_back_colour(progress->bar, mux_hex(theme.bar.progress_active_background), MUX_FILL);
+        mux_look_back_alpha(progress->bar, theme.bar.progress_active_background_alpha, MUX_FILL);
+        mux_look_corner(progress->bar, theme.bar.progress_radius, MUX_FILL);
         return;
     }
 
     if (style == progress_centre_out || style == progress_reverse) {
         progress->back = progress_object(parent, 0);
-        lv_obj_set_pos(progress->back, 0, (28 - base_height) / 2);
-        lv_obj_set_size(progress->back, width, base_height);
-        lv_obj_set_style_radius(progress->back, theme.bar.progress_radius, MU_OBJ_MAIN_DEFAULT);
+        mux_set_position(progress->back, 0, (28 - base_height) / 2);
+        mux_set_size(progress->back, width, base_height);
+        mux_look_corner(progress->back, theme.bar.progress_radius, MUX_BODY);
         progress->primary = progress_object(parent, 1);
-        lv_obj_set_style_radius(progress->primary, theme.bar.progress_radius, MU_OBJ_MAIN_DEFAULT);
+        mux_look_corner(progress->primary, theme.bar.progress_radius, MUX_BODY);
         if (style == progress_centre_out) {
             progress->secondary = progress_object(parent, 1);
-            lv_obj_set_style_radius(progress->secondary, theme.bar.progress_radius, MU_OBJ_MAIN_DEFAULT);
+            mux_look_corner(progress->secondary, theme.bar.progress_radius, MUX_BODY);
             progress->marker = progress_object(parent, 1);
-            lv_obj_set_size(progress->marker, 2, base_height + 8);
-            lv_obj_set_pos(progress->marker, width / 2 - 1, (28 - base_height) / 2 - 4);
+            mux_set_size(progress->marker, 2, base_height + 8);
+            mux_set_position(progress->marker, width / 2 - 1, (28 - base_height) / 2 - 4);
         }
         return;
     }
@@ -144,7 +140,7 @@ void wasabi_progress_init(wasabi_progress *progress, lv_obj_t *parent, const int
         const int part_width = (width - gap * (count - 1)) / count;
         for (int index = 0; index < count; index++) {
             progress_part_add(progress, parent, index * (part_width + gap), 4, part_width, 20, 4);
-            progress_opacity(progress->parts[index], LV_OPA_TRANSP);
+            progress_opacity(progress->parts[index], MUX_ALPHA_NONE);
         }
         return;
     }
@@ -155,12 +151,12 @@ void wasabi_progress_init(wasabi_progress *progress, lv_obj_t *parent, const int
         const int gap = count > 1 ? (width - diameter * count) / (count - 1) : 0;
         for (int index = 0; index < count; index++)
             progress_part_add(
-                progress, parent, index * (diameter + gap), (28 - diameter) / 2, diameter, diameter, LV_RADIUS_CIRCLE
+                progress, parent, index * (diameter + gap), (28 - diameter) / 2, diameter, diameter, MUX_ROUND
             );
         if (style == progress_comet) {
             progress->marker = progress_object(parent, 1);
-            lv_obj_set_size(progress->marker, diameter + 4, diameter + 4);
-            lv_obj_set_style_radius(progress->marker, LV_RADIUS_CIRCLE, MU_OBJ_MAIN_DEFAULT);
+            mux_set_size(progress->marker, diameter + 4, diameter + 4);
+            mux_look_corner(progress->marker, MUX_ROUND, MUX_BODY);
         }
         return;
     }
@@ -171,18 +167,18 @@ void wasabi_progress_init(wasabi_progress *progress, lv_obj_t *parent, const int
         for (int index = 0; index < count; index++) {
             const int x = index * (width - diameter) / (count - 1);
             const int y = 9 + curve[index];
-            progress_part_add(progress, parent, x, y, diameter, diameter, LV_RADIUS_CIRCLE);
+            progress_part_add(progress, parent, x, y, diameter, diameter, MUX_ROUND);
         }
         return;
     }
 
     if (style == progress_position_marker) {
         progress->back = progress_object(parent, 0);
-        lv_obj_set_pos(progress->back, 0, 11);
-        lv_obj_set_size(progress->back, width, 6);
-        lv_obj_set_style_radius(progress->back, theme.bar.progress_radius, MU_OBJ_MAIN_DEFAULT);
+        mux_set_position(progress->back, 0, 11);
+        mux_set_size(progress->back, width, 6);
+        mux_look_corner(progress->back, theme.bar.progress_radius, MUX_BODY);
         progress->marker = progress_object(parent, 1);
-        lv_obj_set_style_radius(progress->marker, LV_RADIUS_CIRCLE, MU_OBJ_MAIN_DEFAULT);
+        mux_look_corner(progress->marker, MUX_ROUND, MUX_BODY);
         return;
     }
 
@@ -210,7 +206,7 @@ int wasabi_progress_update(wasabi_progress *progress, int value) {
                                                             : 7;
 
     if (style == progress_classic) {
-        if (progress->bar) lv_bar_set_value(progress->bar, value, LV_ANIM_OFF);
+        if (progress->bar) mux_bar_set(progress->bar, value);
         return 1;
     }
     if (style == progress_centre_out) {
@@ -229,7 +225,7 @@ int wasabi_progress_update(wasabi_progress *progress, int value) {
             const int opacity = index < complete ? active_opacity
                                 : index == complete && complete < progress->part_count
                                     ? active_opacity * fraction / 1000
-                                    : LV_OPA_TRANSP;
+                                    : MUX_ALPHA_NONE;
             progress_opacity(progress->parts[index], opacity);
         }
         return 1;
@@ -256,7 +252,7 @@ int wasabi_progress_update(wasabi_progress *progress, int value) {
         const int head = step >= progress->part_count ? progress->part_count - 1 : step;
         for (int index = 0; index < progress->part_count; index++) {
             const int distance = head - index;
-            const int opacity = distance < 0   ? LV_OPA_TRANSP
+            const int opacity = distance < 0   ? MUX_ALPHA_NONE
                                 : distance > 6 ? active_opacity / 4
                                                : active_opacity * (7 - distance) / 7;
             progress_opacity(progress->parts[index], opacity);
@@ -268,19 +264,15 @@ int wasabi_progress_update(wasabi_progress *progress, int value) {
     for (int index = 0; index < progress->part_count; index++) {
         const int active = index < step || (value >= 1000 && index == progress->part_count - 1);
         progress_active(progress->parts[index], active);
-        lv_obj_set_style_border_width(
+        mux_look_border_width(
             progress->parts[index],
             (style == progress_dot_trail || style == progress_curve) && index == step && step < progress->part_count
                 ? style == progress_curve ? 3 : 2
                 : 0,
-            MU_OBJ_MAIN_DEFAULT
+            MUX_BODY
         );
-        lv_obj_set_style_border_color(
-            progress->parts[index], lv_color_hex(theme.bar.progress_active_background), MU_OBJ_MAIN_DEFAULT
-        );
-        lv_obj_set_style_border_opa(
-            progress->parts[index], theme.bar.progress_active_background_alpha, MU_OBJ_MAIN_DEFAULT
-        );
+        mux_look_border_colour(progress->parts[index], mux_hex(theme.bar.progress_active_background), MUX_BODY);
+        mux_look_border_alpha(progress->parts[index], theme.bar.progress_active_background_alpha, MUX_BODY);
     }
     return 1;
 }

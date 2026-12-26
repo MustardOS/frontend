@@ -35,26 +35,26 @@ static void create_rac_items(void) {
     for (size_t i = 0; i < A_SIZE(ra_opts); i++) {
         ui_count_static++;
 
-        lv_obj_t *pnl = lv_obj_create(ui_pnl_content);
+        mux_item_t *pnl = mux_box_new(ui_pnl_content);
         apply_theme_list_panel(pnl);
 
-        lv_obj_t *lbl = lv_label_create(pnl);
+        mux_item_t *lbl = mux_text_new(pnl);
         apply_theme_list_item(&theme, lbl, ra_opts[i].label);
 
-        lv_obj_set_user_data(lbl, (void *) ra_opts[i].value);
+        mux_set_data(lbl, (void *) ra_opts[i].value);
 
-        lv_obj_t *glyph = lv_img_create(pnl);
+        mux_item_t *glyph = mux_image_new(pnl);
         apply_theme_list_glyph(&theme, glyph, mux_module, ra_opts[i].value);
 
-        lv_group_add_obj(ui_group, lbl);
-        lv_group_add_obj(ui_group_glyph, glyph);
-        lv_group_add_obj(ui_group_panel, pnl);
+        mux_focus_list_add(ui_group, lbl);
+        mux_focus_list_add(ui_group_glyph, glyph);
+        mux_focus_list_add(ui_group_panel, pnl);
 
         apply_size_to_content(&theme, ui_pnl_content, lbl, glyph, ra_opts[i].label);
         apply_text_long_dot(&theme, lbl);
     }
 
-    lv_obj_update_layout(ui_pnl_content);
+    mux_layout_now(ui_pnl_content);
 }
 
 static void close_screen(void) {
@@ -77,7 +77,7 @@ static void handle_a(void) {
 
         LOG_INFO(mux_module, "RetroArch Config Assignment Triggered (method %d)", method);
 
-        const char *selected = lv_obj_get_user_data(lv_group_get_focused(ui_group));
+        const char *selected = mux_get_data(mux_get_focused(ui_group));
         create_rac_assignment(selected, is_app ? "mux_option" : rom_name, (enum gen_type) method);
 
         if (is_app) load_mux("appcon");
@@ -90,10 +90,6 @@ static void handle_a(void) {
 
     play_sound(snd_confirm);
     dialogue_open(&assign_dlg, &theme);
-}
-
-static void handle_x(void) {
-    orientation_handle_skip();
 }
 
 static void handle_b(void) {
@@ -172,11 +168,7 @@ static void handle_help(void) {
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {0}});
 
     overlay_display();
 }
@@ -248,8 +240,8 @@ void muxraopt_main(const int auto_assign, const char *name, const char *dir, con
 
     init_ui_common_screen(&theme, &device, &lang, lang.muxoption.retroarch);
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
     init_fonts();
@@ -271,7 +263,6 @@ void muxraopt_main(const int auto_assign, const char *name, const char *dir, con
             {
                 [mux_input_a] = handle_a,
                 [mux_input_b] = handle_b,
-                [mux_input_x] = handle_x,
                 [mux_input_dpad_up] = handle_dpad_up,
                 [mux_input_dpad_down] = handle_dpad_down,
                 [mux_input_l1] = handle_page_up,

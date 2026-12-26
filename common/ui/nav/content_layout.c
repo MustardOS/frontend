@@ -59,7 +59,7 @@ void content_layout_read(const struct json object, content_layout_config *layout
         if (json_type(value) != JSON_NUMBER) continue;
 
         const content_layout_field *field = &content_layout_fields[i];
-        *content_layout_value(layout, i) = (int16_t) LV_CLAMP(field->min, json_int(value), field->max);
+        *content_layout_value(layout, i) = (int16_t) MUX_LIMIT(json_int(value), field->min, field->max);
     }
 }
 
@@ -178,18 +178,18 @@ int16_t content_layout_item_spacing(const struct mux_config *config) {
 
 static void borrow_list_colours(struct theme_config *theme) {
     theme->grid.cell_default.background = theme->list_default.background;
-    theme->grid.cell_default.background_gradient_color = theme->list_default.background;
+    theme->grid.cell_default.background_gradient_colour = theme->list_default.background;
     theme->grid.cell_default.background_gradient_direction = 0;
-    theme->grid.cell_default.background_alpha = LV_MAX(theme->list_default.background_alpha, 40);
+    theme->grid.cell_default.background_alpha = MUX_MAX(theme->list_default.background_alpha, 40);
     theme->grid.cell_default.border_alpha = 0;
     theme->grid.cell_default.text = theme->list_default.text;
     theme->grid.cell_default.image_recolour = theme->list_default.glyph_recolour;
     theme->grid.cell_default.image_recolour_alpha = theme->list_default.glyph_recolour_alpha;
 
     theme->grid.cell_focus.background = theme->list_focus.background;
-    theme->grid.cell_focus.background_gradient_color = theme->list_focus.background;
+    theme->grid.cell_focus.background_gradient_colour = theme->list_focus.background;
     theme->grid.cell_focus.background_gradient_direction = 0;
-    theme->grid.cell_focus.background_alpha = LV_MAX(theme->list_focus.background_alpha, 120);
+    theme->grid.cell_focus.background_alpha = MUX_MAX(theme->list_focus.background_alpha, 120);
     theme->grid.cell_focus.border = theme->list_focus.indicator;
     theme->grid.cell_focus.border_alpha = theme->list_focus.indicator_alpha;
     theme->grid.cell_focus.text = theme->list_focus.text;
@@ -200,8 +200,8 @@ static void borrow_list_colours(struct theme_config *theme) {
     theme->grid.cell.shadow_width = 0;
 
     theme->grid.current_item_label.background = theme->list_focus.background;
-    theme->grid.current_item_label.background_gradient_color = theme->list_focus.background;
-    theme->grid.current_item_label.background_alpha = LV_MAX(theme->list_focus.background_alpha, 200);
+    theme->grid.current_item_label.background_gradient_colour = theme->list_focus.background;
+    theme->grid.current_item_label.background_alpha = MUX_MAX(theme->list_focus.background_alpha, 200);
     theme->grid.current_item_label.border_alpha = 0;
     theme->grid.current_item_label.shadow_width = 0;
     theme->grid.current_item_label.text = theme->list_focus.text;
@@ -209,14 +209,14 @@ static void borrow_list_colours(struct theme_config *theme) {
 }
 
 static void place_name_bar(struct theme_config *theme, const int width, const int label_height) {
-    theme->grid.current_item_label.alignment = LV_ALIGN_BOTTOM_MID;
+    theme->grid.current_item_label.alignment = MUX_AT_BOTTOM;
     theme->grid.current_item_label.width = (int16_t) (width * 9 / 10);
     theme->grid.current_item_label.height = (int16_t) label_height;
     theme->grid.current_item_label.offset_x = 0;
     theme->grid.current_item_label.offset_y = (int16_t) -(theme->footer.height + 4);
-    theme->grid.current_item_label.label_long_mode = LV_LABEL_LONG_SCROLL_CIRCULAR;
+    theme->grid.current_item_label.label_long_mode = MUX_FIT_LOOP;
     theme->grid.current_item_label.text_alpha = 255;
-    theme->grid.current_item_label.text_alignment = LV_TEXT_ALIGN_CENTER;
+    theme->grid.current_item_label.text_alignment = MUX_TEXT_CENTRE;
     theme->grid.current_item_label.text_padding_left = 8;
     theme->grid.current_item_label.text_padding_right = 8;
 }
@@ -235,7 +235,7 @@ static void apply_names(struct theme_config *theme, const content_layout_config 
     theme->grid.cell.image_padding_top = (int16_t) (in_cell ? cell / 10 : 0);
     if (in_cell) {
         theme->glyph.grid = (int16_t) (cell / 2);
-        theme->grid.cell.label_long_mode = LV_LABEL_LONG_DOT;
+        theme->grid.cell.label_long_mode = MUX_FIT_DOTS;
     }
     theme->grid.cell.text_padding_bottom = (int16_t) (cell / 16);
     theme->grid.cell.text_padding_side = (int16_t) (cell / 16);
@@ -262,7 +262,7 @@ void content_layout_apply(
         const int in_cell = layout->names != content_names_hidden;
         theme->grid.cell_default.text_alpha = (int16_t) (in_cell ? 255 : 0);
         theme->grid.cell_focus.text_alpha = (int16_t) (in_cell ? 255 : 0);
-        theme->grid.cell.label_long_mode = LV_LABEL_LONG_DOT;
+        theme->grid.cell.label_long_mode = MUX_FIT_DOTS;
         theme->grid.column_count = 0;
         theme->grid.row_count = 0;
         return;
@@ -270,7 +270,7 @@ void content_layout_apply(
 
     const int vertical = layout->style == content_style_carousel_vertical;
     const int carousel = vertical || layout->style == content_style_carousel;
-    const int count = carousel ? LV_CLAMP(3, layout->columns | 1, 7) : layout->columns;
+    const int count = carousel ? MUX_LIMIT(layout->columns | 1, 3, 7) : layout->columns;
     const int columns = vertical ? 1 : count;
     const int rows = vertical ? count : carousel ? 1 : layout->rows;
 
@@ -304,8 +304,8 @@ void content_layout_apply(
 
     theme->grid.cell.width = (int16_t) cell;
     theme->grid.cell.height = (int16_t) cell;
-    theme->grid.cell.column_align = LV_GRID_ALIGN_CENTER;
-    theme->grid.cell.row_align = LV_GRID_ALIGN_CENTER;
+    theme->grid.cell.column_align = MUX_CELL_CENTRE;
+    theme->grid.cell.row_align = MUX_CELL_CENTRE;
     theme->grid.cell.radius = (int16_t) (cell / 10);
     theme->grid.cell.clip_corner = 1;
 

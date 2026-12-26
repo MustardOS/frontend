@@ -22,8 +22,8 @@ static notify_entry queue[NOTIFY_QUEUE_MAX];
 static int queue_count = 0;
 
 typedef struct {
-    lv_obj_t *panel;
-    lv_obj_t *label;
+    mux_item_t *panel;
+    mux_item_t *label;
     char text[MAX_BUFFER_SIZE];
     uint32_t until;
     int active;
@@ -33,7 +33,7 @@ static notify_slot stack[NOTIFY_STACK_MAX];
 static int stack_ready = 0;
 
 static int slot_usable(const int i) {
-    return stack[i].panel && lv_obj_is_valid(stack[i].panel) && stack[i].label && lv_obj_is_valid(stack[i].label);
+    return stack[i].panel && mux_exists(stack[i].panel) && stack[i].label && mux_exists(stack[i].label);
 }
 
 void notify_screen_reset(void) {
@@ -53,7 +53,7 @@ static void stack_build(void) {
 
     notify_screen_reset();
 
-    if (!ui_pnl_message || !lv_obj_is_valid(ui_pnl_message)) return;
+    if (!ui_pnl_message || !mux_exists(ui_pnl_message)) return;
 
     stack[0].panel = ui_pnl_message;
     stack[0].label = ui_lbl_message;
@@ -65,17 +65,17 @@ static void stack_build(void) {
 }
 
 static void stack_layout(void) {
-    const lv_coord_t base = -theme.footer.height - 5;
-    lv_coord_t offset = 0;
+    const mux_px_t base = -theme.footer.height - 5;
+    mux_px_t offset = 0;
 
     for (int i = 0; i < NOTIFY_STACK_MAX; i++) {
         if (!stack[i].active || !slot_usable(i)) continue;
 
-        lv_obj_update_layout(stack[i].panel);
-        lv_obj_set_y(stack[i].panel, base - offset);
-        lv_obj_move_foreground(stack[i].panel);
+        mux_layout_now(stack[i].panel);
+        mux_set_y(stack[i].panel, base - offset);
+        mux_to_front(stack[i].panel);
 
-        offset = offset + lv_obj_get_height(stack[i].panel) + 4;
+        offset = offset + mux_get_height(stack[i].panel) + 4;
     }
 }
 
@@ -84,7 +84,7 @@ static void slot_clear(const int i) {
     stack[i].text[0] = '\0';
     stack[i].until = 0;
 
-    if (slot_usable(i)) lv_obj_set_style_opa(stack[i].panel, LV_OPA_TRANSP, MU_OBJ_MAIN_DEFAULT);
+    if (slot_usable(i)) mux_look_alpha(stack[i].panel, MUX_ALPHA_NONE, MUX_BODY);
 }
 
 static const uint32_t hold_choices[] = {tst_wait_s, tst_wait_m, tst_wait_l, 4000};
@@ -134,21 +134,19 @@ static void present(const notify_entry *entry) {
         if (!stack[i].active || !slot_usable(i)) continue;
 
         rich_text_label_set(stack[i].label, stack[i].text);
-        lv_obj_clear_flag(stack[i].panel, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_set_style_opa(stack[i].panel, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-        lv_obj_set_style_border_color(
-            stack[i].panel, lv_obj_get_style_border_color(stack[i - 1].panel, LV_PART_MAIN), MU_OBJ_MAIN_DEFAULT
-        );
+        mux_show(stack[i].panel);
+        mux_look_alpha(stack[i].panel, MUX_ALPHA_FULL, MUX_BODY);
+        mux_look_border_colour(stack[i].panel, mux_get_look_border_colour(stack[i - 1].panel, MUX_BODY), MUX_BODY);
     }
 
     snprintf(stack[0].text, sizeof(stack[0].text), "%s", entry->text);
     stack[0].active = 1;
-    stack[0].until = entry->hold_ms ? lv_tick_get() + entry->hold_ms : 0;
+    stack[0].until = entry->hold_ms ? mux_clock() + entry->hold_ms : 0;
 
     rich_text_label_set(stack[0].label, stack[0].text);
-    lv_obj_clear_flag(stack[0].panel, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_style_opa(stack[0].panel, LV_OPA_COVER, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(stack[0].panel, lv_color_hex(level_colour(entry->level)), MU_OBJ_MAIN_DEFAULT);
+    mux_show(stack[0].panel);
+    mux_look_alpha(stack[0].panel, MUX_ALPHA_FULL, MUX_BODY);
+    mux_look_border_colour(stack[0].panel, mux_hex(level_colour(entry->level)), MUX_BODY);
 
     stack_layout();
 }
@@ -247,7 +245,7 @@ void notify_tick(void) {
     if (stack_ready && !slot_usable(0)) notify_screen_reset();
 
     if (stack_ready) {
-        const uint32_t now = lv_tick_get();
+        const uint32_t now = mux_clock();
         int expired = 0;
 
         for (int i = 0; i < NOTIFY_STACK_MAX; i++) {

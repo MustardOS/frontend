@@ -16,10 +16,10 @@
 
 static submenu *submenu_stack[SUBMENU_STACK_MAX];
 static int submenu_stack_depth = 0;
-static lv_obj_t *section_panels[SUBMENU_SECTION_ROW_MAX];
-static lv_obj_t *section_labels[SUBMENU_SECTION_ROW_MAX];
-static lv_obj_t *section_glyphs[SUBMENU_SECTION_ROW_MAX];
-static lv_obj_t *section_values[SUBMENU_SECTION_ROW_MAX];
+static mux_item_t *section_panels[SUBMENU_SECTION_ROW_MAX];
+static mux_item_t *section_labels[SUBMENU_SECTION_ROW_MAX];
+static mux_item_t *section_glyphs[SUBMENU_SECTION_ROW_MAX];
+static mux_item_t *section_values[SUBMENU_SECTION_ROW_MAX];
 
 static int shown_row[SUBMENU_SECTION_ROW_MAX];
 static int shown_position[SUBMENU_SECTION_ROW_MAX];
@@ -70,28 +70,6 @@ static uint64_t submenu_nav_mask(void) {
            | (mux_input_pressed(mux_input_r2) ? SUBMENU_NAV_R2_BIT : 0);
 }
 
-static void nav_show_y(const int show, const char *text) {
-    if (show) {
-        lv_label_set_text(ui_lbl_nav_y, text);
-        lv_obj_clear_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
-}
-
-static void nav_show_x(const int show, const char *text) {
-    if (show) {
-        lv_label_set_text(ui_lbl_nav_x, text);
-        lv_obj_clear_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
-}
-
 static void row_value(const submenu *m, const int index, char *buf) {
     buf[0] = '\0';
     if (m->def->value_text) m->def->value_text(index, buf, SUBMENU_VALUE_MAX);
@@ -111,10 +89,10 @@ static int visibility_changed(const submenu *m) {
 
 static void build_row(const submenu *m, const int index) {
     const int create_value_label = !m->def->skip_value_object_creation;
-    lv_obj_t *panel = lv_obj_create(ui_pnl_content);
-    lv_obj_t *label = lv_label_create(panel);
-    lv_obj_t *icon = lv_img_create(panel);
-    lv_obj_t *value = create_value_label ? lv_label_create(panel) : NULL;
+    mux_item_t *panel = mux_box_new(ui_pnl_content);
+    mux_item_t *label = mux_text_new(panel);
+    mux_item_t *icon = mux_image_new(panel);
+    mux_item_t *value = create_value_label ? mux_text_new(panel) : NULL;
 
     apply_theme_list_panel(panel);
     apply_theme_option_item_label(&theme, label, m->def->labels[index], 1);
@@ -128,7 +106,7 @@ static void build_row(const submenu *m, const int index) {
     apply_size_to_content(&theme, ui_pnl_content, label, icon, m->def->labels[index]);
     apply_text_long_dot(&theme, label);
 
-    if (m->def->help) lv_obj_set_user_data(label, (void *) m->def->help[index]);
+    if (m->def->help) mux_set_data(label, (void *) m->def->help[index]);
 
     const int visible = row_visible(m, index);
     if (index < SUBMENU_SECTION_ROW_MAX) {
@@ -137,12 +115,12 @@ static void build_row(const submenu *m, const int index) {
     }
 
     if (!visible) {
-        lv_obj_add_flag(panel, MU_OBJ_FLAG_HIDE_FLOAT);
+        mux_hide(panel);
     } else {
-        lv_group_add_obj(ui_group, label);
-        lv_group_add_obj(ui_group_glyph, icon);
-        lv_group_add_obj(ui_group_panel, panel);
-        if (value) lv_group_add_obj(ui_group_value, value);
+        mux_focus_list_add(ui_group, label);
+        mux_focus_list_add(ui_group_glyph, icon);
+        mux_focus_list_add(ui_group_panel, panel);
+        if (value) mux_focus_list_add(ui_group_value, value);
 
         if (index < SUBMENU_SECTION_ROW_MAX && shown_count < SUBMENU_SECTION_ROW_MAX) {
             shown_position[index] = shown_count;
@@ -160,7 +138,7 @@ static void build_row(const submenu *m, const int index) {
 
 static void rebuild_rows(const submenu *m) {
     list_frame_reset();
-    lv_obj_clean(ui_pnl_content);
+    mux_remove_children(ui_pnl_content);
     reset_ui_groups();
 
     memset(section_panels, 0, sizeof(section_panels));
@@ -203,7 +181,7 @@ static void focus_row(const submenu *m, int index) {
     index = nearest_visible_row(m, index);
     if (index < 0) return;
 
-    lv_obj_t *panel;
+    mux_item_t *panel;
     if (sectioned(m)) {
         for (int frame = 0; frame < m->def->frame_count; frame++) {
             const list_frame *section = &m->def->frames[frame];
@@ -216,20 +194,20 @@ static void focus_row(const submenu *m, int index) {
     } else {
         if (index >= SUBMENU_SECTION_ROW_MAX || shown_position[index] < 0) return;
         current_item_index = shown_position[index];
-        panel = lv_obj_get_child(ui_pnl_content, index);
+        panel = mux_get_child(ui_pnl_content, index);
     }
     if (!panel) return;
 
-    lv_obj_t *label = lv_obj_get_child(panel, 0);
-    lv_obj_t *glyph = lv_obj_get_child(panel, 1);
-    lv_obj_t *value = lv_obj_get_child(panel, 2);
+    mux_item_t *label = mux_get_child(panel, 0);
+    mux_item_t *glyph = mux_get_child(panel, 1);
+    mux_item_t *value = mux_get_child(panel, 2);
 
     nav_suppress_next_shake();
 
-    if (label) lv_group_focus_obj(label);
-    if (glyph) lv_group_focus_obj(glyph);
-    if (value) lv_group_focus_obj(value);
-    lv_group_focus_obj(panel);
+    if (label) mux_focus(label);
+    if (glyph) mux_focus(glyph);
+    if (value) mux_focus(value);
+    mux_focus(panel);
 
     update_scroll_position(
         theme.mux.item.count, theme.mux.item.panel, ui_count_static, current_item_index, ui_pnl_content
@@ -237,14 +215,14 @@ static void focus_row(const submenu *m, int index) {
 }
 
 static void refresh_row(const submenu *m, const int index, const enum nav_direction shake_dir, const int play_shake) {
-    lv_obj_t *panel = sectioned(m) ? section_panels[index] : lv_obj_get_child(ui_pnl_content, index);
+    mux_item_t *panel = sectioned(m) ? section_panels[index] : mux_get_child(ui_pnl_content, index);
     if (!panel) return;
 
-    lv_obj_t *value = lv_obj_get_child(panel, 2);
+    mux_item_t *value = mux_get_child(panel, 2);
     if (value) {
         char value_text[SUBMENU_VALUE_MAX];
         row_value(m, index, value_text);
-        if (strcmp(lv_label_get_text(value), value_text) != 0) lv_label_set_text(value, value_text);
+        if (strcmp(mux_text_get(value), value_text) != 0) mux_text_set(value, value_text);
         if (play_shake) nav_play_shake(value, shake_dir);
     }
 }
@@ -284,15 +262,15 @@ void submenu_refresh_values(const submenu *m) {
     if (rebuild_if_visibility_changed(m, selected_row(m))) return;
 
     for (int i = 0; i < m->def->row_count; i++) {
-        lv_obj_t *panel = sectioned(m) ? section_panels[i] : lv_obj_get_child(ui_pnl_content, i);
+        mux_item_t *panel = sectioned(m) ? section_panels[i] : mux_get_child(ui_pnl_content, i);
         if (!panel) continue;
 
-        lv_obj_t *value = lv_obj_get_child(panel, 2);
+        mux_item_t *value = mux_get_child(panel, 2);
         if (!value) continue;
 
         char value_text[SUBMENU_VALUE_MAX];
         row_value(m, i, value_text);
-        if (strcmp(lv_label_get_text(value), value_text) != 0) lv_label_set_text(value, value_text);
+        if (strcmp(mux_text_get(value), value_text) != 0) mux_text_set(value, value_text);
     }
 }
 
@@ -334,16 +312,11 @@ static void submenu_nav(submenu *m, const int force) {
         m->nav_action_label = NULL;
         m->nav_extra_label = NULL;
         m->nav_y_label = NULL;
-        nav_show_x(0, NULL);
-        nav_show_y(0, NULL);
-        nav_show_a(0, NULL);
-        nav_show_lr(1);
-        setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                      {ui_lbl_nav_lr, lang.generic.change, 0},
-                                      {ui_lbl_nav_b_glyph, "", 0},
-                                      {ui_lbl_nav_b, lang.generic.back, 0},
-                                      {NULL, NULL, 0}});
-        pause_menu_fix_nav_order();
+        nav_show(nav_btn_x, 0);
+        nav_show(nav_btn_y, 0);
+        nav_show(nav_btn_a, 0);
+        nav_show(nav_btn_lr, 1);
+        setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change}, {nav_btn_b, lang.generic.back}, {0}});
         return;
     }
 
@@ -361,41 +334,26 @@ static void submenu_nav(submenu *m, const int force) {
     m->nav_extra_label = extra;
     m->nav_y_label = y;
 
-    nav_show_x(extra != NULL, extra);
-    nav_show_y(y != NULL, y);
+    nav_show_text(nav_btn_x, extra);
+    nav_show_text(nav_btn_y, y);
 
     if (action_row) {
-        nav_show_lr(cycle_row);
+        nav_show(nav_btn_lr, cycle_row);
         if (cycle_row)
-            setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                          {ui_lbl_nav_lr, lang.generic.change, 0},
-                                          {ui_lbl_nav_a_glyph, "", 0},
-                                          {ui_lbl_nav_a, action, 0},
-                                          {ui_lbl_nav_b_glyph, "", 0},
-                                          {ui_lbl_nav_b, lang.generic.back, 0},
-                                          {NULL, NULL, 0}});
+            setup_nav((struct nav_bar[]) {
+                {nav_btn_lr, lang.generic.change}, {nav_btn_a, action}, {nav_btn_b, lang.generic.back}, {0}
+            });
         else
-            setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                          {ui_lbl_nav_a, action, 0},
-                                          {ui_lbl_nav_b_glyph, "", 0},
-                                          {ui_lbl_nav_b, lang.generic.back, 0},
-                                          {NULL, NULL, 0}});
+            setup_nav((struct nav_bar[]) {{nav_btn_a, action}, {nav_btn_b, lang.generic.back}, {0}});
     } else if (cycle_row) {
-        nav_show_a(0, "");
-        nav_show_lr(1);
-        setup_nav((struct nav_bar[]) {{ui_lbl_nav_lr_glyph, "", 0},
-                                      {ui_lbl_nav_lr, lang.generic.change, 0},
-                                      {ui_lbl_nav_b_glyph, "", 0},
-                                      {ui_lbl_nav_b, lang.generic.back, 0},
-                                      {NULL, NULL, 0}});
+        nav_show(nav_btn_a, 0);
+        nav_show(nav_btn_lr, 1);
+        setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change}, {nav_btn_b, lang.generic.back}, {0}});
     } else {
-        nav_show_a(0, "");
-        nav_show_lr(0);
-        setup_nav(
-            (struct nav_bar[]) {{ui_lbl_nav_b_glyph, "", 0}, {ui_lbl_nav_b, lang.generic.back, 0}, {NULL, NULL, 0}}
-        );
+        nav_show(nav_btn_a, 0);
+        nav_show(nav_btn_lr, 0);
+        setup_nav((struct nav_bar[]) {{nav_btn_b, lang.generic.back}, {0}});
     }
-    pause_menu_fix_nav_order();
 }
 
 void submenu_refresh_nav(submenu *m) {
@@ -405,8 +363,8 @@ void submenu_refresh_nav(submenu *m) {
 
 static void close_menu(submenu *m) {
     m->active = 0;
-    nav_show_x(0, NULL);
-    nav_show_y(0, NULL);
+    nav_show(nav_btn_x, 0);
+    nav_show(nav_btn_y, 0);
     if (sectioned(m)) {
         if (m->def->remember_section_key) list_frame_remember_section_key(m->def->remember_section_key);
         list_frame_reset();

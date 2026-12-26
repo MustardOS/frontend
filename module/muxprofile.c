@@ -39,8 +39,8 @@ static char focus_path[PATH_MAX];
 static const char *pending_message;
 static int faded_out;
 
-static lv_obj_t *ui_pnl_entry_profile;
-static lv_obj_t *ui_txt_entry_profile;
+static mux_item_t *ui_pnl_entry_profile;
+static mux_item_t *ui_txt_entry_profile;
 
 static mux_dialogue apply_dlg;
 static mux_dialogue delete_dlg;
@@ -225,28 +225,28 @@ static void create_rows(void) {
     for (int i = 0; i < row_count; i++) {
         ui_count_static++;
 
-        lv_obj_t *ui_pnl_row = lv_obj_create(ui_pnl_content);
+        mux_item_t *ui_pnl_row = mux_box_new(ui_pnl_content);
         apply_theme_list_panel(ui_pnl_row);
 
-        lv_obj_t *ui_lbl_row = lv_label_create(ui_pnl_row);
+        mux_item_t *ui_lbl_row = mux_text_new(ui_pnl_row);
         apply_theme_list_item(&theme, ui_lbl_row, rows[i].name);
 
-        lv_obj_t *ui_lbl_row_glyph = lv_img_create(ui_pnl_row);
+        mux_item_t *ui_lbl_row_glyph = mux_image_new(ui_pnl_row);
         apply_theme_list_glyph(&theme, ui_lbl_row_glyph, mux_module, row_glyph(&rows[i]));
 
-        lv_obj_t *ui_lbl_row_value = lv_label_create(ui_pnl_row);
+        mux_item_t *ui_lbl_row_value = mux_text_new(ui_pnl_row);
         apply_theme_list_value(&theme, ui_lbl_row_value, row_value(&rows[i]));
 
-        lv_group_add_obj(ui_group, ui_lbl_row);
-        lv_group_add_obj(ui_group_value, ui_lbl_row_value);
-        lv_group_add_obj(ui_group_glyph, ui_lbl_row_glyph);
-        lv_group_add_obj(ui_group_panel, ui_pnl_row);
+        mux_focus_list_add(ui_group, ui_lbl_row);
+        mux_focus_list_add(ui_group_value, ui_lbl_row_value);
+        mux_focus_list_add(ui_group_glyph, ui_lbl_row_glyph);
+        mux_focus_list_add(ui_group_panel, ui_pnl_row);
 
         apply_size_to_content(&theme, ui_pnl_content, ui_lbl_row, ui_lbl_row_glyph, rows[i].name);
         apply_text_long_dot(&theme, ui_lbl_row);
     }
 
-    if (ui_count_static > 0) lv_obj_update_layout(ui_pnl_content);
+    if (ui_count_static > 0) mux_layout_now(ui_pnl_content);
 }
 
 static int run_profile_script(const char *const *args) {
@@ -373,20 +373,20 @@ static void suggest_profile_name(char *out, const size_t len) {
 }
 
 static void open_name_entry(void) {
-    lv_obj_clear_flag(key_entry, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_state(key_entry, LV_STATE_DISABLED);
+    mux_show(key_entry);
+    mux_clear_state(key_entry, MUX_DISABLED);
 
     char suggestion[RANDNAME_MAX_LEN + 1];
     suggest_profile_name(suggestion, sizeof(suggestion));
 
     key_show = 1;
     osk_show(ui_pnl_entry_profile);
-    lv_textarea_set_text(ui_txt_entry_profile, suggestion);
+    mux_field_set(ui_txt_entry_profile, suggestion);
 }
 
 static void handle_keyboard_ok_press(void) {
     char name[PROFILE_TEXT_MAX];
-    snprintf(name, sizeof(name), "%s", lv_textarea_get_text(ui_txt_entry_profile));
+    snprintf(name, sizeof(name), "%s", mux_field_get(ui_txt_entry_profile));
 
     key_show = 0;
     close_osk(key_entry, ui_group, ui_txt_entry_profile, ui_pnl_entry_profile);
@@ -396,11 +396,11 @@ static void handle_keyboard_ok_press(void) {
 static void handle_keyboard_press(void) {
     play_sound(snd_keypress);
 
-    const char *is_key = lv_btnmatrix_get_btn_text(key_entry, key_curr);
+    const char *is_key = mux_keys_get_text(key_entry, key_curr);
     if (is_key && strcasecmp(is_key, OSK_DONE) == 0) {
         handle_keyboard_ok_press();
     } else {
-        lv_event_send(key_entry, LV_EVENT_CLICKED, &key_curr);
+        mux_send(key_entry, MUX_ON_PRESS, &key_curr);
     }
 }
 
@@ -409,42 +409,21 @@ static const profile_row *focused_row(void) {
     return &rows[current_item_index];
 }
 
-static void nav_show_x(const int show, const char *text) {
-    if (show) {
-        lv_label_set_text(ui_lbl_nav_x, text);
-        lv_obj_clear_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_x, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_x_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
-}
-
-static void nav_show_y(const int show) {
-    if (show) {
-        lv_obj_clear_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_clear_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    } else {
-        lv_obj_add_flag(ui_lbl_nav_y, MU_OBJ_FLAG_HIDE_FLOAT);
-        lv_obj_add_flag(ui_lbl_nav_y_glyph, MU_OBJ_FLAG_HIDE_FLOAT);
-    }
-}
-
 static void update_nav(void) {
     const profile_row *row = focused_row();
 
     if (!row) {
-        nav_show_a(0, NULL);
+        nav_show(nav_btn_a, 0);
     } else if (row->kind == row_folder) {
-        nav_show_a(1, lang.generic.open);
+        nav_show_text(nav_btn_a, lang.generic.open);
     } else if (row->kind == row_restore || row->kind == row_reset) {
-        nav_show_a(1, lang.generic.select);
+        nav_show_text(nav_btn_a, lang.generic.select);
     } else {
-        nav_show_a(1, lang.muxprofile.apply);
+        nav_show_text(nav_btn_a, lang.muxprofile.apply);
     }
 
-    nav_show_x(row && row->kind == row_user, lang.generic.remove);
-    nav_show_y(!config.boot.factory_reset && strcmp(current_dir, PROFILE_BUILTIN) != 0);
+    nav_show_text(nav_btn_x, row && row->kind == row_user ? lang.generic.remove : NULL);
+    nav_show(nav_btn_y, !config.boot.factory_reset && strcmp(current_dir, PROFILE_BUILTIN) != 0);
 }
 
 static void list_nav_prev(const int steps) {
@@ -746,47 +725,43 @@ static void on_key_event(const struct input_event ev) {
 }
 
 static void init_name_entry(void) {
-    ui_pnl_entry_profile = lv_obj_create(ui_screen);
-    lv_obj_set_width(ui_pnl_entry_profile, device.mux.width);
-    lv_obj_set_height(ui_pnl_entry_profile, device.mux.height);
-    lv_obj_set_align(ui_pnl_entry_profile, LV_ALIGN_CENTER);
-    lv_obj_set_flex_flow(ui_pnl_entry_profile, LV_FLEX_FLOW_COLUMN_WRAP);
-    lv_obj_set_flex_align(ui_pnl_entry_profile, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_add_flag(ui_pnl_entry_profile, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_pnl_entry_profile, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_radius(ui_pnl_entry_profile, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_color(ui_pnl_entry_profile, lv_color_hex(0x000000), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_pnl_entry_profile, 128, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(ui_pnl_entry_profile, 0, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_all(ui_pnl_entry_profile, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_row(ui_pnl_entry_profile, 5, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_pad_column(ui_pnl_entry_profile, 5, MU_OBJ_MAIN_DEFAULT);
+    ui_pnl_entry_profile = mux_box_new(ui_screen);
+    mux_set_width(ui_pnl_entry_profile, device.mux.width);
+    mux_set_height(ui_pnl_entry_profile, device.mux.height);
+    mux_set_anchor(ui_pnl_entry_profile, MUX_AT_CENTRE);
+    mux_set_flow(ui_pnl_entry_profile, MUX_FLOW_DOWN_WRAP);
+    mux_set_pack(ui_pnl_entry_profile, MUX_PACK_CENTRE, MUX_PACK_CENTRE, MUX_PACK_CENTRE);
+    mux_hide(ui_pnl_entry_profile);
+    mux_clear_trait(ui_pnl_entry_profile, MUX_SCROLLS);
+    mux_look_corner(ui_pnl_entry_profile, 0, MUX_BODY);
+    mux_look_back_colour(ui_pnl_entry_profile, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_alpha(ui_pnl_entry_profile, 128, MUX_BODY);
+    mux_look_border_width(ui_pnl_entry_profile, 0, MUX_BODY);
+    mux_look_padding(ui_pnl_entry_profile, 5, MUX_BODY);
+    mux_look_row_gap(ui_pnl_entry_profile, 5, MUX_BODY);
+    mux_look_column_gap(ui_pnl_entry_profile, 5, MUX_BODY);
 
-    ui_txt_entry_profile = lv_textarea_create(ui_pnl_entry_profile);
-    lv_obj_set_width(ui_txt_entry_profile, device.mux.width * 5 / 6);
-    lv_obj_set_height(ui_txt_entry_profile, LV_SIZE_CONTENT);
-    lv_obj_set_align(ui_txt_entry_profile, LV_ALIGN_CENTER);
-    lv_textarea_set_max_length(ui_txt_entry_profile, PROFILE_NAME_LIMIT);
-    lv_textarea_set_one_line(ui_txt_entry_profile, 1);
-    lv_textarea_set_placeholder_text(ui_txt_entry_profile, lang.muxprofile.name_prompt);
-    lv_obj_set_style_radius(ui_txt_entry_profile, theme.osk.radius, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_color(ui_txt_entry_profile, lv_color_hex(theme.osk.border), MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_opa(ui_txt_entry_profile, theme.osk.border_alpha, MU_OBJ_MAIN_DEFAULT);
-    lv_obj_set_style_border_width(ui_txt_entry_profile, 2, MU_OBJ_MAIN_DEFAULT);
+    ui_txt_entry_profile = mux_field_new(ui_pnl_entry_profile);
+    mux_set_width(ui_txt_entry_profile, device.mux.width * 5 / 6);
+    mux_set_height(ui_txt_entry_profile, MUX_HUG);
+    mux_set_anchor(ui_txt_entry_profile, MUX_AT_CENTRE);
+    mux_field_set_limit(ui_txt_entry_profile, PROFILE_NAME_LIMIT);
+    mux_field_set_one_line(ui_txt_entry_profile, 1);
+    mux_field_set_hint(ui_txt_entry_profile, lang.muxprofile.name_prompt);
+    mux_look_corner(ui_txt_entry_profile, theme.osk.radius, MUX_BODY);
+    mux_look_border_colour(ui_txt_entry_profile, mux_hex(theme.osk.border), MUX_BODY);
+    mux_look_border_alpha(ui_txt_entry_profile, theme.osk.border_alpha, MUX_BODY);
+    mux_look_border_width(ui_txt_entry_profile, 2, MUX_BODY);
 }
 
 static void init_elements(void) {
     header_and_footer_setup();
 
-    setup_nav((struct nav_bar[]) {{ui_lbl_nav_a_glyph, "", 0},
-                                  {ui_lbl_nav_a, lang.generic.select, 0},
-                                  {ui_lbl_nav_b_glyph, "", 0},
-                                  {ui_lbl_nav_b, lang.generic.back, 0},
-                                  {ui_lbl_nav_x_glyph, "", 0},
-                                  {ui_lbl_nav_x, lang.generic.remove, 0},
-                                  {ui_lbl_nav_y_glyph, "", 0},
-                                  {ui_lbl_nav_y, lang.generic.save, 0},
-                                  {NULL, NULL, 0}});
+    setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select},
+                                  {nav_btn_b, lang.generic.back},
+                                  {nav_btn_x, lang.generic.remove},
+                                  {nav_btn_y, lang.generic.save},
+                                  {0}});
 
     overlay_display();
 }
@@ -797,8 +772,8 @@ int muxprofile_main(void) {
 
     init_ui_common_screen(&theme, &device, &lang, lang.muxconfig.access);
 
-    lv_obj_set_user_data(ui_screen, mux_module);
-    lv_label_set_text(ui_lbl_datetime, get_datetime());
+    mux_set_data(ui_screen, mux_module);
+    mux_text_set(ui_lbl_datetime, get_datetime());
 
     load_wallpaper(ui_screen, NULL, ui_img_wall, wall_general);
     init_fonts();
