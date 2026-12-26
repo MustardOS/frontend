@@ -65,6 +65,7 @@ static void apply_glyph_scale_internal(
     mux_item_t *img, const char *embed, const int box_w, const int box_h, const int preserve_left
 ) {
     mux_image_set_zoom(img, MUX_FULL_SIZE);
+    if (preserve_left) mux_clear_look(img, MUX_PROP_X, MUX_BODY);
     if (!embed || box_w <= 0 || box_h <= 0) return;
 
     const char *q = strchr(embed, '?');
