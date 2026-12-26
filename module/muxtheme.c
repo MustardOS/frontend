@@ -469,11 +469,13 @@ int muxtheme_main(char *ex_dir) {
         remove(MUOS_PIN_LOAD);
     }
 
-    const char *e_name_line = file_exist(EXPLORE_NAME) ? read_line_char_from(EXPLORE_NAME, 1) : NULL;
+    char *e_name_line = file_exist(EXPLORE_NAME) ? read_line_char_from(EXPLORE_NAME, 1) : NULL;
     if (e_name_line) {
         const int index = get_item_index_by_name(items, item_count, e_name_line, content_type_folder);
         if (index > -1) sys_index = index;
         remove(EXPLORE_NAME);
+
+        free(e_name_line);
     }
 
     if (ui_count_static > 0 && sys_index > -1 && sys_index <= ui_count_static && current_item_index < ui_count_static)

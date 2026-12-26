@@ -339,13 +339,17 @@ static void create_app_items(void) {
             char *from_script = get_script_value(app_launcher, "GRID", "");
             if (from_script && from_script[0] != '\0')
                 snprintf(grid_app_name, sizeof(grid_app_name), "%s", from_script);
+
+            free(from_script);
         }
 
+        char *script_icon = NULL;
         const char *glyph_name = "app";
         if (mux_app && mux_app->icon) {
             glyph_name = mux_app->icon;
         } else if (file_exist(app_launcher)) {
-            glyph_name = get_script_value(app_launcher, "ICON", "app");
+            script_icon = get_script_value(app_launcher, "ICON", "app");
+            glyph_name = script_icon;
         }
 
         content_item *new_item = add_item(
@@ -357,6 +361,8 @@ static void create_app_items(void) {
             new_item->glyph_icon = strdup(glyph_name ? glyph_name : "app");
             if (!new_item->glyph_icon) LOG_ERROR(mux_module, "%s", lang.system.fail_allocate_mem);
         }
+
+        free(script_icon);
 
         free(dir_names[i]);
         dir_names[i] = NULL;
