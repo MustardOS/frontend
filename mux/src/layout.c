@@ -408,7 +408,7 @@ static mux_px_t limited(const look_t *look, const mux_px_t w, const mux_px_t roo
 }
 
 static void keep_scroll(mux_item_t *item) {
-    if (!item->scroll.x && !item->scroll.y) return;
+    if (item->snap_y != MUX_SNAP_NONE || (!item->scroll.x && !item->scroll.y)) return;
     const mux_px_t below = mux_get_hidden_below(item), above = -item->scroll.y;
     if (below < 0 && above > 0) mux_scroll_by(item, 0, MUX_MIN(above, -below), MUX_JUMP);
 }
