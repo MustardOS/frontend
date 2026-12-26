@@ -17,16 +17,18 @@
 #include <time.h>
 #include <unistd.h>
 
-#define MAX_EVENT_DEVICES         64
-#define MAX_CPU_POLICIES          16
-#define MAX_CPUS                  32
-#define MAX_CPU_IDLE_STATES       256
-#define MAX_DEVFREQ_DEVICES       16
-#define MAX_QUIESCE_NAMES         16
-#define MAX_QUIESCED_PROCESSES    64
-#define ARM_DELAY_MILLISECONDS    350
-#define CHARGER_POLL_MILLISECONDS 500
-#define TIMER_SLACK_NANOSECONDS   50000000UL
+#define MAX_EVENT_DEVICES                64
+#define MAX_CPU_POLICIES                 16
+#define MAX_CPUS                         32
+#define MAX_CPU_IDLE_STATES              256
+#define MAX_DEVFREQ_DEVICES              16
+#define MAX_QUIESCE_NAMES                16
+#define MAX_QUIESCED_PROCESSES           64
+#define ARM_DELAY_MILLISECONDS           350
+#define CHARGER_POLL_MILLISECONDS        500
+#define TIMER_SLACK_NANOSECONDS          50000000UL
+#define MIN_KERNEL_TIMEOUT_MILLISECONDS  5000
+#define MIN_KERNEL_RTC_REMAINING_SECONDS 4
 
 #define BITS_PER_LONG (sizeof(unsigned long) * 8U)
 #define BIT_WORD(bit) ((bit) / BITS_PER_LONG)
@@ -43,6 +45,7 @@ struct suspend_options {
     const char *state;
     const char *power_device;
     const char *charger_path;
+    const char *rtc_wake;
     const char *quiesce_names[MAX_QUIESCE_NAMES];
     size_t quiesce_count;
     int timeout_milliseconds;
@@ -155,6 +158,41 @@ static int join_path(char *destination, const size_t destination_size, const cha
     return 0;
 }
 
+static int rtc_read_epoch(const char *path, long long *epoch) {
+    char value[32];
+    if (read_text(path, value, sizeof(value)) < 0) return -1;
+
+    char *end = NULL;
+    errno = 0;
+    const long long parsed = strtoll(value, &end, 10);
+    if (errno != 0 || end == value || *end != '\0' || parsed < 0) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    *epoch = parsed;
+    return 0;
+}
+
+static int rtc_clear_alarm(const char *wakealarm_path) {
+    if (wakealarm_path[0] == '\0') return -1;
+    return write_text(wakealarm_path, "0");
+}
+
+static int rtc_write_alarm(const char *wakealarm_path, long long wake_epoch) {
+    if (wakealarm_path[0] == '\0') return -1;
+
+    char value[32];
+    const int length = snprintf(value, sizeof(value), "%lld", wake_epoch);
+    if (length < 0 || (size_t) length >= sizeof(value)) {
+        errno = EOVERFLOW;
+        return -1;
+    }
+
+    // RTC core returns -EBUSY if an alarm is already armed; caller clears it first.
+    return write_text(wakealarm_path, value);
+}
+
 static int contains_word(const char *words, const char *wanted) {
     if (!wanted || !*wanted) return 0;
 
@@ -233,6 +271,27 @@ static long long milliseconds_since(const struct timespec *started) {
     struct timespec current = {0};
     clock_gettime(CLOCK_BOOTTIME, &current);
     return (current.tv_sec - started->tv_sec) * 1000LL + (current.tv_nsec - started->tv_nsec) / 1000000LL;
+}
+
+static int wait_short_timeout_milliseconds(const long long wait_ms) {
+    if (wait_ms <= 0) return suspend_timeout;
+
+    struct timespec started = {0};
+    clock_gettime(CLOCK_BOOTTIME, &started);
+
+    for (;;) {
+        if (stop_requested) {
+            errno = EINTR;
+            return suspend_error;
+        }
+
+        const long long elapsed = milliseconds_since(&started);
+        const long long remaining = wait_ms - elapsed;
+        if (remaining <= 0) return suspend_timeout;
+
+        const long long step = remaining > 100 ? 100 : remaining;
+        nanosleep(&(struct timespec) {.tv_sec = 0, .tv_nsec = (long) (step * 1000000LL)}, NULL);
+    }
 }
 
 static int charger_disconnected(const char *charger_path) {
@@ -663,23 +722,89 @@ static int enter_kernel_suspend(const struct suspend_options *options) {
         return suspend_error;
     }
 
-    if (arm_wakeup_count() < 0) {
-        fprintf(stderr, "mususpend: wakeup-count handshake failed: %s\n", strerror(errno));
-        return suspend_error;
+    char wakealarm_path[PATH_MAX] = {0};
+    char since_epoch_path[PATH_MAX] = {0};
+    long long wake_epoch = 0;
+    int rtc_armed = 0;
+
+    if (options->rtc_wake) {
+        if (join_path(wakealarm_path, sizeof(wakealarm_path), options->rtc_wake, "wakealarm") < 0
+            || join_path(since_epoch_path, sizeof(since_epoch_path), options->rtc_wake, "since_epoch") < 0) {
+            fprintf(stderr, "mususpend: cannot build RTC alarm paths: %s\n", strerror(errno));
+            return suspend_error;
+        }
+
+        if (rtc_clear_alarm(wakealarm_path) < 0) {
+            fprintf(stderr, "mususpend: cannot clear RTC alarm '%s': %s\n", wakealarm_path, strerror(errno));
+            return suspend_error;
+        }
+    }
+
+    if (options->timeout_milliseconds == 0) return suspend_timeout;
+
+    if (options->timeout_milliseconds > 0 && options->timeout_milliseconds < MIN_KERNEL_TIMEOUT_MILLISECONDS) {
+        return wait_short_timeout_milliseconds(options->timeout_milliseconds);
+    }
+
+    if (options->rtc_wake && options->timeout_milliseconds > 0) {
+        long long start_epoch = 0;
+        if (rtc_read_epoch(since_epoch_path, &start_epoch) < 0) {
+            fprintf(stderr, "mususpend: cannot read RTC '%s': %s\n", since_epoch_path, strerror(errno));
+            rtc_clear_alarm(wakealarm_path);
+            return suspend_error;
+        }
+
+        const long long timeout_seconds = ((long long) options->timeout_milliseconds + 999LL) / 1000LL;
+        if (start_epoch > LLONG_MAX - timeout_seconds) {
+            fprintf(stderr, "mususpend: RTC wake epoch overflow\n");
+            rtc_clear_alarm(wakealarm_path);
+            return suspend_error;
+        }
+
+        wake_epoch = start_epoch + timeout_seconds;
+        if (rtc_write_alarm(wakealarm_path, wake_epoch) < 0) {
+            fprintf(stderr, "mususpend: cannot program RTC alarm '%s': %s\n", wakealarm_path, strerror(errno));
+            rtc_clear_alarm(wakealarm_path);
+            return suspend_error;
+        }
+        rtc_armed = 1;
     }
 
     struct timespec started = {0};
-    if (options->timeout_milliseconds >= 0) clock_gettime(CLOCK_BOOTTIME, &started);
+    clock_gettime(CLOCK_BOOTTIME, &started);
 
-    if (write_text("/sys/power/state", state) < 0) {
-        fprintf(stderr, "mususpend: could not enter '%s': %s\n", state, strerror(errno));
-        return suspend_error;
+    int result = suspend_wake;
+    int suspend_errno = 0;
+    long long now_epoch = 0;
+    if (arm_wakeup_count() < 0) {
+        suspend_errno = errno;
+        fprintf(stderr, "mususpend: wakeup-count handshake failed: %s\n", strerror(suspend_errno));
+        result = suspend_error;
+    } else if (rtc_armed && rtc_read_epoch(since_epoch_path, &now_epoch) == 0
+               && (now_epoch >= wake_epoch || wake_epoch - now_epoch < MIN_KERNEL_RTC_REMAINING_SECONDS)) {
+        rtc_clear_alarm(wakealarm_path);
+        rtc_armed = 0;
+        const long long remaining_ms = now_epoch < wake_epoch ? (wake_epoch - now_epoch) * 1000LL : 0;
+        return wait_short_timeout_milliseconds(remaining_ms);
+    } else if (write_text("/sys/power/state", state) < 0) {
+        suspend_errno = errno;
+        fprintf(stderr, "mususpend: could not enter '%s': %s\n", state, strerror(suspend_errno));
+        result = suspend_error;
     }
 
-    if (options->timeout_milliseconds >= 0 && milliseconds_since(&started) >= options->timeout_milliseconds) {
-        return suspend_timeout;
+    if (rtc_armed) rtc_clear_alarm(wakealarm_path);
+
+    const int may_timeout = result == suspend_wake || suspend_errno == EBUSY || suspend_errno == EAGAIN;
+    const int timed_out = may_timeout && options->timeout_milliseconds >= 0
+                          && milliseconds_since(&started) >= options->timeout_milliseconds;
+    int woke_by_alarm = 0;
+    if (may_timeout && rtc_armed && !timed_out) {
+        long long end_epoch = 0;
+        woke_by_alarm = rtc_read_epoch(since_epoch_path, &end_epoch) == 0 && end_epoch >= wake_epoch;
     }
-    return suspend_wake;
+
+    if (timed_out || woke_by_alarm) return suspend_timeout;
+    return result;
 }
 
 static void usage(FILE *stream, const char *program) {
@@ -687,7 +812,7 @@ static void usage(FILE *stream, const char *program) {
         stream,
         "Usage: %s [--state userspace|auto|mem|freeze|standby] [--timeout seconds]\n"
         "          [--power-device name] [--charger path] [--lid-wake] [--optimise]\n"
-        "          [--quiesce executable]\n",
+        "          [--quiesce executable] [--rtc-wake sysfs_dir]\n",
         program
     );
 }
@@ -709,6 +834,8 @@ static int parse_options(const int argc, char **argv, struct suspend_options *op
             options->power_device = argv[++index];
         } else if (strcmp(argv[index], "--charger") == 0 && index + 1 < argc) {
             options->charger_path = argv[++index];
+        } else if (strcmp(argv[index], "--rtc-wake") == 0 && index + 1 < argc && argv[index + 1][0] != '\0') {
+            options->rtc_wake = argv[++index];
         } else if (strcmp(argv[index], "--lid-wake") == 0) {
             options->lid_wake = 1;
         } else if (strcmp(argv[index], "--optimise") == 0) {
@@ -745,6 +872,10 @@ static int parse_options(const int argc, char **argv, struct suspend_options *op
     }
     if (strcmp(options->state, "userspace") != 0 && options->charger_path) {
         fprintf(stderr, "mususpend: --charger requires --state userspace\n");
+        return 0;
+    }
+    if (strcmp(options->state, "userspace") == 0 && options->rtc_wake) {
+        fprintf(stderr, "mususpend: --rtc-wake requires --state auto, mem, freeze, or standby\n");
         return 0;
     }
 
