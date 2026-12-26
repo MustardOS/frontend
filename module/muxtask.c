@@ -5,7 +5,7 @@
 #include <common/runtime/task_exec.h>
 #include <common/ui/task_progress.h>
 
-static char base_dir[PATH_MAX];
+static char base_dir[MAX_BUFFER_SIZE];
 
 static void show_help(void) {
     const content_item *item = &items[current_item_index];
@@ -86,11 +86,13 @@ static void create_task_items(void) {
         apply_theme_list_item(&theme, ui_lbl_task_item, items[i].display_name);
 
         mux_item_t *ui_lbl_task_item_glyph = mux_image_new(ui_pnl_task);
-        apply_theme_list_glyph(
-            &theme, ui_lbl_task_item_glyph, mux_module,
-            items[i].content_type == content_type_folder ? "folder"
-                                                         : get_script_value(items[i].extra_data, "ICON", "task")
-        );
+        if (items[i].content_type != content_type_folder) {
+            char *icon = get_script_value(items[i].extra_data, "ICON", "task");
+            apply_theme_list_glyph(&theme, ui_lbl_task_item_glyph, mux_module, icon ? icon : "task");
+            free(icon);
+        } else {
+            apply_theme_list_glyph(&theme, ui_lbl_task_item_glyph, mux_module, "folder");
+        }
 
         mux_focus_list_add(ui_group, ui_lbl_task_item);
         mux_focus_list_add(ui_group_glyph, ui_lbl_task_item_glyph);
@@ -112,14 +114,16 @@ static void handle_a(void) {
 
     if (items[current_item_index].content_type == content_type_folder) {
         char n_dir[MAX_BUFFER_SIZE];
-        snprintf(n_dir, sizeof(n_dir), "%s/%s", sys_dir, items[current_item_index].name);
+        int len = snprintf(n_dir, sizeof(n_dir), "%s/%s", sys_dir, items[current_item_index].name);
+        if (len < 0 || (size_t) len >= sizeof(n_dir)) return;
 
         write_text_to_file(EXPLORE_DIR, "w", CHAR, n_dir);
     } else {
-        write_text_to_file(MUOS_TIN_LOAD, "w", INT, current_item_index);
-
         static char task_script[MAX_BUFFER_SIZE];
-        snprintf(task_script, sizeof(task_script), "%s/%s.sh", sys_dir, items[current_item_index].name);
+        int len = snprintf(task_script, sizeof(task_script), "%s/%s.sh", sys_dir, items[current_item_index].name);
+        if (len < 0 || (size_t) len >= sizeof(task_script)) return;
+
+        write_text_to_file(MUOS_TIN_LOAD, "w", INT, current_item_index);
 
         char *mode = get_script_value(task_script, "EXECUTION_MODE", "terminal");
         char *cancel = get_script_value(task_script, "CAN_CANCEL", "0");
@@ -295,6 +299,8 @@ int muxtask_main(char *ex_dir) {
                 break;
             }
         }
+
+        free(e_name_line);
     }
 
     if (ui_count_static > 0) {
