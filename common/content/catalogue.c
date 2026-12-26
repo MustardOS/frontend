@@ -113,6 +113,8 @@ static const char *cat_dir_find_file(cat_dir_entry *e, const char *filename) {
 }
 
 int is_supported_theme_catalogue(const char *catalogue_name, const char *image_type) {
+    if (!catalogue_name || !image_type) return 0;
+
     return (strcmp(catalogue_name, "Application") == 0 && strcmp(image_type, "box") == 0)
            || (strcmp(catalogue_name, "Application") == 0 && strcmp(image_type, "grid") == 0)
            || (strcmp(catalogue_name, "Collection") == 0 && strcmp(image_type, "box") == 0)
@@ -151,14 +153,14 @@ static int load_image_catalogue_exts(
         {cat_info, INFO_CAT_PATH, "", program_default},
     };
 
-    const int skip_theme = !is_supported_theme_catalogue(catalogue_name, image_type);
-
     if (image_path && path_size > 0) image_path[0] = '\0';
 
     if (!catalogue_name || !catalogue_name[0] || !image_type || !image_type[0] || !extensions || ext_count <= 0
         || !image_path || path_size == 0) {
         return 0;
     }
+
+    const int skip_theme = !is_supported_theme_catalogue(catalogue_name, image_type);
 
     const uint64_t catalogue_start = fe_perf_begin();
 
