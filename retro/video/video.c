@@ -1596,7 +1596,10 @@ uint64_t video_bridge_scanout_frames(void) {
 }
 
 static void video_refresh_apply(const void *data, const unsigned width, const unsigned height, const size_t pitch) {
-    if (frame_skip) return;
+    if (frame_skip) {
+        if (hw_render_bridge_active()) hw_render_bridge_notify_dropped_frame();
+        return;
+    }
 
     perf_note_video_frame(data == NULL);
 
@@ -1614,7 +1617,10 @@ static void video_refresh_apply(const void *data, const unsigned width, const un
         return;
     }
 
-    if (!data || width == 0 || height == 0) return;
+    if (!data || width == 0 || height == 0) {
+        if (hw_render_bridge_active()) hw_render_bridge_notify_dropped_frame();
+        return;
+    }
 
     const enum retro_pixel_format pixel_format = mux_retro_get_pixel_format();
     const unsigned bytes_per_pixel = bpp_for_pixel_format(pixel_format);

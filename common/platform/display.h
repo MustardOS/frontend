@@ -16,6 +16,10 @@ void preview_saver(int type, int speed);
 
 void display_saver_reload(void);
 
+typedef void (*display_external_present_fn)(SDL_Renderer *renderer, SDL_Texture *frame_tex, int w, int h);
+
+void display_set_external_present(display_external_present_fn fn);
+
 void display_present(void);
 
 void display_check_idle_saver(void);

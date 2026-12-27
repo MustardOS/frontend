@@ -8,11 +8,19 @@ int hw_render_bridge_negotiate(struct retro_hw_render_callback *cb);
 
 int hw_render_bridge_active(void);
 
+int hw_render_bridge_direct_active(void);
+
 int hw_render_bridge_preferred(unsigned *context_type);
 
 int hw_render_bridge_owns_context(void);
 
 int hw_render_bridge_buffer_count(void);
+
+int hw_render_bridge_set_negotiation_interface(const struct retro_hw_render_context_negotiation_interface *iface);
+
+int hw_render_bridge_get_interface(const struct retro_hw_render_interface **iface);
+
+void hw_render_bridge_notify_dropped_frame(void);
 
 const char *hw_render_bridge_description(void);
 
