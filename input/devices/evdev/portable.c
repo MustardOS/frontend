@@ -20,6 +20,7 @@
 #include "../../common/calibration.h"
 #include "../../common/uinput.h"
 #include "../../drivers/evdev/evdev.h"
+#include "../../drivers/rumble/evdev/rumble_evdev.h"
 #include "../../drivers/rumble/sysfs/rumble_sysfs.h"
 
 #define PRIVATE_DEVICE_DIR  "/dev/muinput"
@@ -58,6 +59,7 @@ enum portable_rumble_id {
     rumble_rk_pwm,
     rumble_vita_pwm,
     rumble_board,
+    rumble_source,
 };
 
 struct portable_profile {
@@ -159,6 +161,10 @@ static const struct gamepad_desc gcs_h36s_gamepad =
     PORTABLE_DESC(muos_product_gcs_h36s, portable_axes_sticks, portable_keys);
 static const struct gamepad_desc mgx_zero28_gamepad =
     PORTABLE_DESC(muos_product_mgx_zero28, portable_axes_sticks, portable_keys);
+static const struct gamepad_desc pwk_v20_gamepad =
+    PORTABLE_DESC(muos_product_pwk_v20, portable_axes_sticks, portable_keys);
+static const struct gamepad_desc pwk_v90s_gamepad =
+    PORTABLE_DESC(muos_product_pwk_v90s, portable_axes_stickless, portable_keys);
 static const struct gamepad_desc rk_g350_v_gamepad =
     PORTABLE_DESC(muos_product_rk_g350_v, portable_axes_sticks, portable_keys);
 static const struct gamepad_desc rk_pixel_2_gamepad =
@@ -181,6 +187,8 @@ static const struct gamepad_desc pwk_v10_gamepad =
 static const struct portable_profile portable_profiles[] = {
     {"gcs-h36s", "adc_gamepad", "sunxi-keyboard", &gcs_h36s_gamepad, layout_h36s, rumble_axp, 1, 1, 0},
     {"mgx-zero28", "magicx-input", NULL, &mgx_zero28_gamepad, layout_zero28, rumble_axp, 1, 1, 0},
+    {"pwk-v20", "adc_gamepad", "sunxi-keyboard", &pwk_v20_gamepad, layout_standard, rumble_board, 1, 1, 0, 1},
+    {"pwk-v90s", "adc_gamepad", "sunxi-keyboard", &pwk_v90s_gamepad, layout_no_axes, rumble_source, 0, 0, 0, 0},
     {"rk-g350-v", "g350_joypad", NULL, &rk_g350_v_gamepad, layout_g350, rumble_rk_pwm, 1, 1, 0},
     {"rk-pixel-2", "pixel2_joypad", NULL, &rk_pixel_2_gamepad, layout_pixel2, rumble_rk_pwm, 0, 0, 1},
     {"rk-bubble", "retrogame_joypad", NULL, &rk_bubble_gamepad, layout_bubble, rumble_rk_pwm, 1, 1, 0},
@@ -207,7 +215,7 @@ static void load_keymap(void) {
 }
 
 static int grabs_auxiliary(const struct portable_profile *profile) {
-    return profile->layout == layout_h36s;
+    return profile->auxiliary_name && profile->layout != layout_vita;
 }
 
 static const struct portable_profile *find_profile(const char *id) {
@@ -659,6 +667,11 @@ static int initialise_rumble(struct portable_state *state, const struct device_o
         return device_rumble_initialise(&state->rumble, rumble_sysfs_driver(), &config, options->rumble_strength);
     }
 
+    if (state->profile->rumble == rumble_source) {
+        const struct rumble_evdev_config config = {.source_fd = state->source.fd};
+        return device_rumble_initialise(&state->rumble, rumble_evdev_driver(), &config, options->rumble_strength);
+    }
+
     struct rumble_sysfs_config config = rumble_config(state->profile->rumble);
     return device_rumble_initialise(&state->rumble, rumble_sysfs_driver(), &config, options->rumble_strength);
 }
@@ -911,6 +924,8 @@ static void portable_close(void *context) {
 
 PORTABLE_BACKEND(gcs_h36s_profile, "gcs-h36s", "GCS H36S", gcs_h36s_gamepad, 1);
 PORTABLE_BACKEND(mgx_zero28_profile, "mgx-zero28", "MAGICX ZERO 28", mgx_zero28_gamepad, 1);
+PORTABLE_BACKEND(pwk_v20_profile, "pwk-v20", "POWKIDDY V20", pwk_v20_gamepad, 1);
+PORTABLE_BACKEND(pwk_v90s_profile, "pwk-v90s", "POWKIDDY V90S", pwk_v90s_gamepad, 0);
 PORTABLE_BACKEND(rk_g350_v_profile, "rk-g350-v", "G350 V", rk_g350_v_gamepad, 1);
 PORTABLE_BACKEND(rk_pixel_2_profile, "rk-pixel-2", "GKD PIXEL 2", rk_pixel_2_gamepad, 0);
 PORTABLE_BACKEND(rk_bubble_profile, "rk-bubble", "GKD BUBBLE", rk_bubble_gamepad, 1);

@@ -16,6 +16,8 @@ enum muos_gamepad_identity {
     muos_product_tui_smpro_s = 0x0004,
     muos_product_gcs_h36s = 0x0005,
     muos_product_mgx_zero28 = 0x0006,
+    muos_product_pwk_v20 = 0x0007,
+    muos_product_pwk_v90s = 0x0008,
     muos_product_rgsp = 0x0701,
     muos_product_rg28xx_h = 0x0702,
     muos_product_rg34xx_h = 0x0703,
