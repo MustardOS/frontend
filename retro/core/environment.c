@@ -685,6 +685,25 @@ bool mux_retro_environment_cb(const unsigned cmd, void *data) {
             return hw_render_bridge_negotiate(data);
         }
 
+        case RETRO_ENVIRONMENT_GET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE_SUPPORT: {
+            if (!data) return false;
+            struct retro_hw_render_context_negotiation_interface *iface = data;
+            if (iface->interface_type == RETRO_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE_VULKAN) {
+                iface->interface_version = 2;
+            } else {
+                iface->interface_version = 0;
+            }
+            return true;
+        }
+
+        case RETRO_ENVIRONMENT_SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE: {
+            return hw_render_bridge_set_negotiation_interface(data);
+        }
+
+        case RETRO_ENVIRONMENT_GET_HW_RENDER_INTERFACE: {
+            return hw_render_bridge_get_interface(data);
+        }
+
         default: {
             const unsigned base_cmd = cmd & ~(RETRO_ENVIRONMENT_EXPERIMENTAL | RETRO_ENVIRONMENT_PRIVATE);
             if (base_cmd < MUX_ENVIRONMENT_COMMAND_MAX && !unsupported_commands[base_cmd]) {

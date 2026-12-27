@@ -13,6 +13,7 @@
 #include "filters/filters.h"
 #include "gl_dispatch.h"
 #include "hw_render.h"
+#include "vulkan.h"
 #include "overlay_bridge.h"
 #include "../core/governor_boost.h"
 #include "../core/muxretro.h"
@@ -277,10 +278,12 @@ static int shared_context_usable(const int profile, const int major, const int m
 static char backend_desc[64] = "";
 
 int hw_render_bridge_owns_context(void) {
+    if (vk_bridge_active()) return 0;
     return active && gl && owns_context();
 }
 
 int hw_render_bridge_active(void) {
+    if (vk_bridge_active()) return 1;
     return active;
 }
 
@@ -308,10 +311,12 @@ int hw_render_bridge_preferred(unsigned *context_type) {
 }
 
 int hw_render_bridge_buffer_count(void) {
+    if (vk_bridge_active()) return vk_bridge_sync_count();
     return active && fbo[0] ? target_count : 0;
 }
 
 const char *hw_render_bridge_description(void) {
+    if (vk_bridge_active()) return vk_bridge_description();
     return active && backend_desc[0] ? backend_desc : NULL;
 }
 
@@ -355,6 +360,7 @@ static int context_requirements(
 }
 
 int hw_render_bridge_negotiate(struct retro_hw_render_callback *cb) {
+    if (cb && cb->context_type == RETRO_HW_CONTEXT_VULKAN) return vk_bridge_negotiate(cb);
     if (!cb) return 0;
 
     int profile = 0, major = 0, minor = 0;
@@ -510,6 +516,10 @@ static int threaded_started = 0;
 static int fresh_targets_needed = 0;
 
 void hw_render_bridge_configure(const unsigned max_width, const unsigned max_height) {
+    if (vk_bridge_active()) {
+        vk_bridge_configure(max_width, max_height);
+        return;
+    }
     if (!active || max_width == 0 || max_height == 0) return;
     if (!fresh_targets_needed && (int) max_width == target_w && (int) max_height == target_h) return;
 
@@ -649,6 +659,10 @@ void hw_render_bridge_configure(const unsigned max_width, const unsigned max_hei
 }
 
 void hw_render_bridge_apply_filter(void) {
+    if (vk_bridge_active()) {
+        vk_bridge_apply_filter();
+        return;
+    }
     if (!active || !gl || !colour_tex[0]) return;
 
     hw_render_bridge_enter_core_call();
@@ -670,18 +684,24 @@ void hw_render_bridge_apply_filter(void) {
 }
 
 uintptr_t hw_render_bridge_get_current_framebuffer(void) {
+    if (vk_bridge_active()) return 0;
     target_queried = 1;
     handed_index = render_index;
     return fbo[render_index];
 }
 
 retro_proc_address_t hw_render_bridge_get_proc_address(const char *sym) {
+    if (vk_bridge_active()) return NULL;
     retro_proc_address_t address = NULL;
     MUOS_FUNCTION_ASSIGN(address, SDL_GL_GetProcAddress(sym));
     return address;
 }
 
 void hw_render_bridge_notify_frame(const unsigned width, const unsigned height) {
+    if (vk_bridge_active()) {
+        vk_bridge_notify_frame(width, height);
+        return;
+    }
     if (width == 0 || height == 0) return;
 
     if (target_count > 1 && !target_queried) {
@@ -885,6 +905,7 @@ static void leave_core_gl(void) {
 }
 
 void hw_render_bridge_flush_core_commands(void) {
+    if (vk_bridge_active()) return;
     if (!active || !gl || !owns_context()) return;
     const uint64_t start = perf_begin();
     gl->Flush();
@@ -892,6 +913,7 @@ void hw_render_bridge_flush_core_commands(void) {
 }
 
 void hw_render_bridge_context_save(void) {
+    if (vk_bridge_active()) return;
     if (!active || !gl) return;
     if (threaded_started) fresh_targets_needed = 1;
     if (context_scope_depth++ > 0) return;
@@ -908,6 +930,7 @@ void hw_render_bridge_context_save(void) {
 }
 
 void hw_render_bridge_context_restore(void) {
+    if (vk_bridge_active()) return;
     if (context_scope_depth > 0 && --context_scope_depth > 0) return;
     if (!active || !gl) return;
     if (!owns_context() && !sdl_state.valid) return;
@@ -916,11 +939,13 @@ void hw_render_bridge_context_restore(void) {
 }
 
 void hw_render_bridge_enter_core_call(void) {
+    if (vk_bridge_active()) return;
     if (!active || !gl) return;
     enter_core_gl();
 }
 
 void hw_render_bridge_exit_core_call(void) {
+    if (vk_bridge_active()) return;
     if (!active || !gl) return;
     if (!owns_context() && !sdl_state.valid) return;
 
@@ -969,12 +994,14 @@ static void probe_surfaceless(void) {
 }
 
 int hw_render_bridge_threadable(void) {
+    if (vk_bridge_active()) return 0;
     if (!active || !context_ready || !gl || !owns_context() || target_count < 2) return 0;
     probe_surfaceless();
     return surfaceless_ok;
 }
 
 void hw_render_bridge_threaded_prepare(void) {
+    if (vk_bridge_active()) return;
     if (!active || target_w <= 0 || target_h <= 0) return;
     if (threaded_started && !fresh_targets_needed) return;
 
@@ -984,21 +1011,25 @@ void hw_render_bridge_threaded_prepare(void) {
 }
 
 void hw_render_bridge_worker_begin(void) {
+    if (vk_bridge_active()) return;
     if (!surfaceless_ok) return;
     worker_bound = egl_make_current(egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, (EGLContext) core_ctx) == EGL_TRUE;
 }
 
 void hw_render_bridge_worker_suspend(void) {
+    if (vk_bridge_active()) return;
     if (!worker_bound) return;
     egl_make_current(egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
 }
 
 void hw_render_bridge_worker_resume(void) {
+    if (vk_bridge_active()) return;
     if (!worker_bound) return;
     egl_make_current(egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, (EGLContext) core_ctx);
 }
 
 void hw_render_bridge_worker_end(void) {
+    if (vk_bridge_active()) return;
     if (!worker_bound) return;
     const uint64_t start = perf_begin();
     gl->Finish();
@@ -1152,6 +1183,10 @@ capture_paused_src(SDL_Renderer *renderer, const float du, const float dv, const
 }
 
 void hw_render_bridge_draw(SDL_Renderer *renderer, const SDL_Rect *dest_rect, const SDL_Rect *src_rect) {
+    if (vk_bridge_active()) {
+        vk_bridge_draw(renderer, dest_rect, src_rect);
+        return;
+    }
     if (!active || !context_ready || !colour_tex[display_index] || target_w == 0 || target_h == 0) return;
     if (!prog) return;
 
@@ -1244,6 +1279,10 @@ void hw_render_bridge_draw(SDL_Renderer *renderer, const SDL_Rect *dest_rect, co
 }
 
 void hw_render_bridge_prepare_core_unload(void) {
+    if (vk_bridge_active()) {
+        vk_bridge_prepare_core_unload();
+        return;
+    }
     if (active && context_ready && core_context_destroy) {
         hw_render_bridge_enter_core_call();
         core_context_destroy();
@@ -1253,6 +1292,10 @@ void hw_render_bridge_prepare_core_unload(void) {
 }
 
 void hw_render_bridge_shutdown(void) {
+    if (vk_bridge_active()) {
+        vk_bridge_shutdown();
+        return;
+    }
     if (!gl) {
         destroy_shared_context();
         active = 0;
@@ -1310,4 +1353,20 @@ void hw_render_bridge_shutdown(void) {
 
     frame_valid_w = 0;
     frame_valid_h = 0;
+}
+
+int hw_render_bridge_set_negotiation_interface(const struct retro_hw_render_context_negotiation_interface *iface) {
+    return vk_bridge_set_negotiation_interface(iface);
+}
+
+int hw_render_bridge_get_interface(const struct retro_hw_render_interface **iface) {
+    return vk_bridge_get_interface(iface);
+}
+
+int hw_render_bridge_direct_active(void) {
+    return vk_bridge_direct_active();
+}
+
+void hw_render_bridge_notify_dropped_frame(void) {
+    if (vk_bridge_active()) vk_bridge_notify_dropped_frame();
 }
