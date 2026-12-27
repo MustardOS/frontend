@@ -24,6 +24,7 @@
 #define DOC_CACHE_BYTES (24u << 20)
 #define DOC_TRIM_PAD    0.015f
 #define DOC_TRIM_MIN    0.10f
+#define DOC_REVERSE_MIN 32
 
 typedef struct {
     fz_pixmap *pix;
@@ -51,6 +52,7 @@ struct doc_engine {
     char path[PATH_MAX];
     int reflowable;
     int comic;
+    int dark;
     int page_count;
     int line_spacing;
     int default_ordering;
@@ -63,8 +65,8 @@ static const char *cjk_files[DOC_CJK_COUNT] = {
     "Korean/Noto Sans KR.ttf",
 };
 
+static const char *folder_extensions[] = {"md"};
 static const char *comic_extensions[] = {"cbz", "cbt"};
-static const char *supported_extensions[] = {"pdf", "epub", "cbz", "cbt", "txt"};
 
 static const char *path_extension(const char *path) {
     const char *slash = strrchr(path, '/');
@@ -78,10 +80,6 @@ static int extension_in(const char *path, const char **list, const size_t count)
     for (size_t i = 0; i < count; i++)
         if (strcasecmp(extension, list[i]) == 0) return 1;
     return 0;
-}
-
-int doc_extension_supported(const char *path) {
-    return path && extension_in(path, supported_extensions, A_SIZE(supported_extensions));
 }
 
 static int ui_ordering(void) {
@@ -222,6 +220,14 @@ static void user_css(const doc_engine *engine, char *css, const size_t size) {
         );
 }
 
+static void cache_clear(doc_engine *engine) {
+    for (int i = 0; i < DOC_CACHE_MAX; i++) {
+        fz_drop_pixmap(engine->ctx, engine->cache[i].pix);
+        engine->cache[i].pix = NULL;
+    }
+    engine->tried_page = -1;
+}
+
 static fz_document *open_accelerated(doc_engine *engine, const char *accel_path) {
     if (!accel_path || !accel_path[0] || access(accel_path, R_OK) != 0) return NULL;
 
@@ -240,6 +246,30 @@ static fz_document *open_accelerated(doc_engine *engine, const char *accel_path)
     return document;
 }
 
+static fz_document *open_with_folder(fz_context *ctx, const char *path) {
+    char folder[PATH_MAX];
+    fz_stream *file = NULL;
+    fz_archive *archive = NULL;
+    fz_document *document = NULL;
+    fz_var(file);
+    fz_var(archive);
+
+    fz_try(ctx) {
+        fz_dirname(folder, path, sizeof(folder));
+        file = fz_open_file(ctx, path);
+        archive = fz_open_directory(ctx, folder);
+        document = fz_open_document_with_stream_and_dir(ctx, path, file, archive);
+    }
+    fz_always(ctx) {
+        fz_drop_archive(ctx, archive);
+        fz_drop_stream(ctx, file);
+    }
+    fz_catch(ctx) {
+        fz_rethrow(ctx);
+    }
+    return document;
+}
+
 static int open_document(doc_engine *engine, const char *accel_path) {
     fz_document *document = open_accelerated(engine, accel_path);
     fz_var(document);
@@ -248,7 +278,10 @@ static int open_document(doc_engine *engine, const char *accel_path) {
     user_css(engine, css, sizeof(css));
 
     fz_try(engine->ctx) {
-        if (!document) document = fz_open_document(engine->ctx, engine->path);
+        if (!document)
+            document = extension_in(engine->path, folder_extensions, A_SIZE(folder_extensions))
+                           ? open_with_folder(engine->ctx, engine->path)
+                           : fz_open_document(engine->ctx, engine->path);
         fz_style_document(engine->ctx, document, 1, css);
         if (fz_needs_password(engine->ctx, document) && !fz_authenticate_password(engine->ctx, document, ""))
             fz_throw(engine->ctx, FZ_ERROR_ARGUMENT, "password required");
@@ -275,18 +308,14 @@ doc_engine *doc_open(const char *path, const int line_spacing) {
     return doc_open_full(path, line_spacing, NULL, NULL);
 }
 
-doc_engine *doc_open_full(const char *path, const int line_spacing, const char *font_path, const char *accel_path) {
-    if (!path || !path[0]) return NULL;
-
+static doc_engine *create_engine(const int line_spacing, const char *font_path) {
     doc_engine *engine = calloc(1, sizeof(*engine));
     if (!engine) return NULL;
 
-    snprintf(engine->path, sizeof(engine->path), "%s", path);
     snprintf(engine->font_path, sizeof(engine->font_path), "%s", font_path ? font_path : "");
     engine->line_spacing = line_spacing;
     engine->tried_page = -1;
     engine->default_ordering = ui_ordering();
-    engine->comic = extension_in(path, comic_extensions, A_SIZE(comic_extensions));
 
     engine->ctx = fz_new_context(NULL, NULL, DOC_STORE);
     if (!engine->ctx) {
@@ -307,13 +336,78 @@ doc_engine *doc_open_full(const char *path, const int line_spacing, const char *
         registered = 0;
     }
 
-    if (!registered || !open_document(engine, accel_path)) {
+    if (!registered) {
+        doc_close(engine);
+        return NULL;
+    }
+    return engine;
+}
+
+doc_engine *doc_open_full(const char *path, const int line_spacing, const char *font_path, const char *accel_path) {
+    if (!path || !path[0]) return NULL;
+
+    doc_engine *engine = create_engine(line_spacing, font_path);
+    if (!engine) return NULL;
+
+    snprintf(engine->path, sizeof(engine->path), "%s", path);
+    engine->comic = extension_in(path, comic_extensions, A_SIZE(comic_extensions));
+
+    if (!open_document(engine, accel_path)) {
         doc_close(engine);
         return NULL;
     }
 
     LOG_INFO(mux_module, "Document: opened '%s'", path);
     return engine;
+}
+
+doc_engine *doc_open_blank(const int line_spacing, const char *font_path) {
+    doc_engine *engine = create_engine(line_spacing, font_path);
+    if (engine) engine->reflowable = 1;
+    return engine;
+}
+
+int doc_load_page(
+    doc_engine *engine, const char *html, const size_t size, const doc_part *parts, const int part_count
+) {
+    if (!engine || !html || size == 0) return 0;
+
+    fz_context *ctx = engine->ctx;
+    fz_stream *stream = NULL;
+    fz_archive *archive = NULL;
+    fz_document *document = NULL;
+    fz_var(stream);
+    fz_var(archive);
+    fz_var(document);
+
+    char css[512];
+    user_css(engine, css, sizeof(css));
+
+    fz_try(ctx) {
+        archive = fz_new_tree_archive(ctx, NULL);
+        for (int i = 0; i < part_count; i++)
+            fz_tree_archive_add_data(ctx, archive, parts[i].name, parts[i].data, parts[i].size);
+        stream = fz_open_memory(ctx, (const unsigned char *) html, size);
+        document = fz_open_document_with_stream_and_dir(ctx, "page.html", stream, archive);
+        fz_style_document(ctx, document, 1, css);
+    }
+    fz_always(ctx) {
+        fz_drop_stream(ctx, stream);
+        fz_drop_archive(ctx, archive);
+    }
+    fz_catch(ctx) {
+        LOG_ERROR(mux_module, "Document: could not load a page: %s", fz_caught_message(ctx));
+        fz_drop_document(ctx, document);
+        return 0;
+    }
+
+    fz_drop_pixmap(ctx, engine->pix);
+    engine->pix = NULL;
+    cache_clear(engine);
+    fz_drop_document(ctx, engine->doc);
+    engine->doc = document;
+    engine->page_count = 0;
+    return 1;
 }
 
 void doc_close(doc_engine *engine) {
@@ -342,14 +436,6 @@ int doc_is_reflowable(const doc_engine *engine) {
 
 int doc_is_comic(const doc_engine *engine) {
     return engine && engine->comic;
-}
-
-static void cache_clear(doc_engine *engine) {
-    for (int i = 0; i < DOC_CACHE_MAX; i++) {
-        fz_drop_pixmap(engine->ctx, engine->cache[i].pix);
-        engine->cache[i].pix = NULL;
-    }
-    engine->tried_page = -1;
 }
 
 static void trim_clear(doc_engine *engine) {
@@ -457,7 +543,7 @@ int doc_set_line_spacing(doc_engine *engine, const int line_spacing) {
     if (!engine || !engine->reflowable || engine->line_spacing == line_spacing) return 1;
 
     engine->line_spacing = line_spacing;
-    return restyle(engine);
+    return !engine->doc || restyle(engine);
 }
 
 int doc_set_font(doc_engine *engine, const char *font_path) {
@@ -554,6 +640,44 @@ static fz_rect trim_box(doc_engine *engine, const int page, fz_page *loaded, con
     return box;
 }
 
+typedef void (*fill_image_fn)(fz_context *, fz_device *, fz_image *, fz_matrix, float, fz_color_params);
+
+static fill_image_fn draw_image = NULL;
+
+static void fill_image_reversed(
+    fz_context *ctx, fz_device *device, fz_image *image, const fz_matrix ctm, const float alpha,
+    const fz_color_params params
+) {
+    if (image->mask || image->w < DOC_REVERSE_MIN || image->h < DOC_REVERSE_MIN) {
+        draw_image(ctx, device, image, ctm, alpha, params);
+        return;
+    }
+
+    fz_pixmap *source = NULL;
+    fz_pixmap *pixels = NULL;
+    fz_image *reversed = NULL;
+    fz_var(source);
+    fz_var(pixels);
+    fz_var(reversed);
+
+    fz_try(ctx) {
+        fz_matrix sized = ctm;
+        source = fz_get_pixmap_from_image(ctx, image, NULL, &sized, NULL, NULL);
+        pixels = fz_convert_pixmap(ctx, source, fz_device_rgb(ctx), NULL, NULL, params, 0);
+        fz_invert_pixmap(ctx, pixels);
+        reversed = fz_new_image_from_pixmap(ctx, pixels, NULL);
+        draw_image(ctx, device, reversed, ctm, alpha, params);
+    }
+    fz_always(ctx) {
+        fz_drop_image(ctx, reversed);
+        fz_drop_pixmap(ctx, pixels);
+        fz_drop_pixmap(ctx, source);
+    }
+    fz_catch(ctx) {
+        fz_rethrow(ctx);
+    }
+}
+
 /* A limit above zero skips pages that would come out larger than that many bytes */
 static fz_pixmap *render_pixmap(doc_engine *engine, const int page, const doc_view *view, const size_t limit) {
     fz_page *loaded = NULL;
@@ -593,6 +717,10 @@ static fz_pixmap *render_pixmap(doc_engine *engine, const int page, const doc_vi
         fz_clear_pixmap_with_value(engine->ctx, pix, 0xFF);
 
         device = fz_new_draw_device(engine->ctx, ctm, pix);
+        if (engine->dark) {
+            draw_image = device->fill_image;
+            device->fill_image = fill_image_reversed;
+        }
         fz_run_page(engine->ctx, loaded, device, fz_identity, NULL);
         fz_close_device(engine->ctx, device);
     }
@@ -608,6 +736,13 @@ static fz_pixmap *render_pixmap(doc_engine *engine, const int page, const doc_vi
     }
 
     return pix;
+}
+
+int doc_set_dark(doc_engine *engine, const int dark) {
+    if (!engine || !engine->reflowable || engine->dark == dark) return 0;
+    engine->dark = dark;
+    cache_clear(engine);
+    return 1;
 }
 
 static int view_valid(const doc_engine *engine, const int page, const doc_view *view) {
@@ -773,6 +908,62 @@ int doc_position_page(doc_engine *engine, const int position) {
     }
 
     return clamp_page(engine, page);
+}
+
+static int compare_links(const void *left, const void *right) {
+    const doc_link *a = left;
+    const doc_link *b = right;
+    return (a->id > b->id) - (a->id < b->id);
+}
+
+int doc_links(doc_engine *engine, const int page, const char *prefix, doc_link *links, const int max) {
+    if (!engine || !engine->doc || page < 0 || page >= engine->page_count) return 0;
+
+    const size_t skip = strlen(prefix);
+    int count = 0;
+    fz_page *loaded = NULL;
+    fz_link *list = NULL;
+    fz_var(count);
+    fz_var(loaded);
+    fz_var(list);
+
+    fz_try(engine->ctx) {
+        loaded = fz_load_page(engine->ctx, engine->doc, page);
+        list = fz_load_links(engine->ctx, loaded);
+        for (const fz_link *link = list; link; link = link->next) {
+            if (!link->uri || strncmp(link->uri, prefix, skip) != 0) continue;
+
+            const int id = atoi(link->uri + skip);
+            const fz_irect box = fz_round_rect(link->rect);
+            int at = 0;
+            while (at < count && links[at].id != id)
+                at++;
+            if (at == count) {
+                if (count >= max) continue;
+                links[count++] = (doc_link) {id, box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0};
+                continue;
+            }
+
+            doc_link *known = &links[at];
+            const int right = known->x + known->width > box.x1 ? known->x + known->width : box.x1;
+            const int bottom = known->y + known->height > box.y1 ? known->y + known->height : box.y1;
+            if (box.x0 < known->x) known->x = box.x0;
+            if (box.y0 < known->y) known->y = box.y0;
+            known->width = right - known->x;
+            known->height = bottom - known->y;
+        }
+    }
+    fz_always(engine->ctx) {
+        fz_drop_link(engine->ctx, list);
+        fz_drop_page(engine->ctx, loaded);
+    }
+    fz_catch(engine->ctx) {
+        fz_report_error(engine->ctx);
+        return 0;
+    }
+
+    qsort(links, (size_t) count, sizeof(*links), compare_links);
+    return count;
 }
 
 typedef struct {

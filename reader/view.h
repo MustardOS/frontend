@@ -22,7 +22,12 @@ void view_set_rotation(int rotation);
 
 void view_logical_size(int *width, int *height);
 
-void view_compose(const doc_image *image, int scroll_x, int scroll_y, int theme, int plain, const view_colour *colour);
+int view_theme_dark(int theme);
+
+void view_compose(
+    const doc_image *image, int scroll_x, int scroll_y, int foot, int theme, int plain, const view_colour *colour,
+    const doc_link *marked
+);
 
 void view_draw(SDL_Renderer *renderer);
 

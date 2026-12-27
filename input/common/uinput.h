@@ -33,6 +33,7 @@ enum muos_gamepad_identity {
     muos_product_rg_vita_pro = 0x3503,
     muos_product_rk_bubble = 0x3504,
     muos_product_rk_xu_mini_m = 0x3505,
+    muos_product_pwk_v10 = 0x3506,
     muos_product_rg300x = 0x4701,
     muos_product_rg35xx_og = 0x5001,
 };

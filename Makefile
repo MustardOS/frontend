@@ -38,7 +38,7 @@ mutrack_LDLIBS = -lm
 mutop_SRC = common/platform/device_key.c common/platform/thermal.c
 mudisp_SRC = common/platform/device_key.c
 
-murgb_SRC = common/tooling/rgb_args.c common/config/config.c common/config/config_value.c common/config/capability.c \
+murgb_SRC = common/tooling/rgb_args.c common/config/config.c common/config/config_value.c common/config/capability.c common/config/resolution.c \
             common/display/colour.c common/storage/fileio_lite.c common/base/strpath.c \
             common/display/theme_base.c common/runtime/log.c common/runtime/debug.c
 

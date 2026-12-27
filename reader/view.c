@@ -14,6 +14,8 @@
 #define VIEW_PLAIN_PAPER 0xF2F0EA
 #define VIEW_TILE        32
 #define COLOUR_SHIFT     10
+#define MARK_GROW_DIV    5
+#define MARK_SIDE        8
 #define COLOUR_ONE       (1 << COLOUR_SHIFT)
 
 typedef struct {
@@ -321,9 +323,41 @@ sharpen_row(const doc_image *image, const int row, const int from_x, const int c
     return sharp_row;
 }
 
+static int brightness_of(const uint32_t colour) {
+    return (int) (((colour >> 16) & 0xFF) * 3 + ((colour >> 8) & 0xFF) * 6 + (colour & 0xFF));
+}
+
+int view_theme_dark(const int theme) {
+    const view_palette palette = palettes[theme >= 0 && theme < reader_theme_count ? theme : 0];
+    return brightness_of(palette.paper) < brightness_of(palette.ink);
+}
+
+static void mark_rows(
+    const doc_image *image, const doc_link *marked, const int width, const int dst_x, const int dst_y, const int copy_w,
+    const int copy_h, const int scroll_x, const int scroll_y
+) {
+    const int grow = marked->height / MARK_GROW_DIV;
+    const int from = marked->y - grow - scroll_y;
+    const int to = marked->y + marked->height + grow - scroll_y;
+    const int side = dst_x < MARK_SIDE ? dst_x : MARK_SIDE;
+    const uint32_t blank = shade_pixel(0, 0, 0);
+
+    for (int y = from < 0 ? 0 : from; y < to && y < copy_h; y++) {
+        const unsigned char *src = image->samples + (size_t) (scroll_y + y) * (size_t) image->stride
+                                   + (size_t) scroll_x * (size_t) image->components;
+        uint32_t *dst = logical + (size_t) (dst_y + y) * (size_t) width + dst_x;
+        for (int x = 0; x < side; x++) {
+            dst[-1 - x] = blank;
+            dst[copy_w + x] = blank;
+        }
+        for (int x = 0; x < copy_w; x++, src += image->components)
+            dst[x] = shade_pixel((uint8_t) (255 - src[0]), (uint8_t) (255 - src[1]), (uint8_t) (255 - src[2]));
+    }
+}
+
 void view_compose(
-    const doc_image *image, const int scroll_x, const int scroll_y, const int theme, const int plain,
-    const view_colour *colour
+    const doc_image *image, const int scroll_x, const int scroll_y, const int foot, const int theme, const int plain,
+    const view_colour *colour, const doc_link *marked
 ) {
     if (!texture || !logical) return;
 
@@ -338,7 +372,7 @@ void view_compose(
     const int sharpness = colour ? colour->sharpness : reader_sharpness_normal;
     const int gain = sharpen_gain[sharpness >= 0 && sharpness < reader_sharpness_count ? sharpness : 0];
 
-    const int area = height;
+    const int area = height - foot;
 
     int copy_w = 0;
     int copy_h = 0;
@@ -393,6 +427,7 @@ void view_compose(
                              | lut_b[src[2]];
             }
         }
+        if (marked) mark_rows(image, marked, width, dst_x, dst_y, copy_w, copy_h, scroll_x, scroll_y);
     }
 
     if (pending && transition != reader_transition_instant) {

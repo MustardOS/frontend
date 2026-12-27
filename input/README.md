@@ -92,6 +92,9 @@ version field (`0x736f`), with a stable, unique product ID between them:
 | `rk-g350-v`     |   `0x3501` | `060000006d750000013500006f730000` |
 | `rk-pixel-2`    |   `0x3502` | `060000006d750000023500006f730000` |
 | `rg-vita-pro`   |   `0x3503` | `060000006d750000033500006f730000` |
+| `rk-bubble`     |   `0x3504` | `060000006d750000043500006f730000` |
+| `rk-xu-mini-m`  |   `0x3505` | `060000006d750000053500006f730000` |
+| `pwk-v10`       |   `0x3506` | `060000006d750000063500006f730000` |
 
 Product IDs are an input compatibility contract. Do **NOT** reuse or renumber one unless the corresponding controller layout intentionally changes. Smart Pro S
 is not A133 based but shares this service identity namespace, _one day!_

@@ -17,6 +17,7 @@ static const struct device_backend *const BACKENDS[] = {
     &rg35xx_plus_profile, &rg35xx_pro_profile,  &rg35xx_sp_profile,     &rg40xx_h_profile,     &rg40xx_v_profile,
     &rgcubexx_h_profile,  &gcs_h36s_profile,    &mgx_zero28_profile,    &rk_g350_v_profile,    &rk_pixel_2_profile,
     &rg300x_profile,      &rg_vita_pro_profile, &rk_bubble_profile,     &rk_xu_mini_m_profile, &rg35xx_og_profile,
+    &pwk_v10_profile,
 };
 
 static const char board_name_path[] = "/opt/muos/device/config/board/name";

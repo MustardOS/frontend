@@ -12,6 +12,7 @@
 #include <common/compat/sdl_image.h>
 #include <common/runtime/init.h>
 #include <common/config/config.h>
+#include <common/config/resolution.h>
 #include <common/platform/device.h>
 #include <common/display/theme_create.h>
 #include <common/display/theme_lab.h>
@@ -2684,16 +2685,10 @@ int lab_scheme_to_json(const char *theme_folder) {
     return converted;
 }
 
-static const char *const lab_resolutions[] = {"320x240",  "640x480",  "720x480",  "720x576",  "720x720",
-                                              "1024x768", "1280x720", "1366x768", "1920x1080"};
-
 int lab_resolution_apply(const char *theme_folder, const char *op, const char *dim) {
     if (!theme_lab_own(theme_folder) || !op || !dim) return theme_create_name;
 
-    int known = 0;
-    for (size_t i = 0; i < A_SIZE(lab_resolutions); i++)
-        known |= strcmp(dim, lab_resolutions[i]) == 0;
-    if (!known) return theme_create_name;
+    if (!theme_resolution_find(dim)) return theme_create_name;
 
     char path[PATH_MAX];
     snprintf(path, sizeof(path), RUN_STORAGE_PATH "theme/%s/%s", theme_folder, dim);

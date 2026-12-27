@@ -132,7 +132,8 @@ void load_device(struct mux_device *device) {
     DEV_INT_RANGE(device->screen.hardware_scaler, "hardware_scaler", 0, 0, 1);
     DEV_INT_RANGE(device->screen.scaler_fill, "scaler_fill", 0, 0, 1);
     DEV_INT_RANGE(device->screen.scaler_ratio_max, "scaler_ratio_max", 0, 0, INT16_MAX);
-    DEV_INT_RANGE(device->screen.kms_rotation, "kms_rotation", 0, 0, 359);
+    DEV_INT_RANGE(device->screen.console_clear, "console_clear", 0, 0, 1);
+    DEV_INT_RANGE(device->screen.splash_rotate, "splash_rotate", 0, 0, 270);
     DEV_STR(device->screen.device, "device");
     DEV_STR(device->screen.hdmi, "hdmi");
     DEV_INT_RANGE(device->screen.width, "width", 0, 1, 16384);

@@ -17,6 +17,7 @@
 #include <module/muxshare.h>
 #include "menu.h"
 #include "reader.h"
+#include "story.h"
 #include "view.h"
 #include "../video/settings/assets.h"
 #include "../video/settings/catalogue.h"
@@ -35,6 +36,7 @@ typedef enum {
     page_bookmarks,
     page_filter,
     page_catalogue,
+    page_progress,
 } menu_page;
 
 typedef enum {
@@ -44,6 +46,8 @@ typedef enum {
     root_settings,
     root_quit,
     root_bookmarks,
+    root_progress,
+    root_restart,
     root_total,
 } root_item;
 
@@ -95,6 +99,7 @@ static list_frame frames[4];
 
 static mux_dialogue save_dialogue;
 static mux_dialogue remove_dialogue;
+static mux_dialogue restart_dialogue;
 static int dialogues_ready = 0;
 static int remove_row = -1;
 static int catalogue_waiting = 0;
@@ -589,6 +594,10 @@ static void show_nav(void) {
                                       {0}});
     } else if (page == page_font || page == page_contents || page == page_bookmarks || page == page_catalogue) {
         setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.back}, {0}});
+    } else if (page == page_progress) {
+        setup_nav((struct nav_bar[]) {{nav_btn_b, lang.generic.back}, {0}});
+    } else if (page == page_root && reader_gamebook()) {
+        setup_nav((struct nav_bar[]) {{nav_btn_a, lang.generic.select}, {nav_btn_b, lang.generic.close}, {0}});
     } else {
         setup_nav((struct nav_bar[]) {{nav_btn_lr, lang.generic.change},
                                       {nav_btn_a, lang.generic.select},
@@ -603,7 +612,7 @@ static void show_nav(void) {
 static void remember_root(void) {
     if (page != page_root) return;
     const int row = current_row();
-    if (row >= 0 && row_item[row] != root_quit) settings.menu_item = row_item[row];
+    if (row >= 0 && row_item[row] != root_quit && row_item[row] != root_restart) settings.menu_item = row_item[row];
 }
 
 static void open_root(const int focus_item) {
@@ -616,9 +625,14 @@ static void open_root(const int focus_item) {
     char value[MAX_BUFFER_SIZE];
     add_row(root_resume, "resume", lang.muxreader.resume, "");
     if (has_toc) add_row(root_contents, "contents", lang.muxreader.contents, "");
-    add_row(root_bookmarks, "bookmark", lang.muxreader.bookmarks, "");
-    root_value(root_goto, value, sizeof(value));
-    add_row(root_goto, "page", lang.muxreader.go_to_page, value);
+    if (reader_gamebook()) {
+        add_row(root_progress, "trophy", lang.muxreader.story_progress, "");
+        add_row(root_restart, "restart", lang.muxreader.story_again, "");
+    } else {
+        add_row(root_bookmarks, "bookmark", lang.muxreader.bookmarks, "");
+        root_value(root_goto, value, sizeof(value));
+        add_row(root_goto, "page", lang.muxreader.go_to_page, value);
+    }
     add_row(root_settings, "settings", lang.muxreader.settings, "");
     add_row(root_quit, "quit", lang.muxreader.quit, "");
 
@@ -748,6 +762,10 @@ static void dialogues_init(void) {
         &remove_dialogue, &theme, ui_screen, lang.muxretro.catalogue_screen.delete_confirm, lang.generic.select,
         lang.generic.cancel
     );
+    dialogue_init_confirm(
+        &restart_dialogue, &theme, ui_screen, lang.muxreader.story_again, lang.muxreader.story_again_desc,
+        lang.muxreader.story_again, lang.generic.cancel, lang.generic.select, lang.generic.cancel
+    );
     dialogues_ready = 1;
 }
 
@@ -851,10 +869,11 @@ void menu_tick(void) {
 }
 
 int menu_dialogue_input(const uint64_t edge) {
-    mux_dialogue *active = !dialogues_ready                    ? NULL
-                           : dialogue_active(&save_dialogue)   ? &save_dialogue
-                           : dialogue_active(&remove_dialogue) ? &remove_dialogue
-                                                               : NULL;
+    mux_dialogue *active = !dialogues_ready                     ? NULL
+                           : dialogue_active(&save_dialogue)    ? &save_dialogue
+                           : dialogue_active(&remove_dialogue)  ? &remove_dialogue
+                           : dialogue_active(&restart_dialogue) ? &restart_dialogue
+                                                                : NULL;
     if (!active) return 0;
 
     if (edge & (BIT(mux_input_dpad_up) | BIT(mux_input_dpad_left))) {
@@ -874,6 +893,13 @@ int menu_dialogue_input(const uint64_t edge) {
             dialogue_dismiss(active);
             play_sound(snd_confirm);
             open_root(root_settings);
+        } else if (active == &restart_dialogue) {
+            dialogue_dismiss(active);
+            play_sound(choice == mux_confirm_yep ? snd_confirm : snd_back);
+            if (choice == mux_confirm_yep) {
+                menu_close();
+                reader_restart();
+            }
         } else {
             dialogue_dismiss(active);
             if (choice != mux_remove_nah && wasabi_asset_browser_delete(remove_row)) {
@@ -925,8 +951,8 @@ static void open_contents_page(const int from_root) {
         const int indent = entries[i].depth > 6 ? 6 : entries[i].depth;
         snprintf(label, sizeof(label), "%*s%s", indent * 2, "", entries[i].title);
         snprintf(value, sizeof(value), "%d", entries[i].page + 1);
-        add_row(i, "", label, value);
-        if (entries[i].page <= current) focus = i;
+        add_row(i, "", label, reader_gamebook() ? "" : value);
+        if (entries[i].page <= current && !reader_gamebook()) focus = i;
     }
 
     chrome_show(lang.muxreader.contents);
@@ -974,6 +1000,32 @@ static void open_bookmarks(const int focus_row) {
     chrome_show(lang.muxreader.bookmarks);
     focus_plain(focus_row < row_total ? focus_row : row_total - 1);
     bookmark_preview();
+    show_nav();
+}
+
+static void open_progress(void) {
+    gamebook_progress progress;
+    story_progress(&progress);
+
+    remember_root();
+    begin_page(page_progress);
+
+    char value[64];
+    snprintf(value, sizeof(value), "%d", progress.decisions);
+    add_row(0, "", lang.muxreader.story_decisions, value);
+    snprintf(value, sizeof(value), "%d", progress.score);
+    add_row(0, "", lang.muxreader.story_score, value);
+    snprintf(value, sizeof(value), "%d", progress.best);
+    add_row(0, "", lang.muxreader.story_best, value);
+    if (progress.endings > 0) {
+        snprintf(value, sizeof(value), "%d / %d", progress.found, progress.endings);
+        add_row(0, "", lang.muxreader.story_endings, value);
+    }
+    for (int i = 0; i < story_items(); i++)
+        add_row(0, "", story_item(i), lang.muxreader.story_carried);
+
+    chrome_show(lang.muxreader.story_progress);
+    focus_plain(0);
     show_nav();
 }
 
@@ -1122,10 +1174,10 @@ static int adjust_setting(const setting_item item, const int direction) {
             settings.stay_awake = !settings.stay_awake;
             break;
         case set_page_number:
-            settings.page_number = !settings.page_number;
+            reader_toggle_corner(&settings.page_number);
             break;
         case set_readtime:
-            settings.readtime = !settings.readtime;
+            reader_toggle_corner(&settings.readtime);
             break;
         default:
             if ((int) item < SET_HOTKEY(0) || (int) item >= SET_HOTKEY(reader_hotkey_count)) return 0;
@@ -1254,6 +1306,13 @@ void menu_accept(void) {
                 case root_bookmarks:
                     open_bookmarks(0);
                     break;
+                case root_progress:
+                    open_progress();
+                    break;
+                case root_restart:
+                    dialogues_init();
+                    dialogue_open(&restart_dialogue, &theme);
+                    break;
                 case root_quit:
                     reader_quit();
                     break;
@@ -1301,11 +1360,9 @@ void menu_accept(void) {
         }
         case page_contents: {
             if (row < 0) return;
-            const doc_toc_entry *entries = NULL;
-            reader_toc(&entries);
-            const int target = entries[row_item[row]].page;
+            const int entry = row_item[row];
             menu_close();
-            reader_go_to(target);
+            reader_open_entry(entry);
             break;
         }
         default:
@@ -1344,6 +1401,9 @@ void menu_back(void) {
             break;
         case page_bookmarks:
             open_root(root_bookmarks);
+            break;
+        case page_progress:
+            open_root(root_progress);
             break;
         case page_contents:
             if (contents_from_root)

@@ -11,6 +11,7 @@
 #include <common/config/config.h>
 #include <common/config/config_value.h>
 #include <common/config/capability.h>
+#include <common/config/resolution.h>
 #include <common/base/options.h>
 #include <common/platform/input.h>
 
@@ -199,7 +200,7 @@ static const cfg_field cfg_fields[] = {
     {CONF_CONFIG_PATH "settings/general", "rgb", CFG_OFF(settings.general.rgb), 0, {.i = 0}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/general", "audiosink", CFG_OFF(settings.general.audiosink), 0, {.i = 0}, 1, 0, 32767},
     {CONF_CONFIG_PATH "settings/general", "orientation", CFG_OFF(settings.general.orientation), 0, {.i = 2}, 1, 0, 2},
-    {CONF_CONFIG_PATH "settings/general", "theme_resolution", CFG_OFF(settings.general.theme_resolution), 0, {.i = 0}, 1, 0, 9},
+    {CONF_CONFIG_PATH "settings/general", "theme_resolution", CFG_OFF(settings.general.theme_resolution), 0, {.i = 0}, 1, 0, 10},
     {CONF_CONFIG_PATH "settings/general", "theme_scaling", CFG_OFF(settings.general.theme_scaling), 0, {.i = 1}, 1, 0, 2},
     {CONF_CONFIG_PATH "settings/general", "startup", CFG_OFF(settings.general.startup), 1, {.s = "launcher"}},
     {CONF_CONFIG_PATH "settings/general", "language", CFG_OFF(settings.general.language), 1, {.s = "English"}},
@@ -575,7 +576,7 @@ void load_config(struct mux_config *config) {
         const int width = cfg_dir_int(&d, "width", 0);
         const int height = cfg_dir_int(&d, "height", 0);
         config->theme.filter.resolution_640_x480 = width == 640 && height == 480 ? 1 : 0;
-        config->theme.filter.resolution_720_x480 = width == 720 && height == 480 ? 1 : 0;
+        config->theme.filter.resolution_720_x480 = height * 3 == width * 2 ? 1 : 0;
         config->theme.filter.resolution_720_x720 = width == 720 && height == 720 ? 1 : 0;
         config->theme.filter.resolution_1024_x768 = width == 1024 && height == 768 ? 1 : 0;
         config->theme.filter.resolution_1280_x720 = width == 1280 && height == 720 ? 1 : 0;
@@ -592,45 +593,10 @@ void load_config(struct mux_config *config) {
     // Compute theme resolution dimensions
     config->settings.general.theme_resolution_width = 0;
     config->settings.general.theme_resolution_height = 0;
-    switch (config->settings.general.theme_resolution) {
-        case 1:
-            config->settings.general.theme_resolution_width = 640;
-            config->settings.general.theme_resolution_height = 480;
-            break;
-        case 2:
-            config->settings.general.theme_resolution_width = 720;
-            config->settings.general.theme_resolution_height = 480;
-            break;
-        case 3:
-            config->settings.general.theme_resolution_width = 720;
-            config->settings.general.theme_resolution_height = 576;
-            break;
-        case 4:
-            config->settings.general.theme_resolution_width = 720;
-            config->settings.general.theme_resolution_height = 720;
-            break;
-        case 5:
-            config->settings.general.theme_resolution_width = 1024;
-            config->settings.general.theme_resolution_height = 768;
-            break;
-        case 6:
-            config->settings.general.theme_resolution_width = 1280;
-            config->settings.general.theme_resolution_height = 720;
-            break;
-        case 7:
-            config->settings.general.theme_resolution_width = 1920;
-            config->settings.general.theme_resolution_height = 1080;
-            break;
-        case 8:
-            config->settings.general.theme_resolution_width = 1366;
-            config->settings.general.theme_resolution_height = 768;
-            break;
-        case 9:
-            config->settings.general.theme_resolution_width = 320;
-            config->settings.general.theme_resolution_height = 240;
-            break;
-        default:
-            break;
+    const int resolution = config->settings.general.theme_resolution;
+    if (resolution > 0 && (size_t) resolution <= theme_resolution_count) {
+        config->settings.general.theme_resolution_width = theme_resolutions[resolution - 1].width;
+        config->settings.general.theme_resolution_height = theme_resolutions[resolution - 1].height;
     }
 }
 

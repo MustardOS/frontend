@@ -399,6 +399,7 @@ static void load_fonts(void) {
 static void main_loop(void) {
     Uint64 prev = SDL_GetPerformanceCounter();
     const double freq = (double) SDL_GetPerformanceFrequency();
+    int console_cleared = 0;
 
     while (1) {
         SDL_Event ev;
@@ -437,6 +438,11 @@ static void main_loop(void) {
         render_background(dt, master_alpha);
         render_content(master_alpha, bar_pct);
         SDL_RenderPresent(g_renderer);
+
+        if (!console_cleared) {
+            console_cleared = 1;
+            display_clear_console();
+        }
     }
 }
 

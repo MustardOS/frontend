@@ -954,6 +954,10 @@ static int open_fb(const char *path, fb_t *fb) {
     }
 
     fb->buffered = strncmp(fb->fix.id, "rockchip", 8) == 0;
+    if (!fb->buffered) {
+        fb->mem = mmap(NULL, fb->mem_size, PROT_READ | PROT_WRITE, MAP_SHARED, fb->fd, 0);
+        fb->buffered = fb->mem == MAP_FAILED;
+    }
     if (fb->buffered) {
         fb->mem = calloc(1, fb->mem_size);
         if (!fb->mem) {
@@ -972,14 +976,6 @@ static int open_fb(const char *path, fb_t *fb) {
             }
             if (read_size < 0 && errno == EINTR) continue;
             break;
-        }
-    } else {
-        fb->mem = mmap(NULL, fb->mem_size, PROT_READ | PROT_WRITE, MAP_SHARED, fb->fd, 0);
-        if (fb->mem == MAP_FAILED) {
-            snprintf(fb_error, sizeof(fb_error), "mmap: %s", strerror(errno));
-            close(fb->fd);
-            fb->fd = -1;
-            return -1;
         }
     }
 

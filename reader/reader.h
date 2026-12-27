@@ -19,6 +19,12 @@ void reader_go_to(int target);
 
 int reader_has_toc(void);
 
+void reader_open_entry(int index);
+
+int reader_gamebook(void);
+
+void reader_restart(void);
+
 int reader_toc(const doc_toc_entry **entries);
 
 const char *reader_chapter_title(int page);
@@ -76,6 +82,8 @@ void reader_save_state(void);
 void reader_header_apply(void);
 
 void reader_corners_init(void);
+
+void reader_toggle_corner(int *shown);
 
 void reader_corners_update(void);
 

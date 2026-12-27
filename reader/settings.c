@@ -14,6 +14,7 @@
 #define POSITION_DIR  CHUTNEY_PATH "position/"
 #define BOOKMARK_DIR  CHUTNEY_PATH "bookmark/"
 #define LAYOUT_DIR    CHUTNEY_PATH "layout/"
+#define STORY_DIR     CHUTNEY_PATH "gamebook/"
 #define SCOPE_DIR     CHUTNEY_PATH "settings/"
 #define STATE_DIR     CHUTNEY_PATH "state/"
 
@@ -404,6 +405,11 @@ void reader_settings_copy_scoped(reader_settings *target, const reader_settings 
             *(int *) ((char *) target + fields[i].offset) = *(const int *) ((const char *) source + fields[i].offset);
     snprintf(target->filter, sizeof(target->filter), "%s", source->filter);
     snprintf(target->font, sizeof(target->font), "%s", source->font);
+}
+
+void reader_story_path(const char *document, char *path, const size_t size) {
+    create_directories(STORY_DIR, 0);
+    document_path(STORY_DIR, document, "json", path, size);
 }
 
 int reader_thumbnail_path(const char *document, const int bookmark, const int position, char *path, const size_t size) {

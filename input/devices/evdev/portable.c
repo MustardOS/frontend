@@ -42,6 +42,7 @@ enum portable_layout_id {
     layout_vita,
     layout_bubble,
     layout_xu_mini_m,
+    layout_no_axes,
 };
 
 enum select_menu_state {
@@ -172,6 +173,8 @@ static const struct gamepad_desc rg300x_gamepad =
     PORTABLE_DESC(muos_product_rg300x, portable_axes_stickless, keyboard_keys);
 static const struct gamepad_desc rg35xx_og_gamepad =
     PORTABLE_DESC(muos_product_rg35xx_og, portable_axes_stickless, portable_keys);
+static const struct gamepad_desc pwk_v10_gamepad =
+    PORTABLE_DESC(muos_product_pwk_v10, portable_axes_stickless, portable_keys);
 
 #undef PORTABLE_DESC
 
@@ -185,6 +188,7 @@ static const struct portable_profile portable_profiles[] = {
     {"rg-vita-pro", "retrogame_joypad", "adc-keys", &rg_vita_pro_gamepad, layout_vita, rumble_vita_pwm, 1, 0, 0},
     {"rg300x", "gpio-keys", NULL, &rg300x_gamepad, layout_standard, rumble_axp, 0, 0, 0, 1},
     {"rg35xx-og", "RG35XX Gamepad", NULL, &rg35xx_og_gamepad, layout_standard, rumble_board, 0, 0, 0, 0},
+    {"pwk-v10", "GO-Advance Gamepad (rev 1.1)", NULL, &pwk_v10_gamepad, layout_no_axes, rumble_board, 0, 0, 0, 1},
 };
 
 static void load_keymap(void) {
@@ -457,6 +461,7 @@ static unsigned short map_key(const struct portable_profile *profile, unsigned s
 
 static int source_axis_index(const struct portable_profile *profile, unsigned short code, int *invert) {
     *invert = 0;
+    if (profile->layout == layout_no_axes) return -1;
     if (profile->layout == layout_g350) {
         switch (code) {
             case ABS_X:
@@ -913,5 +918,6 @@ PORTABLE_BACKEND(rk_xu_mini_m_profile, "rk-xu-mini-m", "MAGICX XU MINI M", rk_xu
 PORTABLE_BACKEND(rg_vita_pro_profile, "rg-vita-pro", "ANBERNIC RG VITA PRO", rg_vita_pro_gamepad, 0);
 PORTABLE_BACKEND(rg300x_profile, "rg300x", "ANBERNIC RG300X", rg300x_gamepad, 0);
 PORTABLE_BACKEND(rg35xx_og_profile, "rg35xx-og", "ANBERNIC RG35XX OG", rg35xx_og_gamepad, 0);
+PORTABLE_BACKEND(pwk_v10_profile, "pwk-v10", "POWKIDDY V10", pwk_v10_gamepad, 0);
 
 #undef PORTABLE_BACKEND

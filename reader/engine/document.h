@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stddef.h>
 #include <stdint.h>
 
 typedef struct doc_engine doc_engine;
@@ -27,16 +28,36 @@ typedef struct {
 } doc_view;
 
 typedef struct {
+    int id;
+    int x;
+    int y;
+    int width;
+    int height;
+} doc_link;
+
+typedef struct {
+    const char *name;
+    const unsigned char *data;
+    size_t size;
+} doc_part;
+
+typedef struct {
     int font_size;
     int margin;
     int line_spacing;
 } doc_reflow;
 
-int doc_extension_supported(const char *path);
-
 doc_engine *doc_open(const char *path, int line_spacing);
 
 doc_engine *doc_open_full(const char *path, int line_spacing, const char *font_path, const char *accel_path);
+
+doc_engine *doc_open_blank(int line_spacing, const char *font_path);
+
+int doc_load_page(doc_engine *doc, const char *html, size_t size, const doc_part *parts, int part_count);
+
+int doc_links(doc_engine *doc, int page, const char *prefix, doc_link *links, int max);
+
+int doc_set_dark(doc_engine *doc, int dark);
 
 int doc_save_accelerator(doc_engine *doc, const char *accel_path);
 

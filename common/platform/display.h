@@ -39,6 +39,8 @@ uint64_t display_present_serial(void);
 
 void display_mark_paint(const char *marker);
 
+void display_clear_console(void);
+
 void display_set_ui_hidden(int hidden);
 
 int display_ui_is_hidden(void);

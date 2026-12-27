@@ -1318,12 +1318,17 @@ void display_mark_paint(const char *marker) {
     fclose(out);
 }
 
+void display_clear_console(void) {
+    if (device.screen.console_clear) display_blank_fb();
+}
+
 static void mark_first_paint(void) {
     static int marked = 0;
     if (marked) return;
     marked = 1;
 
     display_mark_paint(strcmp(mux_module, "muxmessage") == 0 ? LOADING_PAINT : FIRST_PAINT);
+    display_clear_console();
 }
 
 void display_render_logical_texture(SDL_Renderer *renderer, SDL_Texture *texture) {
@@ -1600,9 +1605,10 @@ int display_mirror_to_fb(void) {
         return -1;
     }
 
-    const int direct = (int) var.xres == width && (int) var.yres == height;
-    const int rotate_270 = device.screen.kms_rotation == 270 && (int) var.xres == height && (int) var.yres == width;
-    if ((!direct && !rotate_270) || var.bits_per_pixel != 32 || fix.line_length < var.xres * 4) {
+    const int rotate = device.screen.splash_rotate;
+    const int turned = rotate == 90 || rotate == 270;
+    const int fits = (int) var.xres == (turned ? height : width) && (int) var.yres == (turned ? width : height);
+    if (!fits || var.bits_per_pixel != 32 || fix.line_length < var.xres * 4) {
         LOG_INFO(
             "video", "Exit frame not mirrored, framebuffer is %ux%u at %u bpp", var.xres, var.yres, var.bits_per_pixel
         );
@@ -1625,8 +1631,18 @@ int display_mirror_to_fb(void) {
 
         for (uint32_t y = 0; y < var.yres && ret == 0; y++) {
             for (uint32_t x = 0; x < var.xres; x++) {
-                const uint32_t source_x = rotate_270 ? (uint32_t) width - 1 - y : x;
-                const uint32_t source_y = rotate_270 ? x : y;
+                uint32_t source_x = x;
+                uint32_t source_y = y;
+                if (rotate == 90) {
+                    source_x = y;
+                    source_y = (uint32_t) height - 1 - x;
+                } else if (rotate == 180) {
+                    source_x = (uint32_t) width - 1 - x;
+                    source_y = (uint32_t) height - 1 - y;
+                } else if (rotate == 270) {
+                    source_x = (uint32_t) width - 1 - y;
+                    source_y = x;
+                }
                 const uint8_t *pixel = rgb + ((size_t) source_y * (size_t) width + (size_t) source_x) * 3;
                 row[x] = ((uint32_t) pixel[0] << var.red.offset) | ((uint32_t) pixel[1] << var.green.offset)
                          | ((uint32_t) pixel[2] << var.blue.offset)

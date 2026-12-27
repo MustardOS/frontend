@@ -119,7 +119,8 @@ struct mux_device {
         char device[MAX_BUFFER_SIZE];
         char hdmi[MAX_BUFFER_SIZE];
         int16_t bright;
-        int16_t kms_rotation;
+        int16_t console_clear;
+        int16_t splash_rotate;
         int16_t rotate;
         int16_t rotate_pivot_x;
         int16_t rotate_pivot_y;

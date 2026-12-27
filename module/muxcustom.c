@@ -6,6 +6,7 @@
 #include <math.h>
 #include "ui/ui_muxcustom.h"
 #include <common/config/capability.h>
+#include <common/config/resolution.h>
 
 static mux_dialogue msg_dlg;
 
@@ -969,34 +970,24 @@ static void show_help(void) {
     gen_help(current_item_index, help_messages, A_SIZE(help_messages), ui_group, items);
 }
 
-typedef struct {
-    const char *resolution;
-    int value;
-} theme_resolution_option;
-
-static const theme_resolution_option theme_resolutions[] = {
-    {"640x480", 1},  {"720x480", 2},   {"720x576", 3},  {"720x720", 4}, {"1024x768", 5},
-    {"1280x720", 6}, {"1920x1080", 7}, {"1366x768", 8}, {"320x240", 9},
-};
-
 static void populate_theme_resolutions(void) {
     mux_option_clear(ui_dro_theme_resolution_custom);
     mux_option_add(ui_dro_theme_resolution_custom, lang.muxcustom.screen);
 
     char folder[MAX_BUFFER_SIZE];
-    for (size_t i = 0; i < A_SIZE(theme_resolutions); i++) {
-        snprintf(folder, sizeof(folder), "%s/%s", theme_base, theme_resolutions[i].resolution);
+    for (size_t i = 0; i < theme_resolution_count; i++) {
+        snprintf(folder, sizeof(folder), "%s/%s", theme_base, theme_resolutions[i].name);
         if (dir_exist(folder)) {
-            mux_option_add(ui_dro_theme_resolution_custom, theme_resolutions[i].resolution);
+            mux_option_add(ui_dro_theme_resolution_custom, theme_resolutions[i].name);
         }
     }
 }
 
 static uint32_t theme_resolution_index(void) {
-    for (size_t i = 0; i < A_SIZE(theme_resolutions); i++) {
-        if (theme_resolutions[i].value != config.settings.general.theme_resolution) continue;
+    for (size_t i = 0; i < theme_resolution_count; i++) {
+        if ((int) i + 1 != config.settings.general.theme_resolution) continue;
 
-        const int32_t index = mux_option_find(ui_dro_theme_resolution_custom, theme_resolutions[i].resolution);
+        const int32_t index = mux_option_find(ui_dro_theme_resolution_custom, theme_resolutions[i].name);
         return index > 0 ? (uint32_t) index : 0;
     }
 
@@ -1007,8 +998,8 @@ static int selected_theme_resolution(void) {
     char selected[MAX_BUFFER_SIZE];
     mux_option_get_text(ui_dro_theme_resolution_custom, selected, sizeof(selected));
 
-    for (size_t i = 0; i < A_SIZE(theme_resolutions); i++) {
-        if (strcmp(selected, theme_resolutions[i].resolution) == 0) return theme_resolutions[i].value;
+    for (size_t i = 0; i < theme_resolution_count; i++) {
+        if (strcmp(selected, theme_resolutions[i].name) == 0) return (int) i + 1;
     }
 
     return 0;

@@ -35,6 +35,7 @@
 #include "menu.h"
 #include "reader.h"
 #include "settings.h"
+#include "story.h"
 #include "view.h"
 
 #define CHUTNEY_VERSION "1.0.0"
@@ -49,6 +50,8 @@
 #define PREFETCH_IDLE   150
 #define POSITION_DELAY  4000
 #define AUTO_OVERLAP    12
+#define PLACE_END       1000
+#define CORNER_GAP      12
 
 typedef enum {
     dir_up,
@@ -74,6 +77,7 @@ static mux_item_t *page_label = NULL;
 static mux_item_t *readtime_panel = NULL;
 static mux_item_t *readtime_label = NULL;
 static uint32_t readtime_started = 0;
+static int corner_height = 0;
 static doc_engine *doc = NULL;
 static char document_path[PATH_MAX];
 static char document_title[MAX_BUFFER_SIZE];
@@ -153,10 +157,30 @@ static int clamp_page(const int value) {
     return value;
 }
 
+static int hold_place(void) {
+    if (!story_active()) return doc_position(doc, file_page(page));
+    return page_count > 1 ? page * PLACE_END / (page_count - 1) : 0;
+}
+
+static int held_page(const int place) {
+    if (!story_active()) return file_page(doc_position_page(doc, place));
+    return page_count > 1 ? (place * (page_count - 1) + PLACE_END / 2) / PLACE_END : 0;
+}
+
+static int corner_space(void) {
+    if (!reflowable() || settings.rotation != reader_rotation_none) return 0;
+    if (!settings.page_number && !settings.readtime) return 0;
+
+    const int space = corner_height + CORNER_GAP - settings.margin;
+    return space > 0 ? space : 0;
+}
+
 static void layout(void) {
-    if (reflowable()) {
+    if (story_active()) {
+        page_count = story_layout(doc, reading_width(), reading_height() - corner_space(), &settings);
+    } else if (reflowable()) {
         const doc_reflow reflow = {settings.text_size, settings.margin, reader_spacing_steps[settings.line_spacing]};
-        page_count = doc_layout(doc, reading_width(), reading_height(), &reflow);
+        page_count = doc_layout(doc, reading_width(), reading_height() - corner_space(), &reflow);
     } else {
         page_count = doc_page_count(doc);
     }
@@ -176,7 +200,7 @@ static void clamp_scroll(void) {
 
 static void ensure_toc(void) {
     if (toc_loaded || !doc) return;
-    toc_count = doc_toc(doc, &toc);
+    toc_count = story_active() ? story_toc(&toc) : doc_toc(doc, &toc);
     for (int i = 0; i < toc_count; i++)
         toc[i].page = file_page(toc[i].page);
     toc_loaded = 1;
@@ -283,6 +307,12 @@ void reader_corners_init(void) {
     page_panel = corner_panel(MUX_AT_BOTTOM_LEFT, 4, "page", &page_label);
     readtime_panel = corner_panel(MUX_AT_BOTTOM_RIGHT, -4, "playtime", &readtime_label);
     readtime_started = SDL_GetTicks();
+
+    mux_show(page_panel);
+    mux_text_set(page_label, "0");
+    mux_layout_now(page_panel);
+    corner_height = mux_get_height(page_panel);
+    mux_hide(page_panel);
 }
 
 void reader_header_apply(void) {
@@ -326,7 +356,9 @@ static void compose(void) {
     colour.sharpness = settings.sharpness;
 
     clamp_scroll();
-    view_compose(has_image ? &image : NULL, scroll_x, scroll_y, settings.theme, plain(), &colour);
+    view_compose(
+        has_image ? &image : NULL, scroll_x, scroll_y, corner_space(), settings.theme, plain(), &colour, story_choice()
+    );
     dirty = 1;
 }
 
@@ -339,6 +371,7 @@ static int render(void) {
     const doc_view view = current_view();
     has_image = doc_render(doc, file_page(page), &view, &image);
     if (!has_image) toast_message(lang.muxreader.page_failed, TOAST_MS);
+    if (story_active()) story_show_screen(doc, page, travel < 0);
     return has_image;
 }
 
@@ -346,7 +379,11 @@ static void save_position(void) {
     position_pending = 0;
     if (!doc || page_count <= 0) return;
 
-    const int position = doc_position(doc, file_page(page));
+    const int position = hold_place();
+    if (story_active()) {
+        story_save(position);
+        return;
+    }
     if (position == saved_position && reversed == saved_reversed) return;
 
     reader_position_save(document_path, position, reversed);
@@ -381,10 +418,13 @@ static void show_page(const int target, const int at_end) {
 }
 
 static void relayout_keep(void) {
-    const int64_t mark = reflowable() ? doc_bookmark(doc, page) : 0;
+    const int place = story_active() ? hold_place() : 0;
+    const int64_t mark = reflowable() && !story_active() ? doc_bookmark(doc, page) : 0;
 
     layout();
-    if (reflowable()) {
+    if (story_active()) {
+        page = held_page(place);
+    } else if (reflowable()) {
         page = doc_bookmark_page(doc, mark);
         forget_toc();
     }
@@ -394,6 +434,11 @@ static void relayout_keep(void) {
     scroll_x = 0;
     scroll_y = 0;
     compose();
+}
+
+void reader_toggle_corner(int *shown) {
+    *shown = !*shown;
+    if (reflowable()) relayout_keep();
 }
 
 static void rescale_keep_centre(void) {
@@ -413,11 +458,37 @@ static void rescale_keep_centre(void) {
     compose();
 }
 
+static void story_changed(const int direction) {
+    travel = direction;
+    view_prepare_transition(direction);
+    forget_toc();
+    layout();
+    page = clamp_page(held_page(story_place()));
+    travel = 1;
+    render();
+    scroll_x = 0;
+    scroll_y = 0;
+    compose();
+    schedule_position();
+}
+
+static int story_step(void) {
+    if (!story_active() || !story_take(page >= page_count - 1)) return 0;
+    story_changed(1);
+    return 1;
+}
+
+static void apply_dark(void) {
+    if (!doc_set_dark(doc, view_theme_dark(settings.theme))) return;
+    if (story_active()) layout();
+    render();
+}
+
 static void change_spacing(const int delta) {
     const int next = settings.line_spacing + delta;
     if (next < 0 || next >= reader_spacing_count) return;
 
-    const int position = doc_position(doc, page);
+    const int position = hold_place();
     settings.line_spacing = next;
 
     if (!doc_set_line_spacing(doc, reader_spacing_steps[next])) {
@@ -458,6 +529,7 @@ static void change_margin(const int delta) {
 
 static void cycle_theme(const int delta) {
     settings.theme = (settings.theme + reader_theme_count + delta) % reader_theme_count;
+    apply_dark();
     compose();
 }
 
@@ -631,7 +703,40 @@ static void advance_screen(void) {
         compose();
         return;
     }
-    if (page < page_count - 1) show_page(page + 1, 0);
+    if (page < page_count - 1)
+        show_page(page + 1, 0);
+    else if (story_passes())
+        story_step();
+}
+
+static void turn_page(const int delta) {
+    if (delta > 0 && page >= page_count - 1 && story_passes() && story_step()) return;
+    show_page(page + delta, 0);
+}
+
+static void story_direction(const int delta) {
+    if (!story_move(delta)) {
+        turn_page(delta);
+        return;
+    }
+    play_sound(snd_navigate);
+    compose();
+}
+
+static void story_confirm(void) {
+    if (story_step())
+        play_sound(snd_confirm);
+    else
+        turn_page(1);
+}
+
+static void story_return(void) {
+    if (!story_back()) {
+        show_page(page - 1, 0);
+        return;
+    }
+    play_sound(snd_back);
+    story_changed(-1);
 }
 
 static void scroll_page(const int delta) {
@@ -661,7 +766,7 @@ static void scroll_page(const int delta) {
 static void pan_page(const int delta) {
     const int view_w = reading_width();
     if (!has_image || image.width <= view_w) {
-        show_page(page + delta, 0);
+        turn_page(delta);
         return;
     }
 
@@ -727,8 +832,13 @@ static void handle_direction(const direction physical) {
         return;
     }
 
-    if (where == dir_up) scroll_page(-1);
-    if (where == dir_down) scroll_page(1);
+    if (where == dir_up || where == dir_down) {
+        const int delta = where == dir_up ? -1 : 1;
+        if (story_active())
+            story_direction(delta);
+        else
+            scroll_page(delta);
+    }
     if (where == dir_left) pan_page(-1);
     if (where == dir_right) pan_page(1);
 }
@@ -737,14 +847,23 @@ static void handle_shoulder(const int delta) {
     if (menu_active())
         menu_shoulder(delta);
     else
-        show_page(page + delta, 0);
+        turn_page(delta);
 }
 
 #define HOTKEY_JUMP 10
 
+static int hotkey_turns_pages(const reader_hotkey hotkey) {
+    return hotkey == reader_hotkey_bookmark || hotkey == reader_hotkey_jump_back || hotkey == reader_hotkey_jump_forward
+           || hotkey == reader_hotkey_chapter_back || hotkey == reader_hotkey_chapter_forward;
+}
+
 static void run_hotkey(const reader_hotkey hotkey) {
     static int auto_turn_last = 3;
     if (!reader_hotkey_allowed(hotkey)) return;
+    if (story_active() && hotkey_turns_pages(hotkey)) {
+        play_sound(snd_error);
+        return;
+    }
 
     switch (hotkey) {
         case reader_hotkey_quit:
@@ -919,8 +1038,13 @@ static void handle_input(void) {
     const int b_step = repeat_step(&repeat_b, (mask & BIT(mux_input_b)) != 0, now);
 
     if (!menu_active()) {
-        if (a_step) show_page(page + 1, 0);
-        if (b_step) show_page(page - 1, 0);
+        if (story_active()) {
+            if (edge & BIT(mux_input_a)) story_confirm();
+            if (edge & BIT(mux_input_b)) story_return();
+        } else {
+            if (a_step) show_page(page + 1, 0);
+            if (b_step) show_page(page - 1, 0);
+        }
         if (edge & BIT(mux_input_l2)) change_size(-1);
         if (edge & BIT(mux_input_r2)) change_size(1);
         if (edge & BIT(mux_input_x)) {
@@ -982,11 +1106,31 @@ void reader_go_to(const int target) {
 }
 
 int reader_has_toc(void) {
+    if (story_active()) return story_has_specials();
     return toc_loaded ? toc_count > 0 : doc_has_toc(doc);
 }
 
 const char *reader_chapter_title(const int at) {
     return chapter_title(at);
+}
+
+void reader_open_entry(const int index) {
+    if (story_active()) {
+        story_open_special(index);
+        story_changed(1);
+        return;
+    }
+    ensure_toc();
+    if (index >= 0 && index < toc_count) show_page(toc[index].page, 0);
+}
+
+int reader_gamebook(void) {
+    return story_active();
+}
+
+void reader_restart(void) {
+    story_restart();
+    story_changed(-1);
 }
 
 int reader_toc(const doc_toc_entry **entries) {
@@ -1082,6 +1226,7 @@ static void reapply_settings(void) {
     doc_set_font(doc, settings.font);
     doc_set_line_spacing(doc, reader_spacing_steps[settings.line_spacing]);
     load_filter();
+    doc_set_dark(doc, view_theme_dark(settings.theme));
     relayout_keep();
     reset_auto_turn(SDL_GetTicks());
 }
@@ -1173,7 +1318,7 @@ void reader_set_font(const char *path) {
         return;
     }
 
-    const int position = doc_position(doc, page);
+    const int position = hold_place();
     if (!doc_set_font(doc, settings.font)) {
         toast_message(lang.muxreader.open_failed, TOAST_MS);
         return;
@@ -1214,10 +1359,14 @@ void reader_quit(void) {
 static void print_help(const char *program) {
     printf("Chutney %s\n\n", CHUTNEY_VERSION);
     printf("Usage: %s <document>\n\n", program);
-    printf("Opens PDF, EPUB, CBZ, CBT and TXT documents.\n");
+    printf("Opens PDF, EPUB, FB2, HTML, Markdown and TXT documents, CBZ and CBT comics and CYOA gamebooks.\n");
 }
 
 static void derive_title(void) {
+    if (story_active()) {
+        snprintf(document_title, sizeof(document_title), "%s", story_title());
+        return;
+    }
     if (doc_title(doc, document_title, sizeof(document_title))) return;
 
     const char *base = strrchr(document_path, '/');
@@ -1316,21 +1465,32 @@ int main(const int argc, char **argv) {
     reader_layout_cache_path(document_path, settings.font, accel, sizeof(accel));
     const int accel_missing = !file_exist(accel);
 
-    doc = doc_open_full(document_path, reader_spacing_steps[settings.line_spacing], settings.font, accel);
+    const int spacing = reader_spacing_steps[settings.line_spacing];
+    const char *failure = lang.muxreader.open_failed;
+    if (!gamebook_supported(document_path)) {
+        doc = doc_open_full(document_path, spacing, settings.font, accel);
+    } else {
+        const gamebook_status status = story_open(document_path);
+        if (status == gamebook_opened) doc = doc_open_blank(spacing, settings.font);
+        if (status == gamebook_too_new) failure = lang.muxreader.story_newer;
+    }
+
     if (doc) doc_set_cache(doc, CACHE_SLOTS);
-    if (doc && reflowable() && capable(cap_loading)) {
+    if (doc) doc_set_dark(doc, view_theme_dark(settings.theme));
+    if (doc && reflowable() && !story_active() && capable(cap_loading)) {
         toast_message(lang.muxreader.loading, tst_wait_f);
         present(1);
     }
 
     if (doc) layout();
-    if (doc && reflowable() && page_count > 0 && accel_missing) doc_save_accelerator(doc, accel);
+    if (doc && reflowable() && !story_active() && page_count > 0 && accel_missing) doc_save_accelerator(doc, accel);
 
     if (!doc || page_count <= 0) {
         LOG_ERROR(mux_module, "Chutney: unable to open '%s'", document_path);
-        fail_and_wait(lang.muxreader.open_failed);
+        fail_and_wait(failure);
         mux_input_close();
         display_clear_video_background();
+        story_close();
         doc_close(doc);
         view_free();
         sdl_cleanup_exit();
@@ -1340,12 +1500,12 @@ int main(const int argc, char **argv) {
 
     mux_hide(ui_pnl_message);
     derive_title();
-    const int saved = reader_position_load(document_path, &reversed);
+    const int saved = story_active() ? story_place() : reader_position_load(document_path, &reversed);
     if (reflowable()) reversed = 0;
-    page = file_page(doc_position_page(doc, saved));
+    page = clamp_page(held_page(saved));
     saved_position = saved;
     saved_reversed = reversed;
-    bookmark_count = reader_bookmarks_load(document_path, bookmarks, READER_BOOKMARK_MAX);
+    if (!story_active()) bookmark_count = reader_bookmarks_load(document_path, bookmarks, READER_BOOKMARK_MAX);
     render();
     compose();
 
@@ -1384,6 +1544,7 @@ int main(const int argc, char **argv) {
         if (position_pending && !view_animating() && MU_TICKS_PASSED(now, position_deadline)) save_position();
 
         if (view_tick()) dirty = 1;
+        if (story_active() && !view_animating()) story_sound();
 
         const int redraw = dirty;
         dirty = 0;
@@ -1411,7 +1572,7 @@ int main(const int argc, char **argv) {
     save_thumbnail(0, 0);
     save_on_exit();
     save_global();
-    if (reflowable()) {
+    if (reflowable() && !story_active()) {
         reader_layout_cache_path(document_path, settings.font, accel, sizeof(accel));
         doc_save_accelerator(doc, accel);
     }
@@ -1420,6 +1581,7 @@ int main(const int argc, char **argv) {
 
     menu_close();
     forget_toc();
+    story_close();
     mux_input_close();
     display_clear_video_background();
     doc_close(doc);

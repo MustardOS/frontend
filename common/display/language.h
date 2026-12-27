@@ -3619,6 +3619,21 @@ struct mux_lang {
         char hotkey_jump_forward[MAX_BUFFER_SIZE];
         char hotkey_chapter_back[MAX_BUFFER_SIZE];
         char hotkey_chapter_forward[MAX_BUFFER_SIZE];
+        char story_continue[MAX_BUFFER_SIZE];
+        char story_again[MAX_BUFFER_SIZE];
+        char story_again_desc[MAX_BUFFER_SIZE];
+        char story_back[MAX_BUFFER_SIZE];
+        char story_death[MAX_BUFFER_SIZE];
+        char story_victory[MAX_BUFFER_SIZE];
+        char story_gained[MAX_BUFFER_SIZE];
+        char story_lost[MAX_BUFFER_SIZE];
+        char story_progress[MAX_BUFFER_SIZE];
+        char story_decisions[MAX_BUFFER_SIZE];
+        char story_score[MAX_BUFFER_SIZE];
+        char story_best[MAX_BUFFER_SIZE];
+        char story_endings[MAX_BUFFER_SIZE];
+        char story_carried[MAX_BUFFER_SIZE];
+        char story_newer[MAX_BUFFER_SIZE];
     } muxreader;
 
     struct {

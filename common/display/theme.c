@@ -15,6 +15,7 @@
 #include <common/storage/fileio.h>
 #include <common/base/strutil.h>
 #include <common/config/ini.h>
+#include <common/config/resolution.h>
 #include <common/ui/common.h>
 #include <common/ui/glyph.h>
 #include <common/ui/nav/menu_style.h>
@@ -1305,15 +1306,10 @@ void scale_theme(struct mux_device *device) {
     const int16_t target_width = device->mux.width;
     const int16_t target_height = device->mux.height;
 
-    const struct {
-        int16_t width;
-        int16_t height;
-    } dims[] = {
-        {640, 480}, {720, 480}, {720, 576}, {720, 720}, {1024, 768}, {1280, 720}, {1920, 1080},
-    };
+    const theme_resolution_t *dims = theme_resolutions;
 
     char theme_device_folder[MAX_BUFFER_SIZE];
-    for (size_t i = 0; i < A_SIZE(dims); i++) {
+    for (size_t i = 0; i < theme_resolution_count; i++) {
         if (target_width == dims[i].height && target_width == dims[i].width) continue;
         snprintf(
             theme_device_folder, sizeof(theme_device_folder), "%s/%dx%d", theme_base, dims[i].width, dims[i].height
@@ -1336,7 +1332,7 @@ void scale_theme(struct mux_device *device) {
         }
     }
 
-    for (size_t i = 0; i < A_SIZE(dims); i++) {
+    for (size_t i = 0; i < theme_resolution_count; i++) {
         if (target_width == dims[i].height && target_width == dims[i].width) continue;
         snprintf(
             theme_device_folder, sizeof(theme_device_folder), "%s/%dx%d", theme_base, dims[i].width, dims[i].height

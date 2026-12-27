@@ -86,3 +86,6 @@ printf '' | "$CC32" -x c -O2 -march=armv7-a -mfpu=neon -mfloat-abi=hard -marm $H
 	-Wl,--strip-all \
 	-Wl,--no-as-needed -L"$LIB32" -l:libGLESv2.so.2 \
 	-o "$LIB32/libEGL.so.1" -
+
+ln -s libEGL.so.1 "$LIB32/libEGL.so"
+ln -s libGLESv2.so.2 "$LIB32/libGLESv2.so"

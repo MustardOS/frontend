@@ -14,6 +14,7 @@
 #include <common/platform/device.h>
 #include <common/platform/sysinfo.h>
 #include <common/config/config.h>
+#include <common/config/resolution.h>
 #include <common/storage/fileio.h>
 #include <common/base/strutil.h>
 
@@ -380,14 +381,13 @@ int is_bluetooth_connected(void) {
 
 int resolution_check(const char *theme_path) {
     LOG_INFO(mux_module, "Inspecting theme for supported resolutions: %s", theme_path);
-    const char *resolutions[] = {"640x480", "720x480", "720x576", "720x720", "1024x768", "1280x720", "1920x1080"};
 
     // Check if the folder name matches any target resolutions
-    for (size_t j = 0; j < A_SIZE(resolutions); j++) {
+    for (size_t j = 0; j < theme_resolution_count; j++) {
         char theme_resolution_path[MAX_BUFFER_SIZE];
-        snprintf(theme_resolution_path, sizeof(theme_resolution_path), "%s/%s", theme_path, resolutions[j]);
+        snprintf(theme_resolution_path, sizeof(theme_resolution_path), "%s/%s", theme_path, theme_resolutions[j].name);
         if (dir_exist(theme_resolution_path)) {
-            LOG_SUCCESS(mux_module, "Found supported resolution: %s", resolutions[j]);
+            LOG_SUCCESS(mux_module, "Found supported resolution: %s", theme_resolutions[j].name);
             return 1;
         }
     }

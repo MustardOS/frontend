@@ -148,4 +148,6 @@ void reader_bookmarks_save(const char *document, const int *positions, int count
 
 void reader_layout_cache_path(const char *document, const char *font, char *path, size_t size);
 
+void reader_story_path(const char *document, char *path, size_t size);
+
 int reader_thumbnail_path(const char *document, int bookmark, int position, char *path, size_t size);

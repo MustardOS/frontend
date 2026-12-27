@@ -8,7 +8,8 @@ CFLAGS  := $(BASE_CFLAGS) $(STRICT_CFLAGS) -I. -I.. -I../module -I../module/ui -
 LDFLAGS := $(COMMON_LIBS) -lcurl -lcrypto $(MUPDF_LIBS) $(EXTERNAL_HIDE) $(BIN_LDFLAGS)
 LDLIBS  := -L$(LIB_DIR) -lui -lmuxcom -lmuxshare -lplutosvg
 
-SRC := main.c menu.c settings.c view.c engine/document.c
+SRC := main.c menu.c settings.c view.c story.c chime.c \
+    engine/artwork.c engine/document.c engine/gamebook.c engine/picture.c
 OBJ := $(SRC:.c=.o) filter_assets.o filter_catalogue.o
 
 FILTER_CFLAGS := $(CFLAGS) -DWASABI_SHARE_PATH='RUN_STORAGE_PATH "chutney/"'
