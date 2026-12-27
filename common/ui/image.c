@@ -6,7 +6,7 @@
 #include <pthread.h>
 #include <sys/stat.h>
 #include <common/compat/sdl_image.h>
-#if defined(__aarch64__)
+#if defined(__ARM_NEON)
 #include <arm_neon.h>
 #endif
 #include <common/runtime/init.h>
@@ -31,6 +31,8 @@ static void free_scaled_raster(mux_item_t *ui_img_item);
 #define IMAGE_JOB_CAPACITY 16
 #define IMAGE_CACHE_COUNT  6
 #define IMAGE_CACHE_BUDGET (24u * 1024u * 1024u)
+
+#define IMAGE_RECIPROCAL_LIMIT 4096u
 
 typedef struct {
     mux_item_t *item;
@@ -128,6 +130,76 @@ static int image_generation_current(mux_item_t *item, const uint64_t generation)
     return current;
 }
 
+typedef struct {
+    uint32_t count;
+    uint32_t reciprocal;
+} image_divisor_t;
+
+static void image_divisor_set(image_divisor_t *divisor, const uint32_t count) {
+    if (divisor->count == count) return;
+    divisor->count = count;
+    divisor->reciprocal = count > 1u && count <= IMAGE_RECIPROCAL_LIMIT ? UINT32_MAX / count + 1u : 0u;
+}
+
+static void image_average(uint8_t *out, const uint32_t sum[4], const image_divisor_t *divisor) {
+    if (divisor->reciprocal) {
+        for (int c = 0; c < 4; c++)
+            out[c] = (uint8_t) ((uint64_t) sum[c] * divisor->reciprocal >> 32);
+        return;
+    }
+    for (int c = 0; c < 4; c++)
+        out[c] = (uint8_t) (sum[c] / divisor->count);
+}
+
+static void image_scale_row(
+    uint8_t *out, const uint8_t *pixels, const size_t pitch, const int *sx0, const int *sx1, const int width,
+    const int rows
+) {
+    image_divisor_t divisor[2] = {0};
+
+    for (int x = 0; x < width; x++, out += 4) {
+        const int columns = sx1[x] - sx0[x];
+        const uint8_t *row = pixels + (size_t) sx0[x] * 4u;
+        uint32_t sum[4] = {0};
+#if defined(__ARM_NEON)
+        uint32x4_t total = vdupq_n_u32(0);
+        for (int y = 0; y < rows; y++, row += pitch) {
+            const uint8_t *p = row;
+            int left = columns;
+            for (; left >= 4; left -= 4, p += 16) {
+                const uint8x16_t four = vld1q_u8(p);
+                const uint16x8_t pair = vaddl_u8(vget_low_u8(four), vget_high_u8(four));
+                total = vaddq_u32(total, vaddl_u16(vget_low_u16(pair), vget_high_u16(pair)));
+            }
+            if (left >= 2) {
+                const uint16x8_t pair = vmovl_u8(vld1_u8(p));
+                total = vaddq_u32(total, vaddl_u16(vget_low_u16(pair), vget_high_u16(pair)));
+                left -= 2;
+                p += 8;
+            }
+            if (left) {
+                uint32_t pixel;
+                memcpy(&pixel, p, sizeof(pixel));
+                total = vaddw_u16(total, vget_low_u16(vmovl_u8(vcreate_u8(pixel))));
+            }
+        }
+        vst1q_u32(sum, total);
+#else
+        for (int y = 0; y < rows; y++, row += pitch) {
+            for (const uint8_t *p = row; p < row + (size_t) columns * 4u; p += 4) {
+                sum[0] += p[0];
+                sum[1] += p[1];
+                sum[2] += p[2];
+                sum[3] += p[3];
+            }
+        }
+#endif
+        image_divisor_t *average = &divisor[columns & 1];
+        image_divisor_set(average, (uint32_t) columns * (uint32_t) rows);
+        image_average(out, sum, average);
+    }
+}
+
 static image_buffer_t *image_scale_bgra(const image_job_t *job) {
     if (!image_generation_current(job->item, job->generation)) return NULL;
 
@@ -198,36 +270,11 @@ static image_buffer_t *image_scale_bgra(const image_job_t *job) {
             return NULL;
         }
 
-        uint8_t *out = buffer->pixels + (size_t) y * (size_t) job->tw * 4u;
-        for (int x = 0; x < job->tw; x++) {
-            uint32_t sum[4] = {0};
-            for (int sy = sy0[y]; sy < sy1[y]; sy++) {
-                const uint8_t *row = (const uint8_t *) surface->pixels + (size_t) sy * (size_t) surface->pitch;
-                int sx = sx0[x];
-#if defined(__aarch64__)
-                for (; sx + 8 <= sx1[x]; sx += 8) {
-                    const uint8x8x4_t pixels = vld4_u8(row + (size_t) sx * 4u);
-                    sum[0] += vaddlv_u8(pixels.val[0]);
-                    sum[1] += vaddlv_u8(pixels.val[1]);
-                    sum[2] += vaddlv_u8(pixels.val[2]);
-                    sum[3] += vaddlv_u8(pixels.val[3]);
-                }
-#endif
-                for (; sx < sx1[x]; sx++) {
-                    const uint8_t *p = row + (size_t) sx * 4u;
-                    sum[0] += p[0];
-                    sum[1] += p[1];
-                    sum[2] += p[2];
-                    sum[3] += p[3];
-                }
-            }
-            const uint32_t count = (uint32_t) (sx1[x] - sx0[x]) * (uint32_t) (sy1[y] - sy0[y]);
-            out[0] = (uint8_t) (sum[0] / count);
-            out[1] = (uint8_t) (sum[1] / count);
-            out[2] = (uint8_t) (sum[2] / count);
-            out[3] = (uint8_t) (sum[3] / count);
-            out += 4;
-        }
+        const size_t pitch = (size_t) surface->pitch;
+        image_scale_row(
+            buffer->pixels + (size_t) y * (size_t) job->tw * 4u,
+            (const uint8_t *) surface->pixels + (size_t) sy0[y] * pitch, pitch, sx0, sx1, job->tw, sy1[y] - sy0[y]
+        );
     }
     free(sx0);
     free(sx1);

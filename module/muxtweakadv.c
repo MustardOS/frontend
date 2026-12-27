@@ -348,6 +348,7 @@ static void init_navigation_group(void) {
     if (!device.board.has_network) HIDE_OPTION_ITEM(tweakadv, retro_wait);
     if (!device.board.has_lid) HIDE_OPTION_ITEM(tweakadv, lid_switch);
     if (!device.board.has_stick) HIDE_OPTION_ITEM(tweakadv, stick_nav);
+    if (!device.board.has_usb) HIDE_OPTION_ITEM(tweakadv, usb_function);
     if (!device.board.rumble[0]) HIDE_OPTION_ITEM(tweakadv, rumble_strength);
     if (!capable(cap_retroarch)) {
         HIDE_OPTION_ITEM(tweakadv, retro_wait);

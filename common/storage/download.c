@@ -84,18 +84,23 @@ static size_t write_data(const void *ptr, const size_t size, const size_t nmemb,
 static int fill_random(void *buffer, const size_t size) {
     unsigned char *out = buffer;
     size_t offset = 0;
+    int fd = -1;
 
     while (offset < size) {
-        const ssize_t got = getrandom(out + offset, size - offset, 0);
+        const ssize_t got = fd < 0 ? getrandom(out + offset, size - offset, 0) : read(fd, out + offset, size - offset);
         if (got > 0) {
             offset += (size_t) got;
             continue;
         }
         if (got < 0 && errno == EINTR) continue;
-        return -1;
+        if (fd >= 0 || errno != ENOSYS) break;
+
+        fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+        if (fd < 0) break;
     }
 
-    return 0;
+    if (fd >= 0) close(fd);
+    return offset == size ? 0 : -1;
 }
 
 static void close_target(download_target *target, const int remove_temporary) {

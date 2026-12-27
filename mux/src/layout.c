@@ -811,7 +811,8 @@ static mux_rect_t bar_along(
     const mux_px_t low, const mux_px_t high, const mux_px_t before, const mux_px_t after, const mux_px_t start,
     const mux_px_t end
 ) {
-    const mux_px_t length = high - low + 1, whole = length + before + after, track = length - start - end;
+    const mux_px_t length = high - low + 1, track = length - start - end;
+    const mux_px_t whole = MUX_MAX(1, length + before + after);
     const mux_px_t size = MUX_LIMIT(track * length / whole, SCROLLBAR_MIN, track);
     const mux_px_t spare = track - size, hidden = before + after;
     const mux_px_t at = low + start + (hidden > 0 ? spare - spare * after / hidden : 0);

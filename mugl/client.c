@@ -243,6 +243,16 @@ static int spawn_server(int fd) {
     return 1;
 }
 
+static int create_shared_file(void) {
+    const int fd = memfd_create("mugl", 0);
+    if (fd >= 0 || errno != ENOSYS) return fd;
+
+    char path[] = "/dev/shm/mugl-XXXXXX";
+    const int file = mkstemp(path);
+    if (file >= 0) unlink(path);
+    return file;
+}
+
 int mugl_connect(void) {
     if (hdr) return 1;
 
@@ -253,7 +263,7 @@ int mugl_connect(void) {
     }
 
     int ok = 0;
-    const int fd = memfd_create("mugl", 0);
+    const int fd = create_shared_file();
     if (fd < 0 || ftruncate(fd, MUGL_SHM_SIZE) != 0) goto out;
 
     uint8_t *map = mmap(NULL, MUGL_SHM_SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);

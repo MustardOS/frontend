@@ -26,6 +26,7 @@ static const board_info_t board_table[] = {
 
     {"Anbernic RG35-2024", "rg35xx-2024", board_special_h700, nop, ev0, nop, NO_EVENT_OFFSET, regular},
     {"Anbernic RG35-H", "rg35xx-h", board_special_h700, nop, ev0, nop, NO_EVENT_OFFSET, regular},
+    {"Anbernic RG35-OG", "rg35xx-og", board_special_none, nop, ev0, nop, NO_EVENT_OFFSET, regular},
     {"Anbernic RG35-PLUS", "rg35xx-plus", board_special_h700, nop, ev0, nop, NO_EVENT_OFFSET, regular},
     {"Anbernic RG35-PRO", "rg35xx-pro", board_special_h700, nop, ev0, nop, NO_EVENT_OFFSET, regular},
     {"Anbernic RG35-SP", "rg35xx-sp", board_special_h700, nop, ev0, ev0, NO_EVENT_OFFSET, regular},

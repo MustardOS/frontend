@@ -369,33 +369,27 @@ static const char *get_memory_usage(void) {
 
     unsigned long long total_kb = 0;
     unsigned long long avail_kb = 0;
+    unsigned long long spare_kb = 0;
 
     char line[256];
     while (fgets(line, sizeof(line), fp)) {
-        if (!total_kb && strncmp(line, "MemTotal:", 9) == 0) {
-            const char *value = line + 9;
-            while (*value && (*value < '0' || *value > '9'))
-                value++;
-            if (*value) {
-                errno = 0;
-                const unsigned long long mem = strtoull(value, NULL, 10);
-                if (errno == 0) total_kb = mem;
-            }
-        } else if (!avail_kb && strncmp(line, "MemAvailable:", 13) == 0) {
-            const char *value = line + 13;
-            while (*value && (*value < '0' || *value > '9'))
-                value++;
-            if (*value) {
-                errno = 0;
-                const unsigned long long mem = strtoull(value, NULL, 10);
-                if (errno == 0) avail_kb = mem;
-            }
-        }
+        char key[32];
+        unsigned long long value;
+        if (sscanf(line, "%31[^:]: %llu", key, &value) != 2) continue;
+
+        if (strcmp(key, "MemTotal") == 0)
+            total_kb = value;
+        else if (strcmp(key, "MemAvailable") == 0)
+            avail_kb = value;
+        else if (strcmp(key, "MemFree") == 0 || strcmp(key, "Buffers") == 0 || strcmp(key, "Cached") == 0)
+            spare_kb += value;
 
         if (total_kb && avail_kb) break;
     }
 
     fclose(fp);
+
+    if (!avail_kb) avail_kb = spare_kb;
 
     if (!total_kb) {
         snprintf(buffer, sizeof(buffer), "%s", lang.generic.unknown);

@@ -1,8 +1,11 @@
 #include <dirent.h>
 #include <dlfcn.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <common/storage/fileio.h>
 #include <common/base/function_pointer.h>
@@ -35,23 +38,35 @@ int core_active_patch_count = 0;
 char core_file_path[PATH_MAX] = "";
 int core_restart_requested = 0;
 
-static void *content_held[SUBSYSTEM_ROM_MAX + 1];
+struct content_block {
+    void *data;
+    size_t size;
+    size_t mapped;
+};
+
+static struct content_block content_held[SUBSYSTEM_ROM_MAX + 1];
 static int content_held_count = 0;
 
-static void content_hold(void *data) {
-    if (!data) return;
+static void content_drop(const struct content_block *block) {
+    if (block->mapped) {
+        munmap(block->data, block->mapped);
+    } else {
+        free(block->data);
+    }
+}
+
+static void content_hold(const struct content_block *block) {
+    if (!block->data) return;
     if (content_held_count >= (int) A_SIZE(content_held)) {
-        free(data);
+        content_drop(block);
         return;
     }
-    content_held[content_held_count++] = data;
+    content_held[content_held_count++] = *block;
 }
 
 static void content_release(void) {
-    for (int i = 0; i < content_held_count; i++) {
-        free(content_held[i]);
-        content_held[i] = NULL;
-    }
+    for (int i = 0; i < content_held_count; i++)
+        content_drop(&content_held[i]);
     content_held_count = 0;
 }
 
@@ -556,6 +571,58 @@ static int read_whole_file(const char *path, void **out_data, size_t *out_size) 
     return 0;
 }
 
+static int read_through(const int fd, const size_t size) {
+    static char chunk[65536];
+    size_t done = 0;
+
+    while (done < size) {
+        const ssize_t got = read(fd, chunk, sizeof(chunk));
+        if (got <= 0) return 0;
+        done += (size_t) got;
+    }
+
+    return 1;
+}
+
+static int map_whole_file(const char *path, struct content_block *block) {
+    const int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return -1;
+
+    struct stat info;
+    if (fstat(fd, &info) != 0 || info.st_size <= 0 || !read_through(fd, (size_t) info.st_size)) {
+        close(fd);
+        return -1;
+    }
+
+    const size_t page = (size_t) sysconf(_SC_PAGESIZE);
+    const size_t size = (size_t) info.st_size;
+    const size_t mapped = ((size + page - 1) & ~(page - 1)) + page;
+
+    void *data = mmap(NULL, mapped, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (data == MAP_FAILED) {
+        close(fd);
+        return -1;
+    }
+
+    const int ok = mmap(data, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED, fd, 0) != MAP_FAILED;
+    close(fd);
+
+    if (!ok) {
+        munmap(data, mapped);
+        return -1;
+    }
+
+    *block = (struct content_block) {.data = data, .size = size, .mapped = mapped};
+    return 0;
+}
+
+static int open_whole_file(const char *path, struct content_block *block) {
+    if (map_whole_file(path, block) == 0) return 0;
+
+    *block = (struct content_block) {0};
+    return read_whole_file(path, &block->data, &block->size);
+}
+
 static int write_whole_file(const char *path, const void *data, const size_t size) {
     FILE *f = fopen(path, "wb");
     if (!f) {
@@ -728,7 +795,7 @@ int core_load_content(const char *content_path) {
 
             const int ok = load_game_with_info(&game_info, game_info.path, NULL, NULL);
             if (ok && !need_fullpath) {
-                content_hold(data);
+                content_hold(&(struct content_block) {.data = data, .size = size});
             } else {
                 free(data);
             }
@@ -752,20 +819,19 @@ int core_load_content(const char *content_path) {
         }
 
         struct retro_game_info game_info = {.path = content_path};
-        void *direct_data = NULL;
-        size_t direct_size = 0;
+        struct content_block direct = {0};
 
         if (!need_fullpath) {
-            if (read_whole_file(content_path, &direct_data, &direct_size) != 0) return -1;
-            game_info.data = direct_data;
-            game_info.size = direct_size;
+            if (open_whole_file(content_path, &direct) != 0) return -1;
+            game_info.data = direct.data;
+            game_info.size = direct.size;
         }
 
         const int ok = load_game_with_info(&game_info, content_path, NULL, NULL);
         if (ok) {
-            content_hold(direct_data);
+            content_hold(&direct);
         } else {
-            free(direct_data);
+            content_drop(&direct);
         }
 
         if (!ok) {
@@ -818,44 +884,41 @@ int core_load_content(const char *content_path) {
     const int use_patch = has_patch || patch_exists(resolved_path);
 
     struct retro_game_info game_info = {0};
-    void *heap_data = NULL;
-    size_t heap_size = 0;
+    struct content_block unpacked = {0};
 
-    if (use_patch || !need_fullpath) {
-        if (read_whole_file(resolved_path, &heap_data, &heap_size) != 0) return -1;
-        if (use_patch) {
-            core_active_patch_count =
-                patch_apply(patch_base, &heap_data, &heap_size, core_active_patches, sizeof(core_active_patches));
-        }
+    if (use_patch) {
+        if (read_whole_file(resolved_path, &unpacked.data, &unpacked.size) != 0) return -1;
+        core_active_patch_count =
+            patch_apply(patch_base, &unpacked.data, &unpacked.size, core_active_patches, sizeof(core_active_patches));
+    } else if (!need_fullpath) {
+        if (open_whole_file(resolved_path, &unpacked) != 0) return -1;
     }
 
     if (need_fullpath) {
         if (use_patch) {
-            if (write_whole_file(resolved_path, heap_data, heap_size) != 0) {
-                free(heap_data);
-                return -1;
-            }
-            free(heap_data);
-            heap_data = NULL;
+            const int written = write_whole_file(resolved_path, unpacked.data, unpacked.size);
+            content_drop(&unpacked);
+            if (written != 0) return -1;
+            unpacked = (struct content_block) {0};
         }
         game_info.path = resolved_path;
     } else {
-        game_info.data = heap_data;
-        game_info.size = heap_size;
+        game_info.data = unpacked.data;
+        game_info.size = unpacked.size;
         game_info.path = resolved_path;
     }
 
     const int ok = load_game_with_info(&game_info, resolved_path, NULL, NULL);
 
     // Achievements identify what is actually running, and a patched ROM only exists in memory
-    if (ok && use_patch && heap_data && device.board.has_network) {
-        cheevo_set_content_data(heap_data, heap_size);
-        heap_data = NULL;
+    if (ok && use_patch && unpacked.data && device.board.has_network) {
+        cheevo_set_content_data(unpacked.data, unpacked.size);
+        unpacked = (struct content_block) {0};
     }
     if (ok && !need_fullpath) {
-        content_hold(heap_data);
+        content_hold(&unpacked);
     } else {
-        free(heap_data);
+        content_drop(&unpacked);
     }
 
     if (!ok) {
@@ -1000,32 +1063,31 @@ int core_load_subsystem_content(void) {
     const struct subsystem_entry *chosen = &subsystem_list[entry];
 
     struct retro_game_info info[SUBSYSTEM_ROM_MAX] = {0};
-    void *data[SUBSYSTEM_ROM_MAX] = {0};
+    struct content_block data[SUBSYSTEM_ROM_MAX] = {0};
 
     for (int i = 0; i < count; i++) {
         info[i].path = subsystem_pending_path(i);
 
         if (current_core.need_fullpath) continue;
 
-        size_t size = 0;
-        if (read_whole_file(info[i].path, &data[i], &size) != 0) {
+        if (open_whole_file(info[i].path, &data[i]) != 0) {
             LOG_ERROR(mux_module, "Could not read subsystem file: %s", info[i].path);
             for (int f = 0; f < i; f++)
-                free(data[f]);
+                content_drop(&data[f]);
             return -1;
         }
 
-        info[i].data = data[i];
-        info[i].size = size;
+        info[i].data = data[i].data;
+        info[i].size = data[i].size;
     }
 
     const int ok = current_core.retro_load_game_special(chosen->id, info, (size_t) count);
 
     for (int i = 0; i < count; i++) {
         if (ok) {
-            content_hold(data[i]);
+            content_hold(&data[i]);
         } else {
-            free(data[i]);
+            content_drop(&data[i]);
         }
     }
 

@@ -17,6 +17,7 @@ struct mux_device {
         int16_t has_rgb;
         int16_t has_stick;
         int16_t has_touch;
+        int16_t has_usb;
         char sdl_map[MAX_BUFFER_SIZE];
         char joy_hall[MAX_BUFFER_SIZE];
         char led[MAX_BUFFER_SIZE];

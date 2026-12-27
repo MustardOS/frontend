@@ -79,6 +79,8 @@ static int version_check(void) {
 }
 
 static void image_refresh(void) {
+    if (!item_count) return;
+
     if (items[current_item_index].content_type == content_type_folder
         || items[current_item_index].content_type == content_type_menu) {
         mux_image_set(ui_img_box, &ui_img_blank);

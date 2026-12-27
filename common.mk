@@ -29,7 +29,7 @@ else ifeq ($(DEVICE), ARM32)
 
 # armhf w/thumb for cortex a9 with neon
 else ifeq ($(DEVICE), ARM32_A9)
-    ARCH = -mcpu=cortex-a9 -mthumb -mfpu=neon-vfpv3 -mfloat-abi=softfp
+    ARCH = -mcpu=cortex-a9 -mthumb -mfpu=neon-fp16 -mfloat-abi=hard
 
 # generic 64 bit x86, safe baseline rather than anything modern
 else ifeq ($(DEVICE), X86_64)

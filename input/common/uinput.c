@@ -74,20 +74,19 @@ static int flush_events(struct gamepad *gp) {
         return 1;
     }
 
-    const size_t bytes = gp->pending_count * sizeof(gp->pending[0]);
-    ssize_t written;
-    do {
-        written = write(gp->fd, gp->pending, bytes);
-    } while (written < 0 && errno == EINTR);
-
+    const char *data = (const char *) gp->pending;
+    size_t left = gp->pending_count * sizeof(gp->pending[0]);
     gp->pending_count = 0;
-    if (written != (ssize_t) bytes) {
-        if (written < 0) {
+
+    while (left > 0) {
+        const ssize_t written = write(gp->fd, data, left);
+        if (written < 0 && errno == EINTR) continue;
+        if (written <= 0) {
             perror("write uinput batch");
-        } else {
-            fprintf(stderr, "short write to uinput\n");
+            return 0;
         }
-        return 0;
+        data += written;
+        left -= (size_t) written;
     }
     return 1;
 }

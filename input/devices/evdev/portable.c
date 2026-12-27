@@ -25,6 +25,8 @@
 #define PRIVATE_DEVICE_DIR  "/dev/muinput"
 #define PIXEL_SWAP_PATH     "/run/muinput/input_dpad_to_joystick"
 #define KEYMAP_PATH         "/opt/muos/device/config/board/keymap"
+#define RUMBLE_PATH_PATH    "/opt/muos/device/config/board/rumble"
+#define RUMBLE_VALUES_PATH  "/opt/muos/device/config/board/rumble_values"
 #define KEYMAP_MAX          32
 #define SOURCE_WAIT_TRIES   150
 #define SOURCE_WAIT_US      100000
@@ -54,6 +56,7 @@ enum portable_rumble_id {
     rumble_axp,
     rumble_rk_pwm,
     rumble_vita_pwm,
+    rumble_board,
 };
 
 struct portable_profile {
@@ -167,6 +170,8 @@ static const struct gamepad_desc rg_vita_pro_gamepad =
     PORTABLE_DESC(muos_product_rg_vita_pro, portable_axes_sticks, vita_keys);
 static const struct gamepad_desc rg300x_gamepad =
     PORTABLE_DESC(muos_product_rg300x, portable_axes_stickless, keyboard_keys);
+static const struct gamepad_desc rg35xx_og_gamepad =
+    PORTABLE_DESC(muos_product_rg35xx_og, portable_axes_stickless, portable_keys);
 
 #undef PORTABLE_DESC
 
@@ -179,6 +184,7 @@ static const struct portable_profile portable_profiles[] = {
     {"rk-xu-mini-m", "GO-Super Gamepad", NULL, &rk_xu_mini_m_gamepad, layout_xu_mini_m, rumble_rk_pwm, 1, 0, 0},
     {"rg-vita-pro", "retrogame_joypad", "adc-keys", &rg_vita_pro_gamepad, layout_vita, rumble_vita_pwm, 1, 0, 0},
     {"rg300x", "gpio-keys", NULL, &rg300x_gamepad, layout_standard, rumble_axp, 0, 0, 0, 1},
+    {"rg35xx-og", "RG35XX Gamepad", NULL, &rg35xx_og_gamepad, layout_standard, rumble_board, 0, 0, 0, 0},
 };
 
 static void load_keymap(void) {
@@ -600,12 +606,43 @@ static void emit_dpad(struct portable_state *state, unsigned short code, int pre
     }
 }
 
+static struct rumble_sysfs_config board_rumble_config(void) {
+    static char path[PATH_MAX];
+    static char on_value[16];
+    static char off_value[16];
+
+    path[0] = '\0';
+    snprintf(on_value, sizeof(on_value), "1");
+    snprintf(off_value, sizeof(off_value), "0");
+
+    FILE *file = fopen(RUMBLE_PATH_PATH, "r");
+    if (file) {
+        if (fgets(path, sizeof(path), file)) path[strcspn(path, "\r\n")] = '\0';
+        fclose(file);
+    }
+
+    file = fopen(RUMBLE_VALUES_PATH, "r");
+    if (file) {
+        char on[16];
+        char off[16];
+        if (fscanf(file, "%15s %15s", on, off) == 2) {
+            memcpy(on_value, on, sizeof(on));
+            memcpy(off_value, off, sizeof(off));
+        }
+        fclose(file);
+    }
+
+    return (struct rumble_sysfs_config) {path, on_value, off_value};
+}
+
 static struct rumble_sysfs_config rumble_config(enum portable_rumble_id rumble) {
     switch (rumble) {
         case rumble_rk_pwm:
             return (struct rumble_sysfs_config) {"/sys/class/pwm/pwmchip0/pwm0/duty_cycle", "1", "1000000"};
         case rumble_vita_pwm:
             return (struct rumble_sysfs_config) {"/sys/class/pwm/pwmchip1/pwm0/enable", "0", "1"};
+        case rumble_board:
+            return board_rumble_config();
         default:
             return (struct rumble_sysfs_config) {"/sys/class/power_supply/axp2202-battery/moto", "1", "0"};
     }
@@ -875,5 +912,6 @@ PORTABLE_BACKEND(rk_bubble_profile, "rk-bubble", "GKD BUBBLE", rk_bubble_gamepad
 PORTABLE_BACKEND(rk_xu_mini_m_profile, "rk-xu-mini-m", "MAGICX XU MINI M", rk_xu_mini_m_gamepad, 1);
 PORTABLE_BACKEND(rg_vita_pro_profile, "rg-vita-pro", "ANBERNIC RG VITA PRO", rg_vita_pro_gamepad, 0);
 PORTABLE_BACKEND(rg300x_profile, "rg300x", "ANBERNIC RG300X", rg300x_gamepad, 0);
+PORTABLE_BACKEND(rg35xx_og_profile, "rg35xx-og", "ANBERNIC RG35XX OG", rg35xx_og_gamepad, 0);
 
 #undef PORTABLE_BACKEND

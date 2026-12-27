@@ -41,6 +41,7 @@ void load_device(struct mux_device *device) {
     DEV_INT_RANGE(device->board.has_debugfs, "debugfs", 0, 0, 1);
     DEV_INT_RANGE(device->board.has_stick, "stick", 0, 0, 4);
     DEV_INT_RANGE(device->board.has_touch, "touch", 0, 0, 1);
+    DEV_INT_RANGE(device->board.has_usb, "usb", 1, 0, 1);
     if (!capable(cap_network)) device->board.has_network = 0;
     if (!capable(cap_bluetooth)) device->board.has_bluetooth = 0;
     if (!capable(cap_hdmi)) device->board.has_hdmi = 0;
