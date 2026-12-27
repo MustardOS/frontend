@@ -967,9 +967,10 @@ static enum script_font script_for_codepoint(const uint32_t codepoint) {
         || (codepoint >= 0xff65 && codepoint <= 0xff9f))
         return SCRIPT_FONT_JAPANESE;
 
-    if ((codepoint >= 0x2e80 && codepoint <= 0x2fff) || (codepoint >= 0x3100 && codepoint <= 0x312f)
-        || (codepoint >= 0x31a0 && codepoint <= 0x31bf) || (codepoint >= 0x3400 && codepoint <= 0x4dbf)
+    if ((codepoint >= 0x2e80 && codepoint <= 0x303f) || (codepoint >= 0x3100 && codepoint <= 0x312f)
+        || (codepoint >= 0x31a0 && codepoint <= 0x31bf) || (codepoint >= 0x3200 && codepoint <= 0x4dbf)
         || (codepoint >= 0x4e00 && codepoint <= 0x9fff) || (codepoint >= 0xf900 && codepoint <= 0xfaff)
+        || (codepoint >= 0xfe30 && codepoint <= 0xfe4f) || (codepoint >= 0xff00 && codepoint <= 0xffef)
         || (codepoint >= 0x20000 && codepoint <= 0x323af))
         return cjk_fallback();
 
@@ -998,9 +999,8 @@ static mux_font_t *script_font_resolve(script_fallback_t *fallback, const uint32
     mux_letter_t glyph;
 
     if (font && font->get_letter(font, &glyph, codepoint, 0)) return font;
-    if (script == SCRIPT_FONT_BASE) return NULL;
 
-    font = script_font_load(fallback, SCRIPT_FONT_BASE);
+    font = script_font_load(fallback, script == SCRIPT_FONT_BASE ? cjk_fallback() : SCRIPT_FONT_BASE);
     return font && font->get_letter(font, &glyph, codepoint, 0) ? font : NULL;
 }
 

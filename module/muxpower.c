@@ -133,9 +133,9 @@ static void open_saver_options(void) {
 
 static void check_focus(void) {
     if (saver_speed_enabled()) {
-        mux_show(ui_pnl_saver_speed_power);
+        SHOW_OPTION_ITEM(power, saver_speed);
     } else {
-        mux_hide(ui_pnl_saver_speed_power);
+        HIDE_OPTION_ITEM(power, saver_speed);
     }
 
     nav_show(nav_btn_x, saver_preview_focus_active());
@@ -403,6 +403,7 @@ static void init_navigation_group(void) {
         HIDE_OPTION_ITEM(power, gov_default);
     }
 
+    keep_shown_rows(ui_objects, ui_objects_value, ui_objects_glyph, ui_objects_panel, ui_count_dynamic);
     reset_ui_groups();
     add_ui_groups(ui_objects, ui_objects_value, ui_objects_glyph, ui_objects_panel, 0);
 }
@@ -554,8 +555,6 @@ static void init_elements(void) {
                                   {nav_btn_y, lang.generic.option},
                                   {0}});
 
-    check_focus();
-
 #define POWER(NAME, UDATA) mux_set_data(ui_lbl_##NAME##_power, UDATA);
     POWER_ELEMENTS
 #undef POWER
@@ -588,11 +587,9 @@ int muxpower_main(void) {
     char *returning = file_exist(MUOS_PDI_LOAD) ? read_line_char_from(MUOS_PDI_LOAD, 1) : NULL;
     if (returning && strcmp(returning, "saver") == 0) {
         remove(MUOS_PDI_LOAD);
-        const int row = (int) mux_get_order(ui_pnl_saver_type_power);
-        if (row > 0) {
-            gen_step_movement(row, +1, 2, 0, 0);
-            check_focus();
-        }
+        for (int i = 0; i < ui_count_static && mux_get_focused(ui_group) != ui_lbl_saver_type_power; i++)
+            gen_step_movement(1, +1, 2, 0, 0);
+        check_focus();
     }
     free(returning);
 

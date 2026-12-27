@@ -2388,6 +2388,7 @@ void init_item_style(struct theme_config *theme) {
 
     mux_sheet_width(&style_list_item_default, theme->misc.content.width - theme->font.list_pad_right);
     mux_sheet_anchor(&style_list_item_default, MUX_AT_LEFT);
+    mux_sheet_text_side(&style_list_item_default, MUX_TEXT_LEFT);
 
     mux_sheet_text_colour(&style_list_item_default, mux_hex(theme->list_default.text));
     mux_sheet_text_alpha(&style_list_item_default, theme->list_default.text_alpha);

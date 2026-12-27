@@ -188,6 +188,8 @@ int launch_flag(int mode, int held);
 
 void reset_ui_groups(void);
 
+void keep_shown_rows(mux_item_t **options, mux_item_t **values, mux_item_t **glyphs, mux_item_t **panels, int count);
+
 void add_ui_groups(mux_item_t **options, mux_item_t **values, mux_item_t **glyphs, mux_item_t **panels, int long_dot);
 
 void adjust_gen_panel(void);

@@ -316,17 +316,7 @@ static void init_navigation_group(void) {
     apply_theme_list_drop_down(&theme, ui_lbl_online_cores_danger, ui_dro_online_cores_danger, online_core_values);
     free(online_core_values);
 
-    int visible = 0;
-    for (int i = 0; i < ui_count_dynamic; i++) {
-        if (!ui_objects_panel[i] || mux_is_hidden(ui_objects_panel[i])) continue;
-        ui_objects[visible] = ui_objects[i];
-        ui_objects_value[visible] = ui_objects_value[i];
-        ui_objects_glyph[visible] = ui_objects_glyph[i];
-        ui_objects_panel[visible] = ui_objects_panel[i];
-        visible++;
-    }
-    ui_count_static = visible;
-
+    keep_shown_rows(ui_objects, ui_objects_value, ui_objects_glyph, ui_objects_panel, ui_count_dynamic);
     reset_ui_groups();
     add_ui_groups(ui_objects, ui_objects_value, ui_objects_glyph, ui_objects_panel, 0);
 }

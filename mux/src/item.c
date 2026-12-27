@@ -402,7 +402,7 @@ static void group_step(mux_focus_list_t *list, const int32_t by) {
     for (int32_t tried = 0; tried < count; tried++) {
         at = (at + by + count) % count;
         const mux_item_t *item = list->members[at];
-        if ((item->state & MUX_DISABLED) || (item->traits & MUX_HIDDEN)) continue;
+        if ((item->state & MUX_DISABLED) || !item_shown(item)) continue;
         if (at != list->focus) group_focus(list, at, false);
         return;
     }

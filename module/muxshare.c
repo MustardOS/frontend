@@ -763,6 +763,21 @@ static void ensure_group_focus(mux_focus_list_t *group) {
     mux_focus_next(group);
 }
 
+void keep_shown_rows(
+    mux_item_t **options, mux_item_t **values, mux_item_t **glyphs, mux_item_t **panels, const int count
+) {
+    ui_count_static = 0;
+    for (int i = 0; i < count; i++) {
+        if (!panels[i] || mux_is_hidden(panels[i])) continue;
+
+        options[ui_count_static] = options[i];
+        values[ui_count_static] = values[i];
+        glyphs[ui_count_static] = glyphs[i];
+        panels[ui_count_static] = panels[i];
+        ui_count_static++;
+    }
+}
+
 void add_ui_groups(
     mux_item_t **options, mux_item_t **values, mux_item_t **glyphs, mux_item_t **panels, const int long_dot
 ) {

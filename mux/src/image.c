@@ -45,9 +45,9 @@ static void draw(mux_item_t *item, mux_painter_t *painter, const mux_alpha_t alp
     const bool rounded = LOOK_NUM(look, CLIP_CORNERS) && LOOK_NUM(look, CORNER);
     const mux_rect_t piece = paint_zoomed(box->w, box->h, box->zoom, box->pivot);
     const mux_px_t step_x = mux_rect_width(&piece), step_y = mux_rect_height(&piece);
-    const bool fills = step_x == mux_rect_width(&inside) && step_y == mux_rect_height(&inside)
-                       && mux_rect_width(&inside) == mux_get_width(item)
-                       && mux_rect_height(&inside) == mux_get_height(item);
+    const mux_px_t room_x = mux_rect_width(&inside), room_y = mux_rect_height(&inside);
+    const bool fills =
+        step_x == room_x && step_y == room_y && room_x == mux_get_width(item) && room_y == mux_get_height(item);
     const mux_image_look_t spec = {
         .tint = LOOK_COLOUR(look, IMAGE_TINT),
         .tint_alpha = (mux_alpha_t) LOOK_NUM(look, IMAGE_TINT_ALPHA),
@@ -59,17 +59,16 @@ static void draw(mux_item_t *item, mux_painter_t *painter, const mux_alpha_t alp
     };
 
     const mux_px_t cast = spec.shadow.enabled ? MUX_MAX(abs(spec.shadow.x), abs(spec.shadow.y)) : 0;
+    const mux_rect_t shown = paint_zoomed(room_x, room_y, box->zoom, box->pivot);
     const mux_rect_t window = {
-        whole.left + inside.left - item->rect.left - cast, whole.top + inside.top - item->rect.top - cast,
-        whole.right + inside.right - item->rect.right + cast, whole.bottom + inside.bottom - item->rect.bottom + cast
+        inside.left + shown.left - cast, inside.top + shown.top - cast, inside.left + shown.right + cast,
+        inside.top + shown.bottom + cast
     };
-    const mux_px_t right = inside.left + mux_rect_width(&whole) - 1;
-    const mux_px_t bottom = inside.top + mux_rect_height(&whole) - 1;
     mux_rect_t previous;
     if (!paint_narrow(painter, &window, &previous)) return;
     mux_painter_t layer, *onto = rounded && gpu_layer(painter, &layer, &painter->clip) ? &layer : painter;
-    for (mux_px_t y = inside.top; y < bottom; y += step_y)
-        for (mux_px_t x = inside.left; x < right; x += step_x)
+    for (mux_px_t y = inside.top, row = 0; row < room_y; y += step_y, row += box->h)
+        for (mux_px_t x = inside.left, column = 0; column < room_x; x += step_x, column += box->w)
             mux_draw_image(onto, &spec, &(mux_rect_t) {x, y, x + box->w - 1, y + box->h - 1}, box->source);
     if (onto == &layer) paint_rounded(painter, &layer, &whole, LOOK_NUM(look, CORNER));
     paint_restore(painter, &previous);

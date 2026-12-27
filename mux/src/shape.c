@@ -83,7 +83,7 @@ uint32_t text_encode(const uint32_t letter, char *out) {
         return 1;
     }
     const uint32_t extra = letter < 0x800 ? 1 : letter < 0x10000 ? 2 : 3;
-    out[0] = (char) ((0xF00u >> extra & 0xFFu) | letter >> 6 * extra);
+    out[0] = (char) ((0xFF80u >> extra & 0xFFu) | letter >> 6 * extra);
     for (uint32_t i = 1; i <= extra; i++)
         out[i] = (char) (0x80u | (letter >> 6 * (extra - i) & 0x3Fu));
     return extra + 1;

@@ -91,6 +91,7 @@ static void init_navigation_group(void) {
         HIDE_OPTION_ITEM(adjust, reset);
     }
 
+    keep_shown_rows(ui_objects, ui_objects_value, ui_objects_glyph, ui_objects_panel, ui_count_dynamic);
     reset_ui_groups();
     add_ui_groups(ui_objects, ui_objects_value, ui_objects_glyph, ui_objects_panel, 0);
 
