@@ -1465,7 +1465,22 @@ static void composite_to(SDL_Texture *target, const int present) {
     finish_present(timing_start, draw_done);
 }
 
+static display_external_present_fn external_present_fn = NULL;
+
+static SDL_Texture *capture_target(void);
+
 void display_composite_frame(void) {
+    if (external_present_fn) {
+        present_serial++;
+        if (!display_ui_is_hidden()) {
+            SDL_Texture *tex = capture_target();
+            if (tex) {
+                external_present_fn(monitor.renderer, tex, device.screen.width, device.screen.height);
+                SDL_SetRenderTarget(monitor.renderer, monitor.texture);
+            }
+        }
+        return;
+    }
     const uint64_t render_start = fe_perf_begin();
     composite_to(NULL, 1);
     fe_perf_end(fe_perf_stage_render, render_start);
@@ -1491,6 +1506,10 @@ void display_finish_startup_transition(void) {
 
 uint64_t display_present_serial(void) {
     return present_serial;
+}
+
+void display_set_external_present(const display_external_present_fn fn) {
+    external_present_fn = fn;
 }
 
 void display_set_composite_suppressed(const int suppressed) {
