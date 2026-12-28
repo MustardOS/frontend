@@ -3,6 +3,7 @@ include ../common.mk
 BIN_DIR := ../bin
 LIB_DIR := $(BIN_DIR)/lib
 TARGET  := $(BIN_DIR)/module/muxretro
+MOTION  := $(BIN_DIR)/tool/motion_libretro.so
 
 CFLAGS  := $(BASE_CFLAGS) $(STRICT_CFLAGS) -DRC_CLIENT_SUPPORTS_HASH $(PIE_CFLAGS) -pthread
 LDFLAGS := $(COMMON_LIBS) -lcurl $(RETRO_EXTERNAL_LDFLAGS) $(BIN_LDFLAGS) $(RETRO_ARCH_LDFLAGS) -ldl -pthread -Wl,--export-dynamic-symbol=eglGetProcAddress \
@@ -41,19 +42,26 @@ SRC := $(wildcard coredef/*.c) $(wildcard coreinfo/*.c) \
        ui/ui_diskcontrol.c ui/cheats.c ui/ui_cheats.c ui/ui_patch.c ui/ui_manual.c
 
 OBJ := $(SRC:.c=.o) ui/doc_engine.o
+MOTION_OBJ := test/motion.o
 
 state/content_hash.o state/patch.o state/persistent.o state/vfs.o: CFLAGS += -DMINIZ_NO_ZLIB_COMPATIBLE_NAMES
 
 .PHONY: all clean
 
-all: $(TARGET)
+all: $(TARGET) $(MOTION)
 
 $(TARGET): $(OBJ)
 	@mkdir -p $(dir $(TARGET))
 	$(CC) $(OBJ) -o $@ $(LDLIBS) $(LDFLAGS)
 
+$(MOTION_OBJ): CFLAGS += -fPIC
+
+$(MOTION): $(MOTION_OBJ)
+	@mkdir -p $(dir $(MOTION))
+	$(CC) $(MOTION_OBJ) -o $@ $(CLOSED_LIB_LDFLAGS) $(SHARED_PIC) -s
+
 DEPDIR := $(DEP_ROOT)/retro
-DEPS   := $(foreach O,$(OBJ),$(call DEP_NAME,retro,$(basename $(O))))
+DEPS   := $(foreach O,$(OBJ) $(MOTION_OBJ),$(call DEP_NAME,retro,$(basename $(O))))
 $(shell mkdir -p $(DEPDIR))
 
 -include $(DEPS)
@@ -65,5 +73,5 @@ ui/doc_engine.o: ../reader/engine/document.c
 	$(CC) $(CFLAGS) $(INCLUDES) -c $< -o $@ -MF $(call DEP_NAME,retro,ui/doc_engine)
 
 clean:
-	rm -f $(OBJ)
+	rm -f $(OBJ) $(MOTION_OBJ)
 	rm -rf $(DEPDIR)

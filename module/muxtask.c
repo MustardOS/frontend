@@ -129,6 +129,7 @@ static void handle_a(void) {
         char *cancel = get_script_value(task_script, "CAN_CANCEL", "0");
         char *boost = get_script_value(task_script, "TURBO", "1");
         const int native = strcasecmp(mode, "progress") == 0 || strcasecmp(mode, "prompt") == 0;
+        const int fullscreen = strcasecmp(mode, "fullscreen") == 0;
         const int turbo = strcmp(boost, "0") != 0;
         free(boost);
 
@@ -158,13 +159,13 @@ static void handle_a(void) {
         free(mode);
         free(cancel);
 
-        size_t exec_count;
+        size_t exec_count = 1;
         const char *args[] = {task_script, NULL};
-        const char **exec = build_term_exec(args, &exec_count);
+        const char **exec = fullscreen ? NULL : build_term_exec(args, &exec_count);
 
-        if (exec) {
+        if (exec || fullscreen) {
             fade_out_screen();
-            run_exec(exec, exec_count, 0, turbo, NULL, NULL);
+            run_exec(exec ? exec : args, exec_count, 0, turbo, NULL, NULL);
             refresh_config = 1;
             invalidate_catalogue_cache();
             image_caches_reset();
