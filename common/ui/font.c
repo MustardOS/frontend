@@ -20,6 +20,8 @@
 #define DEFAULT_NAME DEFAULT_FONT_NAME
 #define DEFAULT_FONT INTERNAL_FONTS "/" DEFAULT_NAME ".ttf"
 
+#define COMPILED_FONT_SIZE_OFFSET 14
+
 // Max TTF file size accepted (64 MB). Protects against accidentally pointing at a
 // giant file and exhausting RAM before we've had a chance to log anything useful.
 #define TTF_MAX_FILE_BYTES (64 * 1024 * 1024)
@@ -529,6 +531,17 @@ static mux_font_t *load_font_from_bin(const char *filepath) {
     return mux_font_open_file(filepath);
 }
 
+static int compiled_font_size(const char *path, const int height) {
+    uint16_t size = 0;
+
+    FILE *file = fopen(path, "rb");
+    if (!file) return height;
+    if (fseek(file, COMPILED_FONT_SIZE_OFFSET, SEEK_SET) != 0 || fread(&size, sizeof(size), 1, file) != 1) size = 0;
+    fclose(file);
+
+    return size > 0 && size < height ? size : height;
+}
+
 static uint32_t
 font_key_hash(const char *path, const int size, const unsigned int face_index, const uint64_t variation_key) {
     uint32_t h = fnv_hash_str(path);
@@ -621,7 +634,7 @@ static mux_font_t *load_font_cached_bin(const char *path) {
     if (!font) return NULL;
 
     if (!cache_store(path, 0, 0, 0, font, 0, NULL)) return NULL;
-    font->fallback = get_script_fallback(font->height);
+    font->fallback = get_script_fallback(compiled_font_size(path, font->height));
 
     return font;
 }
