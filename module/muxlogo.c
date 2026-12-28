@@ -141,7 +141,7 @@ static void create_logo_items(void) {
 
 static void image_refresh(void) {
     if (!ui_count_static) {
-        mux_image_set(ui_img_box, &ui_img_blank);
+        clear_image(ui_img_box);
         snprintf(box_image_previous_path, sizeof(box_image_previous_path), " ");
 
         return;
@@ -154,7 +154,7 @@ static void image_refresh(void) {
     if (strcasecmp(box_image_previous_path, path) == 0) return;
 
     if (!file_exist(path)) {
-        mux_image_set(ui_img_box, &ui_img_blank);
+        clear_image(ui_img_box);
         snprintf(box_image_previous_path, sizeof(box_image_previous_path), " ");
 
         return;

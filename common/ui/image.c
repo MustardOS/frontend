@@ -26,7 +26,7 @@ char current_wall[MAX_BUFFER_SIZE];
 static int wallpaper_generation;
 
 static void read_image_dims(const char *path, int *w, int *h);
-static void free_scaled_raster(mux_item_t *ui_img_item);
+static void free_raster(mux_bitmap_t *raster);
 
 #define IMAGE_JOB_CAPACITY 16
 #define IMAGE_CACHE_COUNT  6
@@ -200,13 +200,16 @@ static void image_scale_row(
     }
 }
 
+static int raster_fits(const int w, const int h) {
+    return w > 0 && h > 0 && w <= 1920 && h <= 1920 && (int64_t) w * h <= 1920 * 1080;
+}
+
 static image_buffer_t *image_scale_bgra(const image_job_t *job) {
     if (!image_generation_current(job->item, job->generation)) return NULL;
 
     struct stat st;
     if (stat(job->path, &st) != 0 || st.st_size <= 0 || st.st_size > 32 * 1024 * 1024) return NULL;
-    if (job->tw <= 0 || job->th <= 0 || job->tw > 1920 || job->th > 1920 || (int64_t) job->tw * job->th > 1920 * 1080)
-        return NULL;
+    if (!raster_fits(job->tw, job->th)) return NULL;
 
     for (int i = 0; i < IMAGE_CACHE_COUNT; i++) {
         image_cache_t *cache = &image_cache[i];
@@ -339,7 +342,7 @@ static void *image_worker(void *unused) {
         image_buffer_t *buffer = image_scale_bgra(&job);
         const double work_ms =
             (double) (SDL_GetPerformanceCounter() - start) * 1000.0 / (double) SDL_GetPerformanceFrequency();
-        const int current = buffer && image_generation_current(job.item, job.generation);
+        const int current = image_generation_current(job.item, job.generation);
 
         pthread_mutex_lock(&image_lock);
         if (current) {
@@ -397,6 +400,10 @@ void image_async_tick(void) {
             image_buffer_release(result.buffer);
             continue;
         }
+        if (!result.buffer) {
+            clear_image(result.job.item);
+            continue;
+        }
 
         mux_bitmap_t *look = mux_bitmap_new(result.job.tw, result.job.th, MUX_PIXELS_ALPHA);
         if (!look || result.buffer->bytes != (size_t) result.job.tw * (size_t) result.job.th * MUX_PIXEL_BYTES) {
@@ -407,7 +414,7 @@ void image_async_tick(void) {
         memcpy((void *) look->data, result.buffer->pixels, result.buffer->bytes);
         image_buffer_release(result.buffer);
 
-        free_scaled_raster(result.job.item);
+        mux_bitmap_t *previous = mux_get_data(result.job.item);
         mux_set_data(result.job.item, look);
         mux_image_set_zoom(result.job.item, MUX_FULL_SIZE);
         if (result.job.align >= 0) mux_set_anchor(result.job.item, result.job.align);
@@ -416,6 +423,7 @@ void image_async_tick(void) {
         mux_look_padding_top(result.job.item, result.job.pad_t, MUX_BODY);
         mux_look_padding_bottom(result.job.item, result.job.pad_b, MUX_BODY);
         mux_image_set(result.job.item, look);
+        free_raster(previous);
         mux_to_front(result.job.item);
     }
 }
@@ -1147,13 +1155,15 @@ static void read_image_dims(const char *path, int *w, int *h) {
     }
 }
 
+static void free_raster(mux_bitmap_t *raster) {
+    if (!raster) return;
+    mux_image_forget(raster);
+    mux_bitmap_free(raster);
+}
+
 static void free_scaled_raster(mux_item_t *ui_img_item) {
-    mux_bitmap_t *previous = mux_get_data(ui_img_item);
-    if (previous) {
-        mux_image_forget(previous);
-        mux_bitmap_free(previous);
-        mux_set_data(ui_img_item, NULL);
-    }
+    free_raster(mux_get_data(ui_img_item));
+    mux_set_data(ui_img_item, NULL);
 }
 
 static void canvas_deleted(mux_signal_t *e) {
@@ -1305,25 +1315,28 @@ static void scale_and_set_raster(
 }
 
 static void update_image_inner(mux_item_t *ui_img_item, const struct image_settings image_settings) {
-    clear_image(ui_img_item);
+    if (config.visual.box_art_transition != TSN_DISABLED) clear_image(ui_img_item);
 
     if (file_exist(image_settings.image_path)) {
         const size_t plen = strlen(image_settings.image_path);
         const int is_svg = plen > 4 && strcasecmp(image_settings.image_path + plen - 4, ".svg") == 0;
 
-        if (!is_svg && image_settings.max_width > 0 && image_settings.max_height > 0) {
+        if (!is_svg) {
+            const int fit = image_settings.max_width > 0 && image_settings.max_height > 0;
             int iw = 0, ih = 0;
             read_image_dims(image_settings.image_path, &iw, &ih);
             if (iw > 0 && ih > 0 && iw <= 8192 && ih <= 8192 && (int64_t) iw * ih <= 16 * 1024 * 1024) {
-                const float wr = (float) image_settings.max_width / (float) iw;
-                const float hr = (float) image_settings.max_height / (float) ih;
+                int tw = iw;
+                int th = ih;
+                if (fit) {
+                    const float wr = (float) image_settings.max_width / (float) iw;
+                    const float hr = (float) image_settings.max_height / (float) ih;
+                    const float zr = wr < hr ? wr : hr;
+                    tw = (int) ((float) iw * zr);
+                    th = (int) ((float) ih * zr);
+                }
 
-                const float zr = wr < hr ? wr : hr;
-
-                const int tw = (int) ((float) iw * zr);
-                const int th = (int) ((float) ih * zr);
-
-                if (tw > 0 && th > 0) {
+                if (tw > 0 && th > 0 && (fit || raster_fits(tw, th))) {
                     image_job_t job = {
                         .item = ui_img_item,
                         .generation = image_next_generation(ui_img_item),
@@ -1337,6 +1350,7 @@ static void update_image_inner(mux_item_t *ui_img_item, const struct image_setti
                     };
                     snprintf(job.path, sizeof(job.path), "%s", image_settings.image_path);
                     if (!image_async_enqueue(&job)) {
+                        clear_image(ui_img_item);
                         scale_and_set_raster(
                             ui_img_item, image_settings.image_path, tw, th, image_settings.align,
                             image_settings.pad_left, image_settings.pad_right, image_settings.pad_top,
@@ -1347,6 +1361,8 @@ static void update_image_inner(mux_item_t *ui_img_item, const struct image_setti
                 }
             }
         }
+
+        clear_image(ui_img_item);
 
         char image_path[MAX_BUFFER_SIZE];
         if (is_svg && image_settings.max_width > 0 && image_settings.max_height > 0) {
@@ -1368,7 +1384,10 @@ static void update_image_inner(mux_item_t *ui_img_item, const struct image_setti
 
         mux_image_set(ui_img_item, image_path);
         mux_to_front(ui_img_item);
+        return;
     }
+
+    clear_image(ui_img_item);
 }
 
 void update_image(mux_item_t *ui_img_item, const struct image_settings image_settings) {

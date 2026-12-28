@@ -164,9 +164,9 @@ static void list_nav_move(const int steps, const int direction) {
             }
         }
     } else {
-        mux_image_set(ui_img_box, &ui_img_blank);
+        clear_image(ui_img_box);
         for (int i = 1; i < 6; i++) {
-            if (ui_viewport_objects[i]) mux_image_set(ui_viewport_objects[i], &ui_img_blank);
+            clear_image(ui_viewport_objects[i]);
         }
         snprintf(box_image_previous_path, sizeof(box_image_previous_path), "");
     }

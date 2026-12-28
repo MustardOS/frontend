@@ -1264,13 +1264,11 @@ static void apply_box_blank_or_fallback(mux_item_t *ui_viewport_objects[], int *
     if (none_box[0] && file_exist(none_box)) {
         *starter_image = 1;
 
-        char image_path[MAX_BUFFER_SIZE];
-        snprintf(image_path, sizeof(image_path), "%s", none_box);
-
-        mux_image_set(ui_img_box, image_path);
+        clear_image(ui_img_box);
+        mux_image_set(ui_img_box, none_box);
         snprintf(box_image_previous_path, sizeof(box_image_previous_path), "%s", none_box);
     } else {
-        mux_image_set(ui_img_box, &ui_img_blank);
+        clear_image(ui_img_box);
         if (ui_viewport_objects)
             for (int i = 1; i < 6; i++)
                 clear_image(ui_viewport_objects[i]);
@@ -1292,7 +1290,7 @@ static void render_preview_refresh(char *image) {
     }
 
     if (!is_loaded) {
-        mux_image_set(ui_img_help_preview_image, &ui_img_blank);
+        clear_image(ui_img_help_preview_image);
         return;
     }
 
@@ -1655,7 +1653,7 @@ void render_image_refresh(
     if (strlen(h_core_artwork) <= 1) {
         video_preview_cancel();
         if (is_preview) {
-            mux_image_set(ui_img_help_preview_image, &ui_img_blank);
+            clear_image(ui_img_help_preview_image);
             snprintf(preview_image_previous_path, sizeof(preview_image_previous_path), " ");
         } else {
             apply_box_blank_or_fallback(ui_viewport_objects, starter_image);
@@ -1708,7 +1706,7 @@ void render_image_refresh(
 }
 
 void clear_box_image(void) {
-    mux_image_set(ui_img_box, &ui_img_blank);
+    clear_image(ui_img_box);
     snprintf(box_image_previous_path, sizeof(box_image_previous_path), " ");
 }
 
