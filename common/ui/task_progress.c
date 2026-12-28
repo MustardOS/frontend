@@ -6,13 +6,11 @@
 #include <common/platform/audio.h>
 #include <common/platform/device.h>
 #include <common/ui/modal.h>
+#include <common/ui/nav.h>
 #include <common/display/language.h>
 #include <common/ui/common.h>
 #include <common/ui/footer.h>
 #include <common/ui/glyph.h>
-
-#define BOUNCE_WIDTH    20
-#define BOUNCE_CYCLE_MS 1500
 
 static struct theme_config *theme_ref = NULL;
 
@@ -27,7 +25,6 @@ static mux_item_t *nav_glyph = NULL;
 static mux_item_t *nav_label = NULL;
 
 static int active = 0;
-static int bounce_pos = 0;
 
 static mux_dialogue cancel_dlg;
 static int cancel_asking = 0;
@@ -164,7 +161,6 @@ void task_progress_show(void) {
     if (!panel) return;
 
     active = 1;
-    bounce_pos = 0;
     cancel_asking = 0;
     offered = nav_offers_none;
 
@@ -183,6 +179,7 @@ void task_progress_hide(void) {
     if (!panel) return;
 
     close_cancel_ask();
+    progress_sweep_stop(bar);
 
     active = 0;
     modal_release();
@@ -301,6 +298,7 @@ void task_progress_tick(void) {
     switch (st->state) {
         case task_state_complete:
             mux_text_set(lbl_status, st->message[0] ? st->message : lang.generic.completed);
+            progress_sweep_stop(bar);
             mux_hide(bar);
             set_nav(nav_btn_b, lang.generic.close);
             return;
@@ -311,6 +309,7 @@ void task_progress_tick(void) {
                             : st->message[0] ? st->message
                                              : lang.generic.failed
             );
+            progress_sweep_stop(bar);
             mux_hide(bar);
             set_nav(
                 task_exec_can_retry() ? nav_btn_a : nav_btn_b,
@@ -333,18 +332,12 @@ void task_progress_tick(void) {
 
     if (st->determinate && st->max > 0) {
         const long percent = st->value * 100 / st->max;
-        mux_bar_set_span(bar, MUX_BAR_FROM_START);
-        mux_bar_set_start(bar, 0);
+        progress_sweep_stop(bar);
         mux_bar_set(bar, (int32_t) (percent < 0 ? 0 : percent > 100 ? 100 : percent));
         return;
     }
 
-    const long head = (100 + BOUNCE_WIDTH) * (long) (st->elapsed_ms % BOUNCE_CYCLE_MS) / BOUNCE_CYCLE_MS;
-    bounce_pos = (int) (head > BOUNCE_WIDTH ? head - BOUNCE_WIDTH : 0);
-
-    mux_bar_set_span(bar, MUX_BAR_BETWEEN);
-    mux_bar_set_start(bar, bounce_pos);
-    mux_bar_set(bar, (int32_t) (head < 100 ? head : 100));
+    progress_sweep_start(bar, 0);
 }
 
 int task_progress_handle_a(void) {

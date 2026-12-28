@@ -2505,6 +2505,7 @@
     "The router address for this network.\n\nOnly needed when the type is set to Static.": "The router address for this network.\n\nOnly needed when the type is set to Static.",
     "The server used to look up names on the network.\n\nOnly needed when the type is set to Static.": "The server used to look up names on the network.\n\nOnly needed when the type is set to Static.",
     "The subnet size, written as either an IP Address or CIDR range.\n\nOnly needed when the type is set to Static.": "The subnet size, written as either an IP Address or CIDR range.\n\nOnly needed when the type is set to Static.",
+    "This starts or ends with a space": "This starts or ends with a space",
     "Timed Out": "Timed Out",
     "Unavailable": "Unavailable",
     "Validating": "Validating",

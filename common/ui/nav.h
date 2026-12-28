@@ -92,6 +92,10 @@ void update_progress_bar(mux_timer_t *timer);
 
 void hide_progress_bar(void);
 
+void progress_sweep_start(mux_item_t *bar, int bounce);
+
+void progress_sweep_stop(mux_item_t *bar);
+
 void show_bounce_progress_bar(const char *message, int timeout_seconds);
 
 void hide_bounce_progress_bar(void);

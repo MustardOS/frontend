@@ -110,7 +110,7 @@ static int profile_is_active(void) {
     if (read_wpa_status_value("wpa_state", state)) {
         if (strcmp(state, "COMPLETED") == 0) {
             char ssid[MAX_BUFFER_SIZE];
-            return read_wpa_status_value("ssid", ssid) && profile_matches_connected_ssid(current_profile, ssid);
+            return read_connected_ssid(ssid) && profile_matches_connected_ssid(current_profile, ssid);
         }
 
         return 0;
@@ -717,6 +717,39 @@ static void list_nav_next(const int steps) {
     list_nav_move(steps, +1);
 }
 
+static void warn_outer_space(const char *text) {
+    const size_t length = strlen(text);
+    if (length > 0 && (text[0] == ' ' || text[length - 1] == ' '))
+        toast_message(lang.muxnetprofile.outer_space, tst_wait_l);
+}
+
+static void use_scanned_ssid(char *ssid, const size_t size) {
+    FILE *file = fopen(NET_SCAN_FILE, "r");
+    if (!file) return;
+
+    char wanted[MAX_BUFFER_SIZE];
+    snprintf(wanted, sizeof(wanted), "%s", ssid);
+    net_trim(wanted);
+
+    char line[40];
+    char found[40] = "";
+    while (fgets(line, sizeof(line), file)) {
+        str_remchar(line, '\n');
+        if (strcmp(line, ssid) == 0) {
+            found[0] = '\0';
+            break;
+        }
+
+        char bare[40];
+        snprintf(bare, sizeof(bare), "%s", line);
+        net_trim(bare);
+        if (!*found && *bare && strcmp(bare, wanted) == 0) snprintf(found, sizeof(found), "%s", line);
+    }
+    fclose(file);
+
+    if (*found) snprintf(ssid, size, "%s", found);
+}
+
 static void handle_keyboard_ok_press(void) {
     key_show = 0;
     const mux_item_t *e_focused = mux_get_focused(ui_group);
@@ -728,7 +761,10 @@ static void handle_keyboard_ok_press(void) {
     } else if (e_focused == ui_lbl_identifier_network) {
         const char *old_ssid = mux_text_get(ui_val_identifier_network);
         const char *cur_profile = mux_text_get(ui_val_profile_name_network);
-        const char *new_ssid = mux_field_get(ui_txt_entry_network);
+        char new_ssid[MAX_BUFFER_SIZE];
+        snprintf(new_ssid, sizeof(new_ssid), "%s", mux_field_get(ui_txt_entry_network));
+        use_scanned_ssid(new_ssid, sizeof(new_ssid));
+        warn_outer_space(new_ssid);
 
         if (!cur_profile || !*cur_profile || strcmp(cur_profile, old_ssid) == 0)
             mux_text_set(ui_val_profile_name_network, new_ssid);
@@ -736,6 +772,7 @@ static void handle_keyboard_ok_press(void) {
     } else if (e_focused == ui_lbl_password_network) {
         const char *typed = mux_field_get(ui_txt_entry_network);
         snprintf(pending_password, sizeof(pending_password), "%s", typed ? typed : "");
+        warn_outer_space(pending_password);
         mux_text_set(ui_val_password_network, *pending_password ? PASS_ENCODE : "");
     } else if (e_focused == ui_lbl_address_network) {
         mux_text_set(ui_val_address_network, mux_field_get(ui_txt_entry_network));

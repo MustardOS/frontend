@@ -27,16 +27,16 @@ mux_timer_t *timer_update_progress;
 static int progress_bar_last_value = -1;
 
 static mux_timer_t *timer_bounce_progress = NULL;
-static int bounce_pos = 0;
-static int bounce_direction = 1;
-
 static char bounce_base_message[MAX_BUFFER_SIZE];
 static int bounce_timeout = 0;
 static time_t bounce_start = 0;
 static int bounce_last_remaining = -1;
 
-#define BOUNCE_SEGMENT_WIDTH 15
-#define BOUNCE_STEP          2
+#define SWEEP_RANGE     1000
+#define SWEEP_WIDTH     200
+#define SWEEP_BOUNCE_MS 700
+#define SWEEP_LOOP_MS   1500
+#define COUNTDOWN_MS    250
 
 static void help_panel_y_cb(void *item, const int32_t y) {
     mux_look_shift_y(item, y, MUX_BODY);
@@ -797,6 +797,33 @@ int map_drop_down_to_value(const int selected_index, const int *options, const i
     return def_value;
 }
 
+static void sweep_bar(void *bar, const int32_t head) {
+    mux_bar_set_start(bar, MUX_MAX(head - SWEEP_WIDTH, 0));
+    mux_bar_set(bar, MUX_MIN(head, SWEEP_RANGE));
+}
+
+void progress_sweep_start(mux_item_t *bar, const int bounce) {
+    if (mux_motion_find(bar, sweep_bar)) return;
+
+    mux_bar_set_span(bar, MUX_BAR_BETWEEN);
+    mux_bar_set_limits(bar, 0, SWEEP_RANGE);
+
+    mux_motion_start(&(mux_motion_t) {.target = bar,
+                                      .apply = sweep_bar,
+                                      .from = bounce ? SWEEP_WIDTH : 0,
+                                      .to = bounce ? SWEEP_RANGE : SWEEP_RANGE + SWEEP_WIDTH,
+                                      .time = bounce ? SWEEP_BOUNCE_MS : SWEEP_LOOP_MS,
+                                      .back_time = bounce ? SWEEP_BOUNCE_MS : 0,
+                                      .times = MUX_FOREVER});
+}
+
+void progress_sweep_stop(mux_item_t *bar) {
+    if (!mux_motion_stop(bar, sweep_bar)) return;
+
+    mux_bar_set_span(bar, MUX_BAR_FROM_START);
+    mux_bar_set_limits(bar, 0, 100);
+}
+
 void show_progress_bar(char *message) {
     progress_bar_value = 0;
     progress_bar_last_value = INT_MIN;
@@ -810,36 +837,16 @@ void update_progress_bar(mux_timer_t *timer) {
     (void) timer;
 
     const int indeterminate = progress_bar_value == PROGRESS_INDETERMINATE;
-    const int was_indeterminate = progress_bar_last_value == PROGRESS_INDETERMINATE;
 
-    if (!indeterminate && progress_bar_last_value == progress_bar_value) return;
-
-    if (indeterminate != was_indeterminate) {
-        mux_bar_set_span(ui_bar_progress, indeterminate ? MUX_BAR_BETWEEN : MUX_BAR_FROM_START);
-
-        if (indeterminate) {
-            bounce_pos = 0;
-            bounce_direction = 1;
-        }
-    }
+    if (progress_bar_last_value == progress_bar_value) return;
 
     progress_bar_last_value = progress_bar_value;
 
     if (indeterminate) {
-        bounce_pos += bounce_direction * BOUNCE_STEP;
-
-        if (bounce_pos >= 100 - BOUNCE_SEGMENT_WIDTH) {
-            bounce_pos = 100 - BOUNCE_SEGMENT_WIDTH;
-            bounce_direction = -1;
-        } else if (bounce_pos <= 0) {
-            bounce_pos = 0;
-            bounce_direction = 1;
-        }
-
-        mux_bar_set_start(ui_bar_progress, bounce_pos);
-        mux_bar_set(ui_bar_progress, bounce_pos + BOUNCE_SEGMENT_WIDTH);
+        progress_sweep_start(ui_bar_progress, 1);
         mux_text_set(ui_lbl_progress, progress_bar_message);
     } else {
+        progress_sweep_stop(ui_bar_progress);
         mux_bar_set(ui_bar_progress, progress_bar_value);
 
         char buf[256];
@@ -859,38 +866,22 @@ void hide_progress_bar(void) {
         timer_update_progress = NULL;
     }
 
-    mux_bar_set_span(ui_bar_progress, MUX_BAR_FROM_START);
+    progress_sweep_stop(ui_bar_progress);
     mux_hide(ui_pnl_progress);
 }
 
 static void update_bounce_progress_bar(mux_timer_t *timer) {
     (void) timer;
 
-    bounce_pos += bounce_direction * BOUNCE_STEP;
+    const int elapsed = (int) (time(NULL) - bounce_start);
+    const int remaining = bounce_timeout - elapsed > 0 ? bounce_timeout - elapsed : 0;
+    if (remaining == bounce_last_remaining) return;
 
-    if (bounce_pos >= 100 - BOUNCE_SEGMENT_WIDTH) {
-        bounce_pos = 100 - BOUNCE_SEGMENT_WIDTH;
-        bounce_direction = -1;
-    } else if (bounce_pos <= 0) {
-        bounce_pos = 0;
-        bounce_direction = 1;
-    }
+    bounce_last_remaining = remaining;
 
-    mux_bar_set_start(ui_bar_progress, bounce_pos);
-    mux_bar_set(ui_bar_progress, bounce_pos + BOUNCE_SEGMENT_WIDTH);
-
-    if (bounce_timeout > 0) {
-        const int elapsed = (int) (time(NULL) - bounce_start);
-        const int remaining = bounce_timeout - elapsed > 0 ? bounce_timeout - elapsed : 0;
-
-        if (remaining != bounce_last_remaining) {
-            bounce_last_remaining = remaining;
-
-            char buf[MAX_BUFFER_SIZE];
-            snprintf(buf, sizeof(buf), "%s (%ds)", bounce_base_message, remaining);
-            mux_text_set(ui_lbl_progress, buf);
-        }
-    }
+    char buf[MAX_BUFFER_SIZE];
+    snprintf(buf, sizeof(buf), "%s (%ds)", bounce_base_message, remaining);
+    mux_text_set(ui_lbl_progress, buf);
 }
 
 void show_bounce_progress_bar(const char *message, const int timeout_seconds) {
@@ -900,26 +891,16 @@ void show_bounce_progress_bar(const char *message, const int timeout_seconds) {
     bounce_last_remaining = -1;
 
     if (bounce_timeout > 0) {
-        char buf[MAX_BUFFER_SIZE];
-        snprintf(buf, sizeof(buf), "%s (%ds)", bounce_base_message, bounce_timeout);
-        mux_text_set(ui_lbl_progress, buf);
-        bounce_last_remaining = bounce_timeout;
+        update_bounce_progress_bar(NULL);
+        timer_bounce_progress = mux_timer_new(COUNTDOWN_MS, update_bounce_progress_bar, NULL);
     } else {
         mux_text_set(ui_lbl_progress, bounce_base_message);
     }
 
-    mux_bar_set_span(ui_bar_progress, MUX_BAR_BETWEEN);
-
-    bounce_pos = 0;
-    bounce_direction = 1;
-
-    mux_bar_set_start(ui_bar_progress, 0);
-    mux_bar_set(ui_bar_progress, BOUNCE_SEGMENT_WIDTH);
+    progress_sweep_start(ui_bar_progress, 1);
 
     mux_show(ui_pnl_progress);
     mux_to_front(ui_pnl_progress);
-
-    timer_bounce_progress = mux_timer_new(TIMER_REFRESH, update_bounce_progress_bar, NULL);
 }
 
 void hide_bounce_progress_bar(void) {
@@ -930,7 +911,7 @@ void hide_bounce_progress_bar(void) {
 
     bounce_timeout = 0;
 
-    mux_bar_set_span(ui_bar_progress, MUX_BAR_FROM_START);
+    progress_sweep_stop(ui_bar_progress);
     mux_hide(ui_pnl_progress);
 }
 

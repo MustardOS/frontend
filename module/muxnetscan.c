@@ -16,7 +16,7 @@ static void show_help(void) {
 static void populate_network_items(void) {
     reset_ui_groups();
 
-    const char *scan_file = "/tmp/net_scan";
+    const char *scan_file = NET_SCAN_FILE;
     FILE *file = fopen(scan_file, "r");
     if (!file) return;
 
@@ -65,7 +65,7 @@ static void net_scan_poll_task(mux_timer_t *t) {
     }
 
     struct stat st;
-    const int file_ready = stat("/tmp/net_scan", &st) == 0;
+    const int file_ready = stat(NET_SCAN_FILE, &st) == 0;
     const int elapsed = (int) (time(NULL) - scan_start);
     const int timed_out = elapsed >= SCANNER_TIMEOUT;
 
@@ -84,7 +84,7 @@ static void net_scan_poll_task(mux_timer_t *t) {
 }
 
 static void create_network_items(void) {
-    remove("/tmp/net_scan");
+    remove(NET_SCAN_FILE);
 
     scan_start = time(NULL);
     scan_pending = 1;

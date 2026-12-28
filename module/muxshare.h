@@ -242,6 +242,8 @@ void create_marker_assignment(
     enum gen_type method
 );
 
+#define NET_SCAN_FILE "/tmp/net_scan"
+
 void net_trim(char *value);
 
 int read_wpa_status_value(const char *key, char *value);

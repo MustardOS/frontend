@@ -1713,6 +1713,7 @@ static const lang_field lang_fields[] = {
     {"muxnetprofile", LANG_OFF(muxnetprofile.subnet), lang_specific, "Subnet CIDR"},
     {"muxnetprofile", LANG_OFF(muxnetprofile.connect_try), lang_specific, "Joining Wi-Fi..."},
     {"muxnetprofile", LANG_OFF(muxnetprofile.connect_deny), lang_specific, "Disconnect the active Wi-Fi network first"},
+    {"muxnetprofile", LANG_OFF(muxnetprofile.outer_space), lang_specific, "This starts or ends with a space"},
     {"muxnetprofile", LANG_OFF(muxnetprofile.password), lang_specific, "Password"},
     {"muxnetprofile", LANG_OFF(muxnetprofile.no_password), lang_specific, "No password detected"},
     {"muxnetprofile", LANG_OFF(muxnetprofile.dns), lang_specific, "DNS Server"},

@@ -282,9 +282,6 @@ void header_and_footer_setup(void) {
     process_visual_element(vis_headertitle, ui_lbl_title);
 
     mux_text_set(ui_lbl_message, "");
-
-    crash_ui_check(&theme, &lang, mux_get_overlay(), &msgbox_active);
-    power_loss_ui_check(&theme, &lang, mux_get_overlay(), &msgbox_active);
 }
 
 void overlay_display(void) {
@@ -1840,11 +1837,8 @@ int read_wpa_status_value(const char *key, char *value) {
     int found = 0;
     char *save = NULL;
     for (char *line = strtok_r(status, "\r\n", &save); line; line = strtok_r(NULL, "\r\n", &save)) {
-        net_trim(line);
-
         if (strncmp(line, key, key_len) == 0 && line[key_len] == '=') {
             snprintf(value, MAX_BUFFER_SIZE, "%s", line + key_len + 1);
-            net_trim(value);
             found = *value;
             break;
         }
@@ -1854,6 +1848,28 @@ int read_wpa_status_value(const char *key, char *value) {
     return found;
 }
 
+static void decode_wpa_text(char *text) {
+    static const char escapes[] = "nrte";
+    static const char values[] = "\n\r\t\033";
+    char *out = text;
+
+    for (const char *in = text; *in; in++) {
+        unsigned int byte;
+
+        if (*in != '\\' || !in[1]) {
+            *out++ = *in;
+        } else if (in[1] == 'x' && sscanf(in + 2, "%2x", &byte) == 1) {
+            *out++ = (char) byte;
+            in += 3;
+        } else {
+            const char *escape = strchr(escapes, *++in);
+            *out++ = escape ? values[escape - escapes] : *in;
+        }
+    }
+
+    *out = '\0';
+}
+
 int read_connected_ssid(char *ssid) {
     ssid[0] = '\0';
 
@@ -1861,7 +1877,10 @@ int read_connected_ssid(char *ssid) {
     if (!read_wpa_status_value("wpa_state", state)) return 0;
     if (strcmp(state, "COMPLETED") != 0) return 0;
 
-    return read_wpa_status_value("ssid", ssid);
+    if (!read_wpa_status_value("ssid", ssid)) return 0;
+
+    decode_wpa_text(ssid);
+    return *ssid != '\0';
 }
 
 int profile_matches_connected_ssid(const char *profile_name, const char *ssid) {
