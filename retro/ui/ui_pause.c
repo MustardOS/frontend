@@ -239,7 +239,7 @@ static void create_dim_overlay(void) {
     mux_clear_trait(dim_overlay, MUX_SCROLLS);
     mux_look_corner(dim_overlay, 0, MUX_BODY);
     mux_look_border_width(dim_overlay, 0, MUX_BODY);
-    mux_look_back_colour(dim_overlay, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_colour(dim_overlay, mux_hex(menu_overlay_colour(&theme)), MUX_BODY);
     mux_look_back_alpha(dim_overlay, 200, MUX_BODY);
 
     mux_to_back(dim_overlay);
@@ -264,7 +264,7 @@ static mux_item_t *
 create_corner_indicator(const mux_anchor_t align, const mux_px_t x_ofs, const mux_px_t y_ofs, mux_item_t **out_glyph) {
     mux_item_t *panel = mux_box_new(ui_screen);
     mux_set_size(panel, MUX_HUG, MUX_HUG);
-    mux_look_back_colour(panel, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_colour(panel, mux_hex(overlay_colour_for(theme.footer.text, theme.footer.background)), MUX_BODY);
     mux_look_back_alpha(panel, 140, MUX_BODY);
     mux_look_padding(panel, 4, MUX_BODY);
     mux_look_column_gap(panel, 4, MUX_BODY);

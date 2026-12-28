@@ -238,7 +238,7 @@ static mux_item_t *
 corner_panel(const mux_anchor_t align, const mux_px_t x, const char *glyph_name, mux_item_t **label) {
     mux_item_t *panel = mux_box_new(ui_screen);
     mux_set_size(panel, MUX_HUG, MUX_HUG);
-    mux_look_back_colour(panel, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_colour(panel, mux_hex(overlay_colour_for(theme.footer.text, theme.footer.background)), MUX_BODY);
     mux_look_back_alpha(panel, 140, MUX_BODY);
     mux_look_padding(panel, 4, MUX_BODY);
     mux_look_column_gap(panel, 4, MUX_BODY);

@@ -1033,7 +1033,7 @@ void menu_init(void) {
     dim = mux_box_new(ui_screen);
     mux_clear_looks(dim);
     mux_set_size(dim, device.mux.width, device.mux.height);
-    mux_look_back_colour(dim, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_colour(dim, mux_hex(menu_overlay_colour(&theme)), MUX_BODY);
     mux_look_back_alpha(dim, MUX_ALPHA(90), MUX_BODY);
     mux_clear_trait(dim, MUX_SCROLLS);
     mux_hide(dim);

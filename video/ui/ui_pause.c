@@ -335,7 +335,7 @@ static void set_glyph(mux_item_t *image, const char *name) {
 static mux_item_t *create_indicator(const mux_anchor_t align, mux_item_t **glyph) {
     mux_item_t *panel = mux_box_new(ui_screen);
     mux_set_size(panel, MUX_HUG, MUX_HUG);
-    mux_look_back_colour(panel, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_colour(panel, mux_hex(overlay_colour_for(theme.footer.text, theme.footer.background)), MUX_BODY);
     mux_look_back_alpha(panel, 140, MUX_BODY);
     mux_look_padding(panel, 4, MUX_BODY);
     mux_look_column_gap(panel, 4, MUX_BODY);
@@ -1853,7 +1853,7 @@ int video_playback_ui_init(
     mux_clear_looks(dim_overlay);
     mux_set_size(dim_overlay, device.mux.width, device.mux.height);
     mux_place_centre(dim_overlay);
-    mux_look_back_colour(dim_overlay, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_colour(dim_overlay, mux_hex(menu_overlay_colour(&theme)), MUX_BODY);
     mux_look_back_alpha(dim_overlay, 200, MUX_BODY);
     mux_clear_trait(dim_overlay, MUX_SCROLLS);
     mux_to_back(dim_overlay);
@@ -1892,7 +1892,9 @@ int video_playback_ui_init(
     timeline_width = timeline_panel_width - timeline_padding_x * 2;
     timeline_panel = mux_box_new(ui_screen);
     mux_set_size(timeline_panel, timeline_panel_width, timeline_height);
-    mux_look_back_colour(timeline_panel, mux_hex(0x000000), MUX_BODY);
+    mux_look_back_colour(
+        timeline_panel, mux_hex(overlay_colour_for(theme.footer.text, theme.footer.background)), MUX_BODY
+    );
     mux_look_back_alpha(timeline_panel, 140, MUX_BODY);
     mux_look_border_width(timeline_panel, 0, MUX_BODY);
     mux_look_padding(timeline_panel, 0, MUX_BODY);

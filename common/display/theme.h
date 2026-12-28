@@ -529,6 +529,9 @@ int get_active_alternate(char *name, size_t name_size);
 #define CUSTOM_COLOUR_AUTO "auto"
 #define CUSTOM_COLOUR_NONE "none"
 
+#define READABLE_CONTRAST 4.5
+#define HIDDEN_CONTRAST   2.0
+
 enum colour_role {
     colour_role_highlight = 0,
     colour_role_highlight_text,
@@ -568,6 +571,10 @@ uint32_t colour_from_hsl(double hue, double saturation, double light);
 uint32_t readable_text_colour(uint32_t background);
 
 uint32_t readable_text_colour_between(uint32_t top, uint32_t bottom);
+
+uint32_t overlay_colour_for(uint32_t text, uint32_t background);
+
+uint32_t menu_overlay_colour(const struct theme_config *theme);
 
 uint32_t shadow_colour_for(uint32_t text, uint32_t background);
 

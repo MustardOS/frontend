@@ -1421,6 +1421,18 @@ uint32_t readable_text_colour(const uint32_t background) {
     return readable_text_colour_between(background, background);
 }
 
+uint32_t overlay_colour_for(const uint32_t text, const uint32_t background) {
+    const double black = colour_contrast(text, 0x000000);
+    if (black >= READABLE_CONTRAST) return 0x000000;
+    if (colour_contrast(text, background) >= READABLE_CONTRAST) return background;
+    return black < HIDDEN_CONTRAST ? 0xFFFFFF : 0x000000;
+}
+
+uint32_t menu_overlay_colour(const struct theme_config *theme) {
+    const int solid_rows = theme->list_default.background_alpha >= 128;
+    return overlay_colour_for(solid_rows ? theme->header.text : theme->list_default.text, theme->system.background);
+}
+
 int custom_colour_value(const char *value, uint32_t *colour) {
     if (!value || strlen(value) != 6 || strspn(value, "0123456789abcdefABCDEF") != 6) return 0;
     *colour = (uint32_t) strtoul(value, NULL, 16);
