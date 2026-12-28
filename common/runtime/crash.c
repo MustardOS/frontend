@@ -9,6 +9,7 @@
 #include <common/runtime/crash.h>
 #include <common/base/options.h>
 #include <common/storage/fileio.h>
+#include <common/ui/common.h>
 
 #define CRASH_LOG "/opt/muos/log/crash.log"
 
@@ -170,6 +171,11 @@ void crash_init(const char *module_name) {
     sigaction(SIGFPE, &sa, NULL);
 }
 
+static void show_alert(mux_dialogue *dlg) {
+    mux_look_font(dlg->panel, mux_get_look_font(ui_screen, MUX_BODY), MUX_BODY);
+    dialogue_show(dlg);
+}
+
 void crash_ui_check(struct theme_config *t, const struct mux_lang *l, mux_item_t *layer, int *msgbox_active) {
     if (!file_exist(MUOS_CRS_LOAD)) return;
 
@@ -182,29 +188,13 @@ void crash_ui_check(struct theme_config *t, const struct mux_lang *l, mux_item_t
         dialogue_init_message(
             &crash_dlg, t, layer, l->generic.crash_title, crashed, l->generic.crash_message, l->generic.confirm
         );
-        dialogue_show(&crash_dlg);
+        show_alert(&crash_dlg);
 
         *msgbox_active = 1;
         crash_dlg_active = 1;
     }
 
     free(crashed);
-}
-
-void crash_ui_apply_font(const mux_item_t *source) {
-    if (!crash_dlg_active) return;
-
-    const mux_font_t *font = mux_get_look_font(source, MUX_BODY);
-    if (!font) return;
-
-    mux_look_font(crash_dlg.panel, font, MUX_BODY);
-
-    mux_motion_stop(crash_dlg.panel, NULL);
-    mux_look_alpha(crash_dlg.panel, MUX_ALPHA_FULL, MUX_BODY);
-    mux_look_shift_x(crash_dlg.panel, 0, MUX_BODY);
-    mux_layout_now(mux_get_parent(crash_dlg.panel));
-    const mux_px_t panel_h = mux_get_height(crash_dlg.panel);
-    mux_set_y(crash_dlg.panel, (mux_screen_height() - panel_h) / 2);
 }
 
 int crash_ui_showing(void) {
@@ -221,22 +211,6 @@ int crash_ui_dismiss(void) {
     return 0;
 }
 
-void power_loss_ui_apply_font(const mux_item_t *source) {
-    if (!power_loss_dlg_active) return;
-
-    const mux_font_t *font = mux_get_look_font(source, MUX_BODY);
-    if (!font) return;
-
-    mux_look_font(power_loss_dlg.panel, font, MUX_BODY);
-
-    mux_motion_stop(power_loss_dlg.panel, NULL);
-    mux_look_alpha(power_loss_dlg.panel, MUX_ALPHA_FULL, MUX_BODY);
-    mux_look_shift_x(power_loss_dlg.panel, 0, MUX_BODY);
-    mux_layout_now(mux_get_parent(power_loss_dlg.panel));
-    const mux_px_t panel_h = mux_get_height(power_loss_dlg.panel);
-    mux_set_y(power_loss_dlg.panel, (mux_screen_height() - panel_h) / 2);
-}
-
 void power_loss_ui_check(struct theme_config *t, const struct mux_lang *l, mux_item_t *layer, int *msgbox_active) {
     if (!file_exist(MUOS_PWR_LOSS)) return;
     remove(MUOS_PWR_LOSS);
@@ -247,7 +221,7 @@ void power_loss_ui_check(struct theme_config *t, const struct mux_lang *l, mux_i
         &power_loss_dlg, t, layer, l->generic.power_loss_title, NULL, l->generic.power_loss_message,
         l->generic.understand
     );
-    dialogue_show(&power_loss_dlg);
+    show_alert(&power_loss_dlg);
 
     *msgbox_active = 1;
     power_loss_dlg_active = 1;

@@ -515,6 +515,9 @@ void init_timer(void (*ui_refresh_task)(mux_timer_t *), void (*update_system_inf
     timer_ensure(&timer_status, status_tick, TIMER_STATUS);
     timer_ensure(&timer_idle, mux_idle_poll, TIMER_IDLE);
 
+    crash_ui_check(&theme, &lang, mux_get_overlay(), &msgbox_active);
+    power_loss_ui_check(&theme, &lang, mux_get_overlay(), &msgbox_active);
+
     mux_draw_now();
 
     if (screen_switch_start) {
@@ -577,9 +580,6 @@ static void init_fonts_ex(const int allow_clear) {
     load_font_section(FONT_PANEL_DIR, ui_pnl_content);
     load_font_section(FONT_HEADER_DIR, ui_pnl_header);
     load_font_section(FONT_FOOTER_DIR, ui_pnl_footer);
-
-    crash_ui_apply_font(ui_screen);
-    power_loss_ui_apply_font(ui_screen);
 
     if (prev_shadow != new_shadow) mux_repaint(ui_screen);
     prev_shadow = new_shadow;
