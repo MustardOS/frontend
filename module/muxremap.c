@@ -1,4 +1,5 @@
 #include "muxshare.h"
+#include <common/ui/list_frame.h>
 #include <common/ui/orientation.h>
 #include <common/compat/sdl.h>
 
@@ -7,8 +8,9 @@
 #define REMAP_SLOT_COUNT 23
 #define PHYS_LABEL_SIZE  64
 
-#define REMAP_DEVICE_ITEM (-100)
-#define REMAP_LAYOUT_ITEM (-101)
+#define REMAP_DEVICE_MAX (1 + MUX_INPUT_MAX_EXTRA_PLAYERS)
+
+enum { row_layout, row_slots, row_count = row_slots + REMAP_SLOT_COUNT };
 
 typedef struct {
     const char *gc_key;
@@ -44,26 +46,21 @@ static const remap_slot_def slot_defs[REMAP_SLOT_COUNT] = {
 
 static char phys[REMAP_SLOT_COUNT][32];
 
-static mux_item_t *item_panels[REMAP_SLOT_COUNT];
-static mux_item_t *item_labels[REMAP_SLOT_COUNT];
-static mux_item_t *item_values[REMAP_SLOT_COUNT];
-static mux_item_t *item_glyphs[REMAP_SLOT_COUNT];
+static mux_item_t *row_panels[row_count];
+static mux_item_t *row_labels[row_count];
+static mux_item_t *row_values[row_count];
+static mux_item_t *row_glyphs[row_count];
 
-static mux_item_t *device_panel = NULL;
-static mux_item_t *device_label = NULL;
-static mux_item_t *device_value = NULL;
-static mux_item_t *device_glyph = NULL;
-
-static mux_item_t *layout_panel = NULL;
-static mux_item_t *layout_label = NULL;
-static mux_item_t *layout_value = NULL;
-static mux_item_t *layout_glyph = NULL;
+static SDL_JoystickID device_ids[REMAP_DEVICE_MAX];
+static char device_names[REMAP_DEVICE_MAX][128];
+static list_frame device_frames[REMAP_DEVICE_MAX];
+static int device_total = 0;
+static int device_step = 0;
 
 static int ctrl_is_board = 0;
 
 static char ctrl_guid[64] = "";
 static char ctrl_name[128] = "";
-static int remap_dev_idx = 0;
 
 static volatile int capture_active = 0;
 static int capture_target = -1;
@@ -81,23 +78,32 @@ static int entry_layout = 0;
 
 static int mapping_modified = 0;
 
-static int has_other_device(void) {
-    return mu_joystick_count() > 1;
+static void scan_devices(void) {
+    int num = 0;
+    SDL_JoystickID *ids = SDL_GetJoysticks(&num);
+
+    device_total = ids ? num : 0;
+    if (device_total > REMAP_DEVICE_MAX) device_total = REMAP_DEVICE_MAX;
+    snprintf(device_names[0], sizeof(device_names[0]), "%s", lang.generic.unknown);
+
+    for (int i = 0; i < device_total; i++) {
+        const char *name = SDL_GetJoystickNameForID(ids[i]);
+
+        device_ids[i] = ids[i];
+        snprintf(device_names[i], sizeof(device_names[i]), "%s", name ? name : lang.generic.unknown);
+    }
+
+    for (int i = 0; i < REMAP_DEVICE_MAX; i++)
+        device_frames[i] = (list_frame) {device_names[i], 0, row_count};
+
+    SDL_free(ids);
 }
 
 static int find_board_index(void) {
-    int num = 0;
-    int found = 0;
-    SDL_JoystickID *ids = SDL_GetJoysticks(&num);
+    for (int i = 0; i < device_total; i++)
+        if (mux_input_is_board_guid(SDL_GetJoystickGUIDForID(device_ids[i]))) return i;
 
-    for (int i = 0; ids && i < num; i++) {
-        if (!mux_input_is_board_guid(SDL_GetJoystickGUIDForID(ids[i]))) continue;
-        found = i;
-        break;
-    }
-
-    SDL_free(ids);
-    return found;
+    return 0;
 }
 
 static void read_board_guid(void) {
@@ -113,33 +119,24 @@ static void read_board_guid(void) {
     }
 }
 
-static void detect_device_at(const int idx) {
+static void select_device(const int idx) {
     ctrl_guid[0] = '\0';
     ctrl_name[0] = '\0';
 
-    SDL_SetGamepadEventsEnabled(true);
-    SDL_SetJoystickEventsEnabled(true);
-    SDL_PumpEvents();
-    SDL_UpdateJoysticks();
-
-    int num = 0;
-    SDL_JoystickID *ids = SDL_GetJoysticks(&num);
-    if (!ids || idx >= num) {
-        SDL_free(ids);
+    if (idx >= device_total) {
         ctrl_is_board = 1;
         read_board_guid();
         return;
     }
 
-    const SDL_GUID guid = SDL_GetJoystickGUIDForID(ids[idx]);
+    const SDL_GUID guid = SDL_GetJoystickGUIDForID(device_ids[idx]);
     ctrl_is_board = mux_input_is_board_guid(guid);
     if (ctrl_is_board) read_board_guid();
     if (ctrl_guid[0] == '\0') SDL_GUIDToString(guid, ctrl_guid, sizeof(ctrl_guid));
 
     // Use the actual SDL input name (e.g. "muOS-Keys"), not the board internal name...
-    const char *name = SDL_GetJoystickNameForID(ids[idx]);
+    const char *name = SDL_GetJoystickNameForID(device_ids[idx]);
     if (name) snprintf(ctrl_name, sizeof(ctrl_name), "%s", name);
-    SDL_free(ids);
 }
 
 static void parse_gcdb_value(const char *line, const char *gc_key, char *out) {
@@ -319,25 +316,23 @@ static void build_mapping_line(char *buf) {
 }
 
 static int focused_slot(void) {
-    mux_item_t *panel = mux_get_focused(ui_group_panel);
-    if (!panel) return REMAP_DEVICE_ITEM;
-
-    return (int) (intptr_t) mux_get_data(panel);
+    const int row = list_frame_current_row();
+    return row < row_slots ? -1 : row - row_slots;
 }
 
 static void refresh_slot_labels(void) {
     char label[PHYS_LABEL_SIZE];
     for (int i = 0; i < REMAP_SLOT_COUNT; i++) {
         phys_to_label(phys[i], label);
-        mux_text_set(item_values[i], label);
+        mux_text_set(row_values[row_slots + i], label);
     }
 }
 
 static void check_focus(void) {
-    const int slot = focused_slot();
-    const int is_button = slot != REMAP_DEVICE_ITEM && slot != REMAP_LAYOUT_ITEM;
+    const int is_button = focused_slot() >= 0;
+    const int is_layout = list_frame_current_row() == row_layout;
 
-    nav_show(nav_btn_lr, slot == REMAP_LAYOUT_ITEM || (slot == REMAP_DEVICE_ITEM && has_other_device()));
+    nav_show(nav_btn_lr, is_layout || (list_frame_focused() && device_total > 1));
     nav_show(nav_btn_a, is_button);
     nav_show(nav_btn_x, is_button);
     nav_show(nav_btn_y, is_button);
@@ -355,33 +350,22 @@ static void apply_layout(const int layout) {
     mapping_modified = 0;
     check_focus();
 
-    if (layout_value)
-        mux_text_set(layout_value, remap_layout == 1 ? lang.muxremap.layout_modern : lang.muxremap.layout_retro);
+    if (row_values[row_layout])
+        mux_text_set(
+            row_values[row_layout], remap_layout == 1 ? lang.muxremap.layout_modern : lang.muxremap.layout_retro
+        );
 
     footer_reload_glyphs();
 }
 
-static void cycle_to_next_device(void) {
-    SDL_PumpEvents();
-    SDL_UpdateJoysticks();
-
-    const int num = mu_joystick_count();
-    if (num <= 1) return;
-
-    remap_dev_idx = (remap_dev_idx + 1) % num;
-    detect_device_at(remap_dev_idx);
+static void open_device(void) {
+    select_device(list_frame_current());
 
     load_current_mapping();
     refresh_slot_labels();
 
     mapping_modified = 0;
     check_focus();
-
-    if (device_value) mux_text_set(device_value, ctrl_name[0] ? ctrl_name : lang.generic.unknown);
-
-    mux_text_set(ui_lbl_title, ctrl_name[0] ? ctrl_name : lang.muxtweakgen.inputremap);
-
-    play_sound(snd_navigate);
 }
 
 static void close_remap_module(void) {
@@ -401,7 +385,7 @@ static void set_capture_countdown_label(void) {
 
     char label[PHYS_LABEL_SIZE];
     snprintf(label, sizeof(label), "%s (%d)", lang.muxremap.waiting, capture_timeout_seconds);
-    mux_text_set(item_values[capture_target], label);
+    mux_text_set(row_values[row_slots + capture_target], label);
 }
 
 static void capture_timeout_cb(mux_timer_t *t) {
@@ -418,7 +402,7 @@ static void capture_timeout_cb(mux_timer_t *t) {
     if (capture_target >= 0 && capture_target < REMAP_SLOT_COUNT) {
         char label[PHYS_LABEL_SIZE];
         phys_to_label(phys[capture_target], label);
-        mux_text_set(item_values[capture_target], label);
+        mux_text_set(row_values[row_slots + capture_target], label);
     }
 
     clear_capture_state();
@@ -434,7 +418,44 @@ static int find_slot_using_phys(const char *phys_str, const int exclude_slot) {
     return -1;
 }
 
+static void update_devices(void) {
+    if (!list_frame_active()) return;
+
+    const int row = list_frame_current_row();
+    const SDL_JoystickID selected = device_total > 0 ? device_ids[list_frame_current()] : MU_JOYSTICK_NONE;
+
+    scan_devices();
+
+    int idx = 0;
+    while (idx < device_total && device_ids[idx] != selected)
+        idx++;
+
+    const int lost = idx >= device_total;
+    if (lost) idx = find_board_index();
+
+    list_frame_replace(device_frames, device_total > 0 ? device_total : 1, idx);
+
+    const int steps = list_frame_steps_to_row(row);
+    if (steps > 0) gen_step_movement(steps, +1, 2, 0, 0);
+
+    if (lost) {
+        clear_capture_state();
+        open_device();
+    }
+
+    check_focus();
+}
+
+static int from_selected_device(const SDL_JoystickID id) {
+    return device_total == 0 || id == device_ids[list_frame_current()];
+}
+
 static void raw_event_capture(const SDL_Event *ev) {
+    if (ev->type == SDL_EVENT_JOYSTICK_ADDED || ev->type == SDL_EVENT_JOYSTICK_REMOVED) {
+        update_devices();
+        return;
+    }
+
     if (capture_pending_clear) {
         clear_capture_state();
         return;
@@ -446,13 +467,15 @@ static void raw_event_capture(const SDL_Event *ev) {
 
     switch (ev->type) {
         case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
+            if (!from_selected_device(ev->jbutton.which)) return;
             snprintf(phys_str, sizeof(phys_str), "b%d", ev->jbutton.button);
             break;
         case SDL_EVENT_JOYSTICK_HAT_MOTION:
-            if (ev->jhat.value == SDL_HAT_CENTERED) return;
+            if (ev->jhat.value == SDL_HAT_CENTERED || !from_selected_device(ev->jhat.which)) return;
             snprintf(phys_str, sizeof(phys_str), "h%d.%d", ev->jhat.hat, ev->jhat.value);
             break;
         case SDL_EVENT_JOYSTICK_AXIS_MOTION: {
+            if (!from_selected_device(ev->jaxis.which)) return;
             const int16_t val = ev->jaxis.value;
             if (val < -AXIS_CAPTURE_THRESHOLD || val > AXIS_CAPTURE_THRESHOLD) {
                 const int axis = ev->jaxis.axis;
@@ -482,7 +505,7 @@ static void raw_event_capture(const SDL_Event *ev) {
     snprintf(phys[capture_target], sizeof(phys[0]), "%s", phys_str);
     char label[PHYS_LABEL_SIZE];
     phys_to_label(phys[capture_target], label);
-    mux_text_set(item_values[capture_target], label);
+    mux_text_set(row_values[row_slots + capture_target], label);
 
     mapping_modified = 1;
     capture_pending_clear = 1;
@@ -561,24 +584,38 @@ static void cycle_layout(void) {
     switch_layout(1);
 }
 
+static void switch_device(const int save) {
+    if (save && mapping_modified && !do_save()) return;
+    if (list_frame_move(device_step)) open_device();
+}
+
+static void cycle_device(const int step) {
+    if (msgbox_active || capture_active || device_total < 2) return;
+
+    device_step = step;
+    if (ask_unsaved(mapping_modified, NULL, switch_device)) return;
+
+    play_sound(snd_option);
+    switch_device(1);
+}
+
 static void handle_a(void) {
     if (hold_call) return;
 
     if (capture_active) return;
 
-    const int slot = focused_slot();
-
-    if (slot == REMAP_DEVICE_ITEM) {
-        if (has_other_device()) cycle_to_next_device();
+    if (list_frame_focused()) {
+        cycle_device(+1);
         return;
     }
 
-    if (slot == REMAP_LAYOUT_ITEM) {
+    if (list_frame_current_row() == row_layout) {
         cycle_layout();
         return;
     }
 
-    if (slot < 0 || slot >= REMAP_SLOT_COUNT) return;
+    const int slot = focused_slot();
+    if (slot < 0) return;
 
     capture_target = slot;
     capture_active = 1;
@@ -604,12 +641,12 @@ static void handle_x(void) {
     if (hold_call || capture_active) return;
 
     const int slot = focused_slot();
-    if (slot < 0 || slot >= REMAP_SLOT_COUNT) return;
+    if (slot < 0) return;
 
     play_sound(snd_info_close);
 
     snprintf(phys[slot], sizeof(phys[0]), EMPTY_SLOT);
-    mux_text_set(item_values[slot], phys[slot]);
+    mux_text_set(row_values[row_slots + slot], phys[slot]);
     mapping_modified = 1;
 
     check_focus();
@@ -627,26 +664,22 @@ static void handle_y(void) {
     check_focus();
 }
 
-static void handle_dpad_left(void) {
+static void change_value(const int step) {
     if (capture_active) return;
-    const int slot = focused_slot();
 
-    if (slot == REMAP_DEVICE_ITEM && has_other_device()) {
-        cycle_to_next_device();
-    } else if (slot == REMAP_LAYOUT_ITEM) {
+    if (list_frame_focused()) {
+        cycle_device(step);
+    } else if (list_frame_current_row() == row_layout) {
         cycle_layout();
     }
 }
 
-static void handle_dpad_right(void) {
-    if (capture_active) return;
-    const int slot = focused_slot();
+static void handle_dpad_left(void) {
+    change_value(-1);
+}
 
-    if (slot == REMAP_DEVICE_ITEM && has_other_device()) {
-        cycle_to_next_device();
-    } else if (slot == REMAP_LAYOUT_ITEM) {
-        cycle_layout();
-    }
+static void handle_dpad_right(void) {
+    change_value(+1);
 }
 
 static void handle_dpad_up(void) {
@@ -673,98 +706,48 @@ static void handle_dpad_down_hold(void) {
     check_focus();
 }
 
-static void handle_page_up(void) {
-    if (capture_active) return;
-
-    handle_list_nav_page_up();
-    check_focus();
+static void handle_frame_prev(void) {
+    cycle_device(-1);
 }
 
-static void handle_page_down(void) {
-    if (capture_active) return;
+static void handle_frame_next(void) {
+    cycle_device(+1);
+}
 
-    handle_list_nav_page_down();
-    check_focus();
+static void add_row(const int row, const char *label, const char *value, const char *glyph) {
+    row_panels[row] = mux_box_new(ui_pnl_content);
+    apply_theme_list_panel(row_panels[row]);
+
+    row_labels[row] = mux_text_new(row_panels[row]);
+    apply_theme_option_item_label(&theme, row_labels[row], label, 1);
+
+    row_values[row] = mux_text_new(row_panels[row]);
+    apply_theme_list_value(&theme, row_values[row], value);
+
+    row_glyphs[row] = mux_image_new(row_panels[row]);
+    apply_theme_list_glyph(&theme, row_glyphs[row], mux_module, glyph);
 }
 
 static void init_navigation_group(void) {
     reset_ui_groups();
 
-    {
-        device_panel = mux_box_new(ui_pnl_content);
-        apply_theme_list_panel(device_panel);
-
-        device_label = mux_text_new(device_panel);
-        apply_theme_option_item_label(&theme, device_label, lang.muxremap.input_label, 1);
-
-        device_value = mux_text_new(device_panel);
-        apply_theme_list_value(&theme, device_value, ctrl_name[0] ? ctrl_name : lang.generic.unknown);
-
-        device_glyph = mux_image_new(device_panel);
-        apply_theme_list_glyph(&theme, device_glyph, mux_module, "input");
-
-        mux_set_data(device_panel, (void *) (intptr_t) REMAP_DEVICE_ITEM);
-
-        mux_focus_list_add(ui_group, device_label);
-        mux_focus_list_add(ui_group_value, device_value);
-        mux_focus_list_add(ui_group_glyph, device_glyph);
-        mux_focus_list_add(ui_group_panel, device_panel);
-    }
-
-    {
-        layout_panel = mux_box_new(ui_pnl_content);
-        apply_theme_list_panel(layout_panel);
-
-        layout_label = mux_text_new(layout_panel);
-        apply_theme_option_item_label(&theme, layout_label, lang.muxremap.layout_label, 1);
-
-        layout_value = mux_text_new(layout_panel);
-        apply_theme_list_value(
-            &theme, layout_value, remap_layout == 1 ? lang.muxremap.layout_modern : lang.muxremap.layout_retro
-        );
-
-        layout_glyph = mux_image_new(layout_panel);
-        apply_theme_list_glyph(&theme, layout_glyph, mux_module, "layout");
-
-        mux_focus_list_add(ui_group, layout_label);
-        mux_focus_list_add(ui_group_value, layout_value);
-        mux_focus_list_add(ui_group_glyph, layout_glyph);
-        mux_focus_list_add(ui_group_panel, layout_panel);
-
-        mux_set_data(layout_panel, (void *) (intptr_t) REMAP_LAYOUT_ITEM);
-    }
+    add_row(
+        row_layout, lang.muxremap.layout_label,
+        remap_layout == 1 ? lang.muxremap.layout_modern : lang.muxremap.layout_retro, "layout"
+    );
 
     for (int i = 0; i < REMAP_SLOT_COUNT; i++) {
-        mux_item_t *panel = mux_box_new(ui_pnl_content);
-        apply_theme_list_panel(panel);
-
-        mux_item_t *label = mux_text_new(panel);
-        apply_theme_option_item_label(&theme, label, slot_defs[i].label, 1);
-
-        char val_label[PHYS_LABEL_SIZE];
-        phys_to_label(phys[i], val_label);
-        mux_item_t *value = mux_text_new(panel);
-        apply_theme_list_value(&theme, value, val_label);
-
-        mux_item_t *glyph = mux_image_new(panel);
-        apply_theme_list_glyph(&theme, glyph, mux_module, "input");
-
-        mux_focus_list_add(ui_group, label);
-        mux_focus_list_add(ui_group_value, value);
-        mux_focus_list_add(ui_group_glyph, glyph);
-        mux_focus_list_add(ui_group_panel, panel);
-
-        mux_set_data(panel, (void *) (intptr_t) i);
-
-        item_panels[i] = panel;
-        item_labels[i] = label;
-        item_values[i] = value;
-        item_glyphs[i] = glyph;
+        char value[PHYS_LABEL_SIZE];
+        phys_to_label(phys[i], value);
+        add_row(row_slots + i, slot_defs[i].label, value, "input");
     }
 
-    ui_count_static = REMAP_SLOT_COUNT + 2;
+    list_frame_init(
+        &theme, ui_pnl_content, device_frames, device_total > 0 ? device_total : 1, row_panels, row_labels, row_glyphs,
+        row_values, row_count
+    );
+    list_frame_replace(device_frames, device_total > 0 ? device_total : 1, find_board_index());
 
-    mux_layout_now(ui_pnl_content);
     gen_step_movement(0, +1, 2, 0, 1);
     check_focus();
 }
@@ -797,8 +780,13 @@ int muxremap_main(void) {
 
     init_ui_common_screen(&theme, &device, &lang, lang.muxtweakgen.inputremap);
 
-    remap_dev_idx = find_board_index();
-    detect_device_at(remap_dev_idx);
+    SDL_SetGamepadEventsEnabled(true);
+    SDL_SetJoystickEventsEnabled(true);
+    SDL_PumpEvents();
+    SDL_UpdateJoysticks();
+
+    scan_devices();
+    select_device(find_board_index());
     load_current_mapping();
 
     init_elements();
@@ -825,15 +813,15 @@ int muxremap_main(void) {
                 [mux_input_dpad_right] = handle_dpad_right,
                 [mux_input_dpad_up] = handle_dpad_up,
                 [mux_input_dpad_down] = handle_dpad_down,
-                [mux_input_l1] = handle_page_up,
-                [mux_input_r1] = handle_page_down,
+                [mux_input_l1] = handle_frame_prev,
+                [mux_input_r1] = handle_frame_next,
             },
         .hold_handler =
             {
                 [mux_input_dpad_up] = handle_dpad_up_hold,
                 [mux_input_dpad_down] = handle_dpad_down_hold,
-                [mux_input_l1] = handle_page_up,
-                [mux_input_r1] = handle_page_down,
+                [mux_input_l1] = handle_frame_prev,
+                [mux_input_r1] = handle_frame_next,
             },
         .raw_event_handler = raw_event_capture,
     };

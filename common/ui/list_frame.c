@@ -242,6 +242,18 @@ void list_frame_apply(void) {
     list_frame_reposition();
 }
 
+void list_frame_replace(const list_frame *list, const int count, const int selected) {
+    if (!list_frame_active() || !list || count <= 0 || count > LIST_FRAME_MAX) return;
+
+    for (int i = 0; i < count; i++)
+        frames[i] = list[i];
+
+    frame_count = count;
+    current = selected >= 0 && selected < count ? selected : 0;
+
+    list_frame_apply();
+}
+
 void list_frame_reposition(void) {
     if (!list_frame_active() || !content || !mux_exists(content)) return;
 

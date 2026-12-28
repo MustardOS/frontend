@@ -2119,7 +2119,6 @@ static const lang_field lang_fields[] = {
     {"muxremap", LANG_OFF(muxremap.waiting), lang_specific, "Press any input..."},
     {"muxremap", LANG_OFF(muxremap.already_used), lang_specific, "Already in use"},
     {"muxremap", LANG_OFF(muxremap.core_missing), lang_specific, "Core controls required"},
-    {"muxremap", LANG_OFF(muxremap.input_label), lang_specific, "Controller"},
     {"muxremap", LANG_OFF(muxremap.layout_label), lang_specific, "Active Layout"},
     {"muxremap", LANG_OFF(muxremap.layout_retro), lang_specific, "Retro"},
     {"muxremap", LANG_OFF(muxremap.layout_modern), lang_specific, "Modern"},

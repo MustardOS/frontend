@@ -283,6 +283,21 @@ static void smart_pro_set_rumble_strength(void *ctx, unsigned int strength_perce
     if (dev) device_rumble_set_strength(&dev->rumble, strength_percent);
 }
 
+static int smart_pro_wait_fds(void *ctx, int *fds, int max) {
+    const struct smart_pro_device *dev = ctx;
+    int count = 0;
+    if (count < max) fds[count++] = dev->left.c.fd;
+    if (count < max) fds[count++] = dev->right.c.fd;
+    const int pad = gamepad_get_fd(dev->left.c.gp);
+    if (count < max && pad >= 0) fds[count++] = pad;
+    return count;
+}
+
+static int smart_pro_busy(void *ctx) {
+    const struct smart_pro_device *dev = ctx;
+    return device_rumble_active(&dev->rumble) || turbo_running(dev->turbo, dev->turbo_count);
+}
+
 const struct device_backend tui_spoon_profile = {
     .id = "tui-spoon",
     .name = "TRIMUI SMART PRO",
@@ -298,6 +313,8 @@ const struct device_backend tui_spoon_profile = {
             .refresh = smart_pro_refresh,
             .set_rumble_strength = smart_pro_set_rumble_strength,
             .close = smart_pro_close,
+            .wait_fds = smart_pro_wait_fds,
+            .busy = smart_pro_busy,
         },
     .poll_interval_us = 1000,
 };

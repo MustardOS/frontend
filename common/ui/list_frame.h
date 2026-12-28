@@ -16,6 +16,8 @@ int list_frame_init(
     mux_item_t **labels, mux_item_t **glyphs, mux_item_t **values, int total_rows
 );
 
+void list_frame_replace(const list_frame *list, int count, int selected);
+
 int list_frame_active(void);
 
 int list_frame_focused(void);

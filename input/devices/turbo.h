@@ -35,6 +35,8 @@ void turbo_initialise_bindings(struct turbo_binding *bindings, size_t count, con
 
 void turbo_refresh_flags(struct turbo_binding *bindings, size_t count);
 
+int turbo_running(const struct turbo_binding *bindings, size_t count);
+
 int turbo_note_physical(struct turbo_binding *bindings, size_t count, unsigned short code, int pressed);
 
 void turbo_process_frame(

@@ -98,6 +98,18 @@ static int initialise_pin(int pin) {
     return sunxi_gpio_set_cfgpin((uint32_t) pin, SUNXI_GPIO_INPUT);
 }
 
+static void watch_pins(const struct brick_state *st) {
+    int pins[brick_button_count + brick_hat_pin_count + 1];
+    size_t count = 0;
+    for (size_t i = 0; i < brick_button_count; ++i) {
+        if (st->buttons[i].gpio >= 0) pins[count++] = st->buttons[i].gpio;
+    }
+    for (size_t i = 0; i < brick_hat_pin_count; ++i)
+        pins[count++] = st->hat_pins[i];
+    pins[count++] = brick_gpio_switch;
+    if (sunxi_gpio_watch(pins, count) < 0) fprintf(stderr, "Button signals are not available, reading on a timer\n");
+}
+
 static int poll_switch(struct brick_state *st) {
     int val = sunxi_gpio_input((uint32_t) brick_gpio_switch);
     if (val < 0) {
@@ -162,6 +174,7 @@ int brick_initialise(
     st->turbo_count = brick_turbo_cfg_count;
     turbo_initialise_bindings(st->turbo, st->turbo_count, brick_turbo_cfg);
     st->toggle_dpad = 1;
+    watch_pins(st);
     *ctx = st;
     return 0;
 }
@@ -171,6 +184,7 @@ int brick_poll(void *ctx) {
     if (!device_rumble_poll(&st->rumble, st->gp)) {
         return 0;
     }
+    sunxi_gpio_watch_clear();
     device_dirty_reset(&st->dirty, poll_switch(st));
 
     for (size_t i = 0; i < brick_button_count; ++i) {
@@ -263,6 +277,20 @@ static void brick_set_rumble_strength(void *ctx, unsigned int strength_percent) 
     if (st) device_rumble_set_strength(&st->rumble, strength_percent);
 }
 
+static int brick_wait_fds(void *ctx, int *fds, int max) {
+    const struct brick_state *st = ctx;
+    int count = 0;
+    if (count < max) fds[count++] = sunxi_gpio_watch_fd();
+    const int pad = gamepad_get_fd(st->gp);
+    if (count < max && pad >= 0) fds[count++] = pad;
+    return count;
+}
+
+static int brick_busy(void *ctx) {
+    const struct brick_state *st = ctx;
+    return sunxi_gpio_watch_fd() < 0 || device_rumble_active(&st->rumble) || turbo_running(st->turbo, st->turbo_count);
+}
+
 const struct device_backend tui_brick_profile = {
     .id = "tui-brick",
     .name = "TRIMUI BRICK",
@@ -277,6 +305,8 @@ const struct device_backend tui_brick_profile = {
             .refresh = brick_refresh,
             .set_rumble_strength = brick_set_rumble_strength,
             .close = brick_close,
+            .wait_fds = brick_wait_fds,
+            .busy = brick_busy,
         },
     .poll_interval_us = 2000,
 };

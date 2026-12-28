@@ -151,6 +151,7 @@ typedef struct {
 
 static tracked_device devices[MAX_INPUT_DEVICES];
 static int device_count = 0;
+static mux_nav_type external_nav = NAV_NONE;
 
 #define INPUT_WATCH_EXTRA_MAX 4
 
@@ -1196,8 +1197,10 @@ static void open_all_input_devices(void) {
         }
     }
 
+    external_nav = NAV_NONE;
     for (int i = 0; i < device_count; i++) {
         if (devices[i].instance != primary_instance) assign_extra_player_slot(devices[i].instance, devices[i].guid);
+        if (!mux_input_is_board_guid(devices[i].guid)) external_nav = NAV_LEFT_STICK;
     }
 }
 
@@ -1361,7 +1364,7 @@ void mux_input_set_gate(const mux_input_gate gate) {
 static void dispatch_input(const mux_input_options *opts, mux_input_type mux_type, const mux_input_action action) {
     // Remap input mux_types when using left stick as D-pad. (We still track pressed and held status for
     // the stick and D-pad inputs separately to avoid unintuitive hold behavior.)
-    if (opts->remap_to_dpad) mux_type = remap_stick_to_dpad(opts->nav, mux_type);
+    if (opts->remap_to_dpad) mux_type = remap_stick_to_dpad(opts->nav | external_nav, mux_type);
 
     if (swallowed_keys & BIT(mux_type)) {
         if (action == mux_input_release) swallowed_keys &= ~BIT(mux_type);
@@ -1478,12 +1481,14 @@ static void handle_inputs(const mux_input_options *opts) {
     uint64_t vertical = BIT(mux_input_dpad_up) | BIT(mux_input_dpad_down);
     uint64_t horizontal = BIT(mux_input_dpad_left) | BIT(mux_input_dpad_right);
 
-    if (opts->remap_to_dpad && opts->nav & NAV_LEFT_STICK) {
+    const mux_nav_type nav = opts->nav | external_nav;
+
+    if (opts->remap_to_dpad && nav & NAV_LEFT_STICK) {
         vertical |= BIT(mux_input_ls_up) | BIT(mux_input_ls_down);
         horizontal |= BIT(mux_input_ls_left) | BIT(mux_input_ls_right);
     }
 
-    if (opts->remap_to_dpad && opts->nav & NAV_RIGHT_STICK) {
+    if (opts->remap_to_dpad && nav & NAV_RIGHT_STICK) {
         vertical |= BIT(mux_input_rs_up) | BIT(mux_input_rs_down);
         horizontal |= BIT(mux_input_rs_left) | BIT(mux_input_rs_right);
     }

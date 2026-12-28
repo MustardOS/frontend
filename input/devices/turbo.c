@@ -39,6 +39,13 @@ void turbo_refresh_flags(struct turbo_binding *bindings, size_t count) {
     }
 }
 
+int turbo_running(const struct turbo_binding *bindings, size_t count) {
+    for (size_t i = 0; i < count; ++i) {
+        if (bindings[i].state.enabled && bindings[i].state.physical_down) return 1;
+    }
+    return 0;
+}
+
 int turbo_note_physical(struct turbo_binding *bindings, size_t count, unsigned short code, int pressed) {
     struct turbo_binding *binding = find_binding(bindings, count, code);
     if (!binding) {

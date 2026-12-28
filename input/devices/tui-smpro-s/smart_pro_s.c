@@ -276,6 +276,19 @@ static void smart_pro_s_refresh(void *ctx) {
     }
 }
 
+static int smart_pro_s_wait_fds(void *ctx, int *fds, int max) {
+    const struct smart_pro_s_device *dev = ctx;
+    int count = 0;
+    if (count < max) fds[count++] = dev->left.c.fd;
+    if (count < max) fds[count++] = dev->right.c.fd;
+    return count;
+}
+
+static int smart_pro_s_busy(void *ctx) {
+    const struct smart_pro_s_device *dev = ctx;
+    return turbo_running(dev->turbo, dev->turbo_count);
+}
+
 const struct device_backend tui_smpro_s_profile = {
     .id = "tui-smpro-s",
     .name = "TRIMUI SMART PRO S",
@@ -290,6 +303,8 @@ const struct device_backend tui_smpro_s_profile = {
             .poll = smart_pro_s_poll,
             .refresh = smart_pro_s_refresh,
             .close = smart_pro_s_close,
+            .wait_fds = smart_pro_s_wait_fds,
+            .busy = smart_pro_s_busy,
         },
     .poll_interval_us = 1000,
 };
