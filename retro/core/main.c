@@ -834,7 +834,7 @@ static void pace_core_output(const uint64_t frame_start, const unsigned frames, 
 }
 
 void core_prime_audio(void) {
-    if (!audio_bridge_is_active() || active_core_freezes_children) return;
+    if (!audio_bridge_is_active() || active_core_freezes_children || !audio_bridge_drc_output_frames()) return;
     runahead_settle_cheevo();
     runahead_invalidate();
 
@@ -845,6 +845,7 @@ void core_prime_audio(void) {
     unsigned primed = 0;
     hw_render_bridge_context_save();
     while (primed < max_frames && audio_bridge_queued_ms() < audio_bridge_prefill_target_ms()) {
+        const uint64_t before = audio_bridge_drc_output_frames();
         input_bridge_begin_run();
         audio_bridge_notify_buffer_status();
         current_core.retro_run();
@@ -854,6 +855,7 @@ void core_prime_audio(void) {
 
         audio_bridge_flush_sample_fifo();
         primed++;
+        if (audio_bridge_drc_output_frames() == before) break;
     }
     rumble_bridge_commit();
     hw_render_bridge_context_restore();
@@ -1259,6 +1261,7 @@ int main(const int argc, char *argv[]) {
     const uint32_t content_started_at = SDL_GetTicks();
     int peeking = 0;
     int prev_paused = 0;
+    uint64_t previous_audio_frames = 0;
     int peer_wait_visible = 0;
     int peer_wait_kind = 0;
     uint32_t peer_wait_redraw_at = 0;
@@ -1503,14 +1506,18 @@ int main(const int argc, char *argv[]) {
             const int ff_active = speed_multiplier > 1.0001;
             const int slowmo_active = speed_multiplier < 0.9999;
 
+            const uint64_t audio_frames = audio_bridge_drc_output_frames();
+            const int audio_advanced = audio_frames > previous_audio_frames;
+            previous_audio_frames = audio_frames;
+
             unsigned frames = 1;
             if (ff_active) {
                 ff_frame_credit += speed_multiplier - 1.0;
                 const unsigned extra = (unsigned) ff_frame_credit;
                 frames += extra;
                 ff_frame_credit -= (double) extra;
-            } else if (!netplay_active && audio_bridge_is_prefilling() && session_settings.fps_limit != fps_limit_50
-                       && !slowmo_active && audio_bridge_is_active()
+            } else if (audio_advanced && !netplay_active && audio_bridge_is_prefilling()
+                       && session_settings.fps_limit != fps_limit_50 && !slowmo_active
                        && audio_bridge_queued_ms() < audio_bridge_low_water_ms()) {
                 ff_frame_credit = 0.0;
                 unsigned extra = AUDIO_MAX_CATCHUP;
@@ -1529,7 +1536,8 @@ int main(const int argc, char *argv[]) {
                 frames = 1 + extra;
             } else {
                 ff_frame_credit = 0.0;
-                if (!slowmo_active && !audio_bridge_is_prefilling()) frames += draw_catchup_frames(loop_now);
+                if (audio_advanced && !slowmo_active && !audio_bridge_is_prefilling())
+                    frames += draw_catchup_frames(loop_now);
             }
             hold_present = draw_catchup_hold && frames > 1;
 
