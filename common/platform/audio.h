@@ -34,8 +34,6 @@ extern int fe_snd;
 extern int fe_bgm;
 extern int is_silence_playing;
 extern mux_music *current_bgm;
-extern int bgm_volume;
-extern int nav_volume;
 
 int play_sound_wait(int sound);
 
@@ -47,11 +45,11 @@ int sound_file_path(int snd_type, int sound, char *out, size_t out_size);
 
 void free_sound_cache(void);
 
-void set_nav_volume(int volume);
+void set_nav_volume(int percent);
 
 void free_bgm(void);
 
-void set_bgm_volume(int volume);
+void set_bgm_volume(int percent);
 
 void play_random_bgm(void);
 

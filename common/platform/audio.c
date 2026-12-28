@@ -19,14 +19,13 @@
 #include <common/base/strutil.h>
 #include <common/content/content.h>
 #include <common/base/options.h>
+#include <common/base/util.h>
 
 int fe_snd;
 int fe_bgm;
 cached_sound sound_cache[sound_total];
 int is_silence_playing = 0;
 mux_music *current_bgm = NULL;
-int bgm_volume = 90;
-int nav_volume = 90;
 
 const char *snd_names[sound_total] = {"confirm", "back",     "keypress", "navigate",  "error",      "muos",
                                       "reboot",  "shutdown", "startup",  "info_open", "info_close", "option"};
@@ -253,18 +252,13 @@ void free_sound_cache(void) {
     }
 }
 
-void set_nav_volume(int volume) {
-    if (volume < 0) volume = 0;
-    if (volume > MUX_MIX_MAX_VOLUME) volume = MUX_MIX_MAX_VOLUME;
-    if (volume == nav_volume) return;
+static int mix_volume(const int percent) {
+    return pct_to_int(percent, 0, MUX_MIX_MAX_VOLUME);
+}
 
-    nav_volume = volume;
-
-    for (int i = 0; i < sound_total; i++) {
-        if (sound_cache[i].chunk) {
-            mux_sound_volume(sound_cache[i].chunk, nav_volume);
-        }
-    }
+void set_nav_volume(const int percent) {
+    for (int i = 0; i < sound_total; i++)
+        if (sound_cache[i].chunk) mux_sound_volume(sound_cache[i].chunk, mix_volume(percent));
 }
 
 void free_bgm(void) {
@@ -285,15 +279,8 @@ static void free_bgm_files(void) {
     bgm_file_count = 0;
 }
 
-void set_bgm_volume(int volume) {
-    if (current_bgm) {
-        if (volume < 0) volume = 0;
-        if (volume > MUX_MIX_MAX_VOLUME) volume = MUX_MIX_MAX_VOLUME;
-        if (volume == bgm_volume) return;
-
-        bgm_volume = volume;
-        mux_music_volume(bgm_volume);
-    }
+void set_bgm_volume(const int percent) {
+    if (current_bgm) mux_music_volume(mix_volume(percent));
 }
 
 static int bgm_held;
@@ -331,7 +318,7 @@ void play_random_bgm(void) {
     current_bgm = mux_music_load(path);
     if (current_bgm) {
         is_silence_playing = 0;
-        mux_music_volume(config.settings.general.bgmvol * MUX_MIX_MAX_VOLUME / 100);
+        mux_music_volume(mix_volume(config.settings.general.bgmvol));
         mux_music_play(current_bgm, 1);
     }
 }
@@ -477,6 +464,8 @@ static void load_sound_cache_locked(const int snd_type) {
             sound_cache[i].chunk = NULL;
         }
     }
+
+    set_nav_volume(config.settings.general.soundvol);
 
     snd_loaded_type = snd_type;
     mux_mix_query(&snd_loaded_frequency, &snd_loaded_format, &snd_loaded_channels);

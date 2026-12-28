@@ -2256,7 +2256,11 @@ static void apply_custom_menu_nav(void) {
 }
 
 static void leave(const int save) {
-    if (!save) revert_font_settings();
+    if (!save) {
+        revert_font_settings();
+        set_bgm_volume(config.settings.general.bgmvol);
+        set_nav_volume(config.settings.general.soundvol);
+    }
 
     if (save && save_custom_options() < 0) {
         dialogue_open(&msg_dlg, &theme);
@@ -2328,12 +2332,10 @@ static void handle_a(void) {
         case menu_music_volume:
             toast_message(lang.muxcustom.music.set, tst_wait_s);
             set_bgm_volume(pct_to_int(mux_option_get(ui_dro_music_volume_custom), 0, 100));
-            music_volume_original = pct_to_int(mux_option_get(ui_dro_music_volume_custom), 0, 100);
             break;
         case menu_sound_volume:
             toast_message(lang.muxcustom.sound.set, tst_wait_s);
             set_nav_volume(pct_to_int(mux_option_get(ui_dro_sound_volume_custom), 0, 100));
-            sound_volume_original = pct_to_int(mux_option_get(ui_dro_sound_volume_custom), 0, 100);
             break;
         case menu_theme_alternate: {
             char theme_alt[MAX_BUFFER_SIZE];
