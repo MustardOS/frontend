@@ -111,6 +111,7 @@ void load_device(struct mux_device *device) {
     DEV_STR(device->gpu.max_freq_default, "max_freq_default");
     DEV_STR(device->gpu.max_path, "max_path");
     DEV_INT_RANGE(device->gpu.powersave_boost, "powersave_boost", 0, 0, 1);
+    DEV_INT_RANGE(device->gpu.slow_readback, "slow_readback", 0, 0, 1);
 
     cfg_dir_scan(&d, CONF_DEVICE_PATH "fan");
     DEV_STR(device->fan.state, "state");

@@ -1,4 +1,5 @@
 #include <string.h>
+#include <common/platform/device.h>
 #include "coredef.h"
 
 #define COREDEF(IDENT) COREDEF_DECLARE(IDENT)
@@ -18,8 +19,11 @@ const char *coredef_lookup(const char *core_name, const char *key) {
         const struct coredef_core *core = registry[i];
         if (strcmp(core->name, core_name) != 0) continue;
 
-        for (size_t o = 0; o < core->count; o++)
-            if (strcmp(core->options[o].key, key) == 0) return core->options[o].value;
+        for (size_t o = 0; o < core->count; o++) {
+            const struct coredef_option *option = &core->options[o];
+            if (option->slow_readback && !device.gpu.slow_readback) continue;
+            if (strcmp(option->key, key) == 0) return option->value;
+        }
 
         return NULL;
     }

@@ -5,6 +5,7 @@
 struct coredef_option {
     const char *key;
     const char *value;
+    int slow_readback;
 };
 
 // Number of physical control sources a default map has to cover, kept in step with

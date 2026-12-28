@@ -101,6 +101,7 @@ struct mux_device {
         char max_freq_default[MAX_BUFFER_SIZE];
         char max_path[MAX_BUFFER_SIZE];
         int16_t powersave_boost;
+        int16_t slow_readback;
     } gpu;
 
     struct {

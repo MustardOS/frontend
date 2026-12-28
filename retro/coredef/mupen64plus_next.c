@@ -4,6 +4,7 @@ static const struct coredef_option options[] = {
     {.key = "mupen64plus-43screensize", .value = "640x480"},
     {.key = "mupen64plus-EnableNativeResFactor", .value = "1"},
     {.key = "mupen64plus-ThreadedRenderer", .value = "True"},
+    {.key = "mupen64plus-EnableCopyColorToRDRAM", .value = "Off", .slow_readback = 1},
     {.key = "mupen64plus-HybridFilter", .value = "False"},
     {.key = "mupen64plus-EnableOverscan", .value = "Enabled"},
     {.key = "mupen64plus-OverscanTop", .value = "8"},
