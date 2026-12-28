@@ -292,6 +292,26 @@ static void strip_pico8_extension(const char *file_path, char *display) {
     if (dot) *dot = '\0';
 }
 
+static const char *content_extension(const char *file_name) {
+    const size_t len = strlen(file_name);
+    if (content_is_pico8 && (ends_with(file_name, ".p8.png") || ends_with(file_name, ".png.p8")))
+        return file_name + len - strlen(".p8.png");
+
+    const char *dot = strrchr(file_name, '.');
+    return dot ? dot : file_name + len;
+}
+
+static void extend_display_name(content_item *item, const char *suffix) {
+    char extended[MAX_BUFFER_SIZE];
+    snprintf(extended, sizeof(extended), "%s%s", item->display_name, suffix);
+
+    char *display_name = strdup(extended);
+    if (!display_name) return;
+
+    free(item->display_name);
+    item->display_name = display_name;
+}
+
 static int build_content_file_items(char **file_names, char **file_paths, const int file_count) {
     skip_list skiplist;
     init_skiplist(&skiplist);
@@ -336,7 +356,12 @@ static int build_content_file_items(char **file_names, char **file_paths, const 
         resolve_friendly_name(full_path, display);
         if (content_is_pico8) strip_pico8_extension(full_path, display);
 
-        if (add_item(&items, &item_count, name, display, full_path, content_type_item)) added++;
+        content_item *item = add_item(&items, &item_count, name, display, full_path, content_type_item);
+        if (item) {
+            if (config.settings.advanced.extension) extend_display_name(item, content_extension(name));
+            added++;
+        }
+
         free(name);
         free(full_path);
     }
@@ -608,14 +633,9 @@ static void create_content_items(void) {
             new_item->folder_item_count = cnt;
 
             if (config.visual.folder_item_count) {
-                char display_name[MAX_BUFFER_SIZE];
-                snprintf(display_name, sizeof(display_name), "%s (%d)", new_item->display_name, cnt);
-
-                char *new_display = strdup(display_name);
-                if (new_display) {
-                    free(new_item->display_name);
-                    new_item->display_name = new_display;
-                }
+                char item_total[16];
+                snprintf(item_total, sizeof(item_total), " (%d)", cnt);
+                extend_display_name(new_item, item_total);
             }
         }
 

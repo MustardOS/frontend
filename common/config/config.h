@@ -335,6 +335,7 @@ struct mux_config {
             int16_t trust_power;
             int16_t trust_remove;
             int16_t box_art_pad_div;
+            int16_t extension;
         } advanced;
         struct {
             int16_t schedule_mode;

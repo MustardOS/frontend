@@ -3713,6 +3713,7 @@ static const lang_field lang_fields[] = {
     {"muxtweakadv", LANG_OFF(muxtweakadv.trustremove), lang_specific, "Trust Removals"},
     {"muxtweakadv", LANG_OFF(muxtweakadv.usbfunction), lang_specific, "USB Function"},
     {"muxtweakadv", LANG_OFF(muxtweakadv.box_art_pad_div), lang_specific, "Box Art Padding Divisor"},
+    {"muxtweakadv", LANG_OFF(muxtweakadv.extension), lang_specific, "Show File Extensions"},
     {"muxtweakadv", LANG_OFF(muxtweakadv.adb), lang_specific, "Android Debug Bridge"},
     {"muxtweakadv", LANG_OFF(muxtweakadv.mtp), lang_specific, "Media Transfer Protocol"},
     {"muxtweakadv", LANG_OFF(muxtweakadv.rumble_strength), lang_specific, "Rumble Strength"},
@@ -3757,6 +3758,7 @@ static const lang_field lang_fields[] = {
     {"muxtweakadv", LANG_OFF(muxtweakadv.help.trust_remove), lang_specific, "Removing content or resetting settings normally asks you to confirm first. With this on it happens straight away.\n\nWorth thinking twice about, as there is no way back once something has been removed."},
     {"muxtweakadv", LANG_OFF(muxtweakadv.help.usb_function), lang_specific, "What the device offers when you plug it into a computer.\n\nMTP lets you browse your files from the computer, which is what most people want. ADB is a developer connection and is only worth choosing if you know you need it."},
     {"muxtweakadv", LANG_OFF(muxtweakadv.help.box_art_pad_div), lang_specific, "Box Art Padding in Customisation is a percentage, and this decides how much actual space each percent is worth.\n\nA smaller number here makes every percent count for more, so the same padding setting pushes the artwork further from the edge. A larger number makes each percent count for less, so the padding becomes finer to adjust.\n\nLeave it alone unless the padding steps feel too coarse or too gentle."},
+    {"muxtweakadv", LANG_OFF(muxtweakadv.help.extension), lang_specific, "Adds the end of the file name, such as .zip or .chd, to each item in Explore Content.\n\nHandy when you have the same game in more than one format."},
 
     // muxtweakgen
     {"muxtweakgen", LANG_OFF(muxtweakgen.section.options), lang_specific, "Options"},

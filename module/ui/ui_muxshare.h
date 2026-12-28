@@ -649,7 +649,8 @@
     TWEAKADV(lid_switch, "lidswitch")                                                                                  \
     TWEAKADV(hw_render_effects, "shader")                                                                              \
     TWEAKADV(hardware_scaler, "hwscaler")                                                                              \
-    TWEAKADV(box_art_pad_div, "boxartpaddiv")
+    TWEAKADV(box_art_pad_div, "boxartpaddiv")                                                                          \
+    TWEAKADV(extension, "extension")
 
 #define TWEAKADV_AUDIO_ELEMENTS                                                                                        \
     TWEAKADV(volume, "volume")                                                                                         \

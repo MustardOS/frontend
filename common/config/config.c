@@ -178,6 +178,7 @@ static const cfg_field cfg_fields[] = {
     {CONF_CONFIG_PATH "settings/advanced", "trust_power", CFG_OFF(settings.advanced.trust_power), 0, {.i = 1}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/advanced", "trust_remove", CFG_OFF(settings.advanced.trust_remove), 0, {.i = 0}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/advanced", "boxartpaddiv", CFG_OFF(settings.advanced.box_art_pad_div), 0, {.i = 3}, 1, 0, 5},
+    {CONF_CONFIG_PATH "settings/advanced", "extension", CFG_OFF(settings.advanced.extension), 0, {.i = 0}, 1, 0, 1},
 
     {CONF_DEVICE_PATH "board", "strength", CFG_OFF(settings.advanced.rumble_strength), 0, {.i = 100}, 1, 0, 100},
 

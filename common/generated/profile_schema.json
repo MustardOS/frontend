@@ -389,6 +389,27 @@
       ]
     },
     {
+      "key": "settings/advanced/extension",
+      "group": "advanced",
+      "type": "int",
+      "default": "0",
+      "min": 0,
+      "max": 1,
+      "label": "Show File Extensions",
+      "module": "muxtweakadv",
+      "help": "Adds the end of the file name, such as .zip or .chd, to each item in Explore Content.\n\nHandy when you have the same game in more than one format.",
+      "options": [
+        {
+          "value": "0",
+          "label": "Disabled"
+        },
+        {
+          "value": "1",
+          "label": "Enabled"
+        }
+      ]
+    },
+    {
       "key": "settings/advanced/font",
       "group": "advanced",
       "type": "int",

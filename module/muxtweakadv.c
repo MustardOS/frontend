@@ -187,6 +187,7 @@ static void save_tweak_options(void) {
     CHECK_AND_SAVE_STD(tweakadv, trust_remove, "settings/advanced/trust_remove", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, usb_function, "settings/advanced/usb_function", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, box_art_pad_div, "settings/advanced/boxartpaddiv", INT, 0);
+    CHECK_AND_SAVE_STD(tweakadv, extension, "settings/advanced/extension", INT, 0);
 
     CHECK_AND_SAVE_DEV(tweakadv, second_part, "storage/sdcard/num", INT, 1);
     CHECK_AND_SAVE_DEV(tweakadv, usb_part, "storage/usb/num", INT, 1);
@@ -256,6 +257,7 @@ static void init_navigation_group(void) {
     INIT_OPTION_ITEM(-1, tweakadv, hw_render_effects, lang.muxtweakadv.hwrendereffects, "shader", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, hardware_scaler, lang.muxtweakadv.hardwarescaler, "hwscaler", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, box_art_pad_div, lang.muxtweakadv.box_art_pad_div, "boxartpaddiv", NULL, 0);
+    INIT_OPTION_ITEM(-1, tweakadv, extension, lang.muxtweakadv.extension, "extension", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, volume, lang.muxtweakadv.volume.title, "volume", volume_options, 4);
     INIT_OPTION_ITEM(-1, tweakadv, inc_volume, lang.muxtweakadv.incvolume, "incvolume", NULL, 0);
     INIT_OPTION_ITEM(-1, tweakadv, audio_ready, lang.muxtweakadv.audioready, "audioready", disabled_enabled, 2);

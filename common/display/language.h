@@ -3907,6 +3907,7 @@ struct mux_lang {
         char trustremove[MAX_BUFFER_SIZE];
         char usbfunction[MAX_BUFFER_SIZE];
         char box_art_pad_div[MAX_BUFFER_SIZE];
+        char extension[MAX_BUFFER_SIZE];
         char adb[MAX_BUFFER_SIZE];
         char mtp[MAX_BUFFER_SIZE];
         char rumble_strength[MAX_BUFFER_SIZE];
@@ -3983,6 +3984,7 @@ struct mux_lang {
             char trust_remove[MAX_BUFFER_SIZE];
             char usb_function[MAX_BUFFER_SIZE];
             char box_art_pad_div[MAX_BUFFER_SIZE];
+            char extension[MAX_BUFFER_SIZE];
         } help;
     } muxtweakadv;
 
