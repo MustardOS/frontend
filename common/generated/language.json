@@ -1213,14 +1213,20 @@
   },
   "muxapp": {
     "Applications install from archives through the Archive Manager.": "Applications install from archives through the Archive Manager.",
+    "Archive": "Archive",
+    "Archive Manager": "Archive Manager",
     "Everything on your device that is not typically a game. Tools, utilities, ports and the odd bit of fun.\n\nPress A to launch one, and MENU to read what the highlighted application does.": "Everything on your device that is not typically a game. Tools, utilities, ports and the odd bit of fun.\n\nPress A to launch one, and MENU to read what the highlighted application does.",
     "Install applications, updates, themes and other packages you have copied onto your device.": "Install applications, updates, themes and other packages you have copied onto your device.",
     "Loading application": "Loading application",
+    "Mustard Terminal": "Mustard Terminal",
     "No Applications Found": "No Applications Found",
     "Open a command-line terminal with a controller-friendly on-screen keyboard.": "Open a command-line terminal with a controller-friendly on-screen keyboard.",
     "Run the bundled maintenance scripts, covering diagnostics, clearing caches and mounting storage.": "Run the bundled maintenance scripts, covering diagnostics, clearing caches and mounting storage.",
+    "Task Toolkit": "Task Toolkit",
+    "Terminal": "Terminal",
     "Third Party Application": "Third Party Application",
-    "This application did not come with MustardOS, so we cannot vouch for how it behaves or help when it misbehaves.\n\nPlease take any problems with it to its creator.\n\nThis is only mentioned once!": "This application did not come with MustardOS, so we cannot vouch for how it behaves or help when it misbehaves.\n\nPlease take any problems with it to its creator.\n\nThis is only mentioned once!"
+    "This application did not come with MustardOS, so we cannot vouch for how it behaves or help when it misbehaves.\n\nPlease take any problems with it to its creator.\n\nThis is only mentioned once!": "This application did not come with MustardOS, so we cannot vouch for how it behaves or help when it misbehaves.\n\nPlease take any problems with it to its creator.\n\nThis is only mentioned once!",
+    "Toolkit": "Toolkit"
   },
   "muxappcon": {
     "Application Option": "Application Option",

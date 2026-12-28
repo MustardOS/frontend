@@ -298,6 +298,16 @@ struct mux_lang {
             char archive[MAX_BUFFER_SIZE];
             char terminal[MAX_BUFFER_SIZE];
             char task[MAX_BUFFER_SIZE];
+        } name;
+        struct {
+            char archive[MAX_BUFFER_SIZE];
+            char terminal[MAX_BUFFER_SIZE];
+            char task[MAX_BUFFER_SIZE];
+        } grid;
+        struct {
+            char archive[MAX_BUFFER_SIZE];
+            char terminal[MAX_BUFFER_SIZE];
+            char task[MAX_BUFFER_SIZE];
         } help;
         struct {
             char title[MAX_BUFFER_SIZE];
