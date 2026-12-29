@@ -23,6 +23,7 @@
 #include "../core/muxretro.h"
 #include "../coredef/coredef.h"
 #include "../coreinfo/coreinfo.h"
+#include "../input/button_layout.h"
 #include "../input/core_input_meta.h"
 #include "../input/deck.h"
 #include "../input/rumble.h"
@@ -180,6 +181,53 @@ _Static_assert(COREDEF_SOURCE_COUNT == PORT_SOURCE_COUNT, "coredef control maps 
 // a handheld can supply its own, see coredef_source_target()
 static const int *active_source_target = default_source_target;
 
+static int board_source_target[PORT_SOURCE_COUNT];
+static int board_layout_ready = 0;
+
+static int port_names_board(const struct session_settings_t *settings, const int port) {
+    return settings->port_assignment[port] == port_assignment_remembered
+           && strcmp(settings->port_device_key[port], "builtin") == 0;
+}
+
+static int port_uses_board(const struct session_settings_t *settings, const int port) {
+    if (!board_layout_ready) return 0;
+    if (port_names_board(settings, port)) return 1;
+    if (port != 0 || settings->port_assignment[port] != port_assignment_auto) return 0;
+
+    for (int other = 1; other < MUX_INPUT_PORT_COUNT; other++)
+        if (port_names_board(settings, other)) return 0;
+
+    return 1;
+}
+
+static const int *port_default_map(const struct session_settings_t *settings, const int port) {
+    return port_uses_board(settings, port) ? board_source_target : active_source_target;
+}
+
+static int port_default_device(const struct session_settings_t *settings, const int port) {
+    const unsigned preferred = core_input_meta_preferred_device(port);
+    if (preferred || !port_uses_board(settings, port)) return (int) preferred;
+    return (int) core_input_meta_six_button_device(port);
+}
+
+static void note_port_maps(const int **maps) {
+    for (int port = 0; port < MUX_INPUT_PORT_COUNT; port++)
+        maps[port] = port_default_map(&session_settings, port);
+}
+
+static void follow_port_maps(const int *const *before) {
+    for (int port = 0; port < MUX_INPUT_PORT_COUNT; port++) {
+        const int *now = port_default_map(&session_settings, port);
+        if (now == before[port]) continue;
+
+        for (int source = 0; source < PORT_SOURCE_COUNT; source++) {
+            int *target = &session_settings.port_source_target[port][source];
+            if (session_settings.port_source_macro[port][source] < 0 && *target == before[port][source])
+                *target = now[source];
+        }
+    }
+}
+
 static void apply_optimised_settings(struct session_settings_t *settings);
 
 static int texture_filter_allowed(const int mode) {
@@ -240,11 +288,12 @@ static struct session_settings_t default_settings(void) {
     out.speed_limiter = device.board.speed_limiter;
 
     for (int port = 0; port < MUX_INPUT_PORT_COUNT; port++) {
-        out.port_device_id[port] = (int) core_input_meta_preferred_device(port);
+        out.port_device_id[port] = port_default_device(&out, port);
         out.port_stick_forced[port] = 0;
 
+        const int *map = port_default_map(&out, port);
         for (int source = 0; source < PORT_SOURCE_COUNT; source++) {
-            out.port_source_target[port][source] = active_source_target[source];
+            out.port_source_target[port][source] = map[source];
             out.port_source_macro[port][source] = -1;
         }
     }
@@ -372,17 +421,19 @@ static const int sram_flush_choices[] = {0, 15, 30, 60, 90, 120, 240, 300};
 static const int frame_delay_choices[] = {FRAME_DELAY_OFF, FRAME_DELAY_AUTO, 1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16};
 #define FRAME_DELAY_CHOICE_COUNT ((int) (sizeof(frame_delay_choices) / sizeof(frame_delay_choices[0])))
 
-static const int hotkey_button_choices[] = {mux_input_b,       mux_input_x,       mux_input_y,        mux_input_l1,
-                                            mux_input_r1,      mux_input_l2,      mux_input_r2,       mux_input_l3,
-                                            mux_input_r3,      mux_input_select,  mux_input_start,    mux_input_ls_up,
-                                            mux_input_ls_down, mux_input_ls_left, mux_input_ls_right, mux_input_rs_up,
-                                            mux_input_rs_down, mux_input_rs_left, mux_input_rs_right};
+static const int hotkey_button_choices[] = {mux_input_b,        mux_input_c,     mux_input_x,       mux_input_y,
+                                            mux_input_z,        mux_input_l1,    mux_input_r1,      mux_input_l2,
+                                            mux_input_r2,       mux_input_l3,    mux_input_r3,      mux_input_select,
+                                            mux_input_start,    mux_input_ls_up, mux_input_ls_down, mux_input_ls_left,
+                                            mux_input_ls_right, mux_input_rs_up, mux_input_rs_down, mux_input_rs_left,
+                                            mux_input_rs_right};
 
-static const int hotkey_button_values[] = {HOTKEY_UNBOUND,  mux_input_b,       mux_input_x,       mux_input_y,
-                                           mux_input_l1,    mux_input_r1,      mux_input_l2,      mux_input_r2,
-                                           mux_input_l3,    mux_input_r3,      mux_input_select,  mux_input_start,
-                                           mux_input_ls_up, mux_input_ls_down, mux_input_ls_left, mux_input_ls_right,
-                                           mux_input_rs_up, mux_input_rs_down, mux_input_rs_left, mux_input_rs_right};
+static const int hotkey_button_values[] = {HOTKEY_UNBOUND,    mux_input_b,        mux_input_c,     mux_input_x,
+                                           mux_input_y,       mux_input_z,        mux_input_l1,    mux_input_r1,
+                                           mux_input_l2,      mux_input_r2,       mux_input_l3,    mux_input_r3,
+                                           mux_input_select,  mux_input_start,    mux_input_ls_up, mux_input_ls_down,
+                                           mux_input_ls_left, mux_input_ls_right, mux_input_rs_up, mux_input_rs_down,
+                                           mux_input_rs_left, mux_input_rs_right};
 
 enum setting_validation {
     setting_range,
@@ -1297,6 +1348,19 @@ static void copy_named_settings(struct session_settings_t *target, const struct 
     target->shader_param_count = source->shader_param_count;
 }
 
+static void user_profile_fill_targets(mini_t *ini, struct session_settings_t *values) {
+    for (int port = 0; port < MUX_INPUT_PORT_COUNT; port++) {
+        const int *map = port_default_map(values, port);
+
+        for (int source = 0; source < PORT_SOURCE_COUNT; source++) {
+            char key[32];
+            snprintf(key, sizeof(key), "port%d_src_%d", port, source);
+            if (mini_value_exists(ini, "settings", key) != MINI_OK)
+                values->port_source_target[port][source] = map[source];
+        }
+    }
+}
+
 static int user_profile_load(const char *path, const char *file_name, user_profile *profile) {
     mini_t *ini = safe_ini_load(path, settings_file_limit);
     if (!ini) return 0;
@@ -1354,6 +1418,7 @@ static int user_profile_load(const char *path, const char *file_name, user_profi
 
     const int input_fields = apply_input_settings_to(ini, &profile->values, &fallback, file_name);
     profile->input_present = input_fields > 0;
+    if (profile->input_present && mux_input_board_has(mux_input_c)) user_profile_fill_targets(ini, &profile->values);
     profile->field_count += input_fields;
     profile->field_count += apply_named_settings_to(ini, &profile->values);
 
@@ -1555,10 +1620,14 @@ static int user_profile_write(FILE *file, const char *name, const enum user_prof
             || fprintf(file, "port%d_stick_forced=%d\n", port, session_settings.port_stick_forced[port]) < 0)
             return 0;
 
+        const int *map = mux_input_board_has(mux_input_c) ? port_default_map(&session_settings, port) : NULL;
         for (int source = 0; source < PORT_SOURCE_COUNT; source++) {
-            if (fprintf(file, "port%d_src_%d=%d\n", port, source, session_settings.port_source_target[port][source]) < 0
-                || fprintf(file, "port%d_srcms_%d=%d\n", port, source, session_settings.port_source_turbo[port][source])
-                       < 0
+            const int target = session_settings.port_source_target[port][source];
+            if ((!map || target != map[source]) && fprintf(file, "port%d_src_%d=%d\n", port, source, target) < 0)
+                return 0;
+
+            if (fprintf(file, "port%d_srcms_%d=%d\n", port, source, session_settings.port_source_turbo[port][source])
+                    < 0
                 || fprintf(file, "port%d_macro_%d=%d\n", port, source, session_settings.port_source_macro[port][source])
                        < 0)
                 return 0;
@@ -2067,6 +2136,22 @@ void session_settings_init(const char *core_path_arg, const char *content_path) 
     baseline_settings = session_settings;
 }
 
+void session_settings_apply_button_layout(void) {
+    board_layout_ready = button_layout_build(active_source_target, board_source_target);
+    if (!board_layout_ready) return;
+
+    struct session_settings_t saved = tier_base(1, 1);
+    apply_ini_to(content_ini_path, &saved);
+
+    memcpy(session_settings.port_source_target, saved.port_source_target, sizeof(session_settings.port_source_target));
+    memcpy(
+        baseline_settings.port_source_target, saved.port_source_target, sizeof(baseline_settings.port_source_target)
+    );
+    memcpy(session_settings.port_device_id, saved.port_device_id, sizeof(session_settings.port_device_id));
+    memcpy(baseline_settings.port_device_id, saved.port_device_id, sizeof(baseline_settings.port_device_id));
+    input_bridge_apply_controller_ports();
+}
+
 static int write_settings_snapshot(const char *path, const struct session_settings_t *settings) {
     mini_t *ini = mini_create(path);
     if (!ini) return 0;
@@ -2408,6 +2493,7 @@ void session_settings_hotkey_combo_name(const enum hotkey_binding binding, char 
 }
 
 static int hotkey_button_available(const int button) {
+    if (button == mux_input_c || button == mux_input_z) return mux_input_board_has((mux_input_type) button);
     if (button == mux_input_l3 || (button >= mux_input_ls_up && button <= mux_input_ls_right))
         return device.board.has_stick >= 1;
     if (button == mux_input_r3 || (button >= mux_input_rs_up && button <= mux_input_rs_right))
@@ -3105,9 +3191,13 @@ void session_settings_cycle_port_controller(const int port, const int direction)
         return;
     }
 
+    const int *before[MUX_INPUT_PORT_COUNT];
+    note_port_maps(before);
+
     session_settings_set_port_role(port, port_role_player);
     session_settings.port_assignment[port] = modes[next];
     snprintf(session_settings.port_device_key[port], sizeof(session_settings.port_device_key[port]), "%s", keys[next]);
+    follow_port_maps(before);
 }
 
 void session_settings_port_summary(const int port, char *buf, const size_t len) {
@@ -3238,6 +3328,12 @@ static const char *port_label(const int port) {
 int session_settings_default_source_target(const int source) {
     if (source < 0 || source >= PORT_SOURCE_COUNT) return -1;
     return active_source_target[source];
+}
+
+int session_settings_port_default_target(const int port, const int source) {
+    if (port < 0 || port >= MUX_INPUT_PORT_COUNT || source < 0 || source >= PORT_SOURCE_COUNT) return -1;
+    if (session_settings_port_deck_position(port) >= 0) return active_source_target[source];
+    return port_default_map(&session_settings, port)[source];
 }
 
 int session_settings_port_is_deck(const int port) {
@@ -3636,9 +3732,9 @@ void session_settings_source_value(const int port, const int source, char *buf, 
     }
 }
 
-int session_settings_target_for_button(const int pressed_type) {
+int session_settings_target_for_button(const int port, const int pressed_type) {
     for (int i = 0; i < PORT_DIGITAL_COUNT; i++) {
-        if (session_settings_source_types[i] == pressed_type) return active_source_target[i];
+        if (session_settings_source_types[i] == pressed_type) return session_settings_port_default_target(port, i);
     }
 
     for (int i = PORT_DIGITAL_COUNT; i < PORT_SOURCE_COUNT; i++) {
@@ -3763,7 +3859,7 @@ int session_settings_stick_forced(const int port, const int index) {
 }
 
 int session_settings_set_source_by_button(const int port, const int source, const int pressed_type) {
-    const int target = session_settings_target_for_button(pressed_type);
+    const int target = session_settings_target_for_button(port, pressed_type);
     if (target < 0) return 0;
 
     return session_settings_set_source_target(port, source, target);
@@ -3875,7 +3971,7 @@ int session_settings_switch_source_turbo_style(const int port, const int source)
 
 void session_settings_reset_source(const int port, const int source) {
     if (port < 0 || port >= MUX_INPUT_PORT_COUNT || source < 0 || source >= PORT_SOURCE_COUNT) return;
-    session_settings_source_target(port)[source] = active_source_target[source];
+    session_settings_source_target(port)[source] = session_settings_port_default_target(port, source);
     session_settings_source_turbo(port)[source] = 0;
     session_settings_source_macro(port)[source] = -1;
     deck_sync_macro(port, source);
@@ -3913,7 +4009,7 @@ void session_settings_clear_macro_references(const int macro_index) {
 
 static void reset_button_map(const int port) {
     for (int s = 0; s < PORT_SOURCE_COUNT; s++) {
-        session_settings_source_target(port)[s] = active_source_target[s];
+        session_settings_source_target(port)[s] = session_settings_port_default_target(port, s);
         session_settings_source_turbo(port)[s] = 0;
         session_settings_source_macro(port)[s] = -1;
         deck_sync_macro(port, s);
@@ -3956,6 +4052,9 @@ const char *session_settings_turbo_rate_name(const int rate) {
 void session_settings_reset_input_port(const int port) {
     if (port < 0 || port >= MUX_INPUT_PORT_COUNT) return;
 
+    const int *before[MUX_INPUT_PORT_COUNT];
+    note_port_maps(before);
+
     if (port == 0) {
         session_settings.port_assignment[port] = port_assignment_remembered;
         snprintf(session_settings.port_device_key[port], sizeof(session_settings.port_device_key[port]), "builtin");
@@ -3964,9 +4063,10 @@ void session_settings_reset_input_port(const int port) {
         session_settings.port_device_key[port][0] = '\0';
     }
 
-    session_settings.port_device_id[port] = (int) core_input_meta_preferred_device(port);
+    session_settings.port_device_id[port] = port_default_device(&session_settings, port);
     session_settings.port_role[port] = port_role_player;
     session_settings.port_deck[port] = -1;
+    follow_port_maps(before);
     reset_button_map(port);
 }
 

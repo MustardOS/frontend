@@ -27,15 +27,15 @@ struct gamepad {
     int hat_remote[2];
     int hat_sent[2];
     int stick_present[4];
+    unsigned short stick_code[4];
     int stick_min[4];
     int stick_max[4];
     int stick_physical[4];
     int stick_remote[4];
     int stick_sent[4];
+    unsigned int stick_invert;
     int physical_locked;
 };
-
-static const unsigned short stick_codes[4] = {ABS_X, ABS_Y, ABS_RX, ABS_RY};
 
 static void record_local_activity(void) {
     static long long last_activity;
@@ -59,14 +59,24 @@ static void record_local_activity(void) {
 }
 
 static int stick_index(const unsigned short code) {
-    for (int i = 0; i < 4; ++i) {
-        if (stick_codes[i] == code) return i;
+    switch (code) {
+        case ABS_X:
+            return 0;
+        case ABS_Y:
+            return 1;
+        case ABS_RX:
+        case ABS_Z:
+            return 2;
+        case ABS_RY:
+        case ABS_RZ:
+            return 3;
+        default:
+            return -1;
     }
-    return -1;
 }
 
 static int stick_centre(const struct gamepad *gp, const int index) {
-    return gp->stick_min[index] + (gp->stick_max[index] - gp->stick_min[index]) / 2;
+    return gp->stick_min[index] + (gp->stick_max[index] - gp->stick_min[index] + 1) / 2;
 }
 
 static int flush_events(struct gamepad *gp) {
@@ -265,6 +275,7 @@ struct gamepad *gamepad_initialise(const struct gamepad_desc *desc) {
         const int stick = stick_index(desc->axes[i].code);
         if (stick < 0) continue;
         gp->stick_present[stick] = 1;
+        gp->stick_code[stick] = desc->axes[i].code;
         gp->stick_min[stick] = desc->axes[i].min;
         gp->stick_max[stick] = desc->axes[i].max;
         gp->stick_physical[stick] = gp->stick_remote[stick] = gp->stick_sent[stick] = stick_centre(gp, stick);
@@ -326,14 +337,26 @@ void gamepad_emit_key(struct gamepad *gp, const unsigned short code, const int v
     send_key(gp, code);
 }
 
+static int physical_stick(const struct gamepad *gp, const int index) {
+    const int centre = stick_centre(gp, index);
+    if (gp->physical_locked) return centre;
+    if (!(gp->stick_invert >> index & 1u)) return gp->stick_physical[index];
+    return 2 * centre - gp->stick_physical[index];
+}
+
 static void send_stick(struct gamepad *gp, const int index) {
     const int centre = stick_centre(gp, index);
-    const int physical = gp->physical_locked ? centre : gp->stick_physical[index];
+    const int physical = physical_stick(gp, index);
     const int remote = gp->stick_remote[index];
     const int value = abs(remote - centre) > abs(physical - centre) ? remote : physical;
     if (value == gp->stick_sent[index]) return;
     gp->stick_sent[index] = value;
-    emit_event(gp, EV_ABS, stick_codes[index], value);
+    emit_event(gp, EV_ABS, gp->stick_code[index], value);
+}
+
+static void send_sticks(struct gamepad *gp) {
+    for (int i = 0; i < 4; ++i)
+        if (gp->stick_present[i]) send_stick(gp, i);
 }
 
 void gamepad_emit_abs(struct gamepad *gp, const unsigned short code, const int value) {
@@ -434,9 +457,15 @@ int gamepad_lock_physical(struct gamepad *gp, const int locked) {
         send_hat(gp, 0);
         send_hat(gp, 1);
     }
-    for (int i = 0; i < 4; ++i)
-        if (gp->stick_present[i]) send_stick(gp, i);
+    send_sticks(gp);
     return gp->pending_count != before;
+}
+
+void gamepad_invert_sticks(struct gamepad *gp, const unsigned int axes) {
+    if (!gp || gp->stick_invert == axes) return;
+    gp->stick_invert = axes;
+    send_sticks(gp);
+    gamepad_sync(gp);
 }
 
 void gamepad_emit_sw(struct gamepad *gp, const unsigned short code, const int value) {

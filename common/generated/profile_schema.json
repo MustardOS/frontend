@@ -762,6 +762,64 @@
       ]
     },
     {
+      "key": "settings/advanced/invert_left",
+      "group": "advanced",
+      "type": "int",
+      "default": "0",
+      "min": 0,
+      "max": 3,
+      "label": "Invert Left Stick",
+      "module": "muxtweakadv",
+      "help": "Reverses the left stick in the menus and in everything you play.\n\nX Axis swaps left and right, Y Axis swaps up and down, and Both Axes swaps all four. Controllers you connect are not changed.",
+      "options": [
+        {
+          "value": "0",
+          "label": "Disabled"
+        },
+        {
+          "value": "1",
+          "label": "X Axis"
+        },
+        {
+          "value": "2",
+          "label": "Y Axis"
+        },
+        {
+          "value": "3",
+          "label": "Both Axes"
+        }
+      ]
+    },
+    {
+      "key": "settings/advanced/invert_right",
+      "group": "advanced",
+      "type": "int",
+      "default": "0",
+      "min": 0,
+      "max": 3,
+      "label": "Invert Right Stick",
+      "module": "muxtweakadv",
+      "help": "Reverses the right stick in the menus and in everything you play.\n\nX Axis swaps left and right, Y Axis swaps up and down, and Both Axes swaps all four. Controllers you connect are not changed.",
+      "options": [
+        {
+          "value": "0",
+          "label": "Disabled"
+        },
+        {
+          "value": "1",
+          "label": "X Axis"
+        },
+        {
+          "value": "2",
+          "label": "Y Axis"
+        },
+        {
+          "value": "3",
+          "label": "Both Axes"
+        }
+      ]
+    },
+    {
       "key": "settings/advanced/led",
       "group": "advanced",
       "type": "int",

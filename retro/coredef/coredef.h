@@ -6,6 +6,7 @@ struct coredef_option {
     const char *key;
     const char *value;
     int slow_readback;
+    int six_button;
 };
 
 // Number of physical control sources a default map has to cover, kept in step with
@@ -58,6 +59,7 @@ int coredef_threaded_run(const char *core_name);
     COREDEF(flycastvl)                                                                                                 \
     COREDEF(freej2me)                                                                                                  \
     COREDEF(gambatte)                                                                                                  \
+    COREDEF(karashi)                                                                                                   \
     COREDEF(km_fbneo_xtreme_amped)                                                                                     \
     COREDEF(km_ludicrousn64_2k22_xtreme_amped)                                                                         \
     COREDEF(km_mame2003_xtreme_amped)                                                                                  \

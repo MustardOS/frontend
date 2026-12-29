@@ -61,8 +61,8 @@ static const unsigned short sp_s_keys[] = {BTN_SOUTH,  BTN_EAST, BTN_WEST,   BTN
                                            BTN_SELECT, BTN_MODE, BTN_THUMBR, BTN_THUMBL, BTN_TL2, BTN_TR2};
 
 static const struct gamepad_abs_desc sp_s_axes[] = {
-    SP_S_AXIS_DESC(ABS_X, -32767, 32767),  SP_S_AXIS_DESC(ABS_Y, -32767, 32767), SP_S_AXIS_DESC(ABS_RX, -32767, 32767),
-    SP_S_AXIS_DESC(ABS_RY, -32767, 32767), SP_S_AXIS_DESC(ABS_HAT0X, -1, 1),     SP_S_AXIS_DESC(ABS_HAT0Y, -1, 1),
+    SP_S_AXIS_DESC(ABS_X, -32768, 32767),  SP_S_AXIS_DESC(ABS_Y, -32768, 32767), SP_S_AXIS_DESC(ABS_RX, -32768, 32767),
+    SP_S_AXIS_DESC(ABS_RY, -32768, 32767), SP_S_AXIS_DESC(ABS_HAT0X, -1, 1),     SP_S_AXIS_DESC(ABS_HAT0Y, -1, 1),
 };
 
 static const unsigned short sp_s_switches[] = {SW_TABLET_MODE};

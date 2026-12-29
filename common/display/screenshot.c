@@ -116,8 +116,8 @@ static uint8_t scale_bits(const uint32_t value, const uint32_t bits) {
 
 static int buffer_is_blank(const uint8_t *buf, const size_t len) {
     size_t nonzero = 0;
-    for (size_t i = 0; i < len; i += BLANK_SAMPLE_STEP) {
-        if (buf[i]) {
+    for (size_t i = 0; i + 2 < len; i += BLANK_SAMPLE_STEP) {
+        if (buf[i] || buf[i + 1] || buf[i + 2]) {
             if (++nonzero >= BLANK_NONZERO_NEEDED) return 0;
         }
     }

@@ -1,5 +1,6 @@
 #include <string.h>
 #include <common/platform/device.h>
+#include <common/platform/input.h>
 #include "coredef.h"
 
 #define COREDEF(IDENT) COREDEF_DECLARE(IDENT)
@@ -22,6 +23,7 @@ const char *coredef_lookup(const char *core_name, const char *key) {
         for (size_t o = 0; o < core->count; o++) {
             const struct coredef_option *option = &core->options[o];
             if (option->slow_readback && !device.gpu.slow_readback) continue;
+            if (option->six_button && !mux_input_board_has(mux_input_c)) continue;
             if (strcmp(option->key, key) == 0) return option->value;
         }
 

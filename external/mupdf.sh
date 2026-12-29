@@ -5,8 +5,10 @@
 VERSION="1.28.6"
 SHA256="dc85000640a45d90ca9b77b061f6ca67cce0c4d4fbecf8819647baf573eef101"
 TARBALL="mupdf-$VERSION-source.tar.gz"
-SOURCE="mupdf-$VERSION-source"
+ARCHIVE="mupdf-$VERSION-source"
 URL="https://mupdf.com/downloads/archive/$TARBALL"
+PATCH_FILE="$EXT_ROOT/patch/mupdf-strbuf-set.patch"
+PATCH_SHA=$(sha256sum "$PATCH_FILE" | cut -d' ' -f1)
 
 SYS_INC="${SYSROOT:+$SYSROOT}/usr/include"
 
@@ -18,18 +20,22 @@ case "$DEVICE" in
 	ARM32*) MUPDF_DEFINES="$MUPDF_DEFINES -marm -Dasm=__asm__" ;;
 esac
 
-ID="$VERSION|static|system-ft-hb-jpeg-z|rodata-fonts|$EXT_ARCH_FLAGS|$MUPDF_DEFINES"
+ID="$VERSION|$PATCH_SHA|static|system-ft-hb-jpeg-z|rodata-fonts|$EXT_ARCH_FLAGS|$MUPDF_DEFINES"
 
 EXT_UP_TO_DATE mupdf lib/libmupdf.a "$ID" && exit 0
 
 EXT_FETCH "$URL" "$TARBALL" "$SHA256"
-EXT_EXTRACT "$TARBALL" "$SOURCE"
+EXT_EXTRACT "$TARBALL" "$ARCHIVE"
 EXT_RESET_WORK mupdf
+
+SOURCE="$EXT_WORK/mupdf/source"
+cp -a "$EXT_SRC/$ARCHIVE" "$SOURCE"
+patch -d "$SOURCE" -p1 <"$PATCH_FILE"
 
 printf 'Building MuPDF %s for %s\n' "$VERSION" "$DEVICE"
 
-make -C "$EXT_SRC/$SOURCE" -j"$EXT_JOBS" libs \
-	OUT="$EXT_WORK/mupdf" \
+make -C "$SOURCE" -j"$EXT_JOBS" libs \
+	OUT="$EXT_WORK/mupdf/build" \
 	build=release \
 	OS=Linux \
 	CC="$EXT_CC" \
@@ -49,8 +55,9 @@ make -C "$EXT_SRC/$SOURCE" -j"$EXT_JOBS" libs \
 
 mkdir -p "$EXT_PREFIX/include" "$EXT_PREFIX/lib"
 rm -rf "$EXT_PREFIX/include/mupdf"
-cp -R "$EXT_SRC/$SOURCE/include/mupdf" "$EXT_PREFIX/include/"
-cp "$EXT_WORK/mupdf/libmupdf.a" "$EXT_WORK/mupdf/libmupdf-third.a" "$EXT_PREFIX/lib/"
+cp -R "$SOURCE/include/mupdf" "$EXT_PREFIX/include/"
+cp "$EXT_WORK/mupdf/build/libmupdf.a" "$EXT_WORK/mupdf/build/libmupdf-third.a" "$EXT_PREFIX/lib/"
+rm -rf "${SOURCE:?}"
 
 EXT_STAMP mupdf "$ID"
 printf 'MuPDF %s installed\n' "$VERSION"

@@ -745,6 +745,10 @@ int session_settings_port_ketchup_route(int port);
 
 int session_settings_default_source_target(int source);
 
+int session_settings_port_default_target(int port, int source);
+
+void session_settings_apply_button_layout(void);
+
 int *session_settings_source_target(int port);
 
 int *session_settings_source_turbo(int port);
@@ -767,7 +771,7 @@ int session_settings_target_at_position(int position);
 
 int session_settings_target_position(int target_id);
 
-int session_settings_target_for_button(int pressed_type);
+int session_settings_target_for_button(int port, int pressed_type);
 
 int session_settings_source_for_input(int pressed_type);
 

@@ -295,6 +295,8 @@ struct mux_config {
             int16_t accelerate;
             int16_t repeat_delay;
             int16_t stick_nav;
+            int16_t invert_left;
+            int16_t invert_right;
             int16_t thermal;
             int16_t font;
             int16_t volume;

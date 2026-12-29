@@ -24,6 +24,7 @@
 #include <time.h>
 #include <unistd.h>
 #include <common/platform/device_key.h>
+#include <common/platform/fbdev.h>
 
 #define DURATION_FINISH (-1)
 #define DURATION_PRESS  (-2)
@@ -953,7 +954,7 @@ static int open_fb(const char *path, fb_t *fb) {
         return -1;
     }
 
-    fb->buffered = strncmp(fb->fix.id, "rockchip", 8) == 0;
+    fb->buffered = fbdev_needs_copy(path, fb->fix.id);
     if (!fb->buffered) {
         fb->mem = mmap(NULL, fb->mem_size, PROT_READ | PROT_WRITE, MAP_SHARED, fb->fd, 0);
         fb->buffered = fb->mem == MAP_FAILED;

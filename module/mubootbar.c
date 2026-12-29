@@ -10,6 +10,7 @@
 #include <sys/mman.h>
 #include <time.h>
 #include <unistd.h>
+#include <common/platform/fbdev.h>
 
 #define EASE_MS     50
 #define CREEP_MS    200
@@ -160,7 +161,7 @@ static int open_fb(const char *path, fb_t *fb) {
     if (pages > MAX_PAGES) pages = MAX_PAGES;
     fb->pages = pages ? (int) pages : 1;
 
-    fb->buffered = strncmp(fix.id, "rockchip", 8) == 0;
+    fb->buffered = fbdev_needs_copy(path, fix.id);
     if (!fb->buffered) {
         fb->mem = mmap(NULL, fb->mem_size, PROT_READ | PROT_WRITE, MAP_SHARED, fb->fd, 0);
         if (fb->mem == MAP_FAILED) {

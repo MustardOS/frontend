@@ -97,6 +97,10 @@ version field (`0x736f`), with a stable, unique product ID between them:
 | `rk-bubble`     |   `0x3504` | `060000006d750000043500006f730000` |
 | `rk-xu-mini-m`  |   `0x3505` | `060000006d750000053500006f730000` |
 | `pwk-v10`       |   `0x3506` | `060000006d750000063500006f730000` |
+| `rk-l35`        |   `0x3507` | `060000006d750000073500006f730000` |
+| `pwk-rgb30`     |   `0x3508` | `060000006d750000083500006f730000` |
+| `pwk-rgb20pro`  |   `0x3509` | `060000006d750000093500006f730000` |
+| `rg-arc-d`      |   `0x350a` | `060000006d7500000a3500006f730000` |
 
 Product IDs are an input compatibility contract. Do **NOT** reuse or renumber one unless the corresponding controller layout intentionally changes. Smart Pro S
 is not A133 based but shares this service identity namespace, _one day!_
@@ -107,6 +111,11 @@ is not A133 based but shares this service identity namespace, _one day!_
 - `BRICK_PRO_ACTIVE_LOW=0` forces Brick Pro buttons to be treated as active-high (defaults to active-low).
 - `/opt/muos/device/config/board/strength` sets rumble strength from 0 to 100 percent. The `muxtweakadv` (Advanced Settings) module writes this board setting in
   5 percent steps.
+- `/opt/muos/device/config/board/stick_adc` reads the sticks from an IIO converter, for a kernel driver that rounds them.
+  It holds the converter's folder, then `channel:first:last` for left X, left Y, right X and right Y. `first` is the raw
+  value at left or up.
+- `/opt/muos/device/config/board/stick_mux` is for a converter that switches one input between the sticks. It holds two
+  GPIO numbers, then the level pair for each axis in the same order, with the first pin as bit 0.
 - `MUOS_RUMBLE_STRENGTH=0..100` overrides the board setting, and `--rumble-strength 0..100` overrides both. A value of
   `0` disables physical movement without changing the advertised controller contract. Defaults to `100`.
 - Sending `SIGHUP` reloads the board strength without recreating the virtual controller. Environment and command line overrides remain fixed for the life of the

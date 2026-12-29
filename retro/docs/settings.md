@@ -86,6 +86,18 @@ that content's settings; they do not alter core options, controls or save data.
 - Core capabilities retain a typed reason when unavailable. Pickles can distinguish an upstream core declaration, a packaged MustardOS compatibility rule and a
   feature that depends on save states, rather than exposing the same generic failure for every case.
 
+## Handhelds with C and Z buttons
+
+When the built-in controls have C and Z buttons, Pickles reads the button names a core reports once the game has loaded:
+
+- A core that names A, B and C has each one placed on the button of the same name, along with X, Y, Z, L and R when it names them.
+- A game that names light, medium and heavy punches and kicks has the punches on X, Y and Z and the kicks on A, B and C.
+- Any other game keeps the usual layout, with Z as L3 and C as R3.
+- Mega Drive cores that would otherwise start with a three button pad start with a six button pad. Karashi uses its core option and PicoDrive its controller
+  type.
+
+This only changes the defaults. Saved buttons and options still win, and other controllers and Ketchup Decks keep the usual layout.
+
 ## Hotkeys
 
 All hotkeys are `MENU + <button>` combos. The Hotkey Buttons submenu changes the second button; choosing one already in use swaps the two assignments so every

@@ -18,6 +18,7 @@ static const board_info_t board_table[] = {
     {"MustardOS QEMU", "qemu-x86_64", board_special_none, nop, nop, nop, NO_EVENT_OFFSET, regular},
 
     {"Generic H36S", "gcs-h36s", board_special_none, nop, nop, nop, NO_EVENT_OFFSET, regular},
+    {"Generic L35", "rk-l35", board_special_none, nop, ev0, nop, NO_EVENT_OFFSET, regular},
     {"MagicX Zero28", "mgx-zero28", board_special_none, nop, nop, nop, NO_EVENT_OFFSET, regular},
 
     {"Anbernic RG28-H", "rg28xx-h", board_special_h700, nop, ev0, nop, NO_EVENT_OFFSET, regular},
@@ -37,6 +38,7 @@ static const board_info_t board_table[] = {
     {"Anbernic RGCUBE-H", "rgcubexx-h", board_special_h700, nop, ev0, nop, NO_EVENT_OFFSET, regular},
     {"Anbernic RGSP", "rgsp", board_special_h700, nop, ev0, ev0, NO_EVENT_OFFSET, regular},
     {"Anbernic RG300X", "rg300x", board_special_none, ev3, ev3, nop, NO_EVENT_OFFSET, regular},
+    {"Anbernic RG ARC-D", "rg-arc-d", board_special_none, nop, ev0, nop, NO_EVENT_OFFSET, regular},
     {"Anbernic Vita Pro", "rg-vita-pro", board_special_vita_pro, ev7, ev0, nop, TOUCH_EVENT_OFFSET(ev7, 1), regular},
 
     {"Batlexp G350", "rk-g350-v", board_special_g350, ev3, ev0, nop, NO_EVENT_OFFSET, regular},
@@ -44,6 +46,8 @@ static const board_info_t board_table[] = {
     {"MagicX XU Mini M", "rk-xu-mini-m", board_special_none, ev4, ev0, nop, NO_EVENT_OFFSET, regular},
     {"GKD Pixel 2", "rk-pixel-2", board_special_pixel_2, ev1, nop, nop, NO_EVENT_OFFSET, regular},
 
+    {"Powkiddy RGB20 Pro", "pwk-rgb20pro", board_special_none, ev1, ev0, nop, NO_EVENT_OFFSET, regular},
+    {"Powkiddy RGB30", "pwk-rgb30", board_special_none, nop, ev0, nop, NO_EVENT_OFFSET, regular},
     {"Powkiddy V10", "pwk-v10", board_special_none, nop, ev0, nop, NO_EVENT_OFFSET, regular},
     {"Powkiddy V20", "pwk-v20", board_special_none, nop, nop, nop, NO_EVENT_OFFSET, regular},
     {"Powkiddy V90S", "pwk-v90s", board_special_none, nop, nop, nop, NO_EVENT_OFFSET, regular},

@@ -2999,6 +2999,7 @@
     "Button": "Button",
     "Button Mapping": "Button Mapping",
     "Bypassed": "Bypassed",
+    "C": "C",
     "Cable": "Cable",
     "Calculating...": "Calculating...",
     "Catalogue": "Catalogue",
@@ -3811,6 +3812,7 @@
     "Y": "Y",
     "Y Offset": "Y Offset",
     "Y Stretch": "Y Stretch",
+    "Z": "Z",
     "Zoom": "Zoom"
   },
   "muxrgb": {
@@ -4286,6 +4288,7 @@
     "Audio Subsystem Wait": "Audio Subsystem Wait",
     "Audio Suspend": "Audio Suspend",
     "Bluetooth": "Bluetooth",
+    "Both Axes": "Both Axes",
     "Box Art Padding Divisor": "Box Art Padding Divisor",
     "Box Art Padding in Customisation is a percentage, and this decides how much actual space each percent is worth.\n\nA smaller number here makes every percent count for more, so the same padding setting pushes the artwork further from the edge. A larger number makes each percent count for less, so the padding becomes finer to adjust.\n\nLeave it alone unless the padding steps feel too coarse or too gentle.": "Box Art Padding in Customisation is a percentage, and this decides how much actual space each percent is worth.\n\nA smaller number here makes every percent count for more, so the same padding setting pushes the artwork further from the edge. A larger number makes each percent count for less, so the padding becomes finer to adjust.\n\nLeave it alone unless the padding steps feel too coarse or too gentle.",
     "Brightness Increment": "Brightness Increment",
@@ -4318,6 +4321,8 @@
     "How quickly the list picks up speed when you hold a direction down.\n\nA lower number gets moving sooner, which suits long lists. A higher number holds a steady pace for longer, which makes it easier to stop on the item you wanted.\n\nRaise it if you keep overshooting.": "How quickly the list picks up speed when you hold a direction down.\n\nA lower number gets moving sooner, which suits long lists. A higher number holds a steady pace for longer, which makes it easier to stop on the item you wanted.\n\nRaise it if you keep overshooting.",
     "In-Game Only": "In-Game Only",
     "Input": "Input",
+    "Invert Left Stick": "Invert Left Stick",
+    "Invert Right Stick": "Invert Right Stick",
     "L Stick Only": "L Stick Only",
     "L/R Stick": "L/R Stick",
     "Lets the audio hardware power down when nothing is playing, which saves a little battery.\n\nThe cost is that the first moment of sound after a quiet spell can be clipped. Turn it off if you keep losing the start of sounds.": "Lets the audio hardware power down when nothing is playing, which saves a little battery.\n\nThe cost is that the first moment of sound after a quiet spell can be clipped. Turn it off if you keep losing the start of sounds.",
@@ -4347,6 +4352,8 @@
     "Records how long you play each item and how often you open it, which is what the Activity Tracker reads.\n\nTurning it off stops anything new being recorded. Whatever has already been tracked is kept.": "Records how long you play each item and how often you open it, which is what the Activity Tracker reads.\n\nTurning it off stops anything new being recorded. Whatever has already been tracked is kept.",
     "Remember Section": "Remember Section",
     "Removing content or resetting settings normally asks you to confirm first. With this on it happens straight away.\n\nWorth thinking twice about, as there is no way back once something has been removed.": "Removing content or resetting settings normally asks you to confirm first. With this on it happens straight away.\n\nWorth thinking twice about, as there is no way back once something has been removed.",
+    "Reverses the left stick in the menus and in everything you play.\n\nX Axis swaps left and right, Y Axis swaps up and down, and Both Axes swaps all four. Controllers you connect are not changed.": "Reverses the left stick in the menus and in everything you play.\n\nX Axis swaps left and right, Y Axis swaps up and down, and Both Axes swaps all four. Controllers you connect are not changed.",
+    "Reverses the right stick in the menus and in everything you play.\n\nX Axis swaps left and right, Y Axis swaps up and down, and Both Axes swaps all four. Controllers you connect are not changed.": "Reverses the right stick in the menus and in everything you play.\n\nX Axis swaps left and right, Y Axis swaps up and down, and Both Axes swaps all four. Controllers you connect are not changed.",
     "Rumble Strength": "Rumble Strength",
     "Runs your own scripts from the hook folder when the device starts, sleeps, wakes, shuts down, connects to or leaves a network, and opens or closes content. Each moment has its own folder, such as hook/startup or hook/content_start.\n\nOnly of use if you have put scripts there yourself. If you have not, this changes nothing.": "Runs your own scripts from the hook folder when the device starts, sleeps, wakes, shuts down, connects to or leaves a network, and opens or closes content. Each moment has its own folder, such as hook/startup or hook/content_start.\n\nOnly of use if you have put scripts there yourself. If you have not, this changes nothing.",
     "Scan Timeout": "Scan Timeout",
@@ -4393,7 +4400,9 @@
     "Which controls move you around the menus, the D-pad, the sticks, or both together.\n\nSet it to whichever you find yourself reaching for. On devices without sticks there is nothing here to change.": "Which controls move you around the menus, the D-pad, the sticks, or both together.\n\nSet it to whichever you find yourself reaching for. On devices without sticks there is nothing here to change.",
     "Which partition on a connected USB drive the device should mount.\n\nAlmost every drive is set up with a single partition, so this stays at 1 unless you have deliberately made more.": "Which partition on a connected USB drive the device should mount.\n\nAlmost every drive is set up with a single partition, so this stays at 1 unless you have deliberately made more.",
     "Which partition on your second card the device should mount.\n\nAlmost every card is set up with a single partition, so this stays at 1 unless you have deliberately made more.": "Which partition on your second card the device should mount.\n\nAlmost every card is set up with a single partition, so this stays at 1 unless you have deliberately made more.",
-    "Writes a great deal of extra detail to the internal logs for working out faults.\n\nOnly turn this on while chasing a problem or if you have been asked to. The logs grow quickly and it does nothing for you day to day.": "Writes a great deal of extra detail to the internal logs for working out faults.\n\nOnly turn this on while chasing a problem or if you have been asked to. The logs grow quickly and it does nothing for you day to day."
+    "Writes a great deal of extra detail to the internal logs for working out faults.\n\nOnly turn this on while chasing a problem or if you have been asked to. The logs grow quickly and it does nothing for you day to day.": "Writes a great deal of extra detail to the internal logs for working out faults.\n\nOnly turn this on while chasing a problem or if you have been asked to. The logs grow quickly and it does nothing for you day to day.",
+    "X Axis": "X Axis",
+    "Y Axis": "Y Axis"
   },
   "muxtweakgen": {
     "Additionals": "Additionals",

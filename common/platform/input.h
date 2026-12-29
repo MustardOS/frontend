@@ -189,6 +189,10 @@ void mux_input_scan_devices(void);
 
 int mux_input_is_board_guid(SDL_GUID guid);
 
+mux_input_type mux_input_board_type(mux_input_type type);
+
+int mux_input_board_has(mux_input_type type);
+
 void mux_input_watch_fd(int fd);
 
 void mux_input_task(const mux_input_options *opts);
@@ -257,6 +261,8 @@ int mux_input_source_count(void);
 int mux_input_source_get(int index, mux_input_source_info *out);
 
 uint64_t mux_input_source_pressed_mask(int index);
+
+mux_input_type mux_input_source_type(int index, mux_input_type type);
 
 void mux_input_source_stick(int index, int stick, int16_t *x, int16_t *y);
 

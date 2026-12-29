@@ -162,8 +162,33 @@ static void parse_gcdb_value(const char *line, const char *gc_key, char *out) {
     if (out[0] == '\0') snprintf(out, out_size, EMPTY_SLOT);
 }
 
+static const char *slot_key(const int idx) {
+    static const struct {
+        const char *gc_key;
+        const char *click;
+        mux_input_type click_type;
+        mux_input_type type;
+    } pairs[] = {
+        {"c", "leftstick", mux_input_l3, mux_input_c},
+        {"c", "rightstick", mux_input_r3, mux_input_c},
+        {"z", "leftstick", mux_input_l3, mux_input_z},
+        {"z", "rightstick", mux_input_r3, mux_input_z},
+    };
+
+    const char *gc_key = slot_defs[idx].gc_key;
+    if (!ctrl_is_board) return gc_key;
+
+    for (size_t i = 0; i < A_SIZE(pairs); i++) {
+        if (mux_input_board_type(pairs[i].click_type) != pairs[i].type) continue;
+        if (strcmp(gc_key, pairs[i].gc_key) == 0) return pairs[i].click;
+        if (strcmp(gc_key, pairs[i].click) == 0) return pairs[i].gc_key;
+    }
+
+    return gc_key;
+}
+
 static void parse_gcdb_slot(const char *line, const int idx) {
-    parse_gcdb_value(line, slot_defs[idx].gc_key, phys[idx]);
+    parse_gcdb_value(line, slot_key(idx), phys[idx]);
 }
 
 static int slot_index_for_key(const char *gc_key) {
@@ -178,7 +203,7 @@ static int slot_index_for_key(const char *gc_key) {
 static int get_board_default_phys(const int idx, char *out) {
     if (!ctrl_is_board || !device.board.sdl_map[0]) return 0;
 
-    parse_gcdb_value(device.board.sdl_map, slot_defs[idx].gc_key, out);
+    parse_gcdb_value(device.board.sdl_map, slot_key(idx), out);
     return strcmp(out, EMPTY_SLOT) != 0;
 }
 
@@ -308,7 +333,7 @@ static void build_mapping_line(char *buf) {
 
     for (int i = 0; i < REMAP_SLOT_COUNT; i++) {
         if (phys[i][0] && strcmp(phys[i], EMPTY_SLOT) != 0)
-            n += snprintf(tmp + n, sizeof(tmp) - (size_t) n, ",%s:%s", slot_defs[i].gc_key, phys[i]);
+            n += snprintf(tmp + n, sizeof(tmp) - (size_t) n, ",%s:%s", slot_key(i), phys[i]);
     }
 
     snprintf(tmp + n, sizeof(tmp) - (size_t) n, ",platform:Linux,");

@@ -1,0 +1,17 @@
+--- a/thirdparty/cmark-gfm/src/buffer.c
++++ b/thirdparty/cmark-gfm/src/buffer.c
+@@ -83,11 +83,10 @@
+   if (len <= 0 || data == NULL) {
+     cmark_strbuf_clear(buf);
+   } else {
+-    if (data != buf->ptr) {
+-      if (len >= buf->asize)
+-        cmark_strbuf_grow(buf, len);
++    if (len >= buf->asize)
++      cmark_strbuf_grow(buf, len);
++    if (data != buf->ptr)
+       memmove(buf->ptr, data, len);
+-    }
+     buf->size = len;
+     buf->ptr[buf->size] = '\0';
+   }

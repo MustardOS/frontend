@@ -40,7 +40,8 @@
 #define BATTERY_REPORTED_STEP     2
 #define BATTERY_REVERSE_SAMPLES   4
 
-#define BATTERY_REPORTED_ZERO_MAX 10
+#define BATTERY_ZERO_GAP_MAX     30
+#define BATTERY_REPORTED_GAP_MAX 60
 
 #define BATTERY_VOLTAGE_SAMPLES 5
 #define BATTERY_WARMUP_CYCLES   3
@@ -73,7 +74,6 @@ static int last_ui_percent = -1;
 static int last_ui_charging = -1;
 
 static int last_written_capacity = -1;
-static int reported_capacity_untrusted = 0;
 static int last_written_voltage = -1;
 static int last_written_charging = -1;
 
@@ -283,7 +283,8 @@ static void build_battery_lookup(void) {
         if (mv >= battery_curve[0].mv) {
             percent = 100;
         } else if (mv <= battery_curve[BATTERY_CURVE_POINTS - 1].mv) {
-            percent = 0;
+            percent =
+                (mv - battery_volt_min) * 10 / (battery_curve[BATTERY_CURVE_POINTS - 1].mv - battery_volt_min + 1);
         } else {
             for (int i = 0; i < BATTERY_CURVE_POINTS - 1; i++) {
                 const int high_mv = battery_curve[i].mv;
@@ -389,6 +390,17 @@ static int read_charge_percent(int *percent) {
     return 1;
 }
 
+typedef struct {
+    int (*read)(int *percent);
+    const char *name;
+    int untrusted;
+} battery_gauge_t;
+
+static battery_gauge_t battery_gauges[] = {
+    {read_capacity_percent, "capacity", 0},
+    {read_charge_percent, "charge", 0},
+};
+
 static void swap_int(int *a, int *b) {
     const int t = *a;
     *a = *b;
@@ -429,6 +441,26 @@ static int voltage_to_percent(int mv, const int charging) {
     if (mv > battery_volt_max) mv = battery_volt_max;
 
     return battery_lookup[mv - battery_volt_min];
+}
+
+static int gauge_is_wrong(const int percent, const int charging) {
+    const int gap = voltage_to_percent(filtered_voltage_mv, charging) - percent;
+    if (percent == 0) return gap >= BATTERY_ZERO_GAP_MAX;
+    return !charging && gap >= BATTERY_REPORTED_GAP_MAX;
+}
+
+static int read_gauge_percent(int *percent, const int charging, const int mv) {
+    for (size_t i = 0; i < A_SIZE(battery_gauges); i++) {
+        battery_gauge_t *gauge = &battery_gauges[i];
+        if (gauge->untrusted || !gauge->read(percent)) continue;
+        if (mv <= 0 || !gauge_is_wrong(*percent, charging)) return 1;
+
+        gauge->untrusted = 1;
+        battery_percent_valid = 0;
+        LOG_WARN("battery", "Reported %s is %d%% at %d mV and will be ignored", gauge->name, *percent, mv);
+    }
+
+    return 0;
 }
 
 static int stabilise_percent(int raw_percent, const int charging) {
@@ -531,21 +563,7 @@ void battery_update(void) {
     }
 
     int reported_percent;
-    int reported = !reported_capacity_untrusted && read_capacity_percent(&reported_percent);
-
-    if (reported && reported_percent == 0 && mv > 0
-        && voltage_to_percent(filtered_voltage_mv, charging) > BATTERY_REPORTED_ZERO_MAX) {
-        reported_capacity_untrusted = 1;
-        reported = 0;
-        LOG_WARN("battery", "Reported capacity is 0%% at %d mV, using the voltage curve instead", filtered_voltage_mv);
-    }
-
-    if (reported) {
-        set_battery_state(mv > 0 ? filtered_voltage_mv : 0, stabilise_reported_percent(reported_percent, charging));
-        return;
-    }
-
-    if (read_charge_percent(&reported_percent)) {
+    if (read_gauge_percent(&reported_percent, charging, mv)) {
         set_battery_state(mv > 0 ? filtered_voltage_mv : 0, stabilise_reported_percent(reported_percent, charging));
         return;
     }

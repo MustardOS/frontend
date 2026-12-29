@@ -99,10 +99,12 @@ void cal_initialise(struct axis_state *axis) {
 
     axis->centre = RAW_CENTRE_DEFAULT;
 
-    axis->neg_span = START_HALF_SPAN;
-    axis->pos_span = START_HALF_SPAN;
+    axis->start_span = START_HALF_SPAN;
+    axis->neg_span = axis->start_span;
+    axis->pos_span = axis->start_span;
 
     axis->deadzone = DEADZONE_USER_MIN;
+    axis->deadzone_min = DEADZONE_USER_MIN;
 
     axis->filt = RAW_CENTRE_DEFAULT;
     axis->prev_filt = RAW_CENTRE_DEFAULT;
@@ -114,6 +116,14 @@ void cal_initialise(struct axis_state *axis) {
     axis->park_count = 0;
 
     recompute_minmax(axis);
+}
+
+void cal_set_start_span(struct axis_state *axis, const double span) {
+    if (axis && !axis->initialised) axis->start_span = clampd(span, MIN_ACTIVE_SPAN, SPAN_MAX);
+}
+
+void cal_set_deadzone_min(struct axis_state *axis, const double deadzone) {
+    if (axis) axis->deadzone_min = clampd(deadzone, DEADZONE_USER_MIN, DEADZONE_USER_MAX);
 }
 
 void cal_seed(struct axis_state *axis, const int raw) {
@@ -154,10 +164,10 @@ static int finish_boot_calibration(struct axis_state *a) {
     a->centre = centre;
     a->filt = centre;
     a->prev_filt = centre;
-    a->neg_span = START_HALF_SPAN;
-    a->pos_span = START_HALF_SPAN;
+    a->neg_span = a->start_span;
+    a->pos_span = a->start_span;
     a->noise_ema = startup_noise;
-    a->deadzone = clampd(DEADZONE_NOISE_BASE + NOISE_MULT * startup_noise, DEADZONE_USER_MIN, DEADZONE_USER_MAX);
+    a->deadzone = clampd(DEADZONE_NOISE_BASE + NOISE_MULT * startup_noise, a->deadzone_min, DEADZONE_USER_MAX);
     a->idle_count = 0;
 
     recompute_minmax(a);
@@ -202,7 +212,7 @@ void cal_update(struct axis_state *axis, const int raw) {
         axis->noise_ema = axis->noise_ema + NOISE_ALPHA * (dev - axis->noise_ema);
 
         const double dz = DEADZONE_NOISE_BASE + NOISE_MULT * axis->noise_ema;
-        axis->deadzone = clampd(dz, DEADZONE_USER_MIN, DEADZONE_USER_MAX);
+        axis->deadzone = clampd(dz, axis->deadzone_min, DEADZONE_USER_MAX);
     }
 
     const int park_near = fabs(axis->filt - axis->centre) <= PARK_BAND;

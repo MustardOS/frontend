@@ -64,6 +64,8 @@ static const struct remote_button remote_buttons[] = {
     {"b", "b", remote_key, BTN_SOUTH, 0},
     {"x", "x", remote_key, BTN_NORTH, 0},
     {"y", "y", remote_key, BTN_WEST, 0},
+    {"c", "c", remote_key, BTN_C, 0},
+    {"z", "z", remote_key, BTN_Z, 0},
     {"l1", "leftshoulder", remote_key, BTN_TL, 0},
     {"r1", "rightshoulder", remote_key, BTN_TR, 0},
     {"l2", "lefttrigger", remote_key, BTN_TL2, 0},
@@ -102,6 +104,15 @@ struct remote_input {
 static int button_available(struct gamepad *gp, const struct remote_button *button, const unsigned short code) {
     if (button->kind == remote_stick) return gamepad_has_stick_axis(gp, code);
     return button->kind == remote_hat ? gamepad_has_hat(gp) : gamepad_has_key(gp, code);
+}
+
+static int code_taken(const struct remote_input *remote, const size_t index) {
+    if (remote_buttons[index].kind != remote_key) return 0;
+    for (size_t i = 0; i < index; ++i) {
+        if (remote_buttons[i].kind == remote_key && remote->available[i] && remote->codes[i] == remote->codes[index])
+            return 1;
+    }
+    return 0;
 }
 
 static int read_sdl_map(char *map, const size_t size) {
@@ -173,7 +184,7 @@ struct remote_input *remote_input_open(struct gamepad *gp, const int verbose) {
     const int buttons_first = map_buttons_first(gp, sdl_map);
     for (size_t i = 0; i < REMOTE_BUTTON_COUNT; ++i) {
         remote->codes[i] = button_code(gp, &remote_buttons[i], sdl_map, buttons_first);
-        remote->available[i] = button_available(gp, &remote_buttons[i], remote->codes[i]);
+        remote->available[i] = button_available(gp, &remote_buttons[i], remote->codes[i]) && !code_taken(remote, i);
     }
 
     remote->fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);

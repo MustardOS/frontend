@@ -2774,8 +2774,10 @@ struct mux_lang {
             char turbo_off[MAX_BUFFER_SIZE];
             char target_a[MAX_BUFFER_SIZE];
             char target_b[MAX_BUFFER_SIZE];
+            char target_c[MAX_BUFFER_SIZE];
             char target_x[MAX_BUFFER_SIZE];
             char target_y[MAX_BUFFER_SIZE];
+            char target_z[MAX_BUFFER_SIZE];
             char target_select[MAX_BUFFER_SIZE];
             char target_start[MAX_BUFFER_SIZE];
             char target_dpad_up[MAX_BUFFER_SIZE];
@@ -3932,6 +3934,13 @@ struct mux_lang {
             char ls_rs[MAX_BUFFER_SIZE];
         } sticknav;
         struct {
+            char left[MAX_BUFFER_SIZE];
+            char right[MAX_BUFFER_SIZE];
+            char x[MAX_BUFFER_SIZE];
+            char y[MAX_BUFFER_SIZE];
+            char both[MAX_BUFFER_SIZE];
+        } invert;
+        struct {
             char title[MAX_BUFFER_SIZE];
             char silent[MAX_BUFFER_SIZE];
             char soft[MAX_BUFFER_SIZE];
@@ -3975,6 +3984,8 @@ struct mux_lang {
             char brightness[MAX_BUFFER_SIZE];
             char volume[MAX_BUFFER_SIZE];
             char stick_nav[MAX_BUFFER_SIZE];
+            char invert_left[MAX_BUFFER_SIZE];
+            char invert_right[MAX_BUFFER_SIZE];
             char disp_suspend[MAX_BUFFER_SIZE];
             char hw_render_effects[MAX_BUFFER_SIZE];
             char hardware_scaler[MAX_BUFFER_SIZE];

@@ -12,12 +12,13 @@
 #include "evdev/portable.h"
 
 static const struct device_backend *const BACKENDS[] = {
-    &tui_smpro_s_profile, &tui_spoon_profile,   &tui_brick_pro_profile, &tui_brick_profile,    &rgsp_profile,
-    &rg28xx_h_profile,    &rg34xx_h_profile,    &rg34xx_sp_profile,     &rg35xx_2024_profile,  &rg35xx_h_profile,
-    &rg35xx_plus_profile, &rg35xx_pro_profile,  &rg35xx_sp_profile,     &rg40xx_h_profile,     &rg40xx_v_profile,
-    &rgcubexx_h_profile,  &gcs_h36s_profile,    &mgx_zero28_profile,    &rk_g350_v_profile,    &rk_pixel_2_profile,
-    &rg300x_profile,      &rg_vita_pro_profile, &rk_bubble_profile,     &rk_xu_mini_m_profile, &rg35xx_og_profile,
-    &pwk_v10_profile,     &pwk_v20_profile,     &pwk_v90s_profile,
+    &tui_smpro_s_profile,  &tui_spoon_profile,   &tui_brick_pro_profile, &tui_brick_profile,    &rgsp_profile,
+    &rg28xx_h_profile,     &rg34xx_h_profile,    &rg34xx_sp_profile,     &rg35xx_2024_profile,  &rg35xx_h_profile,
+    &rg35xx_plus_profile,  &rg35xx_pro_profile,  &rg35xx_sp_profile,     &rg40xx_h_profile,     &rg40xx_v_profile,
+    &rgcubexx_h_profile,   &gcs_h36s_profile,    &mgx_zero28_profile,    &rk_g350_v_profile,    &rk_pixel_2_profile,
+    &rg300x_profile,       &rg_vita_pro_profile, &rk_bubble_profile,     &rk_xu_mini_m_profile, &rg35xx_og_profile,
+    &pwk_v10_profile,      &pwk_v20_profile,     &pwk_v90s_profile,      &rk_l35_profile,       &pwk_rgb30_profile,
+    &pwk_rgb20pro_profile, &rg_arc_d_profile,
 };
 
 static const char board_name_path[] = "/opt/muos/device/config/board/name";

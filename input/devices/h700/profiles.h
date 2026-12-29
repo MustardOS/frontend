@@ -16,15 +16,15 @@ static const unsigned short h700_keys_sticks[] = {
 };
 
 static const struct gamepad_abs_desc h700_axes_stickless[] = {
-    {.code = ABS_X, .min = -32767, .max = 32767},
-    {.code = ABS_Y, .min = -32767, .max = 32767},
+    {.code = ABS_X, .min = -32768, .max = 32767},
+    {.code = ABS_Y, .min = -32768, .max = 32767},
     {.code = ABS_HAT0X, .min = -1, .max = 1},
     {.code = ABS_HAT0Y, .min = -1, .max = 1},
 };
 
 static const struct gamepad_abs_desc h700_axes_sticks[] = {
-    {.code = ABS_X, .min = -32767, .max = 32767},  {.code = ABS_Y, .min = -32767, .max = 32767},
-    {.code = ABS_RX, .min = -32767, .max = 32767}, {.code = ABS_RY, .min = -32767, .max = 32767},
+    {.code = ABS_X, .min = -32768, .max = 32767},  {.code = ABS_Y, .min = -32768, .max = 32767},
+    {.code = ABS_RX, .min = -32768, .max = 32767}, {.code = ABS_RY, .min = -32768, .max = 32767},
     {.code = ABS_HAT0X, .min = -1, .max = 1},      {.code = ABS_HAT0Y, .min = -1, .max = 1},
 };
 

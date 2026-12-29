@@ -22,6 +22,10 @@
 #include "common/tester.h"
 
 #define RUMBLE_STRENGTH_PATH "/opt/muos/device/config/board/strength"
+#define STICK_COUNT_PATH     "/opt/muos/device/config/board/stick"
+#define INVERT_LEFT_PATH     "/opt/muos/config/settings/advanced/invert_left"
+#define INVERT_RIGHT_PATH    "/opt/muos/config/settings/advanced/invert_right"
+#define INVERT_BOTH_AXES     3u
 
 static volatile sig_atomic_t g_running = 1;
 static volatile sig_atomic_t g_reload_config = 0;
@@ -101,6 +105,22 @@ static int load_strength_file(unsigned int *strength) {
         end--;
     *end = '\0';
     return parse_strength(start, strength);
+}
+
+static unsigned int load_number(const char *path) {
+    unsigned int value = 0;
+    FILE *file = fopen(path, "r");
+    if (!file) return 0;
+    if (fscanf(file, "%u", &value) != 1) value = 0;
+    fclose(file);
+    return value;
+}
+
+static unsigned int load_stick_invert(void) {
+    const unsigned int sticks = load_number(STICK_COUNT_PATH);
+    const unsigned int left = sticks > 0 ? load_number(INVERT_LEFT_PATH) & INVERT_BOTH_AXES : 0;
+    const unsigned int right = sticks > 1 ? load_number(INVERT_RIGHT_PATH) & INVERT_BOTH_AXES : 0;
+    return left | right << 2;
 }
 
 static int parse_options(int argc, char **argv, struct service_options *options) {
@@ -351,6 +371,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "Failed to create uinput gamepad for %s\n", backend->name);
         return EXIT_FAILURE;
     }
+    gamepad_invert_sticks(gamepad, load_stick_invert());
 
     struct axis_state lx, ly, rx, ry;
     initialise_axes(&lx, &ly, &rx, &ry);
@@ -392,6 +413,7 @@ int main(int argc, char **argv) {
     while (g_running && backend->ops.poll(device_ctx)) {
         if (g_reload_config) {
             g_reload_config = 0;
+            gamepad_invert_sticks(gamepad, load_stick_invert());
             if (!options.rumble_strength_locked) {
                 unsigned int strength = options.rumble_strength;
                 if (load_strength_file(&strength) == 0 && strength != options.rumble_strength) {

@@ -15,4 +15,6 @@ int core_input_meta_port_type_get(int port, int index, char *desc_out, size_t de
 
 unsigned core_input_meta_preferred_device(int port);
 
+unsigned core_input_meta_six_button_device(int port);
+
 const char *core_input_meta_label(unsigned port, unsigned device, unsigned index, unsigned id);

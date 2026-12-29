@@ -25,8 +25,8 @@ static const unsigned short brick_keys[] = {
 };
 
 static const struct gamepad_abs_desc brick_axes[] = {
-    BRICK_AXIS_DESC(ABS_X, -32767, 32767),
-    BRICK_AXIS_DESC(ABS_Y, -32767, 32767),
+    BRICK_AXIS_DESC(ABS_X, -32768, 32767),
+    BRICK_AXIS_DESC(ABS_Y, -32768, 32767),
     BRICK_AXIS_DESC(ABS_HAT0X, -1, 1),
     BRICK_AXIS_DESC(ABS_HAT0Y, -1, 1),
 };

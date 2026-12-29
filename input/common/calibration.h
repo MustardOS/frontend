@@ -12,11 +12,13 @@ struct axis_state {
 
     double neg_span;
     double pos_span;
+    double start_span;
 
     double min;
     double max;
 
     double deadzone;
+    double deadzone_min;
 
     double filt;
     double prev_filt;
@@ -31,6 +33,10 @@ struct axis_state {
 };
 
 void cal_initialise(struct axis_state *axis);
+
+void cal_set_start_span(struct axis_state *axis, double span);
+
+void cal_set_deadzone_min(struct axis_state *axis, double deadzone);
 
 void cal_seed(struct axis_state *axis, int raw);
 

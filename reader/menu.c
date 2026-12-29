@@ -252,13 +252,14 @@ static const char *sharpness_name(const int value) {
 }
 
 static const int hotkey_choices[] = {
-    mux_input_a,       mux_input_b,         mux_input_x,         mux_input_y,
-    mux_input_l1,      mux_input_r1,        mux_input_l2,        mux_input_r2,
-    mux_input_l3,      mux_input_r3,        mux_input_select,    mux_input_start,
-    mux_input_dpad_up, mux_input_dpad_down, mux_input_dpad_left, mux_input_dpad_right,
+    mux_input_a,         mux_input_b,         mux_input_c,          mux_input_x,     mux_input_y,
+    mux_input_z,         mux_input_l1,        mux_input_r1,         mux_input_l2,    mux_input_r2,
+    mux_input_l3,        mux_input_r3,        mux_input_select,     mux_input_start, mux_input_dpad_up,
+    mux_input_dpad_down, mux_input_dpad_left, mux_input_dpad_right,
 };
 
 static int hotkey_choice_valid(const int button) {
+    if (button == mux_input_c || button == mux_input_z) return mux_input_board_has((mux_input_type) button);
     if (button == mux_input_l3) return device.board.has_stick >= 1;
     if (button == mux_input_r3) return device.board.has_stick >= 2;
     return 1;

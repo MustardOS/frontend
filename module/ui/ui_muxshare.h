@@ -639,6 +639,8 @@
     TWEAKADV(accelerate, "accelerate")                                                                                 \
     TWEAKADV(repeat_delay, "repeat")                                                                                   \
     TWEAKADV(stick_nav, "sticknav")                                                                                    \
+    TWEAKADV(invert_left, "invertleft")                                                                                \
+    TWEAKADV(invert_right, "invertright")                                                                              \
     TWEAKADV(dpad_swap, "dpadswap")                                                                                    \
     TWEAKADV(rumble_strength, "rumble_strength")
 

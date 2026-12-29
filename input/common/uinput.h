@@ -36,6 +36,10 @@ enum muos_gamepad_identity {
     muos_product_rk_bubble = 0x3504,
     muos_product_rk_xu_mini_m = 0x3505,
     muos_product_pwk_v10 = 0x3506,
+    muos_product_rk_l35 = 0x3507,
+    muos_product_pwk_rgb30 = 0x3508,
+    muos_product_pwk_rgb20pro = 0x3509,
+    muos_product_rg_arc_d = 0x350a,
     muos_product_rg300x = 0x4701,
     muos_product_rg35xx_og = 0x5001,
 };
@@ -89,6 +93,8 @@ int gamepad_has_stick_axis(const struct gamepad *gp, unsigned short code);
 int gamepad_remote_stick(struct gamepad *gp, unsigned short code, int value);
 
 int gamepad_lock_physical(struct gamepad *gp, int locked);
+
+void gamepad_invert_sticks(struct gamepad *gp, unsigned int axes);
 
 void gamepad_sync(struct gamepad *gp);
 

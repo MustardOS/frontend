@@ -19,6 +19,7 @@
 #include "../device_rumble.h"
 #include "../../common/calibration.h"
 #include "../../common/uinput.h"
+#include "../../drivers/adc/stick_adc.h"
 #include "../../drivers/evdev/evdev.h"
 #include "../../drivers/rumble/evdev/rumble_evdev.h"
 #include "../../drivers/rumble/sysfs/rumble_sysfs.h"
@@ -26,6 +27,10 @@
 #define PRIVATE_DEVICE_DIR  "/dev/muinput"
 #define PIXEL_SWAP_PATH     "/run/muinput/input_dpad_to_joystick"
 #define KEYMAP_PATH         "/opt/muos/device/config/board/keymap"
+#define STICK_ADC_PATH      "/opt/muos/device/config/board/stick_adc"
+#define STICK_MUX_PATH      "/opt/muos/device/config/board/stick_mux"
+#define STICK_ADC_HALF_SPAN (STICK_ADC_MAX * 0.45)
+#define STICK_ADC_DEADZONE  (STICK_ADC_MAX * 0.025)
 #define RUMBLE_PATH_PATH    "/opt/muos/device/config/board/rumble"
 #define RUMBLE_VALUES_PATH  "/opt/muos/device/config/board/rumble_values"
 #define KEYMAP_MAX          32
@@ -43,6 +48,7 @@ enum portable_layout_id {
     layout_vita,
     layout_bubble,
     layout_xu_mini_m,
+    layout_l35,
     layout_no_axes,
 };
 
@@ -91,6 +97,7 @@ struct portable_state {
     unsigned int auxiliary_retry;
     struct device_rumble_state rumble;
     struct axis_state *axes[4];
+    struct stick_adc sticks;
     int axis_values[4];
     int hat_x;
     int hat_y;
@@ -133,15 +140,15 @@ static const unsigned short vita_keys[] = {
 };
 
 static const struct gamepad_abs_desc portable_axes_stickless[] = {
-    {.code = ABS_X, .min = -32767, .max = 32767},
-    {.code = ABS_Y, .min = -32767, .max = 32767},
+    {.code = ABS_X, .min = -32768, .max = 32767},
+    {.code = ABS_Y, .min = -32768, .max = 32767},
     {.code = ABS_HAT0X, .min = -1, .max = 1},
     {.code = ABS_HAT0Y, .min = -1, .max = 1},
 };
 
 static const struct gamepad_abs_desc portable_axes_sticks[] = {
-    {.code = ABS_X, .min = -32767, .max = 32767},  {.code = ABS_Y, .min = -32767, .max = 32767},
-    {.code = ABS_RX, .min = -32767, .max = 32767}, {.code = ABS_RY, .min = -32767, .max = 32767},
+    {.code = ABS_X, .min = -32768, .max = 32767},  {.code = ABS_Y, .min = -32768, .max = 32767},
+    {.code = ABS_RX, .min = -32768, .max = 32767}, {.code = ABS_RY, .min = -32768, .max = 32767},
     {.code = ABS_HAT0X, .min = -1, .max = 1},      {.code = ABS_HAT0Y, .min = -1, .max = 1},
 };
 
@@ -173,6 +180,8 @@ static const struct gamepad_desc rk_bubble_gamepad =
     PORTABLE_DESC(muos_product_rk_bubble, portable_axes_sticks, portable_keys);
 static const struct gamepad_desc rk_xu_mini_m_gamepad =
     PORTABLE_DESC(muos_product_rk_xu_mini_m, portable_axes_sticks, portable_keys);
+static const struct gamepad_desc rk_l35_gamepad =
+    PORTABLE_DESC(muos_product_rk_l35, portable_axes_sticks, portable_keys);
 static const struct gamepad_desc rg_vita_pro_gamepad =
     PORTABLE_DESC(muos_product_rg_vita_pro, portable_axes_sticks, vita_keys);
 static const struct gamepad_desc rg300x_gamepad =
@@ -181,6 +190,12 @@ static const struct gamepad_desc rg35xx_og_gamepad =
     PORTABLE_DESC(muos_product_rg35xx_og, portable_axes_stickless, portable_keys);
 static const struct gamepad_desc pwk_v10_gamepad =
     PORTABLE_DESC(muos_product_pwk_v10, portable_axes_stickless, portable_keys);
+static const struct gamepad_desc pwk_rgb30_gamepad =
+    PORTABLE_DESC(muos_product_pwk_rgb30, portable_axes_sticks, portable_keys);
+static const struct gamepad_desc pwk_rgb20pro_gamepad =
+    PORTABLE_DESC(muos_product_pwk_rgb20pro, portable_axes_sticks, portable_keys);
+static const struct gamepad_desc rg_arc_d_gamepad =
+    PORTABLE_DESC(muos_product_rg_arc_d, portable_axes_stickless, portable_keys);
 
 #undef PORTABLE_DESC
 
@@ -193,10 +208,14 @@ static const struct portable_profile portable_profiles[] = {
     {"rk-pixel-2", "pixel2_joypad", NULL, &rk_pixel_2_gamepad, layout_pixel2, rumble_rk_pwm, 0, 0, 1},
     {"rk-bubble", "retrogame_joypad", NULL, &rk_bubble_gamepad, layout_bubble, rumble_rk_pwm, 1, 1, 0},
     {"rk-xu-mini-m", "GO-Super Gamepad", NULL, &rk_xu_mini_m_gamepad, layout_xu_mini_m, rumble_rk_pwm, 1, 0, 0},
+    {"rk-l35", "play_joystick", NULL, &rk_l35_gamepad, layout_l35, rumble_board, 1, 1, 0},
     {"rg-vita-pro", "retrogame_joypad", "adc-keys", &rg_vita_pro_gamepad, layout_vita, rumble_vita_pwm, 1, 0, 0},
     {"rg300x", "gpio-keys", NULL, &rg300x_gamepad, layout_standard, rumble_axp, 0, 0, 0, 1},
     {"rg35xx-og", "RG35XX Gamepad", NULL, &rg35xx_og_gamepad, layout_standard, rumble_board, 0, 0, 0, 0},
     {"pwk-v10", "GO-Advance Gamepad (rev 1.1)", NULL, &pwk_v10_gamepad, layout_no_axes, rumble_board, 0, 0, 0, 1},
+    {"pwk-rgb30", "retrogame_joypad", "gpio-keys", &pwk_rgb30_gamepad, layout_bubble, rumble_board, 1, 0, 0, 1},
+    {"pwk-rgb20pro", "retrogame_joypad", NULL, &pwk_rgb20pro_gamepad, layout_bubble, rumble_board, 1, 0, 0, 1},
+    {"rg-arc-d", "retrogame_joypad", "gpio-keys", &rg_arc_d_gamepad, layout_bubble, rumble_board, 0, 0, 0, 0},
 };
 
 static void load_keymap(void) {
@@ -501,6 +520,20 @@ static int source_axis_index(const struct portable_profile *profile, unsigned sh
                 return -1;
         }
     }
+    if (profile->layout == layout_l35) {
+        switch (code) {
+            case ABS_X:
+                return 0;
+            case ABS_RY:
+                return 1;
+            case ABS_RX:
+                return 2;
+            case ABS_Y:
+                return 3;
+            default:
+                return -1;
+        }
+    }
     if (profile->layout == layout_zero28) {
         switch (code) {
             case ABS_X:
@@ -559,7 +592,7 @@ static int normalise_axis(const struct evdev_source *source, unsigned short code
 }
 
 static void seed_axis_calibration(struct portable_state *state) {
-    if (!state->profile->calibrate_sticks) return;
+    if (!state->profile->calibrate_sticks || stick_adc_active(&state->sticks)) return;
     static const unsigned short codes[] = {ABS_X, ABS_Y, ABS_Z, ABS_RX, ABS_RY, ABS_RZ};
     for (size_t i = 0; i < sizeof(codes) / sizeof(codes[0]); ++i) {
         unsigned short code = codes[i];
@@ -573,10 +606,18 @@ static void seed_axis_calibration(struct portable_state *state) {
     }
 }
 
-static void emit_axis(struct portable_state *state, unsigned short source_code, int raw_value) {
+static int set_axis(struct portable_state *state, int index, int value) {
+    if (value == state->axis_values[index]) return 0;
+    state->axis_values[index] = value;
+    gamepad_emit_abs(state->gamepad, output_axis_code(index), value);
+    return 1;
+}
+
+static int emit_axis(struct portable_state *state, unsigned short source_code, int raw_value) {
+    if (stick_adc_active(&state->sticks)) return 0;
     int invert = 0;
     int index = source_axis_index(state->profile, source_code, &invert);
-    if (index < 0 || (!state->profile->has_sticks && index > 1)) return;
+    if (index < 0 || (!state->profile->has_sticks && index > 1)) return 0;
     int value;
     if (state->profile->calibrate_sticks) {
         int raw = scale_axis_raw(&state->source, source_code, raw_value);
@@ -585,11 +626,7 @@ static void emit_axis(struct portable_state *state, unsigned short source_code, 
     } else {
         value = normalise_axis(&state->source, source_code, raw_value);
     }
-    if (invert) value = -value;
-    if (value != state->axis_values[index]) {
-        state->axis_values[index] = value;
-        gamepad_emit_abs(state->gamepad, output_axis_code(index), value);
-    }
+    return set_axis(state, index, invert ? -value : value);
 }
 
 static int source_hat_value(const struct portable_profile *profile, int value) {
@@ -689,6 +726,7 @@ static int portable_initialise(
     load_keymap();
     state->source.fd = -1;
     state->auxiliary.fd = -1;
+    stick_adc_initialise(&state->sticks);
     state->axes[0] = lx;
     state->axes[1] = ly;
     state->axes[2] = rx;
@@ -705,6 +743,7 @@ static int portable_initialise(
         && options->verbose) {
         fprintf(stderr, "Auxiliary input is unavailable for %s\n", profile->id);
     }
+    if (profile->has_sticks) stick_adc_open(&state->sticks, STICK_ADC_PATH, STICK_MUX_PATH);
     seed_axis_calibration(state);
     if (initialise_rumble(state, options) < 0 && options->verbose) {
         fprintf(stderr, "Rumble is unavailable for %s\n", profile->id);
@@ -801,8 +840,7 @@ static int poll_source(struct portable_state *state) {
                         gamepad_emit_abs(state->gamepad, event->code, hat);
                     dirty = 1;
                 } else {
-                    emit_axis(state, event->code, event->value);
-                    dirty = 1;
+                    dirty |= emit_axis(state, event->code, event->value);
                 }
             } else if (event->type == EV_SYN && event->code == SYN_REPORT && dirty) {
                 gamepad_sync(state->gamepad);
@@ -849,10 +887,29 @@ static void poll_auxiliary(struct portable_state *state) {
     if (dirty) gamepad_sync(state->gamepad);
 }
 
+static void poll_sticks(struct portable_state *state) {
+    if (!stick_adc_due(&state->sticks)) return;
+
+    int dirty = 0;
+    int moving = 0;
+    for (int i = 0; i < STICK_ADC_AXES; ++i) {
+        int raw;
+        if (stick_adc_read(&state->sticks, i, &raw) < 0) continue;
+        cal_set_start_span(state->axes[i], STICK_ADC_HALF_SPAN);
+        cal_set_deadzone_min(state->axes[i], STICK_ADC_DEADZONE);
+        cal_update(state->axes[i], raw);
+        dirty |= set_axis(state, i, cal_apply(state->axes[i], raw));
+        moving |= state->axis_values[i] != 0;
+    }
+    if (dirty) gamepad_sync(state->gamepad);
+    stick_adc_pace(&state->sticks, moving);
+}
+
 static int portable_poll(void *context) {
     struct portable_state *state = context;
     if (!device_rumble_poll(&state->rumble, state->gamepad)) return 0;
     if (!poll_source(state)) return 0;
+    poll_sticks(state);
     select_menu_poll(state);
     poll_auxiliary(state);
     return 1;
@@ -881,6 +938,7 @@ static int portable_wait_fds(void *context, int *fds, int max) {
     int count = 0;
     if (count < max && state->source.fd >= 0) fds[count++] = state->source.fd;
     if (count < max && state->auxiliary.fd >= 0) fds[count++] = state->auxiliary.fd;
+    if (count < max && stick_adc_active(&state->sticks)) fds[count++] = state->sticks.timer_fd;
     const int pad = gamepad_get_fd(state->gamepad);
     if (count < max && pad >= 0) fds[count++] = pad;
     return count;
@@ -897,6 +955,7 @@ static void portable_close(void *context) {
     struct portable_state *state = context;
     if (!state) return;
     device_rumble_close(&state->rumble);
+    stick_adc_close(&state->sticks);
     evdev_source_close(&state->auxiliary);
     evdev_source_close(&state->source);
     free(state);
@@ -930,9 +989,13 @@ PORTABLE_BACKEND(rk_g350_v_profile, "rk-g350-v", "G350 V", rk_g350_v_gamepad, 1)
 PORTABLE_BACKEND(rk_pixel_2_profile, "rk-pixel-2", "GKD PIXEL 2", rk_pixel_2_gamepad, 0);
 PORTABLE_BACKEND(rk_bubble_profile, "rk-bubble", "GKD BUBBLE", rk_bubble_gamepad, 1);
 PORTABLE_BACKEND(rk_xu_mini_m_profile, "rk-xu-mini-m", "MAGICX XU MINI M", rk_xu_mini_m_gamepad, 1);
+PORTABLE_BACKEND(rk_l35_profile, "rk-l35", "L35", rk_l35_gamepad, 1);
 PORTABLE_BACKEND(rg_vita_pro_profile, "rg-vita-pro", "ANBERNIC RG VITA PRO", rg_vita_pro_gamepad, 0);
 PORTABLE_BACKEND(rg300x_profile, "rg300x", "ANBERNIC RG300X", rg300x_gamepad, 0);
 PORTABLE_BACKEND(rg35xx_og_profile, "rg35xx-og", "ANBERNIC RG35XX OG", rg35xx_og_gamepad, 0);
 PORTABLE_BACKEND(pwk_v10_profile, "pwk-v10", "POWKIDDY V10", pwk_v10_gamepad, 0);
+PORTABLE_BACKEND(pwk_rgb30_profile, "pwk-rgb30", "POWKIDDY RGB30", pwk_rgb30_gamepad, 1);
+PORTABLE_BACKEND(pwk_rgb20pro_profile, "pwk-rgb20pro", "POWKIDDY RGB20 Pro", pwk_rgb20pro_gamepad, 1);
+PORTABLE_BACKEND(rg_arc_d_profile, "rg-arc-d", "ANBERNIC RG ARC-D", rg_arc_d_gamepad, 0);
 
 #undef PORTABLE_BACKEND

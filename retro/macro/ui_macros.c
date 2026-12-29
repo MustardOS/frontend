@@ -135,7 +135,9 @@ static void describe_assignment(const int position, char *buf) {
 
     for (int s = 0; s < PORT_SOURCE_COUNT; s++) {
         if (session_settings_source_macro(active_port)[s] == macro_index) {
-            snprintf(buf, ROW_VALUE_MAX, "%s", mux_input_label((mux_input_type) session_settings_source_types[s]));
+            const mux_input_type type = (mux_input_type) session_settings_source_types[s];
+            const int port_source = session_settings_resolve_port_source(active_port);
+            snprintf(buf, ROW_VALUE_MAX, "%s", mux_input_label(mux_input_source_type(port_source, type)));
             return;
         }
     }
@@ -477,7 +479,7 @@ static void capture_tick(void) {
             candidate_mask |= BIT(type);
 
             if (new_bits & BIT(type)) {
-                const int target = session_settings_target_for_button(type);
+                const int target = session_settings_target_for_button(active_port, type);
                 if (target >= 0) chord_mask |= (uint16_t) (1u << target);
                 capture_state = capture_recording;
             }

@@ -80,10 +80,14 @@ const char *mux_input_label(const mux_input_type mux_type) {
             return lang.muxretro.settings_screen.target_a;
         case mux_input_b:
             return lang.muxretro.settings_screen.target_b;
+        case mux_input_c:
+            return lang.muxretro.settings_screen.target_c;
         case mux_input_x:
             return lang.muxretro.settings_screen.target_x;
         case mux_input_y:
             return lang.muxretro.settings_screen.target_y;
+        case mux_input_z:
+            return lang.muxretro.settings_screen.target_z;
         case mux_input_l1:
             return lang.muxretro.settings_screen.target_l1;
         case mux_input_l2:
@@ -483,16 +487,58 @@ static void map_vol_buttons(mux_input_type *map, const int down_idx, const int u
     map[up_idx] = mux_input_vol_up;
 }
 
-static int map_sdl_button(const char *name, const mux_input_type type) {
+static int sdl_map_button(const char *name) {
     char field[48];
     snprintf(field, sizeof(field), ",%s:b", name);
 
     const char *value = strstr(device.board.sdl_map, field);
     int index = -1;
-    if (!value || sscanf(value + strlen(field), "%d", &index) != 1 || index < 0 || index >= 32) return 0;
+    if (!value || sscanf(value + strlen(field), "%d", &index) != 1 || index < 0 || index >= 32) return -1;
+
+    return index;
+}
+
+static int map_sdl_button(const char *name, const mux_input_type type) {
+    const int index = sdl_map_button(name);
+    if (index < 0) return 0;
 
     joy_button_map[index] = type;
     return 1;
+}
+
+static mux_input_type board_click_type(const char *click, const mux_input_type type) {
+    const int index = sdl_map_button(click);
+    if (index < 0) return type;
+    if (index == sdl_map_button("c")) return mux_input_c;
+    if (index == sdl_map_button("z")) return mux_input_z;
+    return type;
+}
+
+mux_input_type mux_input_board_type(const mux_input_type type) {
+    static int ready = 0;
+    static mux_input_type left = mux_input_l3;
+    static mux_input_type right = mux_input_r3;
+
+    if (!ready) {
+        left = board_click_type("leftstick", mux_input_l3);
+        right = board_click_type("rightstick", mux_input_r3);
+        ready = 1;
+    }
+
+    if (type == mux_input_l3) return left;
+    if (type == mux_input_r3) return right;
+    return type;
+}
+
+int mux_input_board_has(const mux_input_type type) {
+    return mux_input_board_type(mux_input_l3) == type || mux_input_board_type(mux_input_r3) == type;
+}
+
+static mux_input_type gamepad_button_type(const SDL_JoystickID which, const uint8_t button) {
+    if (button >= SDL_GAMEPAD_BUTTON_COUNT) return mux_input_count;
+
+    const mux_input_type type = controller_button_map[button];
+    return is_board_device(which) ? mux_input_board_type(type) : type;
 }
 
 static int map_sdl_volume_buttons(void) {
@@ -552,8 +598,7 @@ static void init_input_maps(void) {
 
     apply_face_button_layout();
 
-    // TODO: Work out what C and Z would eventually map to,
-    // TODO: as well as the TrimUI Switch fella!
+    // TODO: Work out what the TrimUI Switch fella would eventually map to!
     controller_button_map[SDL_GAMEPAD_BUTTON_LEFT_SHOULDER] = mux_input_l1;
     controller_button_map[SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER] = mux_input_r1;
     controller_button_map[SDL_GAMEPAD_BUTTON_LEFT_STICK] = mux_input_l3;
@@ -679,10 +724,10 @@ static void apply_dir_pair(const mux_input_type neg, const mux_input_type pos, c
     }
 }
 
-static void process_sdl_button(const SDL_GamepadButton btn, const int down) {
+static void process_sdl_button(const SDL_JoystickID which, const uint8_t btn, const int down) {
     if (input_is_suppressed() || btn >= SDL_GAMEPAD_BUTTON_COUNT) return;
 
-    mux_input_type t = controller_button_map[btn];
+    mux_input_type t = gamepad_button_type(which, btn);
 
     if (t == mux_input_count) {
         LOG_DEBUG("input", "Unmapped controller button %d", btn);
@@ -1700,20 +1745,18 @@ static void dispatch_input_event(const SDL_Event *ev, uint32_t *next_retry_tick,
     switch (ev->type) {
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
             if (is_tracked_as_controller(ev->gbutton.which)) {
-                process_sdl_button(ev->gbutton.button, 1);
-                if (ev->gbutton.button < SDL_GAMEPAD_BUTTON_COUNT) {
-                    update_extra_player_button(ev->gbutton.which, controller_button_map[ev->gbutton.button], 1);
-                    update_primary_pressed(ev->gbutton.which, controller_button_map[ev->gbutton.button], 1);
-                }
+                const mux_input_type type = gamepad_button_type(ev->gbutton.which, ev->gbutton.button);
+                process_sdl_button(ev->gbutton.which, ev->gbutton.button, 1);
+                update_extra_player_button(ev->gbutton.which, type, 1);
+                update_primary_pressed(ev->gbutton.which, type, 1);
             }
             break;
         case SDL_EVENT_GAMEPAD_BUTTON_UP:
             if (is_tracked_as_controller(ev->gbutton.which)) {
-                process_sdl_button(ev->gbutton.button, 0);
-                if (ev->gbutton.button < SDL_GAMEPAD_BUTTON_COUNT) {
-                    update_extra_player_button(ev->gbutton.which, controller_button_map[ev->gbutton.button], 0);
-                    update_primary_pressed(ev->gbutton.which, controller_button_map[ev->gbutton.button], 0);
-                }
+                const mux_input_type type = gamepad_button_type(ev->gbutton.which, ev->gbutton.button);
+                process_sdl_button(ev->gbutton.which, ev->gbutton.button, 0);
+                update_extra_player_button(ev->gbutton.which, type, 0);
+                update_primary_pressed(ev->gbutton.which, type, 0);
             }
             break;
         case SDL_EVENT_GAMEPAD_AXIS_MOTION:
@@ -2166,12 +2209,29 @@ int mux_input_source_get(const int index, mux_input_source_info *out) {
     return 1;
 }
 
+static uint64_t board_click_mask(const uint64_t mask) {
+    static const mux_input_type clicks[] = {mux_input_l3, mux_input_r3};
+    uint64_t out = mask;
+
+    for (size_t i = 0; i < A_SIZE(clicks); i++) {
+        const mux_input_type type = mux_input_board_type(clicks[i]);
+        if (type == clicks[i] || !(mask & BIT(type))) continue;
+        out = (out & ~BIT(type)) | BIT(clicks[i]);
+    }
+
+    return out;
+}
+
+mux_input_type mux_input_source_type(const int index, const mux_input_type type) {
+    return index == 0 && is_board_device(primary_instance) ? mux_input_board_type(type) : type;
+}
+
 uint64_t mux_input_source_pressed_mask(const int index) {
     if (index == 0)
-        return reconciled_source_mask(
+        return board_click_mask(reconciled_source_mask(
             primary_source.pressed, primary_source.stick_x[0], primary_source.stick_y[0], primary_source.stick_x[1],
             primary_source.stick_y[1]
-        );
+        ));
     if (index < 1 || index >= mux_input_source_count()) return 0;
     const extra_player_t *source = &extra_players[index - 1];
     return reconciled_source_mask(

@@ -136,6 +136,8 @@ static void save_tweak_options(void) {
     int save_failed = 0;
 
     CHECK_AND_SAVE_STD(tweakadv, stick_nav, "settings/advanced/sticknav", INT, 0);
+    CHECK_AND_SAVE_STD(tweakadv, invert_left, "settings/advanced/invert_left", INT, 0);
+    CHECK_AND_SAVE_STD(tweakadv, invert_right, "settings/advanced/invert_right", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, volume, "settings/advanced/volume", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, brightness, "settings/advanced/brightness", INT, 0);
     CHECK_AND_SAVE_STD(tweakadv, thermal, "settings/advanced/thermal", INT, 0);
@@ -226,6 +228,10 @@ static void init_navigation_group(void) {
         lang.muxtweakadv.sticknav.ls_rs,
     };
 
+    char *invert_options[] = {
+        lang.generic.disabled, lang.muxtweakadv.invert.x, lang.muxtweakadv.invert.y, lang.muxtweakadv.invert.both
+    };
+
     char *volume_options[] = {
         lang.generic.previous, lang.muxtweakadv.volume.silent, lang.muxtweakadv.volume.soft,
         lang.muxtweakadv.volume.loud
@@ -248,6 +254,8 @@ static void init_navigation_group(void) {
     INIT_OPTION_ITEM(-1, tweakadv, accelerate, lang.muxtweakadv.accelerate, "accelerate", NULL, 0);
     INIT_OPTION_ITEM(-1, tweakadv, repeat_delay, lang.muxtweakadv.repeatdelay, "repeat", NULL, 0);
     INIT_OPTION_ITEM(-1, tweakadv, stick_nav, lang.muxtweakadv.sticknav.title, "sticknav", sticknav_options, 7);
+    INIT_OPTION_ITEM(-1, tweakadv, invert_left, lang.muxtweakadv.invert.left, "invertstick", invert_options, 4);
+    INIT_OPTION_ITEM(-1, tweakadv, invert_right, lang.muxtweakadv.invert.right, "invertstick", invert_options, 4);
     INIT_OPTION_ITEM(-1, tweakadv, dpad_swap, lang.muxtweakadv.dpadswap, "dpadswap", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, rumble_strength, lang.muxtweakadv.rumble_strength, "rumble", NULL, 0);
     INIT_OPTION_ITEM(-1, tweakadv, brightness, lang.muxtweakadv.brightness.title, "brightness", brightness_options, 4);
@@ -349,7 +357,11 @@ static void init_navigation_group(void) {
     if (access(device.board.led, W_OK) != 0) HIDE_OPTION_ITEM(tweakadv, led);
     if (!device.board.has_network) HIDE_OPTION_ITEM(tweakadv, retro_wait);
     if (!device.board.has_lid) HIDE_OPTION_ITEM(tweakadv, lid_switch);
-    if (!device.board.has_stick) HIDE_OPTION_ITEM(tweakadv, stick_nav);
+    if (!device.board.has_stick) {
+        HIDE_OPTION_ITEM(tweakadv, stick_nav);
+        HIDE_OPTION_ITEM(tweakadv, invert_left);
+    }
+    if (device.board.has_stick < 2) HIDE_OPTION_ITEM(tweakadv, invert_right);
     if (!device.board.has_usb) HIDE_OPTION_ITEM(tweakadv, usb_function);
     if (!device.board.rumble[0]) HIDE_OPTION_ITEM(tweakadv, rumble_strength);
     if (!capable(cap_retroarch)) {

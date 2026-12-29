@@ -101,6 +101,19 @@ unsigned core_input_meta_preferred_device(const int port) {
     return 0;
 }
 
+unsigned core_input_meta_six_button_device(const int port) {
+    if (port < 0 || port >= CORE_INPUT_META_PORT_COUNT) return 0;
+
+    unsigned found = 0;
+    for (int i = 0; i < port_info[port].type_count; i++) {
+        const core_input_device_type *type = &port_info[port].types[i];
+        if (strcasestr(type->desc, "auto")) return 0;
+        if (!found && strcasestr(type->desc, "6 button")) found = type->id;
+    }
+
+    return found;
+}
+
 static const char *
 descriptor_find(const unsigned port, const unsigned device, const unsigned index, const unsigned id) {
     for (int i = 0; i < descriptor_count; i++) {

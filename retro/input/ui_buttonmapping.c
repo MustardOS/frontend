@@ -7,21 +7,6 @@
 #include "../settings/settings.h"
 #include "../settings/submenu.h"
 
-static const char *row_labels[PORT_SOURCE_COUNT] = {
-    lang.muxretro.settings_screen.target_a,         lang.muxretro.settings_screen.target_b,
-    lang.muxretro.settings_screen.target_x,         lang.muxretro.settings_screen.target_y,
-    lang.muxretro.settings_screen.target_l1,        lang.muxretro.settings_screen.target_r1,
-    lang.muxretro.settings_screen.target_l2,        lang.muxretro.settings_screen.target_r2,
-    lang.muxretro.settings_screen.target_l3,        lang.muxretro.settings_screen.target_r3,
-    lang.muxretro.settings_screen.target_select,    lang.muxretro.settings_screen.target_start,
-    lang.muxretro.settings_screen.target_dpad_up,   lang.muxretro.settings_screen.target_dpad_down,
-    lang.muxretro.settings_screen.target_dpad_left, lang.muxretro.settings_screen.target_dpad_right,
-    lang.muxretro.settings_screen.stick_ls_up,      lang.muxretro.settings_screen.stick_ls_down,
-    lang.muxretro.settings_screen.stick_ls_left,    lang.muxretro.settings_screen.stick_ls_right,
-    lang.muxretro.settings_screen.stick_rs_up,      lang.muxretro.settings_screen.stick_rs_down,
-    lang.muxretro.settings_screen.stick_rs_left,    lang.muxretro.settings_screen.stick_rs_right,
-};
-
 // TODO: Make these individual or at least a bit different one day, too tired today!
 static const char *row_glyphs[PORT_SOURCE_COUNT] = {
     "controller", "controller", "controller", "controller", "controller", "controller", "controller", "controller",
@@ -75,6 +60,11 @@ static uint64_t turbo_cycle_prev_mask = 0;
 
 static submenu bm_self[MUX_INPUT_PORT_COUNT];
 
+static const char *row_label(const int source) {
+    const mux_input_type type = (mux_input_type) session_settings_source_types[source];
+    return mux_input_label(mux_input_source_type(session_settings_resolve_port_source(active_port), type));
+}
+
 static int is_device_row(const int index) {
     return index >= 0 && index < device_row_count;
 }
@@ -120,10 +110,10 @@ static void core_row_value(const int index, char *buf, const size_t buf_len) {
 
         const char *gap = used ? ", " : "";
         const int written = turbo[source] > 0 ? snprintf(
-                                                    buf + used, buf_len - used, "%s%s (%s)", gap, row_labels[source],
+                                                    buf + used, buf_len - used, "%s%s (%s)", gap, row_label(source),
                                                     session_settings_turbo_rate_name(turbo[source])
                                                 )
-                                              : snprintf(buf + used, buf_len - used, "%s%s", gap, row_labels[source]);
+                                              : snprintf(buf + used, buf_len - used, "%s%s", gap, row_label(source));
         if (written < 0) break;
         used += (size_t) written;
     }
@@ -208,7 +198,7 @@ static submenu_def bm_def = {
 
 static void build_rows(void) {
     for (int source = 0; source < device_row_count; source++) {
-        bm_labels[source] = row_labels[source];
+        bm_labels[source] = row_label(source);
         bm_glyphs[source] = row_glyphs[source];
     }
 
@@ -282,7 +272,7 @@ static const char *cell_label(const int cell) {
         case CELL_UNBOUND:
             return lang.muxretro.settings_screen.unbound;
         default:
-            if (picker_core) return row_labels[cell];
+            if (picker_core) return row_label(cell);
             return session_settings_target_label(session_settings_target_at_position(cell));
     }
 }
@@ -467,7 +457,7 @@ static void core_picker_choose(const int cell) {
     }
 
     for (int source = 0; source < device_row_count; source++) {
-        const int is_default = session_settings_default_source_target(source) == target;
+        const int is_default = session_settings_port_default_target(active_port, source) == target;
 
         if (cell == CELL_RESET && is_default) {
             session_settings_reset_source(active_port, source);

@@ -60,8 +60,8 @@ static const unsigned short sp_keys[] = {
 };
 
 static const struct gamepad_abs_desc sp_axes[] = {
-    SP_AXIS_DESC(ABS_X, -32767, 32767),  SP_AXIS_DESC(ABS_Y, -32767, 32767), SP_AXIS_DESC(ABS_Z, -32767, 32767),
-    SP_AXIS_DESC(ABS_RZ, -32767, 32767), SP_AXIS_DESC(ABS_HAT0X, -1, 1),     SP_AXIS_DESC(ABS_HAT0Y, -1, 1),
+    SP_AXIS_DESC(ABS_X, -32768, 32767),  SP_AXIS_DESC(ABS_Y, -32768, 32767), SP_AXIS_DESC(ABS_Z, -32768, 32767),
+    SP_AXIS_DESC(ABS_RZ, -32768, 32767), SP_AXIS_DESC(ABS_HAT0X, -1, 1),     SP_AXIS_DESC(ABS_HAT0Y, -1, 1),
 };
 
 static const unsigned short sp_switches[] = {SW_TABLET_MODE};
