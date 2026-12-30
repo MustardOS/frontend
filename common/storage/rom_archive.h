@@ -4,6 +4,8 @@
 
 int rom_archive_is_name(const char *name);
 
+int rom_archive_is_system_name(const char *name);
+
 int rom_archive_split(const char *path, char *archive, size_t archive_size, char *inner, size_t inner_size);
 
 int rom_archive_exists(const char *path, int *is_dir);

@@ -211,6 +211,8 @@ void mux_input_close(void);
 
 void mux_input_poll(void);
 
+void mux_input_poll_more(void);
+
 void mux_input_poll_raw(mux_raw_event_handler raw_handler);
 
 void mux_input_set_poll_hook(mux_raw_event_handler hook);

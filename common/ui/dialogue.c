@@ -522,6 +522,8 @@ static void dialogue_play_dismiss(const mux_dialogue *dlg) {
     if (dlg->silent) return;
 
     const int backed_out = dlg->cancelled || (dlg->cancel_index >= 0 && dlg->selected == dlg->cancel_index);
+    if (!backed_out && dlg->silent_answer) return;
+
     play_sound(backed_out ? snd_info_close : snd_confirm);
 }
 
@@ -586,6 +588,7 @@ void dialogue_show(mux_dialogue *dlg) {
     static const uint8_t dlg_width_pct[] = {60, 75, 90};
     const mux_px_t dlg_max_h = mux_screen_height() * 92 / 100;
     for (size_t i = 0; i < sizeof(dlg_width_pct) / sizeof(dlg_width_pct[0]); i++) {
+        if (dlg_width_pct[i] < dlg->min_width) continue;
         mux_set_width(dlg->panel, MUX_PERCENT(dlg_width_pct[i]));
         mux_layout_now(dlg->panel);
         panel_h = mux_get_height(dlg->panel);

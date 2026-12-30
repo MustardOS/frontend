@@ -24,6 +24,7 @@
 
 #define MAX_STATE_SIZE       512
 #define DISC_INSERT_DELAY_MS 150
+#define IMPORT_GROUP         "import"
 
 struct gamestate_slot gamestate_slots[GAMESTATE_MAX_SLOTS];
 int gamestate_slot_count = 0;
@@ -31,6 +32,7 @@ int gamestate_slot_count = 0;
 struct gamestate_slot gamestate_autosave;
 int gamestate_autosave_exists = 0;
 static int gamestate_autosave_armed = 0;
+static int import_pending = 0;
 
 struct gamestate_slot gamestate_quicksave;
 int gamestate_quicksave_exists = 0;
@@ -87,10 +89,14 @@ static int resume_candidate_compare(const void *left_ptr, const void *right_ptr)
     return right->order - left->order;
 }
 
+static int resume_origin_matches(const struct gamestate_slot *slot) {
+    return (slot->imported != 0) == (import_pending != 0);
+}
+
 static void append_resume_candidate(
     struct resume_candidate *candidates, int *count, const struct gamestate_slot *slot, const int exists
 ) {
-    if (!exists || *count >= RESUME_CANDIDATE_LIMIT) return;
+    if (!exists || *count >= RESUME_CANDIDATE_LIMIT || !resume_origin_matches(slot)) return;
 
     struct timespec modified;
     if (!state_file_timestamp(slot->state_path, &modified)) return;
@@ -246,6 +252,7 @@ static void stamp_current_metadata(struct gamestate_slot *slot) {
         slot->crc, sizeof(slot->crc), slot->core, sizeof(slot->core), slot->core_version, sizeof(slot->core_version)
     );
     gamestate_capture_disc(&slot->disc_index, &slot->disc_ejected, slot->disc_path, sizeof(slot->disc_path));
+    slot->imported = 0;
 }
 
 void gamestate_capture_disc(int *index, int *ejected, char *path, const size_t path_len) {
@@ -355,6 +362,8 @@ static void format_epoch(const long long epoch, char *buf, const size_t size) {
     strftime(buf, size, "%Y-%m-%d %H:%M", tm_info);
 }
 
+static void forget_manifest_group(const char *group_id);
+
 static void write_manifest_group(
     const char *group_id, const char *name, const long long created, const struct gamestate_slot *meta
 ) {
@@ -372,6 +381,7 @@ static void write_manifest_group(
         mini_set_int(ini, group_id, "disc_index", meta->disc_index);
         mini_set_int(ini, group_id, "disc_ejected", meta->disc_ejected);
         mini_set_string(ini, group_id, "disc_path", meta->disc_path);
+        if (meta->imported) mini_set_int(ini, group_id, "imported", 1);
     }
 
     if (mini_save(ini, 0) != MINI_OK)
@@ -423,6 +433,11 @@ static void publish_commit(void) {
         }
         default:
             return;
+    }
+
+    if (import_pending) {
+        import_pending = 0;
+        forget_manifest_group(IMPORT_GROUP);
     }
 
     refresh_resume_index();
@@ -488,6 +503,7 @@ static void read_manifest_meta(mini_t *ini, const char *group_id, struct gamesta
     slot->disc_index = mini_get_int(ini, group_id, "disc_index", -1);
     slot->disc_ejected = mini_get_int(ini, group_id, "disc_ejected", 0) != 0;
     snprintf(slot->disc_path, sizeof(slot->disc_path), "%s", get_ini_string(ini, group_id, "disc_path", ""));
+    slot->imported = mini_get_int(ini, group_id, "imported", 0) != 0;
 }
 
 int gamestate_init(const char *state_dir) {
@@ -509,6 +525,7 @@ int gamestate_init(const char *state_dir) {
     gamestate_autosave_exists = 0;
     gamestate_autosave_armed = 0;
     gamestate_quicksave_exists = 0;
+    import_pending = 0;
     pending_publish.kind = publish_none;
 
     for (int i = 0; i < GAMESTATE_TIMELINE_DEPTH; i++)
@@ -520,6 +537,11 @@ int gamestate_init(const char *state_dir) {
     for (const mini_group_t *group = ini->head; group && gamestate_slot_count < GAMESTATE_MAX_SLOTS;
          group = group->next) {
         if (!group->id) continue;
+
+        if (strcmp(group->id, IMPORT_GROUP) == 0) {
+            import_pending = 1;
+            continue;
+        }
 
         if (strcmp(group->id, "autosave") == 0) {
             gamestate_autosave.index = -1;
@@ -1074,7 +1096,7 @@ int gamestate_timeline_delete(const int slot) {
 int gamestate_protect_mismatched_autosave(void) {
     gamestate_publish_flush();
     if (!base_dir[0] || !state_saves_allowed() || !gamestate_autosave_exists) return 0;
-    if (gamestate_resume_matches(&gamestate_autosave)) return 0;
+    if (resume_origin_matches(&gamestate_autosave) && gamestate_resume_matches(&gamestate_autosave)) return 0;
     if (gamestate_slot_count >= GAMESTATE_MAX_SLOTS) return 0;
     if (state_flush() != 0) return 0;
 
@@ -1100,14 +1122,15 @@ int gamestate_protect_mismatched_autosave(void) {
     slot->disc_index = gamestate_autosave.disc_index;
     slot->disc_ejected = gamestate_autosave.disc_ejected;
     snprintf(slot->disc_path, sizeof(slot->disc_path), "%s", gamestate_autosave.disc_path);
+    slot->imported = gamestate_autosave.imported;
 
     write_manifest_entry(index, slot->name, slot->created, slot);
     gamestate_slot_count++;
 
     autosave_remove(0);
 
-    LOG_INFO(mux_module, "Preserved mismatched autosave as slot %d", index);
-    return 1;
+    LOG_INFO(mux_module, "Preserved %s autosave as slot %d", import_pending ? "earlier" : "mismatched", index);
+    return !import_pending;
 }
 
 int gamestate_find_most_recent(char *path, const size_t path_len, int *mismatch_blocked) {

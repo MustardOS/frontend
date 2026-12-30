@@ -21,6 +21,7 @@ struct gamestate_slot {
     int disc_index;
     int disc_ejected;
     char disc_path[GAMESTATE_DISC_PATH_MAX];
+    int imported;
 };
 
 extern struct gamestate_slot gamestate_slots[GAMESTATE_MAX_SLOTS];

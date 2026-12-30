@@ -989,7 +989,7 @@ static int flush_fb(const fb_t *fb) {
     if (!fb->mem || fb->mem == MAP_FAILED) return -1;
     if (fb->drm) return 0;
 
-    if (!fb->buffered) return msync(fb->mem, fb->mem_size, MS_SYNC);
+    if (!fb->buffered) return msync(fb->mem, fb->mem_size, MS_SYNC) == 0 || errno == EINVAL ? 0 : -1;
 
     size_t offset = 0;
     while (offset < fb->mem_size) {

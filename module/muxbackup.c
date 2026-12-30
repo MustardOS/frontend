@@ -24,7 +24,7 @@ enum {
 #undef BACKUP
 
 #define BACKUP(NAME, UDATA) static int NAME##_original;
-BACKUP_ELEMENTS
+BACKUP_SAVED_ELEMENTS
 #undef BACKUP
 
 static void show_help(void) {
@@ -45,7 +45,7 @@ static void show_help(void) {
 
 static void init_dropdown_settings(void) {
 #define BACKUP(NAME, UDATA) NAME##_original = mux_option_get(ui_dro_##NAME##_backup);
-    BACKUP_ELEMENTS
+    BACKUP_SAVED_ELEMENTS
 #undef BACKUP
 }
 
@@ -62,7 +62,7 @@ static void set_all_options(const int value) {
 
 static void restore_backup_options(void) {
 #define BACKUP(NAME, UDATA) mux_option_set(ui_dro_##NAME##_backup, config.backup.NAME);
-    BACKUP_ELEMENTS
+    BACKUP_SAVED_ELEMENTS
 #undef BACKUP
 
     mux_option_set(ui_dro_target_backup, mux_option_get_count(ui_dro_target_backup) - 1);
@@ -73,7 +73,7 @@ static void save_backup_options(void) {
     int save_failed = 0;
 
 #define BACKUP(NAME, UDATA) CHECK_AND_SAVE_STD(backup, NAME, "backup/" UDATA, INT, 0);
-    BACKUP_ELEMENTS
+    BACKUP_SAVED_ELEMENTS
 #undef BACKUP
 
     if (is_modified > 0) {

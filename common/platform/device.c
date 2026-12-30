@@ -99,7 +99,6 @@ void load_device(struct mux_device *device) {
     cfg_dir_scan(&d, CONF_DEVICE_PATH "cpu");
     DEV_INT_RANGE(device->cpu.cores, "cores", 1, 1, INT16_MAX);
     DEV_STR(device->cpu.dflt, "default");
-    DEV_STR(device->cpu.available, "available");
     DEV_STR(device->cpu.governor, "governor");
     DEV_STR(device->cpu.scaler, "scaler");
     DEV_STR(device->cpu.max_freq, "max_freq");
@@ -129,7 +128,6 @@ void load_device(struct mux_device *device) {
 
     cfg_dir_scan(&d, CONF_DEVICE_PATH "screen");
     DEV_INT_RANGE(device->screen.bright, "bright", 0, 1, INT16_MAX);
-    DEV_INT_RANGE(device->screen.wait, "wait", 0, 0, INT16_MAX);
     DEV_INT_RANGE(device->screen.hardware_scaler, "hardware_scaler", 0, 0, 1);
     DEV_INT_RANGE(device->screen.scaler_fill, "scaler_fill", 0, 0, 1);
     DEV_INT_RANGE(device->screen.scaler_ratio_max, "scaler_ratio_max", 0, 0, INT16_MAX);

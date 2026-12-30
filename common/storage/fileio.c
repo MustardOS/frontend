@@ -606,6 +606,15 @@ void get_storage_info(const char *partition, double *total, double *free, double
     *used = *total - *free;
 }
 
+int get_storage_room(const char *partition, double *free) {
+    struct statvfs stat;
+    if (!is_partition_mounted(partition) || statvfs(partition, &stat) != 0 || !stat.f_blocks) return 0;
+
+    *free = (double) stat.f_bavail * (double) stat.f_frsize / (1024.0 * 1024.0);
+
+    return 1;
+}
+
 int copy_file(const char *from, const char *to) {
     int fd_to = -1;
     int saved_errno = 0;

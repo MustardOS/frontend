@@ -196,7 +196,6 @@ struct mux_config {
         int16_t package;
         int16_t pickles;
         int16_t profile;
-        int16_t retro;
         int16_t retroarch;
         int16_t settings;
         int16_t save;
@@ -205,18 +204,15 @@ struct mux_config {
         int16_t track;
         int16_t wasabi;
         int16_t chutney;
-        int16_t start;
         int16_t target;
     } backup;
 
     struct {
         int16_t notation;
-        char pool[MAX_BUFFER_SIZE];
         char custom[MAX_BUFFER_SIZE];
     } clock;
 
     struct {
-        char interface[MAX_BUFFER_SIZE];
         int16_t type;
         char ssid[MAX_BUFFER_SIZE];
         char pass[MAX_BUFFER_SIZE];
@@ -294,10 +290,12 @@ struct mux_config {
         struct {
             int16_t accelerate;
             int16_t repeat_delay;
+            int16_t repeat_ignore;
             int16_t stick_nav;
             int16_t invert_left;
             int16_t invert_right;
             int16_t thermal;
+            int16_t fan_speed;
             int16_t font;
             int16_t volume;
             int16_t brightness;
@@ -330,8 +328,7 @@ struct mux_config {
             int16_t audio_suspend;
             int16_t bt_scan_timeout;
             int16_t raw_bluetooth;
-            int16_t second_part;
-            int16_t usb_part;
+            int16_t low_space;
             int16_t remember_section;
             int16_t trust_modify;
             int16_t trust_power;
@@ -382,7 +379,6 @@ struct mux_config {
             int16_t wake;
             int16_t compat;
             int16_t pmf;
-            int16_t async_load;
             int16_t con_retry;
             int16_t wait;
             int16_t mod_retry;

@@ -19,6 +19,7 @@
 #include <common/platform/device.h>
 #include <common/platform/display.h>
 #include <common/platform/input.h>
+#include <common/runtime/crash.h>
 #include <common/runtime/init.h>
 #include <common/runtime/log.h>
 #include <common/storage/fileio.h>
@@ -1409,6 +1410,7 @@ int main(const int argc, char **argv) {
     load_device(&device);
     load_config(&config);
     init_module("muxreader");
+    crash_set_content(document_path, NULL);
     init_theme(1, 0);
     init_display();
     start_navigation_sounds();

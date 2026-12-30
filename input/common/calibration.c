@@ -100,6 +100,8 @@ void cal_initialise(struct axis_state *axis) {
     axis->centre = RAW_CENTRE_DEFAULT;
 
     axis->start_span = START_HALF_SPAN;
+    axis->boot_spread = BOOT_MAX_SPREAD;
+    axis->boot_offset = BOOT_MAX_CENTRE_OFFSET;
     axis->neg_span = axis->start_span;
     axis->pos_span = axis->start_span;
 
@@ -116,6 +118,12 @@ void cal_initialise(struct axis_state *axis) {
     axis->park_count = 0;
 
     recompute_minmax(axis);
+}
+
+void cal_set_boot_limits(struct axis_state *axis, const double spread, const double offset) {
+    if (!axis || axis->initialised) return;
+    axis->boot_spread = spread;
+    axis->boot_offset = offset;
 }
 
 void cal_set_start_span(struct axis_state *axis, const double span) {
@@ -143,8 +151,8 @@ static int finish_boot_calibration(struct axis_state *a) {
     }
 
     const double centre = median_of(a->boot_buf);
-    const int stable = sample_max - sample_min <= BOOT_MAX_SPREAD;
-    const int plausible_centre = fabs(centre - RAW_CENTRE_DEFAULT) <= BOOT_MAX_CENTRE_OFFSET;
+    const int stable = sample_max - sample_min <= a->boot_spread;
+    const int plausible_centre = fabs(centre - RAW_CENTRE_DEFAULT) <= a->boot_offset;
 
     if (!stable || !plausible_centre) {
 
@@ -164,8 +172,8 @@ static int finish_boot_calibration(struct axis_state *a) {
     a->centre = centre;
     a->filt = centre;
     a->prev_filt = centre;
-    a->neg_span = a->start_span;
-    a->pos_span = a->start_span;
+    a->neg_span = fmin(a->start_span, centre - RAW_MIN);
+    a->pos_span = fmin(a->start_span, RAW_MAX - centre);
     a->noise_ema = startup_noise;
     a->deadzone = clampd(DEADZONE_NOISE_BASE + NOISE_MULT * startup_noise, a->deadzone_min, DEADZONE_USER_MAX);
     a->idle_count = 0;

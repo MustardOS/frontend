@@ -619,6 +619,8 @@ static void process_load(const int from_start) {
             goto load_end;
         }
 
+        if (ask_low_space(process_load, from_start)) return;
+
         write_text_to_file(MUOS_IDX_LOAD, "w", INT, content_strip_saved_index(current_item_index));
 
         const char *launch_path = items[current_item_index].extra_data;

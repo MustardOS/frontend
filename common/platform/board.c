@@ -20,6 +20,8 @@ static const board_info_t board_table[] = {
     {"Generic H36S", "gcs-h36s", board_special_none, nop, nop, nop, NO_EVENT_OFFSET, regular},
     {"Generic L35", "rk-l35", board_special_none, nop, ev0, nop, NO_EVENT_OFFSET, regular},
     {"MagicX Zero28", "mgx-zero28", board_special_none, nop, nop, nop, NO_EVENT_OFFSET, regular},
+    {"Miyoo A30", "miyoo-a30", board_special_none, nop, ev0, nop, NO_EVENT_OFFSET, regular},
+    {"Miyoo Flip", "miyoo-flip", board_special_none, nop, ev2, ev1, NO_EVENT_OFFSET, regular},
 
     {"Anbernic RG28-H", "rg28xx-h", board_special_h700, nop, ev0, nop, NO_EVENT_OFFSET, regular},
     {"Anbernic RG34-H", "rg34xx-h", board_special_h700, nop, ev0, nop, NO_EVENT_OFFSET, regular},
@@ -51,6 +53,7 @@ static const board_info_t board_table[] = {
     {"Powkiddy V10", "pwk-v10", board_special_none, nop, ev0, nop, NO_EVENT_OFFSET, regular},
     {"Powkiddy V20", "pwk-v20", board_special_none, nop, nop, nop, NO_EVENT_OFFSET, regular},
     {"Powkiddy V90S", "pwk-v90s", board_special_none, nop, nop, nop, NO_EVENT_OFFSET, regular},
+    {"Powkiddy X55", "pwk-x55", board_special_none, nop, ev0, nop, NO_EVENT_OFFSET, regular},
 
     {"TrimUI Brick", "tui-brick", board_special_tui_brick, nop, ev1, nop, NO_EVENT_OFFSET, goofy},
     {"TrimUI Brick Pro", "tui-brick-pro", board_special_tui_brick_pro, nop, ev1, nop, NO_EVENT_OFFSET, goofy},

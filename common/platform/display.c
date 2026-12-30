@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <fcntl.h>
 #include <dirent.h>
 #include <stdio.h>
@@ -1674,7 +1675,7 @@ int display_mirror_to_fb(void) {
         }
     }
 
-    if (ret == 0 && fsync(fd) != 0) ret = -1;
+    if (ret == 0 && fsync(fd) != 0 && errno != EINVAL) ret = -1;
 
     SDL_SetRenderTarget(monitor.renderer, monitor.texture);
     free(rgb);

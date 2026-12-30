@@ -16,6 +16,7 @@
 #define FONT_FILE             SHARE_DIR "font/mucredits.ttf"
 #define FACTORY_COMPLETE_FILE "/tmp/mustardos/mucredits.complete"
 
+#define REF_W 640
 #define REF_H 480
 
 #define NAME_COLUMNS  3
@@ -113,11 +114,12 @@ static const char *const contributors[] = {
     "A heartfelt thanks to the testers, artificers, druids, porters, "                                                 \
     "theme creators and translators who have helped shape MustardOS. Your "                                            \
     "dedication, creativity and care have enriched this project in so "                                                \
-    "many ways. To Egg, thank you for the warm and positive energy you "                                               \
-    "bring to our community, for greeting new people and for always "                                                  \
-    "sharing good vibes. To Mrs. Bongle, thank you for the support, "                                                  \
-    "guidance and patience that helped make this adventure possible. I am "                                            \
-    "truly grateful to every one of you."
+    "many ways.\n\n"                                                                                                   \
+    "To Egg, thank you for the warm and positive energy you bring to our "                                             \
+    "community, for greeting new people and for always sharing good vibes.\n\n"                                        \
+    "To Mrs. Bongle, thank you for the support, guidance and patience that "                                           \
+    "helped make this adventure possible.\n\n"                                                                         \
+    "I am truly grateful to every one of you."
 
 #define LANG_DONATE                                                                                                    \
     "You can support MustardOS by donating or subscribing, which helps "                                               \
@@ -568,61 +570,63 @@ static void add_text(TTF_Font *font, const char *text, const SDL_Color col, cons
     if (tex) add_block(tex, w, h, bg_key);
 }
 
-static int columns_that_fit(SDL_Surface **cells, const int count, const int width) {
-    for (int columns = NAME_COLUMNS; columns > 1; --columns) {
-        const int limit = width / columns - sx(10);
-        int fitted = 0;
+static int last_row(SDL_Surface *const *cells, const int left, const int width, int *columns) {
+    *columns = NAME_COLUMNS;
+    while (*columns > 1 && cells[left - 1]->w > width / *columns - sx(10))
+        --*columns;
 
-        while (fitted < columns && fitted < count && (!cells[fitted] || cells[fitted]->w <= limit))
-            fitted++;
+    if (*columns > 2 && left == *columns + 1) return *columns - 1;
 
-        if (fitted == columns || fitted == count) return columns;
-    }
-
-    return 1;
+    return left < *columns ? left : *columns;
 }
 
 static void add_names(const char *const *names, const int count, const SDL_Color col, const char *bg_key) {
     SDL_Surface **cells = calloc((size_t) count, sizeof(*cells));
     if (!cells) return;
 
-    for (int i = 0; i < count; ++i)
-        cells[i] = sdl_render_text_surface(g_font_sml, names[i], col, shadow_offset());
+    int total = 0;
+    for (int i = 0; i < count; ++i) {
+        SDL_Surface *cell = sdl_render_text_surface(g_font_sml, names[i], col, shadow_offset());
+        if (!cell) continue;
+
+        int at = total++;
+        for (; at > 0 && cells[at - 1]->w > cell->w; --at)
+            cells[at] = cells[at - 1];
+        cells[at] = cell;
+    }
 
     const int width = page_width();
     const int line_h = TTF_GetFontHeight(g_font_sml) + sx(6) + shadow_offset();
 
     int rows = 0;
-    for (int i = 0; i < count; i += columns_that_fit(cells + i, count - i, width))
+    int columns = 0;
+    for (int left = total; left > 0; left -= last_row(cells, left, width, &columns))
         rows++;
 
     SDL_Surface *grid = SDL_CreateSurface(width, rows * line_h, SDL_PIXELFORMAT_RGBA32);
 
-    for (int first = 0, y = 0; grid && first < count; y += line_h) {
-        const int columns = columns_that_fit(cells + first, count - first, width);
-        const int used = count - first < columns ? count - first : columns;
+    for (int left = total, y = (rows - 1) * line_h; grid && left > 0; y -= line_h) {
+        const int used = last_row(cells, left, width, &columns);
         const int cell_w = width / columns;
-        const int left = (width - used * cell_w) / 2;
+        const int start = (width - used * cell_w) / 2;
+
+        left -= used;
 
         for (int i = 0; i < used; ++i) {
-            SDL_Surface *cell = cells[first + i];
-            if (!cell) continue;
-
+            SDL_Surface *cell = cells[left + i];
             const int w = cell->w < cell_w ? cell->w : cell_w;
             const int h = cell->h * w / cell->w;
-            SDL_Rect dst = {left + i * cell_w + (cell_w - w) / 2, y + (line_h - h) / 2, w, h};
+            SDL_Rect dst = {start + i * cell_w + (cell_w - w) / 2, y + (line_h - h) / 2, w, h};
 
             SDL_BlitSurfaceScaled(cell, NULL, grid, &dst, SDL_SCALEMODE_NEAREST);
         }
-
-        first += columns;
     }
 
     SDL_Texture *tex = grid ? SDL_CreateTextureFromSurface(g_renderer, grid) : NULL;
     if (tex) add_block(tex, grid->w, grid->h, bg_key);
 
     SDL_DestroySurface(grid);
-    for (int i = 0; i < count; ++i)
+    for (int i = 0; i < total; ++i)
         SDL_DestroySurface(cells[i]);
     free(cells);
 }
@@ -934,7 +938,7 @@ static void init_sdl(void) {
     SDL_SetDefaultTextureScaleMode(g_renderer, SDL_SCALEMODE_LINEAR);
 
     SDL_GetCurrentRenderOutputSize(g_renderer, &g_screen_w, &g_screen_h);
-    g_scale = (float) g_screen_h / (float) REF_H;
+    g_scale = fminf((float) g_screen_w / (float) REF_W, (float) g_screen_h / (float) REF_H);
 
     SDL_SetRenderDrawBlendMode(g_renderer, SDL_BLENDMODE_BLEND);
     SDL_HideCursor();

@@ -23,14 +23,18 @@
 #include "../../drivers/evdev/evdev.h"
 #include "../../drivers/rumble/evdev/rumble_evdev.h"
 #include "../../drivers/rumble/sysfs/rumble_sysfs.h"
+#include "../../drivers/serial/stick_serial.h"
 
 #define PRIVATE_DEVICE_DIR  "/dev/muinput"
 #define PIXEL_SWAP_PATH     "/run/muinput/input_dpad_to_joystick"
 #define KEYMAP_PATH         "/opt/muos/device/config/board/keymap"
 #define STICK_ADC_PATH      "/opt/muos/device/config/board/stick_adc"
 #define STICK_MUX_PATH      "/opt/muos/device/config/board/stick_mux"
+#define STICK_SERIAL_PATH   "/opt/muos/device/config/board/stick_serial"
 #define STICK_ADC_HALF_SPAN (STICK_ADC_MAX * 0.45)
 #define STICK_ADC_DEADZONE  (STICK_ADC_MAX * 0.025)
+#define STICK_SERIAL_SPREAD (STICK_SERIAL_MAX * 0.05)
+#define STICK_SERIAL_OFFSET (STICK_SERIAL_MAX * 0.37)
 #define RUMBLE_PATH_PATH    "/opt/muos/device/config/board/rumble"
 #define RUMBLE_VALUES_PATH  "/opt/muos/device/config/board/rumble_values"
 #define KEYMAP_MAX          32
@@ -98,6 +102,7 @@ struct portable_state {
     struct device_rumble_state rumble;
     struct axis_state *axes[4];
     struct stick_adc sticks;
+    struct stick_serial serial;
     int axis_values[4];
     int hat_x;
     int hat_y;
@@ -194,8 +199,15 @@ static const struct gamepad_desc pwk_rgb30_gamepad =
     PORTABLE_DESC(muos_product_pwk_rgb30, portable_axes_sticks, portable_keys);
 static const struct gamepad_desc pwk_rgb20pro_gamepad =
     PORTABLE_DESC(muos_product_pwk_rgb20pro, portable_axes_sticks, portable_keys);
+static const struct gamepad_desc pwk_x55_gamepad =
+    PORTABLE_DESC(muos_product_pwk_x55, portable_axes_sticks, portable_keys);
 static const struct gamepad_desc rg_arc_d_gamepad =
     PORTABLE_DESC(muos_product_rg_arc_d, portable_axes_stickless, portable_keys);
+
+static const struct gamepad_desc miyoo_a30_gamepad =
+    PORTABLE_DESC(muos_product_miyoo_a30, portable_axes_stickless, portable_keys);
+static const struct gamepad_desc miyoo_flip_gamepad =
+    PORTABLE_DESC(muos_product_miyoo_flip, portable_axes_sticks, portable_keys);
 
 #undef PORTABLE_DESC
 
@@ -215,7 +227,11 @@ static const struct portable_profile portable_profiles[] = {
     {"pwk-v10", "GO-Advance Gamepad (rev 1.1)", NULL, &pwk_v10_gamepad, layout_no_axes, rumble_board, 0, 0, 0, 1},
     {"pwk-rgb30", "retrogame_joypad", "gpio-keys", &pwk_rgb30_gamepad, layout_bubble, rumble_board, 1, 0, 0, 1},
     {"pwk-rgb20pro", "retrogame_joypad", NULL, &pwk_rgb20pro_gamepad, layout_bubble, rumble_board, 1, 0, 0, 1},
+    {"pwk-x55", "zed_joystick", "zed_keyboard", &pwk_x55_gamepad, layout_standard, rumble_board, 1, 1, 0,
+     1}, // he ain't dead
     {"rg-arc-d", "retrogame_joypad", "gpio-keys", &rg_arc_d_gamepad, layout_bubble, rumble_board, 0, 0, 0, 0},
+    {"miyoo-a30", "gpio-keys-polled", NULL, &miyoo_a30_gamepad, layout_standard, rumble_board, 0, 0, 0, 0},
+    {"miyoo-flip", "gpio-keys-polled", NULL, &miyoo_flip_gamepad, layout_standard, rumble_board, 1, 1, 0, 0},
 };
 
 static void load_keymap(void) {
@@ -592,7 +608,8 @@ static int normalise_axis(const struct evdev_source *source, unsigned short code
 }
 
 static void seed_axis_calibration(struct portable_state *state) {
-    if (!state->profile->calibrate_sticks || stick_adc_active(&state->sticks)) return;
+    if (!state->profile->calibrate_sticks || stick_adc_active(&state->sticks) || stick_serial_active(&state->serial))
+        return;
     static const unsigned short codes[] = {ABS_X, ABS_Y, ABS_Z, ABS_RX, ABS_RY, ABS_RZ};
     for (size_t i = 0; i < sizeof(codes) / sizeof(codes[0]); ++i) {
         unsigned short code = codes[i];
@@ -614,7 +631,7 @@ static int set_axis(struct portable_state *state, int index, int value) {
 }
 
 static int emit_axis(struct portable_state *state, unsigned short source_code, int raw_value) {
-    if (stick_adc_active(&state->sticks)) return 0;
+    if (stick_adc_active(&state->sticks) || stick_serial_active(&state->serial)) return 0;
     int invert = 0;
     int index = source_axis_index(state->profile, source_code, &invert);
     if (index < 0 || (!state->profile->has_sticks && index > 1)) return 0;
@@ -727,6 +744,7 @@ static int portable_initialise(
     state->source.fd = -1;
     state->auxiliary.fd = -1;
     stick_adc_initialise(&state->sticks);
+    stick_serial_initialise(&state->serial);
     state->axes[0] = lx;
     state->axes[1] = ly;
     state->axes[2] = rx;
@@ -744,6 +762,7 @@ static int portable_initialise(
         fprintf(stderr, "Auxiliary input is unavailable for %s\n", profile->id);
     }
     if (profile->has_sticks) stick_adc_open(&state->sticks, STICK_ADC_PATH, STICK_MUX_PATH);
+    stick_serial_open(&state->serial, STICK_SERIAL_PATH);
     seed_axis_calibration(state);
     if (initialise_rumble(state, options) < 0 && options->verbose) {
         fprintf(stderr, "Rumble is unavailable for %s\n", profile->id);
@@ -905,11 +924,29 @@ static void poll_sticks(struct portable_state *state) {
     stick_adc_pace(&state->sticks, moving);
 }
 
+static void poll_serial(struct portable_state *state) {
+    if (stick_serial_fill(&state->serial) <= 0) return;
+
+    int dirty = 0;
+    int values[STICK_SERIAL_AXES];
+    while (stick_serial_next(&state->serial, values)) {
+        for (int i = 0; i < state->serial.axes; ++i) {
+            cal_set_start_span(state->axes[i], STICK_ADC_HALF_SPAN);
+            cal_set_boot_limits(state->axes[i], STICK_SERIAL_SPREAD, STICK_SERIAL_OFFSET);
+            cal_set_deadzone_min(state->axes[i], STICK_ADC_DEADZONE);
+            cal_update(state->axes[i], values[i]);
+            dirty |= set_axis(state, i, cal_apply(state->axes[i], values[i]));
+        }
+    }
+    if (dirty) gamepad_sync(state->gamepad);
+}
+
 static int portable_poll(void *context) {
     struct portable_state *state = context;
     if (!device_rumble_poll(&state->rumble, state->gamepad)) return 0;
     if (!poll_source(state)) return 0;
     poll_sticks(state);
+    poll_serial(state);
     select_menu_poll(state);
     poll_auxiliary(state);
     return 1;
@@ -939,6 +976,7 @@ static int portable_wait_fds(void *context, int *fds, int max) {
     if (count < max && state->source.fd >= 0) fds[count++] = state->source.fd;
     if (count < max && state->auxiliary.fd >= 0) fds[count++] = state->auxiliary.fd;
     if (count < max && stick_adc_active(&state->sticks)) fds[count++] = state->sticks.timer_fd;
+    if (count < max && stick_serial_active(&state->serial)) fds[count++] = state->serial.fd;
     const int pad = gamepad_get_fd(state->gamepad);
     if (count < max && pad >= 0) fds[count++] = pad;
     return count;
@@ -956,6 +994,7 @@ static void portable_close(void *context) {
     if (!state) return;
     device_rumble_close(&state->rumble);
     stick_adc_close(&state->sticks);
+    stick_serial_close(&state->serial);
     evdev_source_close(&state->auxiliary);
     evdev_source_close(&state->source);
     free(state);
@@ -996,6 +1035,9 @@ PORTABLE_BACKEND(rg35xx_og_profile, "rg35xx-og", "ANBERNIC RG35XX OG", rg35xx_og
 PORTABLE_BACKEND(pwk_v10_profile, "pwk-v10", "POWKIDDY V10", pwk_v10_gamepad, 0);
 PORTABLE_BACKEND(pwk_rgb30_profile, "pwk-rgb30", "POWKIDDY RGB30", pwk_rgb30_gamepad, 1);
 PORTABLE_BACKEND(pwk_rgb20pro_profile, "pwk-rgb20pro", "POWKIDDY RGB20 Pro", pwk_rgb20pro_gamepad, 1);
+PORTABLE_BACKEND(pwk_x55_profile, "pwk-x55", "POWKIDDY X55", pwk_x55_gamepad, 1);
 PORTABLE_BACKEND(rg_arc_d_profile, "rg-arc-d", "ANBERNIC RG ARC-D", rg_arc_d_gamepad, 0);
+PORTABLE_BACKEND(miyoo_a30_profile, "miyoo-a30", "MIYOO A30", miyoo_a30_gamepad, 1);
+PORTABLE_BACKEND(miyoo_flip_profile, "miyoo-flip", "MIYOO FLIP", miyoo_flip_gamepad, 1);
 
 #undef PORTABLE_BACKEND

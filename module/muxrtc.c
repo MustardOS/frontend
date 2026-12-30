@@ -448,10 +448,7 @@ static void handle_a(void) {
 }
 
 static void leave(const int save) {
-    if (config.boot.factory_reset)
-        write_text_to_file_atomic(CONF_CONFIG_PATH "boot/clock_setup", INT, 0);
-    else
-        write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "clock");
+    if (!config.boot.factory_reset) write_text_to_file(MUOS_PDI_LOAD, "w", CHAR, "clock");
 
     if (save)
         save_and_exit(lang.generic.saving);

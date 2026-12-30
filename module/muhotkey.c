@@ -423,9 +423,16 @@ static void run_raw_lid_action(const mux_input_type type) {
     run_command(c);
 }
 
+static void handle_lid_change(const mux_input_type type) {
+    handle_input(type, mux_input_press);
+    handle_input(type, mux_input_release);
+    run_raw_lid_action(type);
+}
+
 static void handle_raw_lid(void) {
     if (lid_pfd.fd < 0 || poll(&lid_pfd, 1, 0) <= 0) return;
 
+    const int sends_power_key = board_lid_event_index() != board_power_event_index() && *device.board.joy_hall;
     struct input_event ev;
 
     for (;;) {
@@ -437,14 +444,12 @@ static void handle_raw_lid(void) {
         global_tick = mux_input_tick();
 
         if (ev.code == KEY_INSERT && ev.value == 0) {
-            handle_input(mux_input_lid_close, mux_input_press);
-            handle_input(mux_input_lid_close, mux_input_release);
-            run_raw_lid_action(mux_input_lid_close);
-
+            handle_lid_change(mux_input_lid_close);
         } else if (ev.code == KEY_DELETE && ev.value == 1) {
-            handle_input(mux_input_lid_open, mux_input_press);
-            handle_input(mux_input_lid_open, mux_input_release);
-            run_raw_lid_action(mux_input_lid_open);
+            handle_lid_change(mux_input_lid_open);
+        } else if (sends_power_key && ev.code == KEY_POWER && ev.value == 1) {
+            const int open = read_line_int_from(device.board.joy_hall, 1) == 1;
+            handle_lid_change(open ? mux_input_lid_open : mux_input_lid_close);
         }
     }
 }

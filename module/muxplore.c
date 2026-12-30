@@ -1054,6 +1054,10 @@ static void process_load(const int from_start) {
         return;
     }
 
+    if (items[current_item_index].content_type != content_type_menu
+        && items[current_item_index].content_type != content_type_folder && ask_low_space(process_load, from_start))
+        return;
+
     play_sound(snd_confirm);
 
     if (items[current_item_index].content_type == content_type_menu) {

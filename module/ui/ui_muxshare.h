@@ -91,10 +91,20 @@
     BACKUP(music, "music")                                                                                             \
     BACKUP(retroarch, "retroarch")
 
-#define BACKUP_ACTION_ELEMENTS                                                                                         \
+#define BACKUP_CHOICE_ELEMENTS                                                                                         \
     BACKUP(target, "target")                                                                                           \
-    BACKUP(merge, "merge")                                                                                             \
+    BACKUP(merge, "merge")
+
+#define BACKUP_ACTION_ELEMENTS                                                                                         \
+    BACKUP_CHOICE_ELEMENTS                                                                                             \
     BACKUP(start, "start")
+
+#define BACKUP_SAVED_ELEMENTS                                                                                          \
+    BACKUP_PLAY_ELEMENTS                                                                                               \
+    BACKUP_CONTENT_ELEMENTS                                                                                            \
+    BACKUP_SYSTEM_ELEMENTS                                                                                             \
+    BACKUP_CUSTOM_ELEMENTS                                                                                             \
+    BACKUP_CHOICE_ELEMENTS
 
 #define BACKUP_ELEMENTS                                                                                                \
     BACKUP_PLAY_ELEMENTS                                                                                               \
@@ -413,7 +423,6 @@
     NETADV(wake, "wake")                                                                                               \
     NETADV(compat, "compat")                                                                                           \
     NETADV(pmf, "pmf")                                                                                                 \
-    NETADV(async_load, "asyncload")                                                                                    \
     NETADV(con_retry, "conretry")                                                                                      \
     NETADV(wait, "wait")                                                                                               \
     NETADV(mod_retry, "modretry")
@@ -638,6 +647,7 @@
 #define TWEAKADV_INPUT_ELEMENTS                                                                                        \
     TWEAKADV(accelerate, "accelerate")                                                                                 \
     TWEAKADV(repeat_delay, "repeat")                                                                                   \
+    TWEAKADV(repeat_ignore, "repeatignore")                                                                            \
     TWEAKADV(stick_nav, "sticknav")                                                                                    \
     TWEAKADV(invert_left, "invertleft")                                                                                \
     TWEAKADV(invert_right, "invertright")                                                                              \
@@ -664,15 +674,23 @@
 
 #define TWEAKADV_PERFORMANCE_ELEMENTS                                                                                  \
     TWEAKADV(thermal, "thermal")                                                                                       \
+    TWEAKADV(fan_speed, "fan")                                                                                         \
     TWEAKADV(max_gpu, "maxgpu")                                                                                        \
     TWEAKADV(swapfile, "swapfile")                                                                                     \
     TWEAKADV(zramfile, "zramfile")                                                                                     \
     TWEAKADV(perf_counters, "perfcounters")
 
-#define TWEAKADV_STORAGE_ELEMENTS                                                                                      \
+#define TWEAKADV_PARTITION_ELEMENTS                                                                                    \
     TWEAKADV(second_part, "secondpart")                                                                                \
-    TWEAKADV(usb_part, "usbpart")                                                                                      \
+    TWEAKADV(usb_part, "usbpart")
+
+#define TWEAKADV_STORAGE_CONFIG_ELEMENTS                                                                               \
+    TWEAKADV(low_space, "lowspace")                                                                                    \
     TWEAKADV(usb_function, "usbfunction")
+
+#define TWEAKADV_STORAGE_ELEMENTS                                                                                      \
+    TWEAKADV_PARTITION_ELEMENTS                                                                                        \
+    TWEAKADV_STORAGE_CONFIG_ELEMENTS
 
 #define TWEAKADV_RETROARCH_ELEMENTS                                                                                    \
     TWEAKADV(retro_wait, "retrowait")                                                                                  \
@@ -703,6 +721,17 @@
     TWEAKADV_AUDIO_ELEMENTS                                                                                            \
     TWEAKADV_PERFORMANCE_ELEMENTS                                                                                      \
     TWEAKADV_STORAGE_ELEMENTS                                                                                          \
+    TWEAKADV_RETROARCH_ELEMENTS                                                                                        \
+    TWEAKADV_BLUETOOTH_ELEMENTS                                                                                        \
+    TWEAKADV_SYSTEM_ELEMENTS                                                                                           \
+    TWEAKADV_CONFIRMATIONS_ELEMENTS
+
+#define TWEAKADV_CONFIG_ELEMENTS                                                                                       \
+    TWEAKADV_INPUT_ELEMENTS                                                                                            \
+    TWEAKADV_DISPLAY_ELEMENTS                                                                                          \
+    TWEAKADV_AUDIO_ELEMENTS                                                                                            \
+    TWEAKADV_PERFORMANCE_ELEMENTS                                                                                      \
+    TWEAKADV_STORAGE_CONFIG_ELEMENTS                                                                                   \
     TWEAKADV_RETROARCH_ELEMENTS                                                                                        \
     TWEAKADV_BLUETOOTH_ELEMENTS                                                                                        \
     TWEAKADV_SYSTEM_ELEMENTS                                                                                           \

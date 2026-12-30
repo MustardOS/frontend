@@ -62,6 +62,8 @@ int is_partition_mounted(const char *partition);
 
 void get_storage_info(const char *partition, double *total, double *free, double *used);
 
+int get_storage_room(const char *partition, double *free);
+
 int copy_file(const char *from, const char *to);
 
 int remove_directory_recursive(const char *path);

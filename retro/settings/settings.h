@@ -283,6 +283,7 @@ struct session_settings_t {
 #define PORT_STICK_FULL    32767
 
 #define PORT_TURBO_FRAMES               0x8000
+#define PORT_TURBO_LATCH                0x7fff
 #define PORT_TURBO_FRAMES_ON(rate)      (((rate) >> 8) & 0x7f)
 #define PORT_TURBO_FRAMES_OFF(rate)     ((rate) & 0xff)
 #define PORT_TURBO_FRAMES_RATE(on, off) (PORT_TURBO_FRAMES | (on) << 8 | (off))

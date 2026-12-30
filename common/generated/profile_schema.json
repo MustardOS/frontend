@@ -47,9 +47,6 @@
     }
   ],
   "denied": [
-    "settings/advanced/part_external",
-    "settings/advanced/part_secondary",
-    "settings/advanced/passcode",
     "settings/advanced/user_init",
     "settings/general/audiosink",
     "settings/general/orientation",
@@ -406,6 +403,67 @@
         {
           "value": "1",
           "label": "Enabled"
+        }
+      ]
+    },
+    {
+      "key": "settings/advanced/fan_speed",
+      "group": "advanced",
+      "type": "int",
+      "default": "-1",
+      "min": -1,
+      "max": 100,
+      "label": "Fan Speed",
+      "module": "muxtweakadv",
+      "help": "How fast the cooling fan spins.\n\nAuto follows the temperature and turns the fan off when the device is cool. A percentage keeps the fan at that speed the whole time, and Disabled keeps it off.\n\nWith the fan off or slow, the device runs hotter and slows itself down in demanding content.",
+      "options": [
+        {
+          "value": "-1",
+          "label": "Auto"
+        },
+        {
+          "value": "0",
+          "label": "Disabled"
+        },
+        {
+          "value": "10",
+          "label": "10%"
+        },
+        {
+          "value": "20",
+          "label": "20%"
+        },
+        {
+          "value": "30",
+          "label": "30%"
+        },
+        {
+          "value": "40",
+          "label": "40%"
+        },
+        {
+          "value": "50",
+          "label": "50%"
+        },
+        {
+          "value": "60",
+          "label": "60%"
+        },
+        {
+          "value": "70",
+          "label": "70%"
+        },
+        {
+          "value": "80",
+          "label": "80%"
+        },
+        {
+          "value": "90",
+          "label": "90%"
+        },
+        {
+          "value": "100",
+          "label": "100%"
         }
       ]
     },
@@ -870,6 +928,43 @@
       ]
     },
     {
+      "key": "settings/advanced/low_space",
+      "group": "advanced",
+      "type": "int",
+      "default": "2048",
+      "min": 0,
+      "max": 4096,
+      "label": "Low Storage Warning",
+      "module": "muxtweakadv",
+      "help": "Shows a warning when you open content or an application and less than this much storage is free.\n\nThe primary storage and the storage that holds your saves are both checked. You can still launch from the warning.",
+      "options": [
+        {
+          "value": "0",
+          "label": "Disabled"
+        },
+        {
+          "value": "256",
+          "label": "256 MB"
+        },
+        {
+          "value": "512",
+          "label": "512 MB"
+        },
+        {
+          "value": "1024",
+          "label": "1 GB"
+        },
+        {
+          "value": "2048",
+          "label": "2 GB"
+        },
+        {
+          "value": "4096",
+          "label": "4 GB"
+        }
+      ]
+    },
+    {
       "key": "settings/advanced/maxgpu",
       "group": "advanced",
       "type": "int",
@@ -1136,6 +1231,63 @@
         {
           "value": "512",
           "label": "512"
+        }
+      ]
+    },
+    {
+      "key": "settings/advanced/repeat_ignore",
+      "group": "advanced",
+      "type": "int",
+      "default": "0",
+      "min": 0,
+      "max": 500,
+      "label": "Ignore Repeat Presses",
+      "module": "muxtweakadv",
+      "help": "Ignores a button that is pressed again within this time of being let go, so a shaking hand or a worn button counts as one press.\n\nIt covers the menus, hotkeys, and everything played in Pickles and Wasabi. Sticks are not affected. Start with a short time, as quick double taps in games are ignored as well.",
+      "options": [
+        {
+          "value": "0",
+          "label": "Disabled"
+        },
+        {
+          "value": "50",
+          "label": "50 ms"
+        },
+        {
+          "value": "100",
+          "label": "100 ms"
+        },
+        {
+          "value": "150",
+          "label": "150 ms"
+        },
+        {
+          "value": "200",
+          "label": "200 ms"
+        },
+        {
+          "value": "250",
+          "label": "250 ms"
+        },
+        {
+          "value": "300",
+          "label": "300 ms"
+        },
+        {
+          "value": "350",
+          "label": "350 ms"
+        },
+        {
+          "value": "400",
+          "label": "400 ms"
+        },
+        {
+          "value": "450",
+          "label": "450 ms"
+        },
+        {
+          "value": "500",
+          "label": "500 ms"
         }
       ]
     },
@@ -19361,12 +19513,6 @@
       "values": "text"
     },
     {
-      "name": "async_load",
-      "key": "settings/network/async_load",
-      "label": "Module Async Load",
-      "values": "0 or 1"
-    },
-    {
       "name": "boot",
       "key": "settings/network/boot",
       "label": "Start Network on Boot",
@@ -19529,14 +19675,23 @@
     {
       "file": "60-steady-hands.conf",
       "name": "Steady Hands",
-      "description": "Lists move at a steadier pace and wait longer before repeating, and the device asks before saving, removing or powering off",
+      "description": "Lists move at a steadier pace and wait longer before repeating, a button pressed twice by accident counts once, and the device asks before saving, removing or powering off",
       "settings": {
         "settings/advanced/accelerate": "192",
         "settings/advanced/repeat_delay": "400",
+        "settings/advanced/repeat_ignore": "150",
         "settings/advanced/trust_modify": "0",
         "settings/advanced/trust_remove": "0",
         "settings/advanced/trust_power": "0",
         "visual/notifytime": "2"
+      }
+    },
+    {
+      "file": "65-one-hand.conf",
+      "name": "One Hand",
+      "description": "The D-pad and both sticks all move through the menus, so either thumb can be used",
+      "settings": {
+        "settings/advanced/sticknav": "5"
       }
     },
     {

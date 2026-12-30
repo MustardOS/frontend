@@ -54,7 +54,6 @@ static void save_netadv_options(void) {
     CHECK_AND_SAVE_STD(netadv, wake, "settings/network/wake", INT, 0);
     CHECK_AND_SAVE_STD(netadv, compat, "settings/network/compat", INT, 0);
     CHECK_AND_SAVE_STD(netadv, pmf, "settings/network/pmf", INT, 0);
-    CHECK_AND_SAVE_STD(netadv, async_load, "settings/network/async_load", INT, 0);
     CHECK_AND_SAVE_MAP(netadv, con_retry, "settings/network/con_retry", wait_retry_int, 9, 0);
 
     CHECK_AND_SAVE_MAP(netadv, wait, "settings/network/wait_timer", wait_retry_int, 9, 0);
@@ -87,7 +86,6 @@ static void init_navigation_group(void) {
     INIT_OPTION_ITEM(-1, netadv, wake, lang.muxnetadv.wake, "wake", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, netadv, compat, lang.muxnetadv.compat, "compat", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, netadv, pmf, lang.muxnetadv.pmf, "pmf", pmf_options, 2);
-    INIT_OPTION_ITEM(-1, netadv, async_load, lang.muxnetadv.asyncload, "asyncload", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, netadv, con_retry, lang.muxnetadv.conretry, "conretry", wait_retry_str, 9);
     INIT_OPTION_ITEM(-1, netadv, wait, lang.muxnetadv.wait, "wait", wait_retry_str, 9);
     INIT_OPTION_ITEM(-1, netadv, mod_retry, lang.muxnetadv.modretry, "modretry", wait_retry_str, 9);

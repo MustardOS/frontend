@@ -11,6 +11,7 @@
 #include <common/base/options.h>
 #include <common/base/strutil.h>
 #include <common/config/config.h>
+#include <common/content/core/common.h>
 #include <common/runtime/log.h>
 #include <common/storage/union.h>
 #include <common/storage/rom_archive.h>
@@ -49,6 +50,10 @@ void rom_archive_strip_name(const char *name, char *out, const size_t out_size) 
     if (dot) *dot = '\0';
 }
 
+int rom_archive_is_system_name(const char *name) {
+    return rom_archive_is_name(name) && core_system_known(name);
+}
+
 static int is_system_archive(const char *path) {
     if (!rom_archive_is_name(path)) return 0;
 
@@ -65,7 +70,7 @@ static int is_system_archive(const char *path) {
     char rel[PATH_MAX];
     union_get_relative_path(parent, rel, sizeof(rel));
 
-    return strcasecmp(rel, MAIN_ROM_DIR) == 0;
+    return strcasecmp(rel, MAIN_ROM_DIR) == 0 && rom_archive_is_system_name(slash + 1);
 }
 
 int rom_archive_split(

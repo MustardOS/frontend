@@ -445,7 +445,7 @@ static void list_nav_next(const int steps) {
     list_nav_move(steps, +1);
 }
 
-static void handle_a(void) {
+static void launch_app(const int from_start) {
     if (msgbox_active || hold_call) return;
 
     if (ui_count_static > 0) {
@@ -472,6 +472,11 @@ static void handle_a(void) {
             play_sound(snd_info_open);
             show_info_box(lang.muxapp.third_party.title, lang.muxapp.third_party.message, 0);
 
+            free(extra_data_dup);
+            return;
+        }
+
+        if (!skip_toast && ask_low_space(launch_app, from_start)) {
             free(extra_data_dup);
             return;
         }
@@ -506,6 +511,10 @@ static void handle_a(void) {
 
         mux_input_stop();
     }
+}
+
+static void handle_a(void) {
+    launch_app(0);
 }
 
 static void handle_b(void) {

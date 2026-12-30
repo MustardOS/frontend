@@ -88,7 +88,6 @@ struct mux_device {
     struct {
         int16_t cores;
         char dflt[MAX_BUFFER_SIZE];
-        char available[MAX_BUFFER_SIZE];
         char governor[MAX_BUFFER_SIZE];
         char scaler[MAX_BUFFER_SIZE];
         char max_freq[MAX_BUFFER_SIZE];
@@ -127,7 +126,6 @@ struct mux_device {
         int16_t rotate_pivot_y;
         int16_t render_offset_x;
         int16_t render_offset_y;
-        int16_t wait;
         int16_t hardware_scaler;
         int16_t scaler_fill;
         int16_t scaler_ratio_max;

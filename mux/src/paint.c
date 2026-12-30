@@ -29,6 +29,7 @@ typedef struct {
 } camera_t;
 
 static shade_t text_shade, image_shade;
+static bool text_shades = true;
 static zone_t zones[ZONES];
 static int zone_count;
 
@@ -474,6 +475,7 @@ void mux_set_text_shadow(
     const int enabled, const mux_colour_t colour, const mux_alpha_t alpha, const int16_t x, const int16_t y,
     const mux_colour_t focus_colour, const mux_alpha_t focus_alpha, const int16_t focus_x, const int16_t focus_y
 ) {
+    text_shades = enabled != 0;
     text_shade = (shade_t) {effect(colour, enabled ? alpha : 0, x, y),
                             effect(focus_colour, enabled ? focus_alpha : 0, focus_x, focus_y)};
 }
@@ -512,7 +514,7 @@ void mux_shadow_zone_add(
 }
 
 static mux_shadow_t text_effect(const mux_item_t *item, const uint16_t state) {
-    if (item->traits & MUX_SHADOWLESS) return (mux_shadow_t) {0};
+    if (!text_shades || item->traits & MUX_SHADOWLESS) return (mux_shadow_t) {0};
     for (const mux_item_t *up = zone_count ? item : NULL; up; up = up->parent)
         for (int i = 0; i < zone_count; i++)
             if (zones[i].container == up) return state & MUX_CHECKED ? zones[i].shade.focused : zones[i].shade.normal;

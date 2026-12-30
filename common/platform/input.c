@@ -6,6 +6,7 @@
 #include <poll.h>
 #include <unistd.h>
 #include <sys/eventfd.h>
+#include <sys/ioctl.h>
 #include <linux/input.h>
 #include <common/compat/sdl.h>
 #include <common/runtime/init.h>
@@ -23,6 +24,9 @@
 #include <common/display/language.h>
 
 #define INPUT_COOLDOWN 256
+
+#define SWITCH_SEEN_MAX 32
+#define SWITCH_HOLD_MAX 16
 
 // muinput opens the kernel controller, relocates its node under /dev/muinput and republishes a
 // normalised BUS_VIRTUAL "muOS-Keys" device, so ideally this name never reaches SDL. It does when
@@ -49,6 +53,17 @@ static uint64_t swallowed_keys = 0;
 
 // Cross-thread quit flag (set during shutdown)
 static volatile sig_atomic_t stop_flag = 0;
+
+typedef struct {
+    uint32_t id[SWITCH_SEEN_MAX];
+    uint8_t down[SWITCH_SEEN_MAX];
+    int count;
+} switch_pass;
+
+static switch_pass poll_pass;
+static SDL_Event kept_event;
+static int kept_waiting = 0;
+static int kept_streak = 0;
 
 // System clock tick at the start of this iteration of the event loop.
 static uint32_t tick = 0;
@@ -158,8 +173,18 @@ static int device_count = 0;
 static mux_nav_type external_nav = NAV_NONE;
 
 #define INPUT_WATCH_EXTRA_MAX 4
+#define KEYBOARD_WATCH_MAX    4
+#define KEYBOARD_EVENT_MAX    64
 
-static int watch_fds[MAX_INPUT_DEVICES];
+#define WATCH_MAX      (MAX_INPUT_DEVICES + KEYBOARD_WATCH_MAX)
+#define WATCH_PATH_MAX 32
+
+typedef struct {
+    int fd;
+    char path[WATCH_PATH_MAX];
+} watch_entry;
+
+static watch_entry watched[WATCH_MAX];
 static int watch_count = 0;
 static int watch_dirty = 1;
 static int watch_extra[INPUT_WATCH_EXTRA_MAX];
@@ -1033,6 +1058,8 @@ static void select_primary_input_device(void) {
 }
 
 static void flush_input_events(void) {
+    kept_waiting = 0;
+    kept_streak = 0;
     SDL_FlushEvents(SDL_EVENT_JOYSTICK_AXIS_MOTION, SDL_EVENT_JOYSTICK_REMOVED);
     SDL_FlushEvents(SDL_EVENT_GAMEPAD_AXIS_MOTION, SDL_EVENT_GAMEPAD_REMAPPED);
 }
@@ -1734,6 +1761,22 @@ void mux_input_set_wait(const uint32_t ms) {
     idle_wait_ms = ms ? ms : 1;
 }
 
+static int press_ignored(const SDL_JoystickID id, const mux_input_type type, const int down) {
+    static uint32_t release_tick[MAX_INPUT_DEVICES][mux_input_count];
+
+    const int wait = config.settings.advanced.repeat_ignore;
+    const int slot = find_device_by_instance(id);
+    if (wait <= 0 || slot < 0 || type >= mux_input_count) return 0;
+
+    const uint32_t now = mux_clock();
+    if (!down) {
+        release_tick[slot][type] = now ? now : 1;
+        return 0;
+    }
+
+    return release_tick[slot][type] && now - release_tick[slot][type] < (uint32_t) wait;
+}
+
 static void dispatch_input_event(const SDL_Event *ev, uint32_t *next_retry_tick, int *retry_count) {
     static const uint32_t retry_interval_fast_ms = 750U;
 
@@ -1746,6 +1789,7 @@ static void dispatch_input_event(const SDL_Event *ev, uint32_t *next_retry_tick,
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
             if (is_tracked_as_controller(ev->gbutton.which)) {
                 const mux_input_type type = gamepad_button_type(ev->gbutton.which, ev->gbutton.button);
+                if (press_ignored(ev->gbutton.which, type, 1)) break;
                 process_sdl_button(ev->gbutton.which, ev->gbutton.button, 1);
                 update_extra_player_button(ev->gbutton.which, type, 1);
                 update_primary_pressed(ev->gbutton.which, type, 1);
@@ -1754,6 +1798,7 @@ static void dispatch_input_event(const SDL_Event *ev, uint32_t *next_retry_tick,
         case SDL_EVENT_GAMEPAD_BUTTON_UP:
             if (is_tracked_as_controller(ev->gbutton.which)) {
                 const mux_input_type type = gamepad_button_type(ev->gbutton.which, ev->gbutton.button);
+                press_ignored(ev->gbutton.which, type, 0);
                 process_sdl_button(ev->gbutton.which, ev->gbutton.button, 0);
                 update_extra_player_button(ev->gbutton.which, type, 0);
                 update_primary_pressed(ev->gbutton.which, type, 0);
@@ -1882,6 +1927,12 @@ static void dispatch_input_event(const SDL_Event *ev, uint32_t *next_retry_tick,
                 open_all_input_devices();
             }
             break;
+#if MU_SDL_MAJOR == 3
+        case SDL_EVENT_KEYBOARD_ADDED:
+        case SDL_EVENT_KEYBOARD_REMOVED:
+            watch_dirty = 1;
+            break;
+#endif
         case SDL_EVENT_KEY_DOWN:
             process_sdl_key(&ev->key, 1);
             break;
@@ -1890,6 +1941,81 @@ static void dispatch_input_event(const SDL_Event *ev, uint32_t *next_retry_tick,
             break;
         default:
             break;
+    }
+}
+
+static uint32_t switch_id(const SDL_Event *ev, int *down) {
+    switch (ev->type) {
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+        case SDL_EVENT_GAMEPAD_BUTTON_UP:
+            *down = ev->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+            return UINT32_C(1) << 28 | ((uint32_t) ev->gbutton.which & 0xFFFFU) << 8 | ev->gbutton.button;
+        case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
+        case SDL_EVENT_JOYSTICK_BUTTON_UP:
+            *down = ev->type == SDL_EVENT_JOYSTICK_BUTTON_DOWN;
+            return UINT32_C(2) << 28 | ((uint32_t) ev->jbutton.which & 0xFFFFU) << 8 | ev->jbutton.button;
+        case SDL_EVENT_KEY_DOWN:
+        case SDL_EVENT_KEY_UP:
+            *down = ev->type == SDL_EVENT_KEY_DOWN;
+            return UINT32_C(3) << 28 | ((uint32_t) MU_KEY_SCANCODE(&ev->key) & 0xFFFFU);
+        case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+            if (ev->gaxis.axis != SDL_GAMEPAD_AXIS_LEFT_TRIGGER && ev->gaxis.axis != SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)
+                return 0;
+            *down = ev->gaxis.value >= TRIGGER_THRESHOLD;
+            return UINT32_C(4) << 28 | ((uint32_t) ev->gaxis.which & 0xFFFFU) << 8 | ev->gaxis.axis;
+        default:
+            return 0;
+    }
+}
+
+static void begin_pass(switch_pass *pass) {
+    pass->count = 0;
+    kept_streak = kept_waiting ? kept_streak + 1 : 0;
+}
+
+static int next_event(SDL_Event *ev) {
+    if (kept_waiting) {
+        *ev = kept_event;
+        kept_waiting = 0;
+        return 1;
+    }
+
+    return SDL_PollEvent(ev);
+}
+
+static int keep_for_next_pass(switch_pass *pass, const SDL_Event *ev) {
+    int down = 0;
+    const uint32_t id = switch_id(ev, &down);
+    if (!id) return 0;
+
+    for (int i = 0; i < pass->count; i++) {
+        if (pass->id[i] != id) continue;
+        if (pass->down[i] == down) return 0;
+
+        if (kept_streak >= SWITCH_HOLD_MAX) {
+            pass->down[i] = (uint8_t) down;
+            return 0;
+        }
+
+        kept_event = *ev;
+        kept_waiting = 1;
+        return 1;
+    }
+
+    if (pass->count < SWITCH_SEEN_MAX) {
+        pass->id[pass->count] = id;
+        pass->down[pass->count++] = (uint8_t) down;
+    }
+
+    return 0;
+}
+
+static void drain_events(switch_pass *pass, const mux_raw_event_handler raw_handler) {
+    SDL_Event ev;
+    while (next_event(&ev)) {
+        if (keep_for_next_pass(pass, &ev)) return;
+        dispatch_input_event(&ev, NULL, NULL);
+        if (raw_handler) raw_handler(&ev);
     }
 }
 
@@ -1913,39 +2039,103 @@ void mux_input_poll(void) {
     mux_input_poll_raw(poll_hook);
 }
 
+void mux_input_poll_more(void) {
+    drain_events(&poll_pass, poll_hook);
+}
+
 void mux_input_poll_raw(const mux_raw_event_handler raw_handler) {
-    SDL_Event ev;
-    while (SDL_PollEvent(&ev)) {
-        dispatch_input_event(&ev, NULL, NULL);
-        if (raw_handler) raw_handler(&ev);
-    }
+    begin_pass(&poll_pass);
+    drain_events(&poll_pass, raw_handler);
 }
 
 void mux_input_poll_raw_unmapped(const mux_raw_event_handler raw_handler) {
     SDL_Event ev;
-    while (SDL_PollEvent(&ev)) {
+    while (next_event(&ev)) {
         if (ev.type != SDL_EVENT_KEY_DOWN && ev.type != SDL_EVENT_KEY_UP && ev.type != SDL_EVENT_TEXT_INPUT)
             dispatch_input_event(&ev, NULL, NULL);
         if (raw_handler) raw_handler(&ev);
     }
 }
 
-static void close_watch_fds(void) {
-    for (int i = 0; i < watch_count; i++) {
-        if (watch_fds[i] >= 0) close(watch_fds[i]);
+static int is_keyboard(const int node) {
+    static const int wanted[] = {KEY_Q, KEY_A, KEY_Z, KEY_ENTER};
+    const int word_bits = (int) sizeof(unsigned long) * 8;
+
+    char path[64];
+    snprintf(path, sizeof(path), "/sys/class/input/event%d/device/capabilities/key", node);
+
+    const int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return 0;
+
+    char text[512];
+    const ssize_t length = read(fd, text, sizeof(text) - 1);
+    close(fd);
+    if (length <= 0) return 0;
+    text[length] = '\0';
+
+    unsigned long words[KEY_MAX / 32 + 1];
+    int count = 0;
+    char *rest = NULL;
+    for (char *part = strtok_r(text, " \n", &rest); part && count < (int) A_SIZE(words);
+         part = strtok_r(NULL, " \n", &rest))
+        words[count++] = strtoul(part, NULL, 16);
+
+    for (size_t i = 0; i < A_SIZE(wanted); i++) {
+        const int word = count - 1 - wanted[i] / word_bits;
+        if (word < 0 || !(words[word] & 1UL << (wanted[i] % word_bits))) return 0;
     }
-    watch_count = 0;
+
+    return 1;
+}
+
+static int find_watch_path(char paths[][WATCH_PATH_MAX], const int count, const char *path) {
+    for (int i = 0; i < count; i++)
+        if (strcmp(paths[i], path) == 0) return i;
+    return -1;
 }
 
 static void rebuild_watch_fds(void) {
-    close_watch_fds();
-    for (int i = 0; i < device_count && watch_count < MAX_INPUT_DEVICES; i++) {
-        const char *path = devices[i].joystick ? SDL_GetJoystickPath(devices[i].joystick) : NULL;
-        if (!path || !*path) continue;
+    char wanted[WATCH_MAX][WATCH_PATH_MAX];
+    int wanted_count = 0;
 
-        const int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-        if (fd >= 0) watch_fds[watch_count++] = fd;
+    for (int i = 0; i < device_count && wanted_count < MAX_INPUT_DEVICES; i++) {
+        const char *path = devices[i].joystick ? SDL_GetJoystickPath(devices[i].joystick) : NULL;
+        if (path && *path) snprintf(wanted[wanted_count++], WATCH_PATH_MAX, "%s", path);
     }
+
+    int keyboards = 0;
+    for (int i = 0; i < KEYBOARD_EVENT_MAX && keyboards < KEYBOARD_WATCH_MAX; i++) {
+        if (!is_keyboard(i)) continue;
+        snprintf(wanted[wanted_count++], WATCH_PATH_MAX, "/dev/input/event%d", i);
+        keyboards++;
+    }
+
+    int kept = 0;
+    for (int i = 0; i < watch_count; i++) {
+        if (watched[i].fd < 0) continue;
+
+        const int slot = find_watch_path(wanted, wanted_count, watched[i].path);
+        if (slot < 0) {
+            close(watched[i].fd);
+            continue;
+        }
+
+        wanted[slot][0] = '\0';
+        watched[kept++] = watched[i];
+    }
+    watch_count = kept;
+
+    for (int i = 0; i < wanted_count && watch_count < WATCH_MAX; i++) {
+        if (!wanted[i][0]) continue;
+
+        const int fd = open(wanted[i], O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+        if (fd < 0) continue;
+
+        watched[watch_count].fd = fd;
+        snprintf(watched[watch_count].path, WATCH_PATH_MAX, "%s", wanted[i]);
+        watch_count++;
+    }
+
     watch_dirty = 0;
 }
 
@@ -1956,14 +2146,15 @@ static void drain_fd(const int fd) {
 }
 
 void mux_input_wait(const int timeout) {
+    if (kept_waiting) return;
     if (watch_dirty) rebuild_watch_fds();
 
-    struct pollfd fds[1 + MAX_INPUT_DEVICES + INPUT_WATCH_EXTRA_MAX];
+    struct pollfd fds[1 + WATCH_MAX + INPUT_WATCH_EXTRA_MAX];
     int count = 0;
     if (wake_fd >= 0) fds[count++] = (struct pollfd) {.fd = wake_fd, .events = POLLIN};
     const int watch_start = count;
     for (int i = 0; i < watch_count; i++) {
-        fds[count++] = (struct pollfd) {.fd = watch_fds[i], .events = POLLIN};
+        fds[count++] = (struct pollfd) {.fd = watched[i].fd, .events = POLLIN};
     }
     const int extra_start = count;
     for (int i = 0; i < watch_extra_count; i++) {
@@ -1979,8 +2170,8 @@ void mux_input_wait(const int timeout) {
                 continue;
             }
             if (i >= watch_start && (fds[i].revents & gone)) {
-                close(watch_fds[i - watch_start]);
-                watch_fds[i - watch_start] = -1;
+                close(watched[i - watch_start].fd);
+                watched[i - watch_start].fd = -1;
                 watch_dirty = 1;
                 continue;
             }
@@ -1990,27 +2181,38 @@ void mux_input_wait(const int timeout) {
 }
 
 int mux_input_wait_event(SDL_Event *ev, const int timeout) {
-    if (SDL_PollEvent(ev)) return 1;
+    if (next_event(ev)) return 1;
     if (timeout <= 0) return 0;
 
     mux_input_wait(timeout);
-    return SDL_PollEvent(ev);
+    return next_event(ev);
+}
+
+static void carry_held_buttons(void) {
+    const uint64_t directions = BIT(mux_input_dpad_up) | BIT(mux_input_dpad_down) | BIT(mux_input_dpad_left)
+                                | BIT(mux_input_dpad_right) | BIT(mux_input_ls_up) | BIT(mux_input_ls_down)
+                                | BIT(mux_input_ls_left) | BIT(mux_input_ls_right) | BIT(mux_input_rs_up)
+                                | BIT(mux_input_rs_down) | BIT(mux_input_rs_left) | BIT(mux_input_rs_right);
+
+    SDL_Event ev;
+    while (next_event(&ev))
+        dispatch_input_event(&ev, NULL, NULL);
+    kept_streak = 0;
+
+    pressed &= ~directions;
+    held = pressed;
+    swallowed_keys = pressed;
 }
 
 void mux_input_task(const mux_input_options *opts) {
     init_input_maps();
 
     stop_flag = 0;
-    pressed = 0;
-    held = 0;
     hold_active = 0;
     alt_keys = 0;
     suppress_until_tick = 0;
     input_repeat_deadline = 0;
     combo_repeat_deadline = 0;
-    primary_instance = MU_JOYSTICK_NONE;
-
-    reset_raw_analogue();
 
     swap_axis = opts->swap_axis;
     ((mux_input_options *) opts)->nav = get_sticknav_mask(config.settings.advanced.stick_nav);
@@ -2018,6 +2220,7 @@ void mux_input_task(const mux_input_options *opts) {
     if (wake_fd < 0) wake_fd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
 
     open_all_input_devices();
+    carry_held_buttons();
 
     const int timeout_idle = opts->max_idle_ms > 0 ? (int) opts->max_idle_ms : IDLE_MS;
 
@@ -2052,15 +2255,18 @@ void mux_input_task(const mux_input_options *opts) {
             const int left = spent >= refresh->every ? 0 : (int) (refresh->every - spent);
             if (timeout > left) timeout = left;
         }
+        switch_pass pass;
+        begin_pass(&pass);
         if (!mux_input_wait_event(&ev, timeout)) ev.type = SDL_EVENT_USER;
 
         const uint64_t loop_start = fe_perf_begin();
         const uint64_t input_start = fe_perf_begin();
 
         do {
+            if (keep_for_next_pass(&pass, &ev)) break;
             dispatch_input_event(&ev, &next_retry_tick, &retry_count);
             if (opts->raw_event_handler) opts->raw_event_handler(&ev);
-        } while (!stop_flag && SDL_PollEvent(&ev));
+        } while (!stop_flag && next_event(&ev));
 
         fe_perf_end(fe_perf_stage_input, input_start);
 
@@ -2136,7 +2342,6 @@ void mux_input_task(const mux_input_options *opts) {
     }
 
     fe_perf_flush();
-    close_all_devices();
 }
 
 int mux_input_pressed_any(const uint64_t mask) {

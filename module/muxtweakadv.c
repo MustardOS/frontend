@@ -43,9 +43,12 @@ static int any_tweakadv_modified(void) {
     return 0;
 }
 
-#define SWAP_FILE        "/opt/muswap"
-#define SWAP_STEP_MB     128
-#define SWAP_VALUE_COUNT 9
+#define SWAP_FILE           "/opt/muswap"
+#define SWAP_STEP_MB        128
+#define SWAP_VALUE_COUNT    9
+#define REPEAT_IGNORE_COUNT 11
+#define FAN_SPEED_COUNT     12
+#define LOW_SPACE_COUNT     6
 
 static int swapfile_count = SWAP_VALUE_COUNT;
 
@@ -91,7 +94,7 @@ static void init_dropdown_settings(void) {
 
 static void restore_tweak_options(void) {
 #define TWEAKADV(NAME, UDATA) mux_option_set(ui_dro_##NAME##_tweakadv, config.settings.advanced.NAME);
-    TWEAKADV_ELEMENTS
+    TWEAKADV_CONFIG_ELEMENTS
 #undef TWEAKADV
 
     mux_option_set(ui_dro_second_part_tweakadv, device.storage.sdcard.partition - 1);
@@ -105,6 +108,16 @@ static void restore_tweak_options(void) {
     map_drop_down_to_index(ui_dro_accelerate_tweakadv, config.settings.advanced.accelerate, accelerate_values, 17, 6);
     map_drop_down_to_index(
         ui_dro_repeat_delay_tweakadv, config.settings.advanced.repeat_delay, repeat_delay_values, 33, 13
+    );
+    map_drop_down_to_index(
+        ui_dro_fan_speed_tweakadv, config.settings.advanced.fan_speed, fan_speed_values, FAN_SPEED_COUNT, 0
+    );
+    map_drop_down_to_index(
+        ui_dro_low_space_tweakadv, config.settings.advanced.low_space, low_space_values, LOW_SPACE_COUNT, 4
+    );
+    map_drop_down_to_index(
+        ui_dro_repeat_ignore_tweakadv, config.settings.advanced.repeat_ignore, repeat_ignore_values,
+        REPEAT_IGNORE_COUNT, 0
     );
     map_drop_down_to_index(
         ui_dro_swapfile_tweakadv, config.settings.advanced.swapfile, swap_values, swapfile_count,
@@ -208,6 +221,11 @@ static void save_tweak_options(void) {
 
     CHECK_AND_SAVE_MAP(tweakadv, accelerate, "settings/advanced/accelerate", accelerate_values, 17, 6);
     CHECK_AND_SAVE_MAP(tweakadv, repeat_delay, "settings/advanced/repeat_delay", repeat_delay_values, 33, 13);
+    CHECK_AND_SAVE_MAP(
+        tweakadv, repeat_ignore, "settings/advanced/repeat_ignore", repeat_ignore_values, REPEAT_IGNORE_COUNT, 0
+    );
+    CHECK_AND_SAVE_MAP(tweakadv, fan_speed, "settings/advanced/fan_speed", fan_speed_values, FAN_SPEED_COUNT, 0);
+    CHECK_AND_SAVE_MAP(tweakadv, low_space, "settings/advanced/low_space", low_space_values, LOW_SPACE_COUNT, 4);
     CHECK_AND_SAVE_MAP(tweakadv, swapfile, "settings/advanced/swapfile", swap_values, swapfile_count, 0);
     CHECK_AND_SAVE_MAP(tweakadv, zramfile, "settings/advanced/zramfile", swap_values, SWAP_VALUE_COUNT, 0);
 
@@ -253,6 +271,7 @@ static void init_navigation_group(void) {
 
     INIT_OPTION_ITEM(-1, tweakadv, accelerate, lang.muxtweakadv.accelerate, "accelerate", NULL, 0);
     INIT_OPTION_ITEM(-1, tweakadv, repeat_delay, lang.muxtweakadv.repeatdelay, "repeat", NULL, 0);
+    INIT_OPTION_ITEM(-1, tweakadv, repeat_ignore, lang.muxtweakadv.repeatignore, "repeat", NULL, 0);
     INIT_OPTION_ITEM(-1, tweakadv, stick_nav, lang.muxtweakadv.sticknav.title, "sticknav", sticknav_options, 7);
     INIT_OPTION_ITEM(-1, tweakadv, invert_left, lang.muxtweakadv.invert.left, "invertstick", invert_options, 4);
     INIT_OPTION_ITEM(-1, tweakadv, invert_right, lang.muxtweakadv.invert.right, "invertstick", invert_options, 4);
@@ -273,12 +292,14 @@ static void init_navigation_group(void) {
     INIT_OPTION_ITEM(-1, tweakadv, audio_suspend, lang.muxtweakadv.audiosuspend, "audiosuspend", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, overdrive, lang.muxtweakadv.overdrive, "overdrive", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, thermal, lang.muxtweakadv.thermal, "thermal", disabled_enabled, 2);
+    INIT_OPTION_ITEM(-1, tweakadv, fan_speed, lang.muxtweakadv.fanspeed, "fan", NULL, 0);
     INIT_OPTION_ITEM(-1, tweakadv, max_gpu, lang.muxtweakadv.maxgpu, "maxgpu", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, swapfile, lang.muxtweakadv.swapfile, "swapfile", NULL, 0);
     INIT_OPTION_ITEM(-1, tweakadv, zramfile, lang.muxtweakadv.zramfile, "zramfile", NULL, 0);
     INIT_OPTION_ITEM(-1, tweakadv, perf_counters, lang.muxtweakadv.perfcounters, "perfcounters", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, second_part, lang.muxtweakadv.secondpart, "secondpart", NULL, 0);
     INIT_OPTION_ITEM(-1, tweakadv, usb_part, lang.muxtweakadv.usbpart, "usbpart", NULL, 0);
+    INIT_OPTION_ITEM(-1, tweakadv, low_space, lang.muxtweakadv.lowspace, "lowspace", NULL, 0);
     INIT_OPTION_ITEM(-1, tweakadv, usb_function, lang.muxtweakadv.usbfunction, "usbfunction", usb_functions, 3);
     INIT_OPTION_ITEM(-1, tweakadv, retro_wait, lang.muxtweakadv.retrowait, "retrowait", disabled_enabled, 2);
     INIT_OPTION_ITEM(-1, tweakadv, retro_cache, lang.muxtweakadv.retrocache, "retrocache", disabled_enabled, 2);
@@ -311,6 +332,22 @@ static void init_navigation_group(void) {
     char *repeat_delay_values = generate_number_string(16, 512, 16, lang.generic.disabled, NULL, NULL, 0);
     apply_theme_list_drop_down(&theme, ui_lbl_repeat_delay_tweakadv, ui_dro_repeat_delay_tweakadv, repeat_delay_values);
     free(repeat_delay_values);
+
+    char fan_labels[MAX_BUFFER_SIZE];
+    snprintf(fan_labels, sizeof(fan_labels), "%s\n%s", lang.muxtweakadv.fanauto, lang.generic.disabled);
+    char *fan_speed_labels = generate_number_string(10, 100, 10, fan_labels, "%", NULL, 1);
+    apply_theme_list_drop_down(&theme, ui_lbl_fan_speed_tweakadv, ui_dro_fan_speed_tweakadv, fan_speed_labels);
+    free(fan_speed_labels);
+
+    char low_space_labels[MAX_BUFFER_SIZE];
+    snprintf(low_space_labels, sizeof(low_space_labels), "%s\n256 MB\n512 MB\n1 GB\n2 GB\n4 GB", lang.generic.disabled);
+    apply_theme_list_drop_down(&theme, ui_lbl_low_space_tweakadv, ui_dro_low_space_tweakadv, low_space_labels);
+
+    char *repeat_ignore_labels = generate_number_string(50, 500, 50, lang.generic.disabled, " ms", NULL, 1);
+    apply_theme_list_drop_down(
+        &theme, ui_lbl_repeat_ignore_tweakadv, ui_dro_repeat_ignore_tweakadv, repeat_ignore_labels
+    );
+    free(repeat_ignore_labels);
 
     swapfile_count = swapfile_option_count();
     char *swapfile_values = swapfile_count > 1 ? generate_number_string(
@@ -380,6 +417,7 @@ static void init_navigation_group(void) {
     HIDE_OPTION_ITEM(tweakadv, verbose);
 
     if (!device.gpu.max_path[0]) HIDE_OPTION_ITEM(tweakadv, max_gpu);
+    if (!*device.fan.state || !*device.fan.max) HIDE_OPTION_ITEM(tweakadv, fan_speed);
 
     list_frame frames[] = {
         {lang.muxtweakadv.section.input, tweakadv_off_input, tweakadv_len_input},

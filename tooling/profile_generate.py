@@ -20,7 +20,6 @@ PROFILE_GROUPS = [
 ]
 
 OEM_ONLY_PREFIXES = ("network/", "settings/network/")
-OEM_ONLY_EXCLUDED = {"network/interface"}
 
 WIFI_LABELS = {
     "network/ssid": "Network name",
@@ -38,8 +37,6 @@ WIFI_ORDER = {key: index for index, key in enumerate(WIFI_LABELS) if key.startsw
 REFUSED_REASONS = [
     ("web/ttyd_user", "Login details cannot be set by a profile"),
     ("web/ttyd_pass", "Login details cannot be set by a profile"),
-    ("network/interface", "The network interface depends on the device and cannot be set by a profile"),
-    ("settings/advanced/passcode", "The passcode cannot be set by a profile"),
     ("settings/advanced/user_init", "User hook scripts cannot be turned on by a profile"),
     ("kiosk/", "Kiosk restrictions cannot be set by a profile"),
     ("network/", "Network settings cannot be set by a profile"),
@@ -104,6 +101,11 @@ FIXED_OPTIONS = {
             ("640x480", "720x480", "720x576", "720x720", "1024x768", "1280x720", "1920x1080", "1366x768", "320x240", "480x320"), 1)],
     "settings/advanced/accelerate": [("32767", "lang.generic.disabled")] + [(str(v), str(v)) for v in range(16, 257, 16)],
     "settings/advanced/repeat_delay": [("32767", "lang.generic.disabled")] + [(str(v), str(v)) for v in range(16, 513, 16)],
+    "settings/advanced/fan_speed": [("-1", "lang.muxtweakadv.fanauto"), ("0", "lang.generic.disabled")] + [
+        (str(v), f"{v}%") for v in range(10, 101, 10)],
+    "settings/advanced/low_space": [("0", "lang.generic.disabled")] + [
+        ("256", "256 MB"), ("512", "512 MB"), ("1024", "1 GB"), ("2048", "2 GB"), ("4096", "4 GB")],
+    "settings/advanced/repeat_ignore": [("0", "lang.generic.disabled")] + [(str(v), f"{v} ms") for v in range(50, 501, 50)],
     "settings/advanced/swapfile": [("0", "lang.generic.disabled")] + [(str(v), f"{v} MB") for v in range(128, 1025, 128)],
     "settings/advanced/zramfile": [("0", "lang.generic.disabled")] + [(str(v), f"{v} MB") for v in range(128, 1025, 128)],
     "settings/colour/sunrise_temp": [(str(v), str(v)) for v in range(-255, 256)],
@@ -339,9 +341,6 @@ PROFILE_DENIED = {
     "settings/general/audiosink",
     "settings/general/orientation",
     "settings/general/rgb",
-    "settings/advanced/part_external",
-    "settings/advanced/part_secondary",
-    "settings/advanced/passcode",
     "settings/advanced/user_init",
 }
 
@@ -498,7 +497,7 @@ def wifi_values(setting):
 
 
 def oem_only(key):
-    return key.startswith(OEM_ONLY_PREFIXES) and key not in OEM_ONLY_EXCLUDED
+    return key.startswith(OEM_ONLY_PREFIXES)
 
 
 def allowed(key):

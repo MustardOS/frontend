@@ -18,7 +18,7 @@ static const struct device_backend *const BACKENDS[] = {
     &rgcubexx_h_profile,   &gcs_h36s_profile,    &mgx_zero28_profile,    &rk_g350_v_profile,    &rk_pixel_2_profile,
     &rg300x_profile,       &rg_vita_pro_profile, &rk_bubble_profile,     &rk_xu_mini_m_profile, &rg35xx_og_profile,
     &pwk_v10_profile,      &pwk_v20_profile,     &pwk_v90s_profile,      &rk_l35_profile,       &pwk_rgb30_profile,
-    &pwk_rgb20pro_profile, &rg_arc_d_profile,
+    &pwk_rgb20pro_profile, &rg_arc_d_profile,    &pwk_x55_profile,       &miyoo_a30_profile,    &miyoo_flip_profile,
 };
 
 static const char board_name_path[] = "/opt/muos/device/config/board/name";

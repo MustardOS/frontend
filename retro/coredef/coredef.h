@@ -24,6 +24,7 @@ struct coredef_core {
     const int *source_target;
     int freeze_children;
     int threaded_run;
+    int sound_paced;
 };
 
 #define COREDEF_CORE(IDENT, NAME, ARR)                                                                                 \
@@ -38,6 +39,9 @@ struct coredef_core {
 #define COREDEF_CORE_THREADED(IDENT, NAME, ARR)                                                                        \
     const struct coredef_core coredef_##IDENT = {NAME, ARR, sizeof(ARR) / sizeof((ARR)[0]), NULL, 0, 1}
 
+#define COREDEF_CORE_SOUND_PACED(IDENT, NAME, ARR)                                                                     \
+    const struct coredef_core coredef_##IDENT = {NAME, ARR, sizeof(ARR) / sizeof((ARR)[0]), NULL, 0, 0, 1}
+
 #define COREDEF_DECLARE(IDENT) extern const struct coredef_core coredef_##IDENT;
 
 const char *coredef_lookup(const char *core_name, const char *key);
@@ -48,6 +52,8 @@ const int *coredef_source_target(const char *core_name);
 int coredef_freeze_children(const char *core_name);
 
 int coredef_threaded_run(const char *core_name);
+
+int coredef_sound_paced(const char *core_name);
 
 // One entry per core file in this directory!
 #define COREDEF_LIST                                                                                                   \
@@ -84,6 +90,7 @@ int coredef_threaded_run(const char *core_name);
     COREDEF(ppsspp)                                                                                                    \
     COREDEF(sameboy)                                                                                                   \
     COREDEF(scummvm)                                                                                                   \
+    COREDEF(superwhizkid)                                                                                              \
     COREDEF(swanstation)                                                                                               \
     COREDEF(vice_x128)                                                                                                 \
     COREDEF(vice_x64)                                                                                                  \

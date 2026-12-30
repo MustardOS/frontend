@@ -44,6 +44,7 @@
 #include <common/display/screenshot.h>
 #include <common/platform/audio.h>
 #include <common/platform/soundfont.h>
+#include <common/runtime/crash.h>
 #include <common/runtime/exec.h>
 #include <common/runtime/remote.h>
 #include <common/storage/fileio.h>
@@ -4147,6 +4148,7 @@ static int player_open_live_failure(const char *uri, const char *title, const vi
 
 int video_player_run(const char *uri, const char *title, const video_player_options *options) {
     if (!uri || !uri[0] || !options) return video_player_failed;
+    crash_set_content(title, NULL);
     if (options->live) {
         live_performance.lost = 0;
         live_performance.hold_ms = LIVE_PERFORMANCE_HOLD_MS;

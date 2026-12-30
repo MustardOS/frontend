@@ -107,6 +107,25 @@ static void strip_cpu_revision(char *model) {
     }
 }
 
+static const char *arm_core_name(const unsigned long implementer, const unsigned long part) {
+    static const struct {
+        unsigned long part;
+        const char *name;
+    } cores[] = {
+        {0xc05, "Cortex-A5"},  {0xc07, "Cortex-A7"},  {0xc08, "Cortex-A8"},  {0xc09, "Cortex-A9"},
+        {0xc0d, "Cortex-A12"}, {0xc0e, "Cortex-A17"}, {0xc0f, "Cortex-A15"}, {0xd01, "Cortex-A32"},
+        {0xd03, "Cortex-A53"}, {0xd04, "Cortex-A35"}, {0xd05, "Cortex-A55"}, {0xd07, "Cortex-A57"},
+        {0xd08, "Cortex-A72"}, {0xd09, "Cortex-A73"}, {0xd0a, "Cortex-A75"}, {0xd0b, "Cortex-A76"},
+    };
+
+    if (implementer != 0x41) return NULL;
+    for (size_t i = 0; i < A_SIZE(cores); i++) {
+        if (cores[i].part == part) return cores[i].name;
+    }
+
+    return NULL;
+}
+
 static const char *get_cpu_model(void) {
     static char cached[UI_BUFFER];
     static int cached_ok = 0;
@@ -115,6 +134,8 @@ static const char *get_cpu_model(void) {
 
     char model[64] = {0};
     unsigned long long cpu_cores = 0;
+    unsigned long implementer = 0;
+    unsigned long part = 0;
 
     FILE *fp = fopen("/proc/cpuinfo", "r");
     if (fp) {
@@ -140,6 +161,12 @@ static const char *get_cpu_model(void) {
                 *end = '\0';
                 snprintf(model, sizeof(model), "%s", value);
                 if (has_revision) strip_cpu_revision(model);
+            } else if (!implementer && strncmp(trimmed, "CPU implementer", 15) == 0) {
+                const char *colon = strchr(trimmed, ':');
+                if (colon) implementer = strtoul(colon + 1, NULL, 0);
+            } else if (!part && strncmp(trimmed, "CPU part", 8) == 0) {
+                const char *colon = strchr(trimmed, ':');
+                if (colon) part = strtoul(colon + 1, NULL, 0);
             }
         }
         fclose(fp);
@@ -170,7 +197,11 @@ static const char *get_cpu_model(void) {
         }
     }
 
-    if (!model[0] || strcmp(model, "-") == 0) return lang.generic.unknown;
+    if (!model[0] || strcmp(model, "-") == 0) {
+        const char *name = arm_core_name(implementer, part);
+        if (!name) return lang.generic.unknown;
+        snprintf(model, sizeof(model), "%s", name);
+    }
 
     if (cpu_cores > 1)
         snprintf(cached, sizeof(cached), "%s (%llu %s)", model, cpu_cores, lang.muxdetail.label.cores);
@@ -254,6 +285,8 @@ static int gpu_devfreq_path(const char *leaf, char *out) {
 
 static const char *get_gpu_model(void) {
     static char buffer[UI_BUFFER];
+
+    if (read_device_key("gpu/model", buffer, sizeof(buffer))) return buffer;
 
     char gpu_dir[UI_BUFFER];
     const int has_gpu_dir = read_device_key("gpu/max_path", gpu_dir, sizeof(gpu_dir));

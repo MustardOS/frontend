@@ -1,8 +1,10 @@
+#include <fcntl.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <limits.h>
+#include <unistd.h>
 #include <common/runtime/init.h>
 #include <common/storage/archive.h>
 #include <common/storage/fileio.h>
@@ -41,10 +43,19 @@ typedef struct {
     void (*callback)(char *result);
 } extraction_args_t;
 
+static void flush_storage(const char *path) {
+    const int fd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd < 0) return;
+
+    syncfs(fd);
+    close(fd);
+}
+
 static void *extraction_thread(void *arg) {
     extraction_args_t *args = arg;
 
     const int rc = extract_zip_to_dir(args->filename, args->output_path);
+    if (rc == MUX_EXTRACT_OK) flush_storage(args->output_path);
 
     pthread_mutex_lock(&extraction.mutex);
     extraction.result = rc;
@@ -56,6 +67,12 @@ static void *extraction_thread(void *arg) {
     free(args->output_path);
     free(args);
     return NULL;
+}
+
+static int extraction_last = MUX_EXTRACT_OK;
+
+int extraction_last_result(void) {
+    return extraction_last;
 }
 
 void extraction_poll(void) {
@@ -75,6 +92,7 @@ void extraction_poll(void) {
     pthread_mutex_unlock(&extraction.mutex);
 
     hide_progress_bar();
+    extraction_last = result;
 
     if (result == MUX_EXTRACT_OK) image_caches_reset();
 

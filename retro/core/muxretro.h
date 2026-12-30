@@ -195,6 +195,10 @@ double audio_bridge_content_quantum_fps(void);
 
 double audio_bridge_core_pace_divisor(void);
 
+void audio_bridge_set_core_paced(int paced);
+
+int audio_bridge_core_paced(void);
+
 void audio_bridge_drc_tick(void);
 
 void audio_bridge_request_min_latency(unsigned ms);

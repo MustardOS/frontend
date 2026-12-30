@@ -31,6 +31,9 @@ static netplay_pad_state netplay_local_input;
 static int turbo_held_prev[MUX_RETRO_PORT_COUNT][PORT_SOURCE_COUNT];
 static uint32_t turbo_phase[MUX_RETRO_PORT_COUNT][PORT_SOURCE_COUNT];
 
+static int latch_on[MUX_RETRO_PORT_COUNT][PORT_SOURCE_COUNT];
+static int latch_held_prev[MUX_RETRO_PORT_COUNT][PORT_SOURCE_COUNT];
+
 static int bound_stick_x[MUX_RETRO_PORT_COUNT][2];
 static int bound_stick_y[MUX_RETRO_PORT_COUNT][2];
 static int bound_stick_active[MUX_RETRO_PORT_COUNT][2];
@@ -119,9 +122,10 @@ static void refresh_route_periods(const int port, const double fps) {
             continue;
         }
 
-        route->turbo_period = route->turbo_rate > 0 && !(route->turbo_rate & PORT_TURBO_FRAMES)
-                                  ? ms_to_frames(route->turbo_rate, fps)
-                                  : 0;
+        route->turbo_period =
+            route->turbo_rate > 0 && route->turbo_rate != PORT_TURBO_LATCH && !(route->turbo_rate & PORT_TURBO_FRAMES)
+                ? ms_to_frames(route->turbo_rate, fps)
+                : 0;
         if (route->turbo_period > 0 && route->turbo_period < 2) route->turbo_period = 2;
         route->turbo_on = route->turbo_period / 2;
     }
@@ -142,6 +146,7 @@ static void compile_input_routes(const int port, const double fps) {
     memcpy(key->target, target, sizeof(key->target));
     memcpy(key->turbo, turbo, sizeof(key->turbo));
     memcpy(key->macro, macro, sizeof(key->macro));
+    memset(latch_on[port], 0, sizeof(latch_on[port]));
     input_route_count[port] = 0;
     input_route_stick_bound[port][0] = 0;
     input_route_stick_bound[port][1] = 0;
@@ -229,6 +234,12 @@ static uint16_t build_retropad_mask(const int port, const uint64_t mask, const i
         }
 
         turbo_held_prev[port][source] = raw_held;
+
+        if (route->turbo_rate == PORT_TURBO_LATCH) {
+            if (raw_held && !latch_held_prev[port][source]) latch_on[port][source] = !latch_on[port][source];
+            latch_held_prev[port][source] = raw_held;
+            held = latch_on[port][source];
+        }
 
         if (!held) continue;
 
@@ -426,9 +437,12 @@ static void input_bridge_build_snapshot(void) {
             bound_stick_active[port][0] = 0;
             bound_stick_active[port][1] = 0;
 
+            const uint64_t source_mask = has_source ? mux_input_source_pressed_mask(source) : 0;
             for (int s = 0; s < PORT_SOURCE_COUNT; s++) {
                 turbo_held_prev[port][s] = 0;
                 turbo_phase[port][s] = 0;
+                latch_held_prev[port][s] = (source_mask & BIT(session_settings_source_types[s])) != 0;
+                if (!has_source) latch_on[port][s] = 0;
             }
             continue;
         }
@@ -516,7 +530,7 @@ void input_bridge_begin_run(void) {
     input_epoch++;
 
     perf_note_poll();
-    mux_input_poll();
+    mux_input_poll_more();
     kbm_begin_frame();
     input_bridge_build_snapshot();
     input_polled_epoch = input_epoch;
@@ -525,7 +539,7 @@ void input_bridge_begin_run(void) {
 void mux_retro_input_poll_cb(void) {
     if (input_polled_epoch == input_epoch) return;
 
-    mux_input_poll();
+    mux_input_poll_more();
     kbm_begin_frame();
     input_bridge_build_snapshot();
     input_polled_epoch = input_epoch;

@@ -459,7 +459,7 @@ static void union_promote_archives(
 ) {
     int archives = 0;
     for (int i = 0; i < *file_count; i++) {
-        if (rom_archive_is_name((*file_names)[i])) archives++;
+        if (rom_archive_is_system_name((*file_names)[i])) archives++;
     }
     if (!archives) return;
 
@@ -485,7 +485,7 @@ static void union_promote_archives(
 
     int kept = 0;
     for (int i = 0; i < *file_count; i++) {
-        if (!rom_archive_is_name((*file_names)[i])) {
+        if (!rom_archive_is_system_name((*file_names)[i])) {
             (*file_names)[kept] = (*file_names)[i];
             (*file_paths)[kept] = (*file_paths)[i];
             kept++;

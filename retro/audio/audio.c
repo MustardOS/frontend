@@ -50,6 +50,8 @@
 #define HEADROOM_RECOVERY_QUEUE_MS  1000
 
 #define AUDIO_WRITE_BACKPRESSURE_MAX_MS 100
+#define CORE_PACED_CATCHUP_SECONDS      0.1
+#define CORE_PACED_PULL                 0.02
 #define HEADROOM_FORCED_WAIT_MS         20
 
 #define CONTENT_FPS_SMOOTHING 0.25
@@ -227,6 +229,9 @@ static uint64_t latency_recovery_count = 0;
 static uint64_t batch_calls = 0;
 
 static uint64_t audio_backpressure_waits = 0;
+static int core_paced = 0;
+static pthread_t core_paced_owner;
+static double core_paced_deadline = 0.0;
 static uint64_t audio_backpressure_wait_ms = 0;
 static size_t batch_peak_frames = 0;
 
@@ -726,6 +731,74 @@ static void submit_audio_frames(const int16_t *data, const size_t frames) {
         src += chunk * 2;
         remaining -= chunk;
     }
+}
+
+void audio_bridge_set_core_paced(const int paced) {
+    core_paced = paced;
+    core_paced_owner = pthread_self();
+    core_paced_deadline = 0.0;
+}
+
+int audio_bridge_core_paced(void) {
+    return core_paced;
+}
+
+static int core_paced_thread(void) {
+    return core_paced && !pthread_equal(pthread_self(), core_paced_owner);
+}
+
+static double core_paced_pull(void) {
+    const double target = (double) audio_bridge_target_ms();
+    if (target <= 0.0) return 1.0;
+
+    double lead = ((double) audio_bridge_queued_ms() - target) / target;
+    if (lead > 1.0) lead = 1.0;
+    return 1.0 + lead * CORE_PACED_PULL;
+}
+
+static void core_paced_clock_wait(const size_t frames, const double pull) {
+    if (core_native_rate <= 0.0 || audio_speed_multiplier <= 0.0) return;
+
+    const double frequency = (double) SDL_GetPerformanceFrequency();
+    const double now = (double) SDL_GetPerformanceCounter();
+    const double period = (double) frames / core_native_rate / audio_speed_multiplier * frequency * pull;
+    if (core_paced_deadline < now - frequency * CORE_PACED_CATCHUP_SECONDS) core_paced_deadline = now;
+
+    core_paced_deadline += period;
+    frame_pacer_rest_until((uint64_t) core_paced_deadline);
+}
+
+static void core_paced_wait_below(const uint32_t ceiling_ms) {
+    const uint32_t started = SDL_GetTicks();
+    while (SDL_GetTicks() - started < AUDIO_WRITE_BACKPRESSURE_MAX_MS) {
+        const int held = device_paused && !resume_pending;
+        if (!held && audio_bridge_queued_ms() <= ceiling_ms) return;
+        SDL_Delay(1);
+    }
+}
+
+static void core_paced_wait(const size_t frames) {
+    if (audio_speed_multiplier > 1.0001) return;
+    if (!audio_dev || audio_muted || opened_freq == 0) {
+        core_paced_clock_wait(frames, 1.0);
+        return;
+    }
+
+    const uint32_t high = audio_bridge_high_water_ms();
+    if (device_paused || resume_pending) {
+        const uint32_t prefill = audio_bridge_prefill_target_ms();
+        core_paced_wait_below(prefill > high ? prefill : high);
+        core_paced_deadline = 0.0;
+        return;
+    }
+
+    if (audio_bridge_queued_ms() < audio_bridge_low_water_ms() / 2) {
+        core_paced_deadline = 0.0;
+        return;
+    }
+
+    core_paced_clock_wait(frames, core_paced_pull());
+    core_paced_wait_below(high);
 }
 
 static void audio_write_wait_for_room(void) {
@@ -1765,13 +1838,19 @@ size_t mux_retro_audio_sample_batch_cb(const int16_t *data, const size_t frames)
 }
 
 static size_t audio_submit_batch(const int16_t *data, const size_t frames) {
-    if (!audio_dev || !data || audio_muted) return frames;
+    if (!audio_dev || !data || audio_muted) {
+        if (core_paced_thread()) core_paced_wait(frames);
+        return frames;
+    }
 
     batch_calls++;
     if (frames > batch_peak_frames) batch_peak_frames = frames;
 
     submit_audio_frames(data, frames);
-    audio_write_wait_for_room();
+    if (core_paced_thread())
+        core_paced_wait(frames);
+    else
+        audio_write_wait_for_room();
     return frames;
 }
 

@@ -147,6 +147,8 @@ int ask_unsaved(int is_modified, const char *warning, void (*leave)(int save));
 
 void leave_settings(int is_modified, void (*leave)(int save));
 
+int ask_low_space(void (*launch)(int from_start), int from_start);
+
 void overlay_display(void);
 
 void viewport_refresh(

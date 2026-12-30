@@ -261,8 +261,96 @@ void leave_settings(const int is_modified, void (*leave)(int save)) {
     leave(1);
 }
 
+static mux_dialogue space_dlg;
+static void (*space_launch)(int from_start);
+static int space_from_start;
+static int space_agreed;
+
+static int low_storage(const char **name, double *free_space) {
+    const struct {
+        const char *mount;
+        const char *name;
+    } stores[] = {
+        {device.storage.rom.mount, lang.muxspace.primary},
+        {device.storage.sdcard.mount, lang.muxspace.secondary},
+        {device.storage.usb.mount, lang.muxspace.external},
+    };
+
+    struct stat save;
+    const int save_known = stat(STORAGE_SAVE, &save) == 0;
+
+    for (size_t i = 0; i < A_SIZE(stores); i++) {
+        struct stat store;
+        if (i && (!save_known || stat(stores[i].mount, &store) != 0 || store.st_dev != save.st_dev)) continue;
+
+        if (!get_storage_room(stores[i].mount, free_space)) continue;
+        if (*free_space >= (double) config.settings.advanced.low_space) continue;
+
+        *name = stores[i].name;
+        return 1;
+    }
+
+    return 0;
+}
+
+static void space_size(char *text, const size_t size, const int megabytes) {
+    if (megabytes < 1024) {
+        snprintf(text, size, "%d MB", megabytes);
+    } else if (megabytes % 1024 == 0) {
+        snprintf(text, size, "%d GB", megabytes / 1024);
+    } else {
+        snprintf(text, size, "%d.%d GB", megabytes / 1024, megabytes % 1024 * 10 / 1024);
+    }
+}
+
+static void space_answer(const int selected) {
+    if (selected) return;
+
+    space_agreed = 1;
+    space_launch(space_from_start);
+    space_agreed = 0;
+}
+
+int ask_low_space(void (*launch)(int from_start), const int from_start) {
+    if (space_agreed || config.settings.advanced.low_space <= 0) return 0;
+
+    const char *name;
+    double free_space;
+    if (!low_storage(&name, &free_space)) return 0;
+
+    char room[24];
+    char limit[24];
+    space_size(room, sizeof(room), (int) free_space);
+    space_size(limit, sizeof(limit), config.settings.advanced.low_space);
+
+    char message[MAX_BUFFER_SIZE];
+    snprintf(message, sizeof(message), lang.generic.low_space, name, room, limit);
+
+    if (space_dlg.panel) {
+        mux_remove(space_dlg.dim);
+        mux_remove(space_dlg.panel);
+    }
+
+    const char *options[] = {lang.generic.launch_anyway, lang.generic.cancel};
+    dialogue_init(
+        &space_dlg, &theme, ui_screen, lang.generic.low_space_title, message, options, A_SIZE(options),
+        lang.generic.select, lang.generic.cancel
+    );
+    space_dlg.cancel_index = 1;
+    space_dlg.safe_default = 1;
+    space_dlg.silent_answer = 1;
+    space_dlg.min_width = 75;
+    space_launch = launch;
+    space_from_start = from_start;
+
+    play_sound(snd_info_open);
+    dialogue_ask(&space_dlg, &theme, space_answer);
+    return 1;
+}
+
 void header_and_footer_setup(void) {
     unsaved_dlg = (mux_dialogue) {0};
+    space_dlg = (mux_dialogue) {0};
 
     hold_call_release();
     adjust_gen_panel();

@@ -317,6 +317,8 @@ static void process_load(const int from_start) {
         snprintf(items[current_item_index].extra_data, MAX_BUFFER_SIZE, "%s", resolved_path);
     }
 
+    if (ask_low_space(process_load, from_start)) return;
+
     play_sound(snd_confirm);
 
     if (load_content(0, resolved_path)) {

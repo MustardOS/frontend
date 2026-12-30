@@ -6,6 +6,31 @@
 #include <common/storage/download.h>
 #include <common/ui/task_progress.h>
 
+#define THEME_ROOT     RUN_STORAGE_PATH "theme"
+#define THEME_STAGED   THEME_ROOT "/.install"
+#define THEME_REPLACED THEME_ROOT "/.replaced"
+#define THEME_REVISION 64
+
+typedef struct {
+    char name[NAME_MAX + 1];
+    char revision[THEME_REVISION];
+} installed_theme;
+
+enum { update_one = 0, update_remove, update_cancel, update_option_count };
+
+enum { update_all = 0, update_later, update_all_option_count };
+
+static installed_theme *installed = NULL;
+static size_t installed_count = 0;
+
+static theme_item *update_items = NULL;
+static size_t update_count = 0;
+static size_t update_index = 0;
+static int update_running = 0;
+static int update_offer = 0;
+static int active_replaced = 0;
+static const theme_item *install_item = NULL;
+
 static int theme_extracting = 0;
 static char theme_data_local_path[MAX_BUFFER_SIZE];
 static theme_item *theme_items = NULL;
@@ -26,6 +51,8 @@ static int theme_extract_error = 0;
 static char theme_extract_zip_done[PATH_MAX];
 
 static mux_dialogue msg_dlg;
+static mux_dialogue update_dlg;
+static mux_dialogue update_all_dlg;
 
 static void show_help(void) {
     char text_path[MAX_BUFFER_SIZE];
@@ -43,10 +70,66 @@ static void show_help(void) {
     show_info_box(TRS(mux_text_get(mux_get_focused(ui_group))), TRS(credits), 0);
 }
 
-static int is_downloaded(const int index) {
-    char theme_path[MAX_BUFFER_SIZE];
-    snprintf(theme_path, sizeof(theme_path), RUN_STORAGE_PATH "theme/%s", theme_items[index].name);
-    return dir_exist(theme_path);
+static mux_dialogue *open_dialogue(void) {
+    if (dialogue_active(&update_dlg)) return &update_dlg;
+    if (dialogue_active(&update_all_dlg)) return &update_all_dlg;
+    return NULL;
+}
+
+static void read_first_line(const char *path, char *out, const size_t size) {
+    out[0] = '\0';
+    if (!file_exist(path)) return;
+
+    char *line = read_line_char_from(path, 1);
+    if (!line) return;
+    line[strcspn(line, "\r\n")] = '\0';
+    snprintf(out, size, "%s", line);
+    free(line);
+}
+
+static void find_installed_themes(void) {
+    free(installed);
+    installed = NULL;
+    installed_count = 0;
+
+    DIR *dir = opendir(THEME_ROOT);
+    if (!dir) return;
+
+    const struct dirent *entry;
+    while ((entry = readdir(dir))) {
+        if (entry->d_name[0] == '.' || entry->d_type == DT_REG) continue;
+
+        installed_theme *grown = realloc(installed, (installed_count + 1) * sizeof(*installed));
+        if (!grown) break;
+        installed = grown;
+
+        installed_theme *found = &installed[installed_count++];
+        snprintf(found->name, sizeof(found->name), "%s", entry->d_name);
+
+        char path[MAX_BUFFER_SIZE];
+        snprintf(path, sizeof(path), THEME_ROOT "/%s/revision.txt", entry->d_name);
+        read_first_line(path, found->revision, sizeof(found->revision));
+    }
+
+    closedir(dir);
+}
+
+static int installed_state(const char *name, const char *revision) {
+    for (size_t i = 0; i < installed_count; i++) {
+        if (strcasecmp(installed[i].name, name) != 0) continue;
+        return !revision[0] || strcmp(installed[i].revision, revision) == 0 ? theme_installed : theme_outdated;
+    }
+    return theme_absent;
+}
+
+static const char *state_glyph(const int index) {
+    static const char *const glyphs[] = {"theme", "theme_down", "theme_update"};
+    return glyphs[theme_items[index].state];
+}
+
+static void show_item_action(void) {
+    const char *const actions[] = {lang.generic.download, lang.generic.remove, lang.muxthemedown.update.one};
+    nav_show_text(nav_btn_a, actions[theme_items[current_item_index].state]);
 }
 
 static void image_refresh(void) {
@@ -92,6 +175,8 @@ static void create_content_items(void) {
         return;
     }
 
+    find_installed_themes();
+
     const struct json fn_json = json_parse(json_str);
 
     size_t theme_count = json_array_count(fn_json);
@@ -125,6 +210,18 @@ static void create_content_items(void) {
             continue;
         }
 
+        char revision[THEME_REVISION];
+        if (!manifest_json_string(theme_item, "revision", revision, sizeof(revision))) revision[0] = '\0';
+        const int state = installed_state(theme_name, revision);
+
+        if (state == theme_outdated) {
+            add_theme_item(
+                &update_items, &update_count, theme_name, theme_url, grid_enabled, hdmi, language, resolution640_x480,
+                resolution720_x480, resolution720_x720, resolution1024_x768, resolution1280_x720, resolution1920_x1080,
+                revision, state
+            );
+        }
+
         if (!skip_theme_item(
                 theme_name, grid_enabled, hdmi, language, resolution640_x480, resolution720_x480, resolution720_x720,
                 resolution1024_x768, resolution1280_x720, resolution1920_x1080
@@ -132,7 +229,7 @@ static void create_content_items(void) {
             add_theme_item(
                 &theme_items, &theme_item_count, theme_name, theme_url, grid_enabled, hdmi, language,
                 resolution640_x480, resolution720_x480, resolution720_x720, resolution1024_x768, resolution1280_x720,
-                resolution1920_x1080
+                resolution1920_x1080, revision, state
             );
         }
     }
@@ -142,7 +239,7 @@ static void create_content_items(void) {
     for (int i = 0; i < theme_item_count; i++) {
         if (mux_get_child_count(ui_pnl_content) >= rows) break;
 
-        gen_label(mux_module, is_downloaded(i) ? "theme_down" : "theme", theme_items[i].name);
+        gen_label(mux_module, state_glyph(i), theme_items[i].name);
     }
     list_win_ungroup_peek((int) theme_item_count);
 }
@@ -152,7 +249,7 @@ static void update_list_item(mux_item_t *ui_lbl_item, mux_item_t *ui_lbl_item_gl
 
     char glyph_image_embed[MAX_BUFFER_SIZE];
     if (theme.list_default.glyph_alpha > 0 && theme.list_focus.glyph_alpha > 0) {
-        get_glyph_path(mux_module, is_downloaded(index) ? "theme_down" : "theme", glyph_image_embed, MAX_BUFFER_SIZE);
+        get_glyph_path(mux_module, state_glyph(index), glyph_image_embed, MAX_BUFFER_SIZE);
         set_list_glyph_image(ui_lbl_item_glyph, glyph_image_embed);
     }
 
@@ -164,7 +261,7 @@ static void list_nav_move(const int steps, const int direction) {
     if (!ui_count_static) return;
     const list_win_view view = {(int) theme_item_count, 0, update_list_item, NULL};
     list_win_step(&view, steps, direction);
-    nav_show_text(nav_btn_a, is_downloaded(current_item_index) ? lang.generic.remove : lang.generic.download);
+    show_item_action();
 }
 
 static void list_nav_prev(const int steps) {
@@ -179,7 +276,75 @@ static void list_nav_next(const int steps) {
 
 static void refresh_current_list_item(void) {
     update_list_item(mux_get_focused(ui_group), mux_get_focused(ui_group_glyph), current_item_index);
-    nav_show_text(nav_btn_a, is_downloaded(current_item_index) ? lang.generic.remove : lang.generic.download);
+    show_item_action();
+}
+
+static void keep_alternate(const char *theme_path) {
+    char path[MAX_BUFFER_SIZE];
+    char chosen[MAX_BUFFER_SIZE];
+    read_first_line(THEME_REPLACED "/active.txt", chosen, sizeof(chosen));
+    if (!chosen[0] || strchr(chosen, '/')) return;
+
+    snprintf(path, sizeof(path), "%s/alternate/%s.muxalt", theme_path, chosen);
+    if (file_exist(path)) {
+        if (extract_zip_to_dir(path, theme_path) != MUX_EXTRACT_OK) return;
+    } else {
+        snprintf(path, sizeof(path), "%s/alternate/%s", theme_path, chosen);
+        if (!dir_exist(path)) {
+            snprintf(path, sizeof(path), "%s/alternate/%s.ini", theme_path, chosen);
+            if (!file_exist(path)) return;
+        }
+    }
+
+    snprintf(path, sizeof(path), "%s/active.txt", theme_path);
+    write_text_to_file(path, "w", CHAR, chosen);
+}
+
+static int publish_theme(const char *theme_path) {
+    if (dir_exist(THEME_REPLACED)) remove_directory_recursive(THEME_REPLACED);
+
+    const int replacing = dir_exist(theme_path);
+    if (replacing && rename(theme_path, THEME_REPLACED) != 0) return 0;
+
+    if (rename(THEME_STAGED, theme_path) != 0) {
+        if (replacing) rename(THEME_REPLACED, theme_path);
+        return 0;
+    }
+
+    if (replacing) {
+        keep_alternate(theme_path);
+        remove_directory_recursive(THEME_REPLACED);
+        if (strcasecmp(theme_path, theme_base) == 0) active_replaced = 1;
+    }
+
+    return 1;
+}
+
+static void reload_screen(void) {
+    if (active_replaced) {
+        active_replaced = 0;
+        refresh_config = 1;
+        refresh_resolution = 1;
+        write_text_to_file(MUOS_BTL_LOAD, "w", INT, 1);
+    }
+
+    theme_down_index = current_item_index;
+    load_mux("themedwn");
+    mux_input_stop();
+}
+
+static void install_failed(void) {
+    if (install_item) {
+        char archive_path[MAX_BUFFER_SIZE];
+        snprintf(archive_path, sizeof(archive_path), THEME_ROOT "/%s.muxthm", install_item->name);
+        if (file_exist(archive_path)) remove(archive_path);
+    }
+    install_item = NULL;
+    if (dir_exist(THEME_STAGED)) remove_directory_recursive(THEME_STAGED);
+    if (!update_running) return;
+
+    update_running = 0;
+    if (update_index > 0) pending_download_switch = 1;
 }
 
 static void theme_extraction_finished(char *theme_path) {
@@ -187,7 +352,7 @@ static void theme_extraction_finished(char *theme_path) {
         LOG_INFO(mux_module, "Extraction Finished: %s", theme_path);
         snprintf(theme_extract_zip_done, sizeof(theme_extract_zip_done), "%s", theme_path);
     } else {
-        LOG_ERROR(mux_module, "Extraction blocked: archive contained unsafe file paths");
+        LOG_ERROR(mux_module, "Theme extraction failed: %d", extraction_last_result());
         theme_extract_zip_done[0] = '\0';
         theme_extract_error = 1;
     }
@@ -195,8 +360,33 @@ static void theme_extraction_finished(char *theme_path) {
     theme_extract_done = 1;
 }
 
+static void report_extract_error(void) {
+    const char *message = lang.muxthemedown.error_get_data;
+    switch (extraction_last_result()) {
+        case MUX_EXTRACT_BLOCKED:
+            dialogue_open(&msg_dlg, &theme);
+            return;
+        case MUX_EXTRACT_MISSING:
+            message = download_storage_message(download_result_storage_missing);
+            break;
+        case MUX_EXTRACT_RDONLY:
+            message = download_storage_message(download_result_storage_read_only);
+            break;
+        case MUX_EXTRACT_FULL:
+            message = download_storage_message(download_result_storage_full);
+            break;
+        default:
+            break;
+    }
+
+    play_sound(snd_error);
+    toast_message(message, tst_wait_s);
+}
+
 static void theme_download_finished(const int result) {
-    if (result != 0) {
+    const theme_item *item = install_item;
+    if (result != 0 || !item) {
+        install_failed();
         play_sound(snd_error);
         const char *storage_message = download_storage_message(result);
         toast_message(storage_message ? storage_message : lang.muxthemedown.error_get_data, tst_wait_s);
@@ -204,19 +394,20 @@ static void theme_download_finished(const int result) {
     }
 
     char theme_path[MAX_BUFFER_SIZE];
-    snprintf(theme_path, sizeof(theme_path), RUN_STORAGE_PATH "theme/%s.muxthm", theme_items[current_item_index].name);
+    snprintf(theme_path, sizeof(theme_path), THEME_ROOT "/%s.muxthm", item->name);
 
     if (!file_exist(theme_path)) {
         LOG_WARN(mux_module, "Theme archive missing after download: %s", theme_path);
+        install_failed();
         play_sound(snd_error);
         toast_message(lang.muxthemedown.error_get_data, tst_wait_s);
         return;
     }
 
-    char output_path[MAX_BUFFER_SIZE];
-    snprintf(output_path, sizeof(output_path), RUN_STORAGE_PATH "theme/%s", theme_items[current_item_index].name);
+    if (dir_exist(THEME_STAGED)) remove_directory_recursive(THEME_STAGED);
 
-    if (extract_zip_to_dir_with_progress(theme_path, output_path, theme_extraction_finished) != 0) {
+    if (extract_zip_to_dir_with_progress(theme_path, THEME_STAGED, theme_extraction_finished) != 0) {
+        install_failed();
         play_sound(snd_error);
         toast_message(lang.muxthemedown.error_get_data, tst_wait_s);
         return;
@@ -226,8 +417,59 @@ static void theme_download_finished(const int result) {
     block_input = 1;
 }
 
+static void install_theme(const theme_item *item) {
+    install_item = item;
+
+    char theme_path[MAX_BUFFER_SIZE];
+    snprintf(theme_path, sizeof(theme_path), THEME_ROOT "/%s.muxthm", item->name);
+    set_download_callbacks(theme_download_finished);
+    if (update_running) set_download_progress_span((int) update_index, (int) update_count);
+    initiate_download(item->url, theme_path, 1, lang.muxthemedown.down.theme);
+}
+
+static void finish_install(void) {
+    const theme_item *item = install_item;
+    if (!item) return;
+
+    char theme_path[MAX_BUFFER_SIZE];
+    snprintf(theme_path, sizeof(theme_path), THEME_ROOT "/%s", item->name);
+    if (!publish_theme(theme_path)) {
+        LOG_ERROR(mux_module, "Could not replace theme: %s", theme_path);
+        install_failed();
+        play_sound(snd_error);
+        toast_message(lang.muxthemedown.theme_replace_failed, tst_wait_s);
+        return;
+    }
+
+    install_item = NULL;
+    if (update_running) {
+        if (++update_index < update_count) {
+            install_theme(&update_items[update_index]);
+        } else {
+            update_running = 0;
+            pending_download_switch = 1;
+        }
+        return;
+    }
+
+    theme_items[current_item_index].state = theme_installed;
+    if (active_replaced) {
+        pending_download_switch = 1;
+        return;
+    }
+    refresh_current_list_item();
+    nav_moved = 1;
+}
+
+static void update_every_theme(void) {
+    update_running = 1;
+    update_index = 0;
+    install_theme(&update_items[0]);
+}
+
 static void finish_extract(void) {
     extract_pending = 0;
+    update_offer = 1;
     pending_download_switch = 1;
 }
 
@@ -263,9 +505,73 @@ static void update_theme_data(void) {
     initiate_download(config.theme.download.data, theme_data_local_path, 1, lang.muxthemedown.down.data);
 }
 
+static void remove_current_theme(void) {
+    char theme_path[MAX_BUFFER_SIZE];
+    snprintf(theme_path, sizeof(theme_path), THEME_ROOT "/%s", theme_items[current_item_index].name);
+    if (strcasecmp(theme_path, theme_base) == 0) {
+        toast_message(lang.generic.cannot_delete_active_theme, tst_wait_s);
+        return;
+    }
+
+    remove_directory_recursive(theme_path);
+    sync();
+    theme_items[current_item_index].state = theme_absent;
+    refresh_current_list_item();
+    toast_message(lang.muxthemedown.theme_removed, tst_wait_s);
+}
+
+static void handle_dpad(const int direction, void (*move)(void)) {
+    mux_dialogue *dialogue = open_dialogue();
+    if (!dialogue) {
+        move();
+        return;
+    }
+    dialogue_handle_dpad(dialogue, &theme, direction, !swap_axis);
+}
+
+static void handle_dpad_hold(const int direction, void (*move)(void)) {
+    mux_dialogue *dialogue = open_dialogue();
+    if (!dialogue) {
+        move();
+        return;
+    }
+    dialogue_handle_dpad_hold(dialogue, &theme, direction, !swap_axis);
+}
+
+static void handle_up(void) {
+    handle_dpad(-1, handle_list_nav_up);
+}
+
+static void handle_down(void) {
+    handle_dpad(+1, handle_list_nav_down);
+}
+
+static void handle_up_hold(void) {
+    handle_dpad_hold(-1, handle_list_nav_up_hold);
+}
+
+static void handle_down_hold(void) {
+    handle_dpad_hold(+1, handle_list_nav_down_hold);
+}
+
 static void handle_a(void) {
     if (task_progress_handle_a()) {
         if (extract_pending && !task_progress_active()) finish_extract();
+        return;
+    }
+
+    if (dialogue_active(&update_all_dlg)) {
+        const int choice = update_all_dlg.selected;
+        dialogue_dismiss(&update_all_dlg);
+        if (choice == update_all) update_every_theme();
+        return;
+    }
+
+    if (dialogue_active(&update_dlg)) {
+        const int choice = update_dlg.selected;
+        dialogue_dismiss(&update_dlg);
+        if (choice == update_one) install_theme(&theme_items[current_item_index]);
+        if (choice == update_remove) remove_current_theme();
         return;
     }
 
@@ -273,23 +579,16 @@ static void handle_a(void) {
 
     play_sound(snd_confirm);
 
-    char theme_path[MAX_BUFFER_SIZE];
-    snprintf(theme_path, sizeof(theme_path), RUN_STORAGE_PATH "theme/%s", theme_items[current_item_index].name);
-    if (dir_exist(theme_path)) {
-        if (strcasecmp(theme_path, theme_base) == 0) {
-            toast_message(lang.generic.cannot_delete_active_theme, tst_wait_s);
-        } else {
-            remove_directory_recursive(theme_path);
-            sync();
-            refresh_current_list_item();
-            toast_message(lang.muxthemedown.theme_removed, tst_wait_s);
-        }
-    } else {
-        set_download_callbacks(theme_download_finished);
-        snprintf(
-            theme_path, sizeof(theme_path), RUN_STORAGE_PATH "theme/%s.muxthm", theme_items[current_item_index].name
-        );
-        initiate_download(theme_items[current_item_index].url, theme_path, 1, lang.muxthemedown.down.theme);
+    switch (theme_items[current_item_index].state) {
+        case theme_outdated:
+            dialogue_open(&update_dlg, &theme);
+            break;
+        case theme_installed:
+            remove_current_theme();
+            break;
+        default:
+            install_theme(&theme_items[current_item_index]);
+            break;
     }
 }
 
@@ -299,9 +598,10 @@ static void handle_b(void) {
         return;
     }
 
-    if (dialogue_active(&msg_dlg)) {
-        dialogue_mark_cancelled(&msg_dlg);
-        dialogue_dismiss(&msg_dlg);
+    mux_dialogue *dialogue = dialogue_active(&msg_dlg) ? &msg_dlg : open_dialogue();
+    if (dialogue) {
+        dialogue_mark_cancelled(dialogue);
+        dialogue_dismiss(dialogue);
         return;
     }
 
@@ -321,11 +621,9 @@ static void handle_b(void) {
 
     if (download_in_progress) {
         cancel_download = 1;
-        if (theme_items && ui_count_static > 0) {
+        if (install_item) {
             char theme_path[MAX_BUFFER_SIZE];
-            snprintf(
-                theme_path, sizeof(theme_path), RUN_STORAGE_PATH "theme/%s.muxthm", theme_items[current_item_index].name
-            );
+            snprintf(theme_path, sizeof(theme_path), THEME_ROOT "/%s.muxthm", install_item->name);
             if (file_exist(theme_path)) remove(theme_path);
         }
     } else {
@@ -339,13 +637,13 @@ static void handle_b(void) {
 }
 
 static void handle_x(void) {
-    if (download_in_progress || msgbox_active || !ui_count_static || hold_call) return;
+    if (download_in_progress || msgbox_active || !ui_count_static || hold_call || open_dialogue()) return;
     play_sound(snd_confirm);
     update_theme_data();
 }
 
 static void handle_y(void) {
-    if (download_in_progress || msgbox_active || hold_call) return;
+    if (download_in_progress || msgbox_active || hold_call || open_dialogue()) return;
     play_sound(snd_confirm);
 
     theme_down_index = current_item_index;
@@ -356,7 +654,7 @@ static void handle_y(void) {
 }
 
 static void handle_help(void) {
-    if (download_in_progress || msgbox_active || !ui_count_static || hold_call) return;
+    if (download_in_progress || msgbox_active || !ui_count_static || hold_call || open_dialogue()) return;
 
     play_sound(snd_info_open);
     show_help();
@@ -402,19 +700,16 @@ static void ui_refresh_task(mux_timer_t *timer __attribute__((unused))) {
 
         if (theme_extract_error) {
             theme_extract_error = 0;
-            dialogue_open(&msg_dlg, &theme);
+            install_failed();
+            report_extract_error();
         } else {
-            refresh_current_list_item();
-            nav_moved = 1;
+            finish_install();
         }
     }
 
     if (pending_download_switch) {
         pending_download_switch = 0;
-
-        mux_input_stop();
-
-        load_mux("themedwn");
+        reload_screen();
         return;
     }
 
@@ -489,7 +784,24 @@ int muxthemedown_main(void) {
         &msg_dlg, &theme, ui_screen, lang.generic.warning, NULL, lang.generic.unsafe_archive, lang.generic.cancel
     );
 
-    if (ui_count_static > 0) list_nav_move(theme_down_index, 1);
+    char update_text[MAX_BUFFER_SIZE];
+    const char *update_options[] = {lang.muxthemedown.update.one, lang.generic.remove, lang.generic.cancel};
+    dialogue_init(
+        &update_dlg, &theme, ui_screen, lang.muxthemedown.update.title, lang.muxthemedown.update.replaces,
+        update_options, update_option_count, lang.generic.select, lang.generic.cancel
+    );
+
+    snprintf(
+        update_text, sizeof(update_text), "%s %zu\n\n%s", lang.muxthemedown.update.count, update_count,
+        lang.muxthemedown.update.replaces
+    );
+    const char *update_all_options[] = {lang.muxthemedown.update.all, lang.generic.cancel};
+    dialogue_init(
+        &update_all_dlg, &theme, ui_screen, lang.muxthemedown.update.title, update_text, update_all_options,
+        update_all_option_count, lang.generic.select, lang.generic.cancel
+    );
+
+    if (ui_count_static > 0) list_nav_move(theme_down_index < ui_count_static ? theme_down_index : 0, 1);
     theme_down_index = 0;
 
     update_file_counter(ui_lbl_counter_explore, ui_count_static);
@@ -510,8 +822,8 @@ int muxthemedown_main(void) {
                 [mux_input_b] = handle_b,
                 [mux_input_x] = handle_x,
                 [mux_input_y] = handle_y,
-                [mux_input_dpad_up] = handle_list_nav_up,
-                [mux_input_dpad_down] = handle_list_nav_down,
+                [mux_input_dpad_up] = handle_up,
+                [mux_input_dpad_down] = handle_down,
                 [mux_input_dpad_left] = handle_list_nav_left,
                 [mux_input_dpad_right] = handle_list_nav_right,
                 [mux_input_l1] = handle_list_nav_page_up,
@@ -523,8 +835,8 @@ int muxthemedown_main(void) {
                 [mux_input_menu] = handle_help,
             },
         .hold_handler = {
-            [mux_input_dpad_up] = handle_list_nav_up_hold,
-            [mux_input_dpad_down] = handle_list_nav_down_hold,
+            [mux_input_dpad_up] = handle_up_hold,
+            [mux_input_dpad_down] = handle_down_hold,
             [mux_input_dpad_left] = handle_list_nav_left_hold,
             [mux_input_dpad_right] = handle_list_nav_right_hold,
             [mux_input_l1] = handle_list_nav_page_up,
@@ -537,9 +849,18 @@ int muxthemedown_main(void) {
     init_input(&input_opts, 1);
     if (!initial_refresh) orientation_introduce(mux_module, lang.muxthemedown.title, lang.muxthemedown.overview);
 
+    if (update_offer && update_count > 0) dialogue_open(&update_all_dlg, &theme);
+    update_offer = 0;
+
     mux_input_task(&input_opts);
 
-    if (ui_count_static > 0) free_theme_items(&theme_items, &theme_item_count);
+    if (theme_items) free_theme_items(&theme_items, &theme_item_count);
+    if (update_items) free_theme_items(&update_items, &update_count);
+    free(installed);
+    installed = NULL;
+    installed_count = 0;
+    install_item = NULL;
+    update_running = 0;
 
     return exit_status;
 }

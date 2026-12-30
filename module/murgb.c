@@ -5,9 +5,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <termios.h>
 #include <unistd.h>
+#include <common/base/options.h>
 #include <common/display/colour.h>
 #include <common/config/config.h>
 #include <common/storage/fileio.h>
@@ -32,6 +34,10 @@ static char mcu_dev[LED_PATH_SIZE];
 #define SER_BRI 60
 #define MCU_BRI 255
 #define JOY_BRI 100
+
+#define LOCK_FILE    RUN_PATH "murgb.lock"
+#define LOCK_TRIES   60
+#define LOCK_WAIT_US 50000
 
 static void die(const char *fmt, ...) {
     va_list ap;
@@ -61,6 +67,14 @@ static int parse_int(const char *s, const char *what) {
     if (*end) die("Error: %s must be numeric (got '%s')", what, s);
 
     return (int) v;
+}
+
+static void wait_for_turn(void) {
+    const int fd = open(LOCK_FILE, O_CREAT | O_RDWR | O_CLOEXEC, 0644);
+    if (fd < 0) return;
+
+    for (int i = 0; i < LOCK_TRIES && flock(fd, LOCK_EX | LOCK_NB) != 0; i++)
+        usleep(LOCK_WAIT_US);
 }
 
 static void load_led_path(char *dest, const char *key) {
@@ -994,6 +1008,8 @@ int main(const int argc, char **argv) {
     if ((args.command == rgb_command_off || args.command == rgb_command_restore)
         && read_config_int("settings/rgb/mode", RGB_MODE_OFF) == RGB_MODE_EXTERNAL)
         return 0;
+
+    wait_for_turn();
 
     if (args.command == rgb_command_off) {
         dispatch_off();

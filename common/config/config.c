@@ -63,7 +63,6 @@ static const cfg_field cfg_fields[] = {
     {CONF_CONFIG_PATH "backup", "override", CFG_OFF(backup.override), 0, {.i = 1}, 1, 0, 1},
     {CONF_CONFIG_PATH "backup", "package", CFG_OFF(backup.package), 0, {.i = 1}, 1, 0, 1},
     {CONF_CONFIG_PATH "backup", "pickles", CFG_OFF(backup.pickles), 0, {.i = 1}, 1, 0, 1},
-    {CONF_CONFIG_PATH "backup", "retro", CFG_OFF(backup.retro), 0, {.i = 1}, 1, 0, 1},
     {CONF_CONFIG_PATH "backup", "retroarch", CFG_OFF(backup.retroarch), 0, {.i = 1}, 1, 0, 1},
     {CONF_CONFIG_PATH "backup", "save", CFG_OFF(backup.save), 0, {.i = 1}, 1, 0, 1},
     {CONF_CONFIG_PATH "backup", "screenshot", CFG_OFF(backup.screenshot), 0, {.i = 1}, 1, 0, 1},
@@ -71,7 +70,6 @@ static const cfg_field cfg_fields[] = {
     {CONF_CONFIG_PATH "backup", "track", CFG_OFF(backup.track), 0, {.i = 1}, 1, 0, 1},
     {CONF_CONFIG_PATH "backup", "wasabi", CFG_OFF(backup.wasabi), 0, {.i = 1}, 1, 0, 1},
     {CONF_CONFIG_PATH "backup", "chutney", CFG_OFF(backup.chutney), 0, {.i = 1}, 1, 0, 1},
-    {CONF_CONFIG_PATH "backup", "start", CFG_OFF(backup.start), 0, {.i = 0}, 1, 0, 0},
     {CONF_CONFIG_PATH "backup", "target", CFG_OFF(backup.target), 0, {.i = 0}, 1, 0, 2},
 
     // boot/
@@ -80,12 +78,10 @@ static const cfg_field cfg_fields[] = {
 
     // clock/
     {CONF_CONFIG_PATH "clock", "notation", CFG_OFF(clock.notation), 0, {.i = 0}, 1, 0, 6},
-    {CONF_CONFIG_PATH "clock", "pool", CFG_OFF(clock.pool), 1, {.s = "pool.ntp.org"}},
     {CONF_CONFIG_PATH "clock", "custom", CFG_OFF(clock.custom), 1, {.s = "%H%P %Z"}},
 
     // network/
     {CONF_CONFIG_PATH "network", "type", CFG_OFF(network.type), 0, {.i = 0}, 1, 0, 1},
-    {CONF_CONFIG_PATH "network", "interface", CFG_OFF(network.interface), 1, {.s = "wlan0"}},
     {CONF_CONFIG_PATH "network", "ssid", CFG_OFF(network.ssid), 1, {.s = ""}},
     {CONF_CONFIG_PATH "network", "pass", CFG_OFF(network.pass), 1, {.s = ""}},
     {CONF_CONFIG_PATH "network", "address", CFG_OFF(network.address), 1, {.s = "192.168.0.123"}},
@@ -136,10 +132,12 @@ static const cfg_field cfg_fields[] = {
     // settings/advanced/
     {CONF_CONFIG_PATH "settings/advanced", "accelerate", CFG_OFF(settings.advanced.accelerate), 0, {.i = 96}, 1, 16, 32767},
     {CONF_CONFIG_PATH "settings/advanced", "repeat_delay", CFG_OFF(settings.advanced.repeat_delay), 0, {.i = 208}, 1, 16, 32767},
+    {CONF_CONFIG_PATH "settings/advanced", "repeat_ignore", CFG_OFF(settings.advanced.repeat_ignore), 0, {.i = 0}, 1, 0, 500},
     {CONF_CONFIG_PATH "settings/advanced", "sticknav", CFG_OFF(settings.advanced.stick_nav), 0, {.i = 0}, 1, 0, 6},
     {CONF_CONFIG_PATH "settings/advanced", "invert_left", CFG_OFF(settings.advanced.invert_left), 0, {.i = 0}, 1, 0, 3},
     {CONF_CONFIG_PATH "settings/advanced", "invert_right", CFG_OFF(settings.advanced.invert_right), 0, {.i = 0}, 1, 0, 3},
     {CONF_CONFIG_PATH "settings/advanced", "thermal", CFG_OFF(settings.advanced.thermal), 0, {.i = 1}, 1, 0, 1},
+    {CONF_CONFIG_PATH "settings/advanced", "fan_speed", CFG_OFF(settings.advanced.fan_speed), 0, {.i = -1}, 1, -1, 100},
     {CONF_CONFIG_PATH "settings/advanced", "font", CFG_OFF(settings.advanced.font), 0, {.i = 0}, 1, 0, 3},
     {CONF_CONFIG_PATH "settings/advanced", "led", CFG_OFF(settings.advanced.led), 0, {.i = 0}, 1, 0, 3},
     {CONF_CONFIG_PATH "settings/advanced", "random_theme", CFG_OFF(settings.advanced.random_theme), 0, {.i = 0}, 1, 0, 1},
@@ -173,8 +171,7 @@ static const cfg_field cfg_fields[] = {
     {CONF_CONFIG_PATH "settings/advanced", "audio_suspend", CFG_OFF(settings.advanced.audio_suspend), 0, {.i = 1}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/advanced", "bt_scan_timeout", CFG_OFF(settings.advanced.bt_scan_timeout), 0, {.i = 20}, 1, 5, 30},
     {CONF_CONFIG_PATH "settings/advanced", "bt_raw", CFG_OFF(settings.advanced.raw_bluetooth), 0, {.i = 0}, 1, 0, 1},
-    {CONF_CONFIG_PATH "settings/advanced", "part_external", CFG_OFF(settings.advanced.usb_part), 0, {.i = 0}, 1, 0, 128},
-    {CONF_CONFIG_PATH "settings/advanced", "part_secondary", CFG_OFF(settings.advanced.second_part), 0, {.i = 0}, 1, 0, 128},
+    {CONF_CONFIG_PATH "settings/advanced", "low_space", CFG_OFF(settings.advanced.low_space), 0, {.i = 2048}, 1, 0, 4096},
     {CONF_CONFIG_PATH "settings/advanced", "remember_section", CFG_OFF(settings.advanced.remember_section), 0, {.i = 1}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/advanced", "trust_modify", CFG_OFF(settings.advanced.trust_modify), 0, {.i = 0}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/advanced", "trust_power", CFG_OFF(settings.advanced.trust_power), 0, {.i = 1}, 1, 0, 1},
@@ -227,7 +224,6 @@ static const cfg_field cfg_fields[] = {
     {CONF_CONFIG_PATH "settings/network", "wake", CFG_OFF(settings.network.wake), 0, {.i = 1}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/network", "compat", CFG_OFF(settings.network.compat), 0, {.i = 0}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/network", "pmf", CFG_OFF(settings.network.pmf), 0, {.i = 0}, 1, 0, 1},
-    {CONF_CONFIG_PATH "settings/network", "async_load", CFG_OFF(settings.network.async_load), 0, {.i = 1}, 1, 0, 1},
     {CONF_CONFIG_PATH "settings/network", "con_retry", CFG_OFF(settings.network.con_retry), 0, {.i = 1}, 1, 1, 30},
     {CONF_CONFIG_PATH "settings/network", "wait_timer", CFG_OFF(settings.network.wait), 0, {.i = 5}, 1, 1, 30},
     {CONF_CONFIG_PATH "settings/network", "mod_retry", CFG_OFF(settings.network.mod_retry), 0, {.i = 1}, 1, 1, 30},

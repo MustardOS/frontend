@@ -135,6 +135,25 @@ int rb_try_extract_frame_variantB(struct ring_buffer *rb, uint8_t *out20) {
     }
 }
 
+int rb_try_extract_frame_variantC(struct ring_buffer *rb, uint8_t *out6) {
+    for (;;) {
+        ssize_t idx = rb_find(rb, 0xFF);
+        if (idx < 0) {
+            return 0;
+        }
+        size_t start = (size_t) idx;
+        if (rb->len - start < 6) {
+            return 0;
+        }
+        if (rb_peek(rb, start + 5) == 0xFE) {
+            rb_copy_out(rb, start, out6, 6);
+            rb_drop(rb, start + 6);
+            return 1;
+        }
+        rb_drop(rb, start + 1);
+    }
+}
+
 int serial_open_nonblocking(const char *path) {
     int fd = open(path, O_RDWR | O_NOCTTY | O_NONBLOCK);
     if (fd < 0) {
@@ -143,7 +162,34 @@ int serial_open_nonblocking(const char *path) {
     return fd;
 }
 
+static speed_t speed_of(unsigned int baud) {
+    switch (baud) {
+        case 9600:
+            return B9600;
+        case 19200:
+            return B19200;
+        case 38400:
+            return B38400;
+        case 57600:
+            return B57600;
+        case 115200:
+            return B115200;
+        default:
+            return B0;
+    }
+}
+
 int serial_config(int fd) {
+    return serial_config_speed(fd, 19200);
+}
+
+int serial_config_speed(int fd, unsigned int baud) {
+    const speed_t speed = speed_of(baud);
+    if (speed == B0) {
+        fprintf(stderr, "serial speed %u is not supported\n", baud);
+        return -1;
+    }
+
     struct termios t;
     if (tcgetattr(fd, &t) < 0) {
         perror("tcgetattr");
@@ -151,8 +197,8 @@ int serial_config(int fd) {
     }
 
     cfmakeraw(&t);
-    cfsetispeed(&t, B19200);
-    cfsetospeed(&t, B19200);
+    cfsetispeed(&t, speed);
+    cfsetospeed(&t, speed);
     t.c_cflag |= (CLOCAL | CREAD);
 #ifdef CRTSCTS
     t.c_cflag &= ~CRTSCTS;

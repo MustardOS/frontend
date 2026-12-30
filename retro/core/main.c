@@ -16,6 +16,7 @@
 #include <common/platform/device.h>
 #include <common/platform/display.h>
 #include <common/storage/fileio.h>
+#include <common/runtime/crash.h>
 #include <common/runtime/init.h>
 #include <common/platform/input.h>
 #include <common/storage/inotify.h>
@@ -663,6 +664,7 @@ static int core_declared_rate_needs_pacing(void) {
 
 int core_content_needs_pacing(void) {
     if (session_settings.fps_limit != fps_limit_auto || link_is_engaged()) return 0;
+    if (audio_bridge_core_paced()) return 0;
     if (core_declared_rate_needs_pacing()) return 1;
     if (environment_frame_time_callback_active()) return 0;
 
@@ -959,6 +961,7 @@ int main(const int argc, char *argv[]) {
     int show_startup_messages = config.visual.pickles_startup_messages;
 
     init_module("muxretro");
+    crash_set_content(content_path, core_path_arg);
     LOG_DEBUG(mux_module, "init_module done");
 
     init_theme(1, 0);
@@ -1116,8 +1119,8 @@ int main(const int argc, char *argv[]) {
 
     char loaded_core_name[64];
     const int core_name_available = core_get_name(core_path_arg, loaded_core_name, sizeof(loaded_core_name));
-    active_core_is_flycast =
-        core_name_available && (strcmp(loaded_core_name, "flycast") == 0 || strcmp(loaded_core_name, "flycastvl") == 0);
+    active_core_is_flycast = core_name_available && strcmp(loaded_core_name, "flycast") == 0;
+    audio_bridge_set_core_paced(core_name_available && coredef_sound_paced(loaded_core_name));
     active_core_is_ppsspp = core_name_available && strcmp(loaded_core_name, "ppsspp") == 0;
     active_core_freezes_children = core_name_available && coredef_freeze_children(loaded_core_name);
     active_core_threaded_run = core_name_available && coredef_threaded_run(loaded_core_name)

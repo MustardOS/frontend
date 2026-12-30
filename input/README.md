@@ -101,6 +101,7 @@ version field (`0x736f`), with a stable, unique product ID between them:
 | `pwk-rgb30`     |   `0x3508` | `060000006d750000083500006f730000` |
 | `pwk-rgb20pro`  |   `0x3509` | `060000006d750000093500006f730000` |
 | `rg-arc-d`      |   `0x350a` | `060000006d7500000a3500006f730000` |
+| `pwk-x55`       |   `0x350b` | `060000006d7500000b3500006f730000` |
 
 Product IDs are an input compatibility contract. Do **NOT** reuse or renumber one unless the corresponding controller layout intentionally changes. Smart Pro S
 is not A133 based but shares this service identity namespace, _one day!_

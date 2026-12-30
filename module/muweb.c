@@ -2459,6 +2459,27 @@ static int manifest_drop_group(const char *manifest_path, const char *group) {
     return ok;
 }
 
+static void manifest_mark_import(const char *save) {
+    const char *extension = file_extension(save);
+    if (strcasecmp(extension, "srm") != 0 && strcasecmp(extension, "rtc") != 0) return;
+
+    const size_t stem = strlen(save) - strlen(extension) - 1;
+    char relative[PATH_MAX];
+    char manifest_path[PATH_MAX];
+    if ((size_t) snprintf(relative, sizeof(relative), "state/%.*s/states.ini", (int) stem, save) >= sizeof(relative)
+        || !resolve_within(pickles_root, relative, manifest_path, sizeof(manifest_path))
+        || !manifest_drop_group(manifest_path, "import"))
+        return;
+
+    struct buffer current = {0};
+    struct buffer marked = {0};
+    if (read_whole_file(manifest_path, &current) && buffer_puts(&marked, "[import]\nsource=dashboard\n\n")
+        && buffer_puts(&marked, current.data ? current.data : ""))
+        write_file_atomic(manifest_path, marked.data, marked.length);
+    buffer_free(&current);
+    buffer_free(&marked);
+}
+
 static int pickles_content_json(struct buffer *out, const char *relative) {
     char content_relative[PATH_MAX];
     if ((size_t) snprintf(content_relative, sizeof(content_relative), "state/%s", relative) >= sizeof(content_relative))
@@ -4703,6 +4724,7 @@ static void handle_pickles_api(
             return;
         }
         drop_checksum(target);
+        manifest_mark_import(rest);
         cache_drop();
 
         log_verbose("restored %s (%zu bytes)", relative, body_length);
@@ -4757,6 +4779,7 @@ static void handle_pickles_api(
             return;
         }
         drop_checksum(live);
+        manifest_mark_import(save);
         cache_drop();
 
         log_verbose("restored %s from backup %ld", save, index);
@@ -5883,10 +5906,9 @@ static void screen_state(char *state, const size_t state_size, int *rotate) {
 
     char word[16] = "";
     int degrees = 0;
-    if (fscanf(file, "%15s %d", word, &degrees) >= 1) {
-        snprintf(state, state_size, "%s", word);
-        if (degrees == 90 || degrees == 180 || degrees == 270) *rotate = degrees;
-    }
+    const int fields = fscanf(file, "%15s %d", word, &degrees);
+    if (fields >= 1) snprintf(state, state_size, "%s", word);
+    if (fields == 2 && degrees >= 0 && degrees < 360 && degrees % 90 == 0) *rotate = degrees;
     fclose(file);
 }
 

@@ -21,6 +21,8 @@ typedef struct {
     int claimed;
     int cancelled;
     int silent;
+    int silent_answer;
+    int min_width;
     int cancel_index;
     int active;
     int menu_closes;

@@ -25,7 +25,7 @@
 #define MAX_QUIESCE_NAMES                16
 #define MAX_QUIESCED_PROCESSES           64
 #define ARM_DELAY_MILLISECONDS           350
-#define CHARGER_POLL_MILLISECONDS        500
+#define STATE_POLL_MILLISECONDS          500
 #define TIMER_SLACK_NANOSECONDS          50000000UL
 #define MIN_KERNEL_TIMEOUT_MILLISECONDS  5000
 #define MIN_KERNEL_RTC_REMAINING_SECONDS 4
@@ -45,6 +45,7 @@ struct suspend_options {
     const char *state;
     const char *power_device;
     const char *charger_path;
+    const char *lid_path;
     const char *rtc_wake;
     const char *quiesce_names[MAX_QUIESCE_NAMES];
     size_t quiesce_count;
@@ -294,22 +295,27 @@ static int wait_short_timeout_milliseconds(const long long wait_ms) {
     }
 }
 
-static int charger_disconnected(const char *charger_path) {
-    if (!charger_path) return 0;
-
+static long read_state(const char *path) {
     char value[16];
-    if (read_text(charger_path, value, sizeof(value)) < 0) return 0;
+    if (!path || read_text(path, value, sizeof(value)) < 0) return -1;
 
     char *end = NULL;
     errno = 0;
     const long state = strtol(value, &end, 10);
-    if (errno != 0 || end == value) return 0;
-
-    return state == 0;
+    return errno != 0 || end == value ? -1 : state;
 }
 
-static int
-wait_for_power_key(const int descriptor, const int timeout_milliseconds, const char *charger_path, const int lid_wake) {
+static int lid_opened(const char *lid_path, long *lid) {
+    const long before = *lid;
+    *lid = read_state(lid_path);
+    return before == 0 && *lid == 1;
+}
+
+static int wait_for_power_key(const int descriptor, const struct suspend_options *options) {
+    const int timeout_milliseconds = options->timeout_milliseconds;
+    const int watching = options->charger_path || options->lid_path;
+    long lid = read_state(options->lid_path);
+
     struct pollfd input = {
         .fd = descriptor,
         .events = POLLIN,
@@ -325,13 +331,14 @@ wait_for_power_key(const int descriptor, const int timeout_milliseconds, const c
             return suspend_error;
         }
 
-        if (charger_disconnected(charger_path)) return suspend_unplugged;
+        if (read_state(options->charger_path) == 0) return suspend_unplugged;
+        if (lid_opened(options->lid_path, &lid)) return suspend_wake;
 
         int wait = remaining;
-        if (charger_path && (wait < 0 || wait > CHARGER_POLL_MILLISECONDS)) wait = CHARGER_POLL_MILLISECONDS;
+        if (watching && (wait < 0 || wait > STATE_POLL_MILLISECONDS)) wait = STATE_POLL_MILLISECONDS;
 
         const int result = poll(&input, 1, wait);
-        if (result == 0 && !charger_path) return suspend_timeout;
+        if (result == 0 && !watching) return suspend_timeout;
         if (result < 0) {
             if (errno == EINTR && !stop_requested) continue;
             return suspend_error;
@@ -343,7 +350,7 @@ wait_for_power_key(const int descriptor, const int timeout_milliseconds, const c
             struct input_event event;
             while (read(descriptor, &event, sizeof(event)) == (ssize_t) sizeof(event)) {
                 if (event.type == EV_KEY && event.code == KEY_POWER && event.value == 1) return suspend_wake;
-                if (lid_wake && event.type == EV_KEY && event.code == KEY_DELETE && event.value == 1) {
+                if (options->lid_wake && event.type == EV_KEY && event.code == KEY_DELETE && event.value == 1) {
                     return suspend_wake;
                 }
             }
@@ -625,8 +632,7 @@ static int wait_in_userspace(const struct suspend_options *options) {
         begin_optimisation(&optimisation, options->quiesce_names, options->quiesce_count);
     }
 
-    const int result =
-        wait_for_power_key(descriptor, options->timeout_milliseconds, options->charger_path, options->lid_wake);
+    const int result = wait_for_power_key(descriptor, options);
     const int saved_errno = errno;
 
     if (options->optimise) restore_optimisation(&optimisation);
@@ -811,8 +817,8 @@ static void usage(FILE *stream, const char *program) {
     fprintf(
         stream,
         "Usage: %s [--state userspace|auto|mem|freeze|standby] [--timeout seconds]\n"
-        "          [--power-device name] [--charger path] [--lid-wake] [--optimise]\n"
-        "          [--quiesce executable] [--rtc-wake sysfs_dir]\n",
+        "          [--power-device name] [--charger path] [--lid-wake] [--lid path]\n"
+        "          [--optimise] [--quiesce executable] [--rtc-wake sysfs_dir]\n",
         program
     );
 }
@@ -838,6 +844,8 @@ static int parse_options(const int argc, char **argv, struct suspend_options *op
             options->rtc_wake = argv[++index];
         } else if (strcmp(argv[index], "--lid-wake") == 0) {
             options->lid_wake = 1;
+        } else if (strcmp(argv[index], "--lid") == 0 && index + 1 < argc) {
+            options->lid_path = argv[++index];
         } else if (strcmp(argv[index], "--optimise") == 0) {
             options->optimise = 1;
         } else if (strcmp(argv[index], "--quiesce") == 0 && index + 1 < argc) {
@@ -870,8 +878,8 @@ static int parse_options(const int argc, char **argv, struct suspend_options *op
         fprintf(stderr, "mususpend: --optimise, --quiesce, and --lid-wake require --state userspace\n");
         return 0;
     }
-    if (strcmp(options->state, "userspace") != 0 && options->charger_path) {
-        fprintf(stderr, "mususpend: --charger requires --state userspace\n");
+    if (strcmp(options->state, "userspace") != 0 && (options->charger_path || options->lid_path)) {
+        fprintf(stderr, "mususpend: --charger and --lid require --state userspace\n");
         return 0;
     }
     if (strcmp(options->state, "userspace") == 0 && options->rtc_wake) {

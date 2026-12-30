@@ -24,7 +24,7 @@ muweb_SRC = common/base/image_ext.c common/base/totp.c common/content/lookup.c \
             common/content/core/state_preview.c common/storage/mount.c vendor/miniz/miniz.c
 muweb_CFLAGS = -DMINIZ_NO_ZLIB_COMPATIBLE_NAMES
 musftpjail_SRC = common/storage/mount.c common/storage/view.c
-mustate_LDLIBS = -lz -lzstd
+mustate_LDLIBS = -lz -lzstd -ldl
 mubootlogo_LDLIBS = -lpng -lz
 musplash_LDLIBS = $(FFMPEG_LIBS)
 muxfrontend_LDLIBS = -lmuxmod

@@ -4,11 +4,14 @@
 
 extern const struct device_backend gcs_h36s_profile;
 extern const struct device_backend mgx_zero28_profile;
+extern const struct device_backend miyoo_a30_profile;
+extern const struct device_backend miyoo_flip_profile;
 extern const struct device_backend pwk_v20_profile;
 extern const struct device_backend pwk_v90s_profile;
 extern const struct device_backend pwk_v10_profile;
 extern const struct device_backend pwk_rgb30_profile;
 extern const struct device_backend pwk_rgb20pro_profile;
+extern const struct device_backend pwk_x55_profile;
 extern const struct device_backend rg_arc_d_profile;
 extern const struct device_backend rk_g350_v_profile;
 extern const struct device_backend rk_pixel_2_profile;

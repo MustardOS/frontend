@@ -415,7 +415,7 @@ static const int audio_rate_control_choices[] = {0, 25, 50, 100, 200};
 #define AUDIO_RATE_CONTROL_CHOICE_COUNT                                                                                \
     ((int) (sizeof(audio_rate_control_choices) / sizeof(audio_rate_control_choices[0])))
 
-static const int sram_flush_choices[] = {0, 15, 30, 60, 90, 120, 240, 300};
+static const int sram_flush_choices[] = {0, 5, 10, 15, 30, 60, 90, 120, 240, 300};
 #define SRAM_FLUSH_CHOICE_COUNT ((int) (sizeof(sram_flush_choices) / sizeof(sram_flush_choices[0])))
 
 static const int frame_delay_choices[] = {FRAME_DELAY_OFF, FRAME_DELAY_AUTO, 1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16};
@@ -3885,11 +3885,12 @@ void session_settings_cycle_source_turbo(const int port, const int source, const
     if (port < 0 || port >= MUX_INPUT_PORT_COUNT || source < 0 || source >= PORT_SOURCE_COUNT) return;
 
     const int current = session_settings_source_turbo(port)[source];
-    const int frames = current > 0 ? session_settings_turbo_is_frames(current) : turbo_style_frames;
+    const int frames =
+        current > 0 && current != PORT_TURBO_LATCH ? session_settings_turbo_is_frames(current) : turbo_style_frames;
     const int *table = frames ? turbo_frames_table : turbo_ms_table;
     const int count = frames ? TURBO_FRAMES_TABLE_COUNT : TURBO_MS_TABLE_COUNT;
 
-    int idx = -1;
+    int idx = current == PORT_TURBO_LATCH ? count : -1;
     for (int i = 0; i < count; i++) {
         if (table[i] == current) {
             idx = i;
@@ -3898,10 +3899,10 @@ void session_settings_cycle_source_turbo(const int port, const int source, const
     }
 
     idx += direction > 0 ? 1 : -1;
-    if (idx < -1) idx = count - 1;
-    if (idx >= count) idx = -1;
+    if (idx < -1) idx = count;
+    if (idx > count) idx = -1;
 
-    session_settings_source_turbo(port)[source] = idx < 0 ? 0 : table[idx];
+    session_settings_source_turbo(port)[source] = idx < 0 ? 0 : idx == count ? PORT_TURBO_LATCH : table[idx];
     deck_touched(port);
 }
 
@@ -3950,7 +3951,7 @@ int session_settings_switch_source_turbo_style(const int port, const int source)
     int *turbo = session_settings_source_turbo(port);
     const int current = turbo[source];
 
-    if (current <= 0) {
+    if (current <= 0 || current == PORT_TURBO_LATCH) {
         turbo_style_frames = !turbo_style_frames;
         return turbo_style_frames;
     }
@@ -4022,6 +4023,7 @@ const char *session_settings_turbo_rate_name(const int rate) {
     static char buf[32];
 
     if (rate <= 0) return lang.muxretro.settings_screen.turbo_off;
+    if (rate == PORT_TURBO_LATCH) return lang.muxretro.settings_screen.turbo_latch;
 
     if (session_settings_turbo_is_frames(rate)) {
         const int on = PORT_TURBO_FRAMES_ON(rate);

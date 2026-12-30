@@ -387,6 +387,26 @@ static struct json assign_index(void) {
     return content ? json_parse(content) : (struct json) {0};
 }
 
+static struct json assign_entry(const char *folder_name) {
+    const struct json index = assign_index();
+    if (!json_exists(index)) return (struct json) {0};
+
+    char system_name[MAX_BUFFER_SIZE];
+    char assign_check[MAX_BUFFER_SIZE];
+    rom_archive_strip_name(folder_name, system_name, sizeof(system_name));
+
+    char *lower_name = str_tolower(system_name);
+    snprintf(assign_check, sizeof(assign_check), "%s", lower_name);
+    free(lower_name);
+    str_remchars(assign_check, " -_+");
+
+    return json_object_get(index, assign_check);
+}
+
+int core_system_known(const char *folder_name) {
+    return json_exists(assign_entry(folder_name));
+}
+
 int automatic_assign_core(char *rom_dir) {
     char core_file[MAX_BUFFER_SIZE];
     snprintf(core_file, sizeof(core_file), INFO_CON_PATH "/%s/core.cfg", get_last_subdir(rom_dir, '/', 4));
@@ -398,13 +418,7 @@ int automatic_assign_core(char *rom_dir) {
 
     const struct json index = assign_index();
     if (json_exists(index)) {
-        static char assign_check[MAX_BUFFER_SIZE];
-        char system_name[MAX_BUFFER_SIZE];
-        rom_archive_strip_name(get_last_dir(rom_dir), system_name, sizeof(system_name));
-        snprintf(assign_check, sizeof(assign_check), "%s", str_tolower(system_name));
-        str_remchars(assign_check, " -_+");
-
-        const struct json auto_assign_config = json_object_get(index, assign_check);
+        const struct json auto_assign_config = assign_entry(get_last_dir(rom_dir));
 
         if (json_exists(auto_assign_config)) {
             char ass_config[MAX_BUFFER_SIZE];

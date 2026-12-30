@@ -195,9 +195,18 @@ struct mux_lang {
         char all[MAX_BUFFER_SIZE];
         char ludicrous[MAX_BUFFER_SIZE];
         char unsaved[MAX_BUFFER_SIZE];
+        char low_space_title[MAX_BUFFER_SIZE];
+        char low_space[MAX_BUFFER_SIZE];
+        char launch_anyway[MAX_BUFFER_SIZE];
         char crash_title[MAX_BUFFER_SIZE];
         char crash_message[MAX_BUFFER_SIZE];
-        char crash_module[MAX_BUFFER_SIZE];
+        char crash_content[MAX_BUFFER_SIZE];
+        char crash_program[MAX_BUFFER_SIZE];
+        char crash_core[MAX_BUFFER_SIZE];
+        char crash_graphics[MAX_BUFFER_SIZE];
+        char crash_card[MAX_BUFFER_SIZE];
+        char crash_self[MAX_BUFFER_SIZE];
+        char crash_unknown[MAX_BUFFER_SIZE];
         char crash_fault[MAX_BUFFER_SIZE];
         char random[MAX_BUFFER_SIZE];
         char power_loss_title[MAX_BUFFER_SIZE];
@@ -1716,7 +1725,6 @@ struct mux_lang {
         char pmf[MAX_BUFFER_SIZE];
         char compatibility[MAX_BUFFER_SIZE];
         char automatic[MAX_BUFFER_SIZE];
-        char asyncload[MAX_BUFFER_SIZE];
         char conretry[MAX_BUFFER_SIZE];
         char wait[MAX_BUFFER_SIZE];
         char modretry[MAX_BUFFER_SIZE];
@@ -1733,7 +1741,6 @@ struct mux_lang {
             char wake[MAX_BUFFER_SIZE];
             char compat[MAX_BUFFER_SIZE];
             char pmf[MAX_BUFFER_SIZE];
-            char async_load[MAX_BUFFER_SIZE];
             char con_retry[MAX_BUFFER_SIZE];
             char wait[MAX_BUFFER_SIZE];
             char mod_retry[MAX_BUFFER_SIZE];
@@ -2799,6 +2806,7 @@ struct mux_lang {
             char stick_rs_left[MAX_BUFFER_SIZE];
             char stick_rs_right[MAX_BUFFER_SIZE];
             char turbo_modes[MAX_BUFFER_SIZE];
+            char turbo_latch[MAX_BUFFER_SIZE];
             char assign_control[MAX_BUFFER_SIZE];
             char macro_label[MAX_BUFFER_SIZE];
             char macro_turbo_blocked[MAX_BUFFER_SIZE];
@@ -3806,6 +3814,14 @@ struct mux_lang {
         char overview[MAX_BUFFER_SIZE];
         char theme_removed[MAX_BUFFER_SIZE];
         char theme_extracting[MAX_BUFFER_SIZE];
+        char theme_replace_failed[MAX_BUFFER_SIZE];
+        struct {
+            char title[MAX_BUFFER_SIZE];
+            char count[MAX_BUFFER_SIZE];
+            char replaces[MAX_BUFFER_SIZE];
+            char one[MAX_BUFFER_SIZE];
+            char all[MAX_BUFFER_SIZE];
+        } update;
         struct {
             char theme[MAX_BUFFER_SIZE];
             char data[MAX_BUFFER_SIZE];
@@ -3895,6 +3911,10 @@ struct mux_lang {
         char perfcounters[MAX_BUFFER_SIZE];
         char userinit[MAX_BUFFER_SIZE];
         char dpadswap[MAX_BUFFER_SIZE];
+        char repeatignore[MAX_BUFFER_SIZE];
+        char fanspeed[MAX_BUFFER_SIZE];
+        char fanauto[MAX_BUFFER_SIZE];
+        char lowspace[MAX_BUFFER_SIZE];
         char overdrive[MAX_BUFFER_SIZE];
         char swapfile[MAX_BUFFER_SIZE];
         char zramfile[MAX_BUFFER_SIZE];
@@ -3964,6 +3984,9 @@ struct mux_lang {
         struct {
             char accelerate[MAX_BUFFER_SIZE];
             char repeat_delay[MAX_BUFFER_SIZE];
+            char repeat_ignore[MAX_BUFFER_SIZE];
+            char fan_speed[MAX_BUFFER_SIZE];
+            char low_space[MAX_BUFFER_SIZE];
             char thermal[MAX_BUFFER_SIZE];
             char led[MAX_BUFFER_SIZE];
             char retro_wait[MAX_BUFFER_SIZE];

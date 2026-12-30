@@ -1,3 +1,4 @@
+#include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdint.h>
@@ -9,6 +10,7 @@
 #include <zlib.h>
 #include <zstd.h>
 #include <common/storage/fileio.h>
+#include "../retro/core/libretro.h"
 
 #define RZIP_HEADER_SIZE 20U
 #define RZIP_CHUNK_LIMIT (64U * 1024U * 1024U)
@@ -234,9 +236,42 @@ static int convert(const char *source, const char *target) {
     return ok;
 }
 
+static int writes_own_saves(const char *library_name) {
+    static const char *const names[] = {"2048", "bsnes", "QUASI88", "Yabadabadoo", "Yabause"};
+    for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+        if (strcmp(library_name, names[i]) == 0) return 1;
+    return 0;
+}
+
+static int name(const char *path) {
+    void *core = dlopen(path, RTLD_LAZY | RTLD_LOCAL);
+    if (!core) return 0;
+
+    void (*system_info)(struct retro_system_info *) = NULL;
+    *(void **) &system_info = dlsym(core, "retro_get_system_info");
+    if (!system_info) return 0;
+
+    struct retro_system_info info = {0};
+    system_info(&info);
+    if (!info.library_name || !*info.library_name) return 0;
+
+    printf(
+        "name=%s\nextensions=%s\nsaves=%s\n", info.library_name, info.valid_extensions ? info.valid_extensions : "",
+        writes_own_saves(info.library_name) ? "core" : "player"
+    );
+    return fflush(stdout) == 0;
+}
+
 int main(const int argc, char **argv) {
+    if (argc == 3 && strcmp(argv[1], "name") == 0) {
+        const int found = name(argv[2]);
+        if (!found) fprintf(stderr, "mustate: could not name %s\n", argv[2]);
+        fflush(stderr);
+        _exit(found ? 0 : 1);
+    }
+
     if (argc != 4 || (strcmp(argv[1], "extract") != 0 && strcmp(argv[1], "convert") != 0)) {
-        fprintf(stderr, "Usage: mustate extract|convert SOURCE TARGET\n");
+        fprintf(stderr, "Usage: mustate extract|convert SOURCE TARGET\n       mustate name CORE\n");
         return 2;
     }
 

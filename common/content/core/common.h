@@ -17,6 +17,8 @@ void create_core_assignment(
 
 int automatic_assign_core(char *rom_dir);
 
+int core_system_known(const char *folder_name);
+
 int system_uses_pico8_core(char *rom_dir);
 
 int core_uses_muxretro(const char *item_name);

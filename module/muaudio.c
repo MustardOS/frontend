@@ -34,12 +34,16 @@
 #define SOUND_DEVICES "/dev/snd"
 #define ASOUND_CARDS  "/proc/asound/cards"
 #define USB_DEVICES   "/sys/bus/usb/devices"
+#define EXTCON_CLASS  "/sys/class/extcon"
+#define EXTCON_JACK   "HEADPHONE="
 
-enum jack_source { jack_none, jack_gpio, jack_debug, jack_input };
+enum jack_source { jack_none, jack_gpio, jack_debug, jack_input, jack_extcon };
 
 static volatile sig_atomic_t running = 1;
 
 static char jack_gpio_path[64];
+static char jack_gpio_level = '1';
+static char jack_extcon_path[PATH_MAX];
 
 static void stop(const int signal) {
     (void) signal;
@@ -86,7 +90,7 @@ static ssize_t read_text(const char *path, char *out, const size_t size) {
 static int gpio_jack(void) {
     char value[8];
     if (read_text(jack_gpio_path, value, sizeof(value)) <= 0) return -1;
-    return value[0] == '1';
+    return value[0] == jack_gpio_level;
 }
 
 static int debug_jack(void) {
@@ -146,6 +150,39 @@ static int input_jack(const int fd) {
     return (switches[SW_HEADPHONE_INSERT / 8] >> (SW_HEADPHONE_INSERT % 8)) & 1;
 }
 
+static int find_jack_extcon(const char *name) {
+    DIR *dir = opendir(EXTCON_CLASS);
+    if (!dir) return -1;
+
+    int found = -1;
+    const struct dirent *entry;
+    while (found < 0 && (entry = readdir(dir))) {
+        if (entry->d_name[0] == '.') continue;
+
+        char path[PATH_MAX];
+        char value[64];
+        snprintf(path, sizeof(path), EXTCON_CLASS "/%s/name", entry->d_name);
+        if (read_text(path, value, sizeof(value)) <= 0) continue;
+
+        value[strcspn(value, "\n")] = '\0';
+        if (strcmp(value, name) != 0) continue;
+
+        snprintf(jack_extcon_path, sizeof(jack_extcon_path), EXTCON_CLASS "/%s/state", entry->d_name);
+        found = 0;
+    }
+
+    closedir(dir);
+    return found;
+}
+
+static int extcon_jack(void) {
+    char state[256];
+    if (read_text(jack_extcon_path, state, sizeof(state)) <= 0) return -1;
+
+    const char *jack = strstr(state, EXTCON_JACK);
+    return jack ? jack[strlen(EXTCON_JACK)] == '1' : -1;
+}
+
 static int usb_audio_present(void) {
     char cards[4096];
     if (read_text(ASOUND_CARDS, cards, sizeof(cards)) > 0 && strcasestr(cards, "usb")) return 1;
@@ -170,7 +207,13 @@ static int usb_audio_present(void) {
 
 static enum jack_source jack_source_for(const char *detect, int *input_fd) {
     if (strncmp(detect, "gpio:", 5) == 0 && detect[5]) {
-        const char *gpio = detect + 5;
+        char gpio[16];
+        snprintf(gpio, sizeof(gpio), "%s", detect + 5);
+        char *level = strchr(gpio, ':');
+        if (level) {
+            *level = '\0';
+            jack_gpio_level = level[1];
+        }
         snprintf(jack_gpio_path, sizeof(jack_gpio_path), "/sys/class/gpio/gpio%s/value", gpio);
 
         const int fd = open("/sys/class/gpio/export", O_WRONLY | O_CLOEXEC);
@@ -182,6 +225,8 @@ static enum jack_source jack_source_for(const char *detect, int *input_fd) {
     }
 
     if (strcmp(detect, "debug") == 0) return jack_debug;
+
+    if (strncmp(detect, "extcon:", 7) == 0) return find_jack_extcon(detect + 7) == 0 ? jack_extcon : jack_none;
 
     if (strcmp(detect, "input") == 0) {
         *input_fd = open_jack_input();
@@ -199,6 +244,8 @@ static int read_jack(const enum jack_source source, const int input_fd) {
             return debug_jack();
         case jack_input:
             return input_jack(input_fd);
+        case jack_extcon:
+            return extcon_jack();
         default:
             return -1;
     }
@@ -212,7 +259,7 @@ static void drain(const int fd) {
 
 int main(const int argc, char *argv[]) {
     if (argc < 2) {
-        fprintf(stderr, "Usage: %s <gpio:NUMBER|debug|input>\n", argv[0]);
+        fprintf(stderr, "Usage: %s <gpio:NUMBER[:LEVEL]|debug|input|extcon:NAME>\n", argv[0]);
         return 2;
     }
 

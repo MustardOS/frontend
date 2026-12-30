@@ -11,6 +11,8 @@
 
 void extraction_poll(void);
 
+int extraction_last_result(void);
+
 int extract_zip_to_dir_with_progress(const char *filename, const char *output, void (*callback)(char *result));
 
 int extract_zip_to_dir(const char *filename, const char *output);

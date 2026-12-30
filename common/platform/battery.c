@@ -547,6 +547,15 @@ void battery_init(void) {
 
     battery_reset();
     battery_update();
+
+    if (battery_daemon_mode) {
+        int gauge = -1;
+        (void) read_capacity_percent(&gauge);
+        LOG_INFO(
+            "battery", "First reading: gauge %d%%, voltage %d mV, shown as %d%%, charging %d", gauge, read_voltage_mv(),
+            battery_percent, is_charging()
+        );
+    }
 }
 
 void battery_update(void) {

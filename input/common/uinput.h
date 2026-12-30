@@ -40,8 +40,11 @@ enum muos_gamepad_identity {
     muos_product_pwk_rgb30 = 0x3508,
     muos_product_pwk_rgb20pro = 0x3509,
     muos_product_rg_arc_d = 0x350a,
+    muos_product_pwk_x55 = 0x350b,
     muos_product_rg300x = 0x4701,
     muos_product_rg35xx_og = 0x5001,
+    muos_product_miyoo_a30 = 0x3301,
+    muos_product_miyoo_flip = 0x3302,
 };
 
 struct gamepad_abs_desc {
