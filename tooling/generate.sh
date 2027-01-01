@@ -15,6 +15,7 @@ GEN_INSTALL() {
 		return 0
 	fi
 
+	chmod 755 "$GEN_TMP"
 	mv "$GEN_TMP" "$GEN_OUT"
 	printf 'Wrote %s\n' "$GEN_OUT"
 }

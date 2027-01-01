@@ -204,6 +204,25 @@ static int raster_fits(const int w, const int h) {
     return w > 0 && h > 0 && w <= 1920 && h <= 1920 && (int64_t) w * h <= 1920 * 1080;
 }
 
+static int image_cache_make_room(const size_t bytes) {
+    for (;;) {
+        int empty = -1;
+        int oldest = -1;
+        for (int i = 0; i < IMAGE_CACHE_COUNT; i++) {
+            if (!image_cache[i].buffer) {
+                if (empty < 0) empty = i;
+            } else if (oldest < 0 || image_cache[i].used < image_cache[oldest].used) {
+                oldest = i;
+            }
+        }
+        if (empty >= 0 && (oldest < 0 || image_cache_bytes + bytes <= IMAGE_CACHE_BUDGET)) return empty;
+
+        image_cache_bytes -= image_cache[oldest].buffer->bytes;
+        image_buffer_release(image_cache[oldest].buffer);
+        memset(&image_cache[oldest], 0, sizeof(image_cache[oldest]));
+    }
+}
+
 static image_buffer_t *image_scale_bgra(const image_job_t *job) {
     if (!image_generation_current(job->item, job->generation)) return NULL;
 
@@ -286,40 +305,16 @@ static image_buffer_t *image_scale_bgra(const image_job_t *job) {
     SDL_DestroySurface(surface);
 
     if (bytes <= IMAGE_CACHE_BUDGET / 2u) {
-        int slot = -1;
-        for (int i = 0; i < IMAGE_CACHE_COUNT; i++) {
-            if (!image_cache[i].buffer) {
-                slot = i;
-                break;
-            }
-            if (slot < 0 || image_cache[i].used < image_cache[slot].used) slot = i;
-        }
-        while (slot >= 0 && image_cache_bytes + bytes > IMAGE_CACHE_BUDGET) {
-            image_cache_bytes -= image_cache[slot].buffer->bytes;
-            image_buffer_release(image_cache[slot].buffer);
-            memset(&image_cache[slot], 0, sizeof(image_cache[slot]));
-            slot = -1;
-            for (int i = 0; i < IMAGE_CACHE_COUNT; i++) {
-                if (!image_cache[i].buffer) {
-                    slot = i;
-                    break;
-                }
-                if (slot < 0 || image_cache[i].used < image_cache[slot].used) slot = i;
-            }
-        }
-        if (slot >= 0) {
-            if (image_cache[slot].buffer) image_cache_bytes -= image_cache[slot].buffer->bytes;
-            image_buffer_release(image_cache[slot].buffer);
-            image_buffer_retain(buffer);
-            image_cache[slot] = (image_cache_t) {.tw = job->tw,
-                                                 .th = job->th,
-                                                 .file_size = st.st_size,
-                                                 .mtime = st.st_mtime,
-                                                 .buffer = buffer,
-                                                 .used = ++image_cache_serial};
-            snprintf(image_cache[slot].path, sizeof(image_cache[slot].path), "%s", job->path);
-            image_cache_bytes += bytes;
-        }
+        const int slot = image_cache_make_room(bytes);
+        image_buffer_retain(buffer);
+        image_cache[slot] = (image_cache_t) {.tw = job->tw,
+                                             .th = job->th,
+                                             .file_size = st.st_size,
+                                             .mtime = st.st_mtime,
+                                             .buffer = buffer,
+                                             .used = ++image_cache_serial};
+        snprintf(image_cache[slot].path, sizeof(image_cache[slot].path), "%s", job->path);
+        image_cache_bytes += bytes;
     }
     return buffer;
 }

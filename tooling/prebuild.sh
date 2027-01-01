@@ -9,16 +9,20 @@ FRONTEND_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 FORMAT_LIBRARY=1
 . "$FRONTEND_DIR/tooling/format.sh"
 
+OWN_FILES() {
+	find "$FRONTEND_DIR" \( -path "$FRONTEND_DIR/external/src" -o -path "$FRONTEND_DIR/external/work" \) -prune -o ! -type l "$@"
+}
+
 FIX_PERMISSIONS() {
 	FP_OWNER="$(id -un):"
 
-	if chmod -R 755 "$FRONTEND_DIR"; then
+	if OWN_FILES ! -perm 755 -exec chmod 755 {} +; then
 		printf 'Permissions set to 755\n'
 	else
 		printf 'Warning: could not set every permission to 755\n' 1>&2
 	fi
 
-	if chown -R "$FP_OWNER" "$FRONTEND_DIR" 2>/dev/null; then
+	if OWN_FILES \( ! -user "$(id -u)" -o ! -group "$(id -g)" \) -exec chown "$FP_OWNER" {} + 2>/dev/null; then
 		printf 'Ownership set to %s\n' "$FP_OWNER"
 	else
 		printf 'Warning: could not change some files to %s, they may belong to root\n' "$FP_OWNER" 1>&2
