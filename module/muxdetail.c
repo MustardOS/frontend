@@ -1408,8 +1408,8 @@ static const char *capability_summary(char *buffer, const size_t size, const enu
 CAPABILITY_GROUP(connectivity, cap_network, cap_bluetooth, cap_hdmi)
 CAPABILITY_GROUP(content_features, cap_application, cap_external, cap_portmaster, cap_retroarch, cap_catalogue)
 CAPABILITY_GROUP(
-    visual_features, cap_theme, cap_layout, cap_colour, cap_wallpaper, cap_colour_filter, cap_shader, cap_overlay,
-    cap_extra_processing
+    visual_features, cap_theme, cap_layout, cap_colour, cap_wallpaper, cap_video, cap_colour_filter, cap_shader,
+    cap_overlay, cap_extra_processing
 )
 CAPABILITY_GROUP(
     interface_features, cap_onscreen, cap_notification, cap_level_bar, cap_loading, cap_power_effect, cap_chime

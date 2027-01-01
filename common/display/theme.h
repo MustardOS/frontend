@@ -469,7 +469,9 @@ struct theme_config {
         int16_t text_fade_time;
         char text_separator[MAX_BUFFER_SIZE];
         uint32_t shadow_colour;
-        int16_t shadow_override;
+        int16_t shadow_alpha;
+        int16_t shadow_x_offset;
+        int16_t shadow_y_offset;
     } counter;
 
     struct {

@@ -7,8 +7,7 @@ SHA256="dc85000640a45d90ca9b77b061f6ca67cce0c4d4fbecf8819647baf573eef101"
 TARBALL="mupdf-$VERSION-source.tar.gz"
 ARCHIVE="mupdf-$VERSION-source"
 URL="https://mupdf.com/downloads/archive/$TARBALL"
-PATCH_FILE="$EXT_ROOT/patch/mupdf-strbuf-set.patch"
-PATCH_SHA=$(sha256sum "$PATCH_FILE" | cut -d' ' -f1)
+PATCH_SHA=$(cat "$EXT_ROOT"/patch/mupdf-*.patch | sha256sum | cut -d' ' -f1)
 
 SYS_INC="${SYSROOT:+$SYSROOT}/usr/include"
 
@@ -30,7 +29,9 @@ EXT_RESET_WORK mupdf
 
 SOURCE="$EXT_WORK/mupdf/source"
 cp -a "$EXT_SRC/$ARCHIVE" "$SOURCE"
-patch -d "$SOURCE" -p1 <"$PATCH_FILE"
+for PATCH_FILE in "$EXT_ROOT"/patch/mupdf-*.patch; do
+	patch -d "$SOURCE" -p1 <"$PATCH_FILE"
+done
 
 printf 'Building MuPDF %s for %s\n' "$VERSION" "$DEVICE"
 

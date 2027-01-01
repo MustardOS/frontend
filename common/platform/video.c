@@ -17,6 +17,7 @@
 #include <common/runtime/init.h>
 #include <common/runtime/log.h>
 #include <common/platform/display.h>
+#include <common/config/capability.h>
 #include <common/config/config.h>
 #include <common/ui/common.h>
 #include <common/ui/image.h>
@@ -1316,6 +1317,8 @@ void video_wallpaper_forget(void) {
 }
 
 void video_wallpaper_play_still(const char *path, const int still) {
+    if (!capable(cap_video)) return;
+
     const int same = strcmp(video_path, path) == 0 && wallpaper_still == !!still;
     if (same
         && (video_wallpaper_active() || (wallpaper_resting && wallpaper_scale == config.visual.background_scale))) {
@@ -1363,6 +1366,8 @@ void video_preview_arm_image(const char *path, mux_item_t *image, const video_si
 }
 
 void video_preview_arm_image_delay(const char *path, mux_item_t *image, const video_size_cb size, const int delay_ms) {
+    if (!capable(cap_video)) return;
+
     video_preview_arm(path, delay_ms, NULL, NULL);
     preview_pending_image = image;
     preview_pending_size = size;
@@ -1377,6 +1382,8 @@ int video_preview_matches(const char *path) {
 }
 
 void video_preview_arm(const char *path, const int delay_ms, const mux_item_t *container, const mux_item_t *box_img) {
+    if (!capable(cap_video)) return;
+
     preview_pending_container = container;
     preview_pending_box = box_img;
     preview_pending_image = NULL;

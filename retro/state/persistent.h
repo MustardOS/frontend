@@ -1,5 +1,7 @@
 #pragma once
 
+#define PERSISTENT_BACKUP_MAX 10
+
 void persistent_memory_init(const char *core_path, const char *content_path);
 
 void persistent_memory_save(void);

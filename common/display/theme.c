@@ -477,7 +477,9 @@ void init_theme_config(struct theme_config *theme, const struct mux_device *devi
     theme->counter.text_fade_time = 0;
     snprintf(theme->counter.text_separator, MAX_BUFFER_SIZE, "%s", " / ");
     theme->counter.shadow_colour = 0x000000;
-    theme->counter.shadow_override = 0;
+    theme->counter.shadow_alpha = 255;
+    theme->counter.shadow_x_offset = 2;
+    theme->counter.shadow_y_offset = 2;
 
     theme->misc.static_alignment = 255;
     theme->mux.item.count = 11;
@@ -1561,6 +1563,29 @@ static void apply_background_colours(struct theme_config *theme, const uint32_t 
     theme->system.background_gradient_blur = 0;
 }
 
+static void apply_counter_shadow_colour(struct theme_config *theme, const int custom, const char *highlight_shadow) {
+    const int highlighted =
+        custom || (theme->counter.text == theme->list_focus.text && theme->counter.text != theme->list_default.text);
+
+    if (highlighted) {
+        theme->counter.shadow_colour = theme->list_focus.shadow_colour;
+        theme->counter.shadow_alpha = theme->list_focus.shadow_alpha;
+        theme->counter.shadow_x_offset = theme->list_focus.shadow_x_offset;
+        theme->counter.shadow_y_offset = theme->list_focus.shadow_y_offset;
+    } else {
+        theme->counter.shadow_colour = theme->list_default.shadow_colour;
+        theme->counter.shadow_alpha = theme->list_default.shadow_alpha;
+        theme->counter.shadow_x_offset = theme->list_default.shadow_x_offset;
+        theme->counter.shadow_y_offset = theme->list_default.shadow_y_offset;
+    }
+
+    if (!custom || custom_colour_value(highlight_shadow, &theme->counter.shadow_colour)) return;
+    theme->counter.shadow_colour = shadow_colour_for(
+        theme->counter.text,
+        shown_colour(theme->counter.background, theme->counter.background_alpha, theme->system.background)
+    );
+}
+
 static void apply_custom_colours(struct theme_config *theme) {
     const char *highlight = role_value(colour_role_highlight, config.settings.themeopt.colour_highlight);
     const char *highlight_text = role_value(colour_role_highlight_text, config.settings.themeopt.colour_highlight_text);
@@ -1727,12 +1752,22 @@ static void apply_custom_colours(struct theme_config *theme) {
             theme->osk.item.background_focus, theme->osk.item.background_focus_alpha, theme->osk.background
         );
         theme->osk.item.shadow_colour_focus = shadow_colour_for(theme->osk.text_focus, key);
-        theme->counter.shadow_colour = shadow_colour_for(
-            theme->counter.text,
-            shown_colour(theme->counter.background, theme->counter.background_alpha, theme->system.background)
-        );
-        theme->counter.shadow_override = 1;
     }
+
+    const uint32_t dialogue_shown =
+        shown_colour(theme->dialogue.background, theme->dialogue.background_alpha, theme->system.background);
+    if (dialogue_background[0] || dialogue_text[0])
+        theme->dialogue.shadow_colour = shadow_colour_for(theme->dialogue.content, dialogue_shown);
+
+    if ((highlight[0] || highlight_text[0] || highlight_shadow[0])
+        && !custom_colour_value(highlight_shadow, &theme->dialogue.shadow_colour_focus)) {
+        theme->dialogue.shadow_colour_focus = shadow_colour_for(
+            theme->dialogue.option,
+            shown_colour(theme->dialogue.selection, theme->dialogue.selection_alpha, dialogue_shown)
+        );
+    }
+
+    apply_counter_shadow_colour(theme, highlight[0] || highlight_text[0], highlight_shadow);
 
     if (strcmp(header_background, CUSTOM_COLOUR_NONE) == 0) {
         theme->header.background_alpha = 0;

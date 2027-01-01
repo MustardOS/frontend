@@ -1442,10 +1442,8 @@ static void init_navigation_group(void) {
     if (!capable(cap_chime)) HIDE_OPTION_ITEM(custom, chime);
     if (!capable(cap_power_effect)) HIDE_OPTION_ITEM(visual, power_off);
     if (!capable(cap_loading)) HIDE_OPTION_ITEM(visual, pickles_startup_messages);
-    if (!capable(cap_wallpaper)) {
-        HIDE_OPTION_ITEM(custom, video_wallpaper);
-        HIDE_OPTION_ITEM(custom, background_scale);
-    }
+    if (!capable(cap_wallpaper) || !capable(cap_video)) HIDE_OPTION_ITEM(custom, video_wallpaper);
+    if (!capable(cap_wallpaper)) HIDE_OPTION_ITEM(custom, background_scale);
     if (!capable(cap_network)) HIDE_OPTION_ITEM(visual, network);
     if (!capable(cap_bluetooth)) HIDE_OPTION_ITEM(visual, bluetooth);
 

@@ -127,7 +127,7 @@ else
 endif
 BUILD_FLAGS += -DMU_SDL_MAJOR=$(SDL_MAJOR)
 
-COMMON_LIBS = -Wl,--as-needed $(SDL_LIBS) -lharfbuzz -lfreetype -lpthread -lpng -lm
+COMMON_LIBS = -Wl,--as-needed $(SDL_LIBS) -lharfbuzz -lfreetype -lpthread -lpng -ljpeg -lm
 
 BIN_LDFLAGS  = -Wl,--gc-sections $(PIE_LDFLAGS) -Wl,-z,relro,-z,now \
                -Wl,--enable-new-dtags,-rpath,'$$ORIGIN/../lib' \

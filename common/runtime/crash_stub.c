@@ -9,6 +9,10 @@ void crash_set_content(const char *content_path, const char *core_path) {
     (void) core_path;
 }
 
+void crash_out_of_memory(const int saved) {
+    (void) saved;
+}
+
 void crash_ui_check(struct theme_config *t, const struct mux_lang *l, mux_item_t *layer, int *msgbox_active) {
     (void) t;
     (void) l;

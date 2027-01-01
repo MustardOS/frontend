@@ -3,12 +3,14 @@
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+#include <common/runtime/crash.h>
 #include <common/runtime/init.h>
 #include <common/runtime/log.h>
 #include "../netplay/netplay.h"
 #include "../state/gamestate.h"
 #include "../state/persistent.h"
 #include "../video/image_writer.h"
+#include "memory_guard.h"
 #include "muxretro.h"
 #include "power.h"
 #include "power_protocol.h"
@@ -17,11 +19,13 @@ static int power_save_prepared = 0;
 static int menu_opened_for_sleep = 0;
 static unsigned input_serial_at_sleep = 0;
 static int64_t suspended_ns = -1;
+static int memory_save_pending = 0;
 static const char power_save_ready_path[] = "/run/muos/muxretro_save_ready";
 
 void power_session_init(void) {
     if (power_protocol_init() != 0) LOG_WARN(mux_module, "Could not initialise power lifecycle signals");
     unlink(power_save_ready_path);
+    memory_guard_init();
 }
 
 static void acknowledge_power_save(void) {
@@ -68,6 +72,34 @@ static void prepare_power_save(const char *reason) {
     power_save_prepared = state_saved;
 }
 
+static void save_while_memory_is_low(void) {
+    persistent_memory_save();
+    if (!state_saves_allowed() || !memory_guard_state_fits()) return;
+
+    if (!pause_menu_is_active()) gamestate_capture_pending(1);
+    memory_save_pending = gamestate_autosave_save() == 0;
+}
+
+static void finish_memory_save(void) {
+    int result = 0;
+    if (!memory_save_pending || !state_write_poll(&result)) return;
+
+    memory_save_pending = 0;
+    if (result == 0) memory_guard_mark_saved();
+}
+
+static void close_for_memory(void) {
+    if (!memory_guard_saved() || memory_guard_state_fits()) {
+        const int states_allowed = state_saves_allowed();
+        prepare_power_save("low memory");
+        if (power_save_prepared && states_allowed) memory_guard_mark_saved();
+    } else {
+        persistent_memory_save();
+        persistent_memory_flush();
+    }
+    crash_out_of_memory(memory_guard_saved());
+}
+
 int power_session_poll(void) {
     power_protocol_events events = {0};
     power_protocol_take(&events);
@@ -102,9 +134,18 @@ int power_session_poll(void) {
         redraw_after_wake();
     }
 
+    finish_memory_save();
+    const enum memory_stage memory = memory_guard_poll();
+    if (memory == memory_stage_low) save_while_memory_is_low();
+
     if (events.exit_signal) {
         LOG_INFO(mux_module, "Received exit signal %d", events.exit_signal);
         if (!power_save_prepared) prepare_power_save("shutdown");
+        return 1;
+    }
+
+    if (memory == memory_stage_critical) {
+        close_for_memory();
         return 1;
     }
 

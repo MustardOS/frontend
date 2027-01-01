@@ -23,6 +23,7 @@ struct mux_device {
         char led[MAX_BUFFER_SIZE];
         char rumble[MAX_BUFFER_SIZE];
         char vol_name[MAX_BUFFER_SIZE];
+        char pwr_name[MAX_BUFFER_SIZE];
         char hotkey[MAX_BUFFER_SIZE];
         char input_source_alt[MAX_BUFFER_SIZE];
         int16_t speed_limiter;
@@ -33,6 +34,7 @@ struct mux_device {
     struct {
         int16_t min;
         int16_t max;
+        int rate;
     } audio;
 
     struct {

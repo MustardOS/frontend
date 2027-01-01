@@ -22,6 +22,8 @@ int battery_is_low(void);
 
 int battery_is_charging(void);
 
+int battery_is_unplugged(void);
+
 char *battery_get_capacity_glyph(void);
 
 void battery_capacity_task(const mux_timer_t *timer);

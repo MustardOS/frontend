@@ -1,7 +1,11 @@
-#include <unistd.h>
+#include <fcntl.h>
+#include <linux/i2c-dev.h>
+#include <linux/i2c.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
 #include <common/platform/battery.h>
 #include <common/storage/fileio.h>
 #include <common/ui/common.h>
@@ -30,6 +34,14 @@
 #define BATTERY_CURVE_POINTS         10
 #define BATTERY_LOAD_COMPENSATION_MV 20
 #define BATTERY_VOLTAGE_DEADBAND_MV  8
+
+#define BATTERY_I2C_PREFIX  "i2c:"
+#define BATTERY_I2C_TIMEOUT 5
+
+#define BATTERY_SAR_PREFIX "sar:"
+#define BATTERY_SAR_DEVICE "/dev/sar"
+#define BATTERY_SAR_START  _IO('a', 0)
+#define BATTERY_SAR_READ   _IO('a', 1)
 
 #define BATTERY_ZERO_VOLTAGE "0.00 V"
 #define BATTERY_GOOD_VOLTAGE "%.2f V"
@@ -205,6 +217,70 @@ static int abs_int(const int v) {
     return v < 0 ? -v : v;
 }
 
+static int is_i2c_source(const char *source) {
+    return source && strncmp(source, BATTERY_I2C_PREFIX, strlen(BATTERY_I2C_PREFIX)) == 0;
+}
+
+static int read_i2c_source(const char *source, unsigned long long *value) {
+    int bus, address, reg, mask, scale = 1;
+    const int fields =
+        sscanf(source + strlen(BATTERY_I2C_PREFIX), "%i:%i:%i:%i:%i", &bus, &address, &reg, &mask, &scale);
+    if (fields < 4 || bus < 0 || address < 0 || address > 0x7F || reg < 0 || reg > 0xFF) return 0;
+
+    char path[32];
+    snprintf(path, sizeof(path), "/dev/i2c-%d", bus);
+    const int fd = open(path, O_RDWR | O_CLOEXEC);
+    if (fd < 0) return 0;
+    ioctl(fd, I2C_TIMEOUT, BATTERY_I2C_TIMEOUT);
+
+    __u8 wanted = (__u8) reg;
+    __u8 answer = 0;
+    struct i2c_msg messages[] = {
+        {.addr = (__u16) address, .len = 1, .buf = &wanted},
+        {.addr = (__u16) address, .flags = I2C_M_RD, .len = 1, .buf = &answer},
+    };
+    struct i2c_rdwr_ioctl_data transfer = {.msgs = messages, .nmsgs = A_SIZE(messages)};
+    const int done = ioctl(fd, I2C_RDWR, &transfer) == (int) A_SIZE(messages);
+    close(fd);
+
+    if (done) *value = (unsigned long long) (answer & mask) * (unsigned long long) scale;
+    return done;
+}
+
+static int is_sar_source(const char *source) {
+    return source && strncmp(source, BATTERY_SAR_PREFIX, strlen(BATTERY_SAR_PREFIX)) == 0;
+}
+
+static int read_sar_source(const char *source, unsigned long long *value) {
+    int channel, offset, scale, lowest = 0;
+    const int fields = sscanf(source + strlen(BATTERY_SAR_PREFIX), "%i:%i:%i:%i", &channel, &offset, &scale, &lowest);
+    if (fields < 3 || channel < 0 || scale <= 0) return 0;
+
+    const int fd = open(BATTERY_SAR_DEVICE, O_WRONLY | O_CLOEXEC);
+    if (fd < 0) return 0;
+
+    struct {
+        int channel;
+        int level;
+    } reading = {.channel = channel};
+    const int done = ioctl(fd, BATTERY_SAR_START, NULL) >= 0 && ioctl(fd, BATTERY_SAR_READ, &reading) >= 0;
+    close(fd);
+
+    if (!done || reading.level < lowest || reading.level <= offset) return 0;
+    *value = (unsigned long long) (reading.level - offset) * (unsigned long long) scale;
+    return 1;
+}
+
+static int read_source(const char *source, unsigned long long *value) {
+    if (!source || !*source) return 0;
+    if (is_i2c_source(source)) return read_i2c_source(source, value);
+    if (is_sar_source(source)) return read_sar_source(source, value);
+    if (access(source, R_OK) != 0) return 0;
+
+    *value = read_all_long_from(source);
+    return 1;
+}
+
 static int is_charging(void) {
     if (battery_daemon_mode && *daemon_status_path) {
         char *status = read_all_char_from(daemon_status_path);
@@ -217,8 +293,8 @@ static int is_charging(void) {
         }
     }
 
-    const char *path = battery_daemon_mode ? daemon_charger_path : device.battery.charger;
-    return path && *path && read_all_long_from(path) ? 1 : 0;
+    unsigned long long power = 0;
+    return read_source(battery_daemon_mode ? daemon_charger_path : device.battery.charger, &power) && power;
 }
 
 static void set_voltage_string(const int mv) {
@@ -350,8 +426,8 @@ static void init_battery_curves(void) {
 static int read_voltage_mv(void) {
     if (!voltage_path || !*voltage_path) return 0;
 
-    const unsigned long long raw = read_all_long_from(voltage_path);
-    if (raw == 0) return 0;
+    unsigned long long raw = 0;
+    if (!read_source(voltage_path, &raw) || raw == 0) return 0;
 
     if (battery_daemon_mode) return (int) (raw / 1000ULL);
     return (int) raw;
@@ -359,6 +435,13 @@ static int read_voltage_mv(void) {
 
 static int read_capacity_percent(int *percent) {
     if (!percent || !capacity_path || !*capacity_path) return 0;
+
+    if (is_i2c_source(capacity_path)) {
+        unsigned long long level;
+        if (!read_i2c_source(capacity_path, &level) || level > 100) return 0;
+        *percent = (int) level;
+        return 1;
+    }
 
     char *text = read_all_char_from(capacity_path);
     if (!text || !*text) {
@@ -636,6 +719,11 @@ int battery_is_low(void) {
 int battery_is_charging(void) {
     if (battery_daemon_pending()) return is_charging();
     return read_all_long_from(BATTERY_CHARGING_FILE) ? 1 : 0;
+}
+
+int battery_is_unplugged(void) {
+    unsigned long long power = 0;
+    return read_source(device.battery.charger, &power) && !power;
 }
 
 char *battery_get_capacity_glyph(void) {

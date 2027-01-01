@@ -16,6 +16,7 @@
 #include <common/runtime/init.h>
 #include <common/platform/device.h>
 #include <common/platform/input.h>
+#include <common/config/capability.h>
 #include <common/config/config.h>
 #include <common/display/theme.h>
 #include <common/platform/display.h>
@@ -523,6 +524,8 @@ static void add_video_choices(const char *directory, char choices[][MAX_BUFFER_S
 }
 
 static void shuffle_saver_video(const char *theme_video) {
+    if (!capable(cap_video)) return;
+
     enum { choice_max = 64 };
     static char choices[choice_max][MAX_BUFFER_SIZE];
     int count = 0;
@@ -644,7 +647,9 @@ static void reload_saver(void) {
             snprintf(saver_video, sizeof(saver_video), "%s/%simage/screensaver.mp4", theme_base, mux_dim);
 
             video_saver_theme[0] = '\0';
-            if (file_exist_nocase(saver_video, saver_video, sizeof(saver_video))) {
+            if (!capable(cap_video)) {
+                saver_video[0] = '\0';
+            } else if (file_exist_nocase(saver_video, saver_video, sizeof(saver_video))) {
                 snprintf(video_saver_theme, sizeof(video_saver_theme), "%s", saver_video);
             } else {
                 snprintf(saver_video, sizeof(saver_video), "%s/image/screensaver.mp4", theme_base);

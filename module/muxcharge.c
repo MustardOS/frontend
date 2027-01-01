@@ -13,7 +13,7 @@ static char voltage_info[MAX_BUFFER_SIZE];
 #define CHARGER_EXIT   "/tmp/charger_exit"
 
 static void check_for_cable(void) {
-    if (file_exist(device.battery.charger) && !read_line_int_from(device.battery.charger, 1)) exit_status = 1;
+    if (battery_is_unplugged()) exit_status = 1;
 }
 
 static int blank_check(void) {

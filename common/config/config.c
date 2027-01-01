@@ -534,7 +534,7 @@ void load_config(struct mux_config *config) {
         config_defaults(config, CONF_CONFIG_PATH "settings/general", "theme_resolution");
         config_defaults(config, CONF_CONFIG_PATH "settings/general", "theme_scaling");
     }
-    if (!capable(cap_wallpaper)) config->visual.video_wallpaper = 0;
+    if (!capable(cap_wallpaper) || !capable(cap_video)) config->visual.video_wallpaper = 0;
     if (!capable(cap_colour_filter) && !capable(cap_shader)) config->settings.advanced.hw_render_effects = 0;
     if (!capable(cap_hook)) config->settings.advanced.user_init = 0;
     if (!capable(cap_chime)) config->settings.general.chime = 0;

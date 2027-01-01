@@ -13,6 +13,10 @@
 #include <common/storage/fileio.h>
 #include "paths.h"
 
+#if defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
+
 #define EQ_PATH          WASABI_SHARE_PATH "equaliser/"
 #define EQ_EXTENSION     ".eq"
 #define EQ_USER_LIMIT    64
@@ -229,6 +233,40 @@ static void prepare(const int rate, const int current) {
     applied_generation = current;
 }
 
+#if defined(__ARM_NEON)
+static void
+filter_pair(const eq_biquad *filter, float values[2][2], float *sample, const int frames, const int stride) {
+    const float32x2_t b0 = vdup_n_f32(filter->b0);
+    const float32x2_t b1 = vdup_n_f32(filter->b1);
+    const float32x2_t b2 = vdup_n_f32(filter->b2);
+    const float32x2_t a1 = vdup_n_f32(filter->a1);
+    const float32x2_t a2 = vdup_n_f32(filter->a2);
+    float32x2x2_t z = vld2_f32(values[0]);
+    for (int frame = 0; frame < frames; frame++, sample += stride) {
+        const float32x2_t input = vld1_f32(sample);
+        const float32x2_t output = vmla_f32(z.val[0], b0, input);
+        z.val[0] = vadd_f32(vmls_f32(vmul_f32(b1, input), a1, output), z.val[1]);
+        z.val[1] = vmls_f32(vmul_f32(b2, input), a2, output);
+        vst1_f32(sample, output);
+    }
+    vst2_f32(values[0], z);
+}
+#endif
+
+static void filter_one(const eq_biquad *filter, float value[2], float *sample, const int frames, const int stride) {
+    float z1 = value[0];
+    float z2 = value[1];
+    for (int frame = 0; frame < frames; frame++, sample += stride) {
+        const float input = *sample;
+        const float output = filter->b0 * input + z1;
+        z1 = filter->b1 * input - filter->a1 * output + z2;
+        z2 = filter->b2 * input - filter->a2 * output;
+        *sample = output;
+    }
+    value[0] = z1;
+    value[1] = z2;
+}
+
 static float soft_clip(const float sample) {
     const float magnitude = fabsf(sample);
     if (magnitude <= EQ_CLIP_KNEE) return sample;
@@ -246,25 +284,30 @@ void wasabi_eq_process(float *samples, const int frames, const int channels, con
     const int used = channels < EQ_CHANNELS ? channels : EQ_CHANNELS;
     for (int band = 0; band < WASABI_EQ_BANDS; band++) {
         if (!active_bands[band]) continue;
-        const eq_biquad filter = filters[band];
-        for (int channel = 0; channel < used; channel++) {
-            float z1 = state[band][channel][0];
-            float z2 = state[band][channel][1];
-            float *sample = samples + channel;
-            for (int frame = 0; frame < frames; frame++, sample += channels) {
-                const float input = *sample;
-                const float output = filter.b0 * input + z1;
-                z1 = filter.b1 * input - filter.a1 * output + z2;
-                z2 = filter.b2 * input - filter.a2 * output;
-                *sample = output;
-            }
-            state[band][channel][0] = z1;
-            state[band][channel][1] = z2;
-        }
+        int channel = 0;
+#if defined(__ARM_NEON)
+        for (; channel + 2 <= used; channel += 2)
+            filter_pair(&filters[band], &state[band][channel], samples + channel, frames, channels);
+#endif
+        for (; channel < used; channel++)
+            filter_one(&filters[band], state[band][channel], samples + channel, frames, channels);
     }
 
     const size_t total = (size_t) frames * (size_t) channels;
-    for (size_t index = 0; index < total; index++)
+    size_t index = 0;
+#if defined(__ARM_NEON)
+    const float32x4_t scale = vdupq_n_f32(preamp_scale);
+    const float32x4_t knee = vdupq_n_f32(EQ_CLIP_KNEE);
+    for (; index + 4 <= total; index += 4) {
+        const float32x4_t scaled = vmulq_f32(vld1q_f32(samples + index), scale);
+        const uint16x4_t over = vmovn_u32(vcgtq_f32(vabsq_f32(scaled), knee));
+        vst1q_f32(samples + index, scaled);
+        if (!vget_lane_u64(vreinterpret_u64_u16(over), 0)) continue;
+        for (size_t part = index; part < index + 4; part++)
+            samples[part] = soft_clip(samples[part]);
+    }
+#endif
+    for (; index < total; index++)
         samples[index] = soft_clip(samples[index] * preamp_scale);
 }
 

@@ -1,12 +1,13 @@
 #include <ctype.h>
 #include <dirent.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <common/compat/sdl.h>
-#include <common/compat/sdl_image.h>
 #include <common/display/image.h>
+#include <common/display/picture_load.h>
 #include <common/runtime/log.h>
 #include <common/runtime/perf.h>
 #include <common/config/config.h>
@@ -96,29 +97,6 @@ static int texture_height_limit(void) {
     return limit;
 }
 
-static SDL_Surface *limit_surface_size(SDL_Surface *src) {
-    if (!src) return NULL;
-
-    const int max_h = texture_height_limit();
-    if (src->h <= max_h || src->h <= 0 || src->w <= 0) return src;
-
-    const int dst_h = max_h;
-    int dst_w = (int) ((int64_t) src->w * (int64_t) dst_h / (int64_t) src->h);
-    if (dst_w < 1) dst_w = 1;
-
-    SDL_Surface *dst = SDL_CreateSurface(dst_w, dst_h, SDL_PIXELFORMAT_RGBA32);
-    if (!dst) return src;
-
-    SDL_Rect dst_rect = {0, 0, dst_w, dst_h};
-    if (!SDL_BlitSurfaceScaled(src, NULL, dst, &dst_rect, SDL_SCALEMODE_NEAREST)) {
-        SDL_DestroySurface(dst);
-        return src;
-    }
-
-    SDL_DestroySurface(src);
-    return dst;
-}
-
 static void cache_touch(box_cache_entry_t *entry) {
     if (!entry) return;
 
@@ -198,19 +176,12 @@ static box_cache_entry_t *cache_load_path(const int path_index) {
     }
 
     const uint64_t decode_start = fe_perf_begin();
-    SDL_Surface *surf = IMG_Load(mod.paths[path_index]);
+    SDL_Surface *surf = picture_within(mod.paths[path_index], INT_MAX, texture_height_limit());
     fe_perf_end(fe_perf_stage_saver_decode, decode_start);
     if (!surf) {
         if (mod.bad_paths) mod.bad_paths[path_index] = 1;
         return NULL;
     }
-    if (!saver_image_dimensions_allowed(surf->w, surf->h)) {
-        SDL_DestroySurface(surf);
-        if (mod.bad_paths) mod.bad_paths[path_index] = 1;
-        return NULL;
-    }
-
-    surf = limit_surface_size(surf);
 
     SDL_Texture *tex = SDL_CreateTextureFromSurface(mod.renderer, surf);
     SDL_DestroySurface(surf);

@@ -10,6 +10,10 @@
 #include "settings.h"
 #include "view.h"
 
+#if defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
+
 #define VIEW_PLAIN_BG    0x000000
 #define VIEW_PLAIN_PAPER 0xF2F0EA
 #define VIEW_TILE        32
@@ -291,6 +295,44 @@ static int colour_identity(const uint8_t *r, const uint8_t *g, const uint8_t *b)
     return 1;
 }
 
+static void expand_row(uint32_t *dst, const unsigned char *src, const int count) {
+    int x = 0;
+#if defined(__ARM_NEON)
+    for (; x + 16 <= count; x += 16, src += 48) {
+        __builtin_prefetch(src + 256);
+        const uint8x16x3_t rgb = vld3q_u8(src);
+        const uint8x16x4_t out = {{rgb.val[2], rgb.val[1], rgb.val[0], vdupq_n_u8(0xFF)}};
+        vst4q_u8((uint8_t *) (dst + x), out);
+    }
+#endif
+    for (; x < count; x++, src += 3)
+        dst[x] = 0xFF000000u | ((uint32_t) src[0] << 16) | ((uint32_t) src[1] << 8) | src[2];
+}
+
+static void sharpen_span(
+    uint8_t *out, const unsigned char *line, const unsigned char *up, const unsigned char *down, const int count,
+    const int gain
+) {
+    int i = 0;
+#if defined(__ARM_NEON)
+    const uint8x8_t four = vdup_n_u8(4);
+    const int16x8_t round = vdupq_n_s16(7);
+    for (; i + 8 <= count; i += 8) {
+        const uint8x8_t centre = vld1_u8(line + i);
+        const uint16x8_t sides = vaddl_u8(vld1_u8(line + i - 3), vld1_u8(line + i + 3));
+        const uint16x8_t around = vaddq_u16(sides, vaddl_u8(vld1_u8(up + i), vld1_u8(down + i)));
+        int16x8_t edge = vreinterpretq_s16_u16(vsubq_u16(vmull_u8(centre, four), around));
+        edge = vmulq_n_s16(edge, (int16_t) gain);
+        edge = vshrq_n_s16(vaddq_s16(edge, vandq_s16(vshrq_n_s16(edge, 15), round)), 3);
+        vst1_u8(out + i, vqmovun_s16(vaddq_s16(vreinterpretq_s16_u16(vmovl_u8(centre)), edge)));
+    }
+#endif
+    for (; i < count; i++) {
+        const int edge = 4 * line[i] - line[i - 3] - line[i + 3] - up[i] - down[i];
+        out[i] = clamp_byte(line[i] + edge * gain / 8);
+    }
+}
+
 static const uint8_t *
 sharpen_row(const doc_image *image, const int row, const int from_x, const int count, const int gain) {
     const size_t need = (size_t) count * 3;
@@ -308,8 +350,17 @@ sharpen_row(const doc_image *image, const int row, const int from_x, const int c
     const unsigned char *up = image->samples + (size_t) above * (size_t) image->stride;
     const unsigned char *down = image->samples + (size_t) below * (size_t) image->stride;
 
+    const int first = from_x > 0 ? 0 : 1;
+    const int last = from_x + count < image->width ? count : count - 1;
+
     for (int i = 0; i < count; i++) {
         const int x = from_x + i;
+        if (components == 3 && i == first && last > first) {
+            const int at = x * 3;
+            sharpen_span(sharp_row + i * 3, line + at, up + at, down + at, (last - first) * 3, gain);
+            i = last - 1;
+            continue;
+        }
         const int left = (x > 0 ? x - 1 : x) * components;
         const int right = (x + 1 < image->width ? x + 1 : x) * components;
         const int at = x * components;
@@ -415,7 +466,9 @@ void view_compose(
             for (int x = dst_x + copy_w; x < width; x++)
                 line[x] = edge;
 
-            if (identity) {
+            if (identity && components == 3) {
+                expand_row(dst, src, copy_w);
+            } else if (identity) {
                 for (int x = 0; x < copy_w; x++, src += components)
                     dst[x] = 0xFF000000u | ((uint32_t) src[0] << 16) | ((uint32_t) src[1] << 8) | src[2];
             } else if (colour_cross) {

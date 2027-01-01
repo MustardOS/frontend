@@ -1,0 +1,468 @@
+--- a/source/fitz/draw-scale-simple.c
++++ b/source/fitz/draw-scale-simple.c
+@@ -42,6 +42,10 @@
+ #include <assert.h>
+ #include <limits.h>
+ 
++#if ARCH_HAS_NEON
++#include <arm_neon.h>
++#endif
++
+ /* Do we special case handling of single pixel high/wide images? The
+  * 'purest' handling is given by not special casing them, but certain
+  * files that use such images 'stack' them to give full images. Not
+@@ -208,9 +212,22 @@
+ 	int n;		/* number of components (src->n) */
+ 	int new_line;	/* True if no weights for the current output pixel */
+ 	int patch_l;	/* How many output pixels we skip over */
++#if ARCH_HAS_NEON
++	int packed;
++	int packed_step;
++	int packed_blocks;
++	int packed_count;
++#endif
+ 	int index[FZ_FLEXIBLE_ARRAY];
+ } fz_weights;
+ 
++#if ARCH_HAS_NEON
++#define PACKED_BLOCKS(LEN) (((LEN) + 7) >> 3)
++#define PACKED_INTS(LEN) (1 + 4 * PACKED_BLOCKS(LEN))
++#else
++#define PACKED_INTS(LEN) 0
++#endif
++
+ struct fz_scale_cache
+ {
+ 	int src_w;
+@@ -253,9 +270,12 @@
+ 	 * plus (2+max_len)*sizeof(int) for the weights
+ 	 * plus room for an extra set of weights for reordering.
+ 	 */
+-	weights = fz_malloc_flexible(ctx, fz_weights, index, (max_len+3) * (patch_w+1));
++	weights = fz_malloc_flexible(ctx, fz_weights, index, (max_len+3) * (patch_w+1) + PACKED_INTS(max_len) * patch_w);
+ 	if (!weights)
+ 		return NULL;
++#if ARCH_HAS_NEON
++	weights->packed = 0;
++#endif
+ 	weights->count = -1;
+ 	weights->max_len = max_len;
+ 	weights->index[0] = patch_w;
+@@ -452,6 +472,70 @@
+ 	return l;
+ }
+ 
++#if ARCH_HAS_NEON
++static void
++pack_weights(fz_weights *weights)
++{
++	const int *index = weights->index;
++	int count = weights->count;
++	int longest = 1;
++	int pair = (count > 1);
++	int end = 0;
++	int ints, i, j, k;
++	int *out;
++
++	for (i = 0; i < count; i++)
++	{
++		const int *contrib = &index[index[i]];
++		int min = *contrib++;
++		int len = *contrib++;
++		int sum = 0;
++		if (i > 0 && min < index[index[i-1]])
++			return;
++		for (k = 0; k < len; k++)
++		{
++			if (contrib[k] < 0 || contrib[k] > 255)
++				return;
++			sum += contrib[k];
++		}
++		if (sum > 256)
++			return;
++		longest = fz_maxi(longest, len);
++		end = fz_maxi(end, min + len);
++		if ((i & 1) && min + len - index[index[i-1]] > 8)
++			pair = 0;
++	}
++	if (longest > weights->max_len)
++		return;
++
++	weights->packed = (weights->max_len + 3) * (index[0] + 1);
++	weights->packed_blocks = PACKED_BLOCKS(longest);
++	weights->packed_step = (pair && longest <= 8) ? 2 : 1;
++	weights->packed_count = 0;
++	ints = 1 + 2 * weights->packed_blocks * weights->packed_step;
++	out = &weights->index[weights->packed];
++	for (i = 0; i + weights->packed_step <= count; i += weights->packed_step)
++	{
++		unsigned char *bytes = (unsigned char *)(out + 1);
++		int first = index[index[i]];
++		if (first + 8 * weights->packed_blocks > end)
++			break;
++		memset(out, 0, ints * sizeof(int));
++		out[0] = first;
++		for (j = 0; j < weights->packed_step; j++)
++		{
++			const int *contrib = &index[index[i+j]];
++			int min = *contrib++;
++			int len = *contrib++;
++			for (k = 0; k < len; k++)
++				bytes[8 * j + min - first + k] = contrib[k];
++		}
++		out += ints;
++		weights->packed_count++;
++	}
++}
++#endif
++
+ static fz_weights *
+ make_weights(fz_context *ctx, int src_w, float x, float dst_w, fz_scale_filter *filter, int vertical, int dst_w_int, int patch_l, int patch_r, int n, int flip, fz_scale_cache *cache)
+ {
+@@ -540,6 +624,10 @@
+ 		}
+ 	}
+ 	weights->count++; /* weights->count = dst_w_int now */
++#if ARCH_HAS_NEON
++	if (!vertical)
++		pack_weights(weights);
++#endif
+ 	if (cache)
+ 	{
+ 		cache->weights = weights;
+@@ -605,7 +693,174 @@
+ 	}
+ }
+ 
+-#ifdef ARCH_ARM
++#if ARCH_HAS_NEON
++static inline uint16x4_t
++fold(uint16x8_t sum)
++{
++	return vpadd_u16(vget_low_u16(sum), vget_high_u16(sum));
++}
++
++static inline int
++packed_start(unsigned char * FZ_RESTRICT *dst, const fz_weights * FZ_RESTRICT weights, int n)
++{
++	if (weights->flip)
++		*dst += (weights->count - 1) * n;
++	return weights->flip ? -n : n;
++}
++
++#define PACKED_ROW(NAME, N, TYPE, LOAD, EACH, GATHER, STORE) \
++static int \
++NAME(unsigned char * FZ_RESTRICT dst, const unsigned char * FZ_RESTRICT src, const fz_weights * FZ_RESTRICT weights) \
++{ \
++	const int *entry = &weights->index[weights->packed]; \
++	const int blocks = weights->packed_blocks; \
++	const int step = weights->packed_step; \
++	int i, b, move; \
++	if (!weights->packed) \
++		return 0; \
++	move = packed_start(&dst, weights, N); \
++	if (step == 2) \
++	{ \
++		for (i = weights->packed_count; i > 0; i--) \
++		{ \
++			const unsigned char *bytes = (const unsigned char *)(entry + 1); \
++			const uint8x8_t first = vld1_u8(bytes); \
++			const uint8x8_t second = vld1_u8(bytes + 8); \
++			const TYPE px = LOAD(src + entry[0] * N); \
++			__builtin_prefetch(src + entry[0] * N + 256); \
++			EACH(PAIR) \
++			GATHER \
++			STORE(dst, 0); \
++			STORE(dst + move, 1); \
++			dst += 2 * move; \
++			entry += 5; \
++		} \
++		return weights->packed_count * 2; \
++	} \
++	for (i = weights->packed_count; i > 0; i--) \
++	{ \
++		const unsigned char *from = src + entry[0] * N; \
++		const unsigned char *bytes = (const unsigned char *)(entry + 1); \
++		uint8x8_t weight = vld1_u8(bytes); \
++		TYPE px = LOAD(from); \
++		__builtin_prefetch(from + 256); \
++		EACH(BEGIN) \
++		for (b = 1; b < blocks; b++) \
++		{ \
++			bytes += 8; \
++			from += 8 * N; \
++			weight = vld1_u8(bytes); \
++			px = LOAD(from); \
++			EACH(MORE) \
++		} \
++		EACH(FINISH) \
++		GATHER \
++		STORE(dst, 0); \
++		dst += move; \
++		entry += 1 + 2 * blocks; \
++	} \
++	return weights->packed_count; \
++}
++
++#define PAIR(C, PX) const uint16x4_t part##C = vpadd_u16(fold(vmull_u8(PX, first)), fold(vmull_u8(PX, second)));
++#define BEGIN(C, PX) uint16x8_t sum##C = vmull_u8(PX, weight);
++#define MORE(C, PX) sum##C = vmlal_u8(sum##C, PX, weight);
++#define FINISH(C, PX) const uint16x4_t half##C = fold(sum##C); const uint16x4_t part##C = vpadd_u16(half##C, half##C);
++
++#define EACH_1(DO) DO(0, px)
++#define EACH_2(DO) DO(0, px.val[0]) DO(1, px.val[1])
++#define EACH_3(DO) EACH_2(DO) DO(2, px.val[2])
++#define EACH_4(DO) EACH_3(DO) DO(3, px.val[3])
++
++#define NARROW(A, B, C, D) vrshrn_n_u16(vcombine_u16(vpadd_u16(A, B), vpadd_u16(C, D)), 8)
++#define GATHER_1 const uint8x8_t out = NARROW(part0, part0, part0, part0);
++#define GATHER_2 const uint8x8_t all = NARROW(part0, part1, part0, part1); \
++	const uint8x8x2_t out = {{ all, vext_u8(all, all, 2) }};
++#define GATHER_3 const uint8x8_t all = NARROW(part0, part1, part2, part2); \
++	const uint8x8x3_t out = {{ all, vext_u8(all, all, 2), vext_u8(all, all, 4) }};
++#define GATHER_4 const uint8x8_t all = NARROW(part0, part1, part2, part3); \
++	const uint8x8x4_t out = {{ all, vext_u8(all, all, 2), vext_u8(all, all, 4), vext_u8(all, all, 6) }};
++
++#define STORE_1(DST, LANE) vst1_lane_u8(DST, out, LANE)
++#define STORE_2(DST, LANE) vst2_lane_u8(DST, out, LANE)
++#define STORE_3(DST, LANE) vst3_lane_u8(DST, out, LANE)
++#define STORE_4(DST, LANE) vst4_lane_u8(DST, out, LANE)
++
++PACKED_ROW(scale_row_packed1, 1, uint8x8_t, vld1_u8, EACH_1, GATHER_1, STORE_1)
++PACKED_ROW(scale_row_packed2, 2, uint8x8x2_t, vld2_u8, EACH_2, GATHER_2, STORE_2)
++PACKED_ROW(scale_row_packed3, 3, uint8x8x3_t, vld3_u8, EACH_3, GATHER_3, STORE_3)
++PACKED_ROW(scale_row_packed4, 4, uint8x8x4_t, vld4_u8, EACH_4, GATHER_4, STORE_4)
++
++#undef PAIR
++#undef BEGIN
++#undef MORE
++#undef FINISH
++
++static int
++scale_rows_packed(unsigned char * FZ_RESTRICT dst, const unsigned char * FZ_RESTRICT src, const int * FZ_RESTRICT contrib, int len, int width)
++{
++	int sum = 0;
++	int x, k;
++
++	if (width < 8)
++		return 0;
++	for (k = 0; k < len; k++)
++	{
++		if (contrib[k] < 0 || contrib[k] > 256)
++			return 0;
++		sum += contrib[k];
++	}
++	if (sum > 256)
++		return 0;
++	for (k = 0; k < len; k++)
++	{
++		if (contrib[k] == 256)
++		{
++			memcpy(dst, src + (size_t)k * width, width);
++			return 1;
++		}
++	}
++
++	for (x = 0; x + 16 <= width; x += 16)
++	{
++		const unsigned char *min = src + x;
++		uint16x8_t low = vdupq_n_u16(0);
++		uint16x8_t high = low;
++		for (k = 0; k < len; k++)
++		{
++			const uint8x8_t weight = vdup_n_u8(contrib[k]);
++			const uint8x16_t px = vld1q_u8(min);
++			low = vmlal_u8(low, vget_low_u8(px), weight);
++			high = vmlal_u8(high, vget_high_u8(px), weight);
++			min += width;
++		}
++		vst1q_u8(dst + x, vcombine_u8(vrshrn_n_u16(low, 8), vrshrn_n_u16(high, 8)));
++	}
++	while (x < width)
++	{
++		const unsigned char *min;
++		uint16x8_t total = vdupq_n_u16(0);
++		x = fz_mini(x, width - 8);
++		min = src + x;
++		for (k = 0; k < len; k++)
++		{
++			total = vmlal_u8(total, vld1_u8(min), vdup_n_u8(contrib[k]));
++			min += width;
++		}
++		vst1_u8(dst + x, vrshrn_n_u16(total, 8));
++		x += 8;
++	}
++	return 1;
++}
++
++#define SCALE_ROW_PACKED(DST, SRC, WEIGHTS, N) scale_row_packed##N(DST, SRC, WEIGHTS)
++#define SCALE_ROWS_PACKED(DST, SRC, CONTRIB, LEN, WIDTH) scale_rows_packed(DST, SRC, CONTRIB, LEN, WIDTH)
++#else
++#define SCALE_ROW_PACKED(DST, SRC, WEIGHTS, N) 0
++#define SCALE_ROWS_PACKED(DST, SRC, CONTRIB, LEN, WIDTH) 0
++#endif
++
++#if defined(ARCH_ARM) && !ARCH_HAS_NEON
+ 
+ static void
+ scale_row_to_temp1(unsigned char * FZ_RESTRICT dst, const unsigned char * FZ_RESTRICT src, const fz_weights * FZ_RESTRICT weights)
+@@ -1061,15 +1316,19 @@
+ static void
+ scale_row_to_temp1(unsigned char * FZ_RESTRICT dst, const unsigned char * FZ_RESTRICT src, const fz_weights * FZ_RESTRICT weights)
+ {
+-	const int *contrib = &weights->index[weights->index[0]];
++	const int done = SCALE_ROW_PACKED(dst, src, weights, 1);
++	const int *contrib;
+ 	int len, i;
+ 	const unsigned char *min;
+ 
+ 	assert(weights->n == 1);
++	if (done == weights->count)
++		return;
++	contrib = &weights->index[weights->index[done]];
+ 	if (weights->flip)
+ 	{
+-		dst += weights->count;
+-		for (i=weights->count; i > 0; i--)
++		dst += (weights->count - done);
++		for (i=weights->count-done; i > 0; i--)
+ 		{
+ 			int val = 128;
+ 			min = &src[*contrib++];
+@@ -1083,7 +1342,8 @@
+ 	}
+ 	else
+ 	{
+-		for (i=weights->count; i > 0; i--)
++		dst += done;
++		for (i=weights->count-done; i > 0; i--)
+ 		{
+ 			int val = 128;
+ 			min = &src[*contrib++];
+@@ -1100,15 +1360,19 @@
+ static void
+ scale_row_to_temp2(unsigned char * FZ_RESTRICT dst, const unsigned char * FZ_RESTRICT src, const fz_weights * FZ_RESTRICT weights)
+ {
+-	const int *contrib = &weights->index[weights->index[0]];
++	const int done = SCALE_ROW_PACKED(dst, src, weights, 2);
++	const int *contrib;
+ 	int len, i;
+ 	const unsigned char *min;
+ 
+ 	assert(weights->n == 2);
++	if (done == weights->count)
++		return;
++	contrib = &weights->index[weights->index[done]];
+ 	if (weights->flip)
+ 	{
+-		dst += 2*weights->count;
+-		for (i=weights->count; i > 0; i--)
++		dst += 2*(weights->count - done);
++		for (i=weights->count-done; i > 0; i--)
+ 		{
+ 			int c1 = 128;
+ 			int c2 = 128;
+@@ -1125,7 +1389,8 @@
+ 	}
+ 	else
+ 	{
+-		for (i=weights->count; i > 0; i--)
++		dst += 2*done;
++		for (i=weights->count-done; i > 0; i--)
+ 		{
+ 			int c1 = 128;
+ 			int c2 = 128;
+@@ -1145,15 +1410,19 @@
+ static void
+ scale_row_to_temp3(unsigned char * FZ_RESTRICT dst, const unsigned char * FZ_RESTRICT src, const fz_weights * FZ_RESTRICT weights)
+ {
+-	const int *contrib = &weights->index[weights->index[0]];
++	const int done = SCALE_ROW_PACKED(dst, src, weights, 3);
++	const int *contrib;
+ 	int len, i;
+ 	const unsigned char *min;
+ 
+ 	assert(weights->n == 3);
++	if (done == weights->count)
++		return;
++	contrib = &weights->index[weights->index[done]];
+ 	if (weights->flip)
+ 	{
+-		dst += 3*weights->count;
+-		for (i=weights->count; i > 0; i--)
++		dst += 3*(weights->count - done);
++		for (i=weights->count-done; i > 0; i--)
+ 		{
+ 			int c1 = 128;
+ 			int c2 = 128;
+@@ -1174,7 +1443,8 @@
+ 	}
+ 	else
+ 	{
+-		for (i=weights->count; i > 0; i--)
++		dst += 3*done;
++		for (i=weights->count-done; i > 0; i--)
+ 		{
+ 			int c1 = 128;
+ 			int c2 = 128;
+@@ -1198,15 +1468,19 @@
+ static void
+ scale_row_to_temp4(unsigned char * FZ_RESTRICT dst, const unsigned char * FZ_RESTRICT src, const fz_weights * FZ_RESTRICT weights)
+ {
+-	const int *contrib = &weights->index[weights->index[0]];
++	const int done = SCALE_ROW_PACKED(dst, src, weights, 4);
++	const int *contrib;
+ 	int len, i;
+ 	const unsigned char *min;
+ 
+ 	assert(weights->n == 4);
++	if (done == weights->count)
++		return;
++	contrib = &weights->index[weights->index[done]];
+ 	if (weights->flip)
+ 	{
+-		dst += 4*weights->count;
+-		for (i=weights->count; i > 0; i--)
++		dst += 4*(weights->count - done);
++		for (i=weights->count-done; i > 0; i--)
+ 		{
+ 			int r = 128;
+ 			int g = 128;
+@@ -1229,7 +1503,8 @@
+ 	}
+ 	else
+ 	{
+-		for (i=weights->count; i > 0; i--)
++		dst += 4*done;
++		for (i=weights->count-done; i > 0; i--)
+ 		{
+ 			int r = 128;
+ 			int g = 128;
+@@ -1261,6 +1536,8 @@
+ 
+ 	contrib++; /* Skip min */
+ 	len = *contrib++;
++	if (SCALE_ROWS_PACKED(dst, src, contrib, len, width))
++		return;
+ 	for (x=width; x > 0; x--)
+ 	{
+ 		const unsigned char *min = src;
+@@ -1287,6 +1564,18 @@
+ 
+ 	contrib++; /* Skip min */
+ 	len = *contrib++;
++	if (SCALE_ROWS_PACKED(dst + w, src, contrib, len, width))
++	{
++		const unsigned char *from = dst + w;
++		for (x=w; x > 0; x--)
++		{
++			int nn;
++			for (nn = n; nn > 0; nn--)
++				*dst++ = *from++;
++			*dst++ = 255;
++		}
++		return;
++	}
+ 	for (x=w; x > 0; x--)
+ 	{
+ 		int nn;

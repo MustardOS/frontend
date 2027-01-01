@@ -1,10 +1,10 @@
 #include <strings.h>
 #include <common/base/image_ext.h>
 
-static const char *image_exts[] = {"svg", "png", "apng", "jpg", "jpeg", "webp", "qoi", "tga", "gif", "bmp", "pcx"};
+static const char *image_exts[] = {"svg", "png", "apng", "jpg", "jpeg", "qoi", "tga", "gif", "bmp", "pcx"};
 static const int image_exts_n = sizeof(image_exts) / sizeof(image_exts[0]);
 
-static const char *overlay_exts[] = {"png", "webp", "qoi", "tga"};
+static const char *overlay_exts[] = {"png", "qoi", "tga"};
 static const int overlay_exts_n = sizeof(overlay_exts) / sizeof(overlay_exts[0]);
 
 int is_image_ext(const char *ext) {

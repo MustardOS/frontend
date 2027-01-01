@@ -1170,6 +1170,7 @@ static void explore_recolour(void) {
     mux_look_back_colour(counter, mux_hex(theme.counter.background), MUX_BODY);
     mux_look_back_alpha(counter, theme.counter.background_alpha, MUX_BODY);
     mux_look_border_colour(counter, mux_hex(theme.counter.border_colour), MUX_BODY);
+    apply_counter_shadow(counter, &theme);
 }
 
 static void handle_a(void) {

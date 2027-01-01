@@ -33,7 +33,7 @@ static int writer_result;
 
 static int atomic_write(const char *path, const void *data, const size_t size) {
     char temporary[MAX_BUFFER_SIZE];
-    const int path_length = snprintf(temporary, sizeof(temporary), "%s.tmp.%ld", path, (long) getpid());
+    const int path_length = snprintf(temporary, sizeof(temporary), "%s.tmp", path);
     if (path_length < 0 || (size_t) path_length >= sizeof(temporary)) {
         LOG_ERROR(mux_module, "Save-state path is too long: '%s'", path);
         return -1;

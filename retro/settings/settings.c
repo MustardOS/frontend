@@ -31,6 +31,7 @@
 #include "../state/gamestate.h"
 #include "../state/history.h"
 #include "../state/optimised.h"
+#include "../state/persistent.h"
 #include "../ui/options.h"
 #include "../video/overlay_bridge.h"
 #include "../video/overlay_library.h"
@@ -93,6 +94,7 @@ static const struct session_settings_t defaults = {
     .timeline_bar = timeline_bar_bottom,
     .history_depth = 5,
     .trash_count = 5,
+    .save_backups = PERSISTENT_BACKUP_MAX,
     .state_thumbnail = state_thumbnail_medium,
     .colour_brightness = 0,
     .colour_contrast = 100,
@@ -518,6 +520,7 @@ static const struct setting_descriptor setting_descriptors[] = {
     SETTING_RANGE(timeline_bar, 0, timeline_bar_count - 1),
     SETTING_RANGE(history_depth, 0, HISTORY_DEPTH_MAX),
     SETTING_RANGE(trash_count, 0, GAMESTATE_TRASH_MAX),
+    SETTING_RANGE(save_backups, 0, PERSISTENT_BACKUP_MAX),
     SETTING_RANGE(state_thumbnail, 0, state_thumbnail_count - 1),
     SETTING_RANGE(colour_brightness, COLOUR_BRIGHTNESS_MIN, COLOUR_BRIGHTNESS_MAX),
     SETTING_RANGE(colour_contrast, COLOUR_CONTRAST_MIN, COLOUR_CONTRAST_MAX),
@@ -928,6 +931,21 @@ void session_settings_cycle_trash_count(const int direction) {
     if (next < 0) next = GAMESTATE_TRASH_MAX;
     if (next > GAMESTATE_TRASH_MAX) next = 0;
     session_settings.trash_count = next;
+}
+
+const char *session_settings_save_backups_name(const int value) {
+    if (value <= 0) return lang.generic.disabled;
+
+    static char buf[16];
+    snprintf(buf, sizeof(buf), "%d", value);
+    return buf;
+}
+
+void session_settings_cycle_save_backups(const int direction) {
+    int next = session_settings.save_backups + (direction > 0 ? 1 : -1);
+    if (next < 0) next = PERSISTENT_BACKUP_MAX;
+    if (next > PERSISTENT_BACKUP_MAX) next = 0;
+    session_settings.save_backups = next;
 }
 
 void session_settings_cycle_history_depth(const int direction) {

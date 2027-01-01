@@ -208,6 +208,14 @@ static const struct gamepad_desc miyoo_a30_gamepad =
     PORTABLE_DESC(muos_product_miyoo_a30, portable_axes_stickless, portable_keys);
 static const struct gamepad_desc miyoo_flip_gamepad =
     PORTABLE_DESC(muos_product_miyoo_flip, portable_axes_sticks, portable_keys);
+static const struct gamepad_desc miyoo_mini_flip_gamepad =
+    PORTABLE_DESC(muos_product_miyoo_mini_flip, portable_axes_stickless, keyboard_keys);
+static const struct gamepad_desc miyoo_mini_gamepad =
+    PORTABLE_DESC(muos_product_miyoo_mini, portable_axes_stickless, keyboard_keys);
+static const struct gamepad_desc miyoo_mini_v4_gamepad =
+    PORTABLE_DESC(muos_product_miyoo_mini_v4, portable_axes_stickless, keyboard_keys);
+static const struct gamepad_desc miyoo_mini_plus_gamepad =
+    PORTABLE_DESC(muos_product_miyoo_mini_plus, portable_axes_stickless, keyboard_keys);
 
 #undef PORTABLE_DESC
 
@@ -232,6 +240,10 @@ static const struct portable_profile portable_profiles[] = {
     {"rg-arc-d", "retrogame_joypad", "gpio-keys", &rg_arc_d_gamepad, layout_bubble, rumble_board, 0, 0, 0, 0},
     {"miyoo-a30", "gpio-keys-polled", NULL, &miyoo_a30_gamepad, layout_standard, rumble_board, 0, 0, 0, 0},
     {"miyoo-flip", "gpio-keys-polled", NULL, &miyoo_flip_gamepad, layout_standard, rumble_board, 1, 1, 0, 0},
+    {"miyoo-mini", "gpio-keys-polled", NULL, &miyoo_mini_gamepad, layout_standard, rumble_board, 0, 0, 0, 0},
+    {"miyoo-mini-v4", "gpio-keys-polled", NULL, &miyoo_mini_v4_gamepad, layout_standard, rumble_board, 0, 0, 0, 0},
+    {"miyoo-mini-plus", "gpio-keys-polled", NULL, &miyoo_mini_plus_gamepad, layout_standard, rumble_board, 0, 0, 0, 0},
+    {"miyoo-mini-flip", "gpio-keys-polled", NULL, &miyoo_mini_flip_gamepad, layout_standard, rumble_board, 0, 0, 0, 0},
 };
 
 static void load_keymap(void) {
@@ -1039,5 +1051,9 @@ PORTABLE_BACKEND(pwk_x55_profile, "pwk-x55", "POWKIDDY X55", pwk_x55_gamepad, 1)
 PORTABLE_BACKEND(rg_arc_d_profile, "rg-arc-d", "ANBERNIC RG ARC-D", rg_arc_d_gamepad, 0);
 PORTABLE_BACKEND(miyoo_a30_profile, "miyoo-a30", "MIYOO A30", miyoo_a30_gamepad, 1);
 PORTABLE_BACKEND(miyoo_flip_profile, "miyoo-flip", "MIYOO FLIP", miyoo_flip_gamepad, 1);
+PORTABLE_BACKEND(miyoo_mini_profile, "miyoo-mini", "MIYOO MINI", miyoo_mini_gamepad, 0);
+PORTABLE_BACKEND(miyoo_mini_v4_profile, "miyoo-mini-v4", "MIYOO MINI V4", miyoo_mini_v4_gamepad, 0);
+PORTABLE_BACKEND(miyoo_mini_plus_profile, "miyoo-mini-plus", "MIYOO MINI PLUS", miyoo_mini_plus_gamepad, 0);
+PORTABLE_BACKEND(miyoo_mini_flip_profile, "miyoo-mini-flip", "MIYOO MINI FLIP", miyoo_mini_flip_gamepad, 0);
 
 #undef PORTABLE_BACKEND

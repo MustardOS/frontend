@@ -13,7 +13,8 @@
 #include <common/storage/fileio.h>
 #include <common/ui/common.h>
 
-#define CRASH_LOG "/opt/muos/log/crash.log"
+#define CRASH_LOG    "/opt/muos/log/crash.log"
+#define CRASH_MEMORY "MEMORY"
 
 #define CRASH_RANGE_MAX   160
 #define CRASH_STACK_WORDS 512
@@ -196,6 +197,18 @@ static void write_report(const int fd, const int sig, const siginfo_t *info) {
     if (crash_core_name[0]) write_field(fd, "core", crash_core_name);
 }
 
+void crash_out_of_memory(const int saved) {
+    const int fd = open(MUOS_CRS_LOAD, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    if (fd < 0) return;
+
+    write_field(fd, "module", crash_module_name);
+    write_field(fd, "signal", CRASH_MEMORY);
+    write_field(fd, "reason", saved ? "saved" : "unsaved");
+    if (crash_content_name[0]) write_field(fd, "content", crash_content_name);
+    if (crash_core_name[0]) write_field(fd, "core", crash_core_name);
+    close(fd);
+}
+
 static void write_crash_log(const int sig, const siginfo_t *info, const void *ucontext) {
     const int fd = open(CRASH_LOG, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
     if (fd < 0) return;
@@ -361,17 +374,25 @@ static const char *program_name(const char *module) {
     if (strcmp(module, "muxmedia") == 0) return "Wasabi";
     if (strcmp(module, "muxreader") == 0) return "Chutney";
     if (strcmp(module, "muxterm") == 0) return "Terminal";
+    if (strcmp(module, "retroarch") == 0) return "RetroArch";
     return "MustardOS";
 }
 
-static void content_title(char *name) {
-    char *dot = strrchr(name, '.');
-    if (dot && dot != name && strlen(dot) <= 6 && !strpbrk(dot, " ()[]")) *dot = '\0';
+static void describe_memory(
+    const struct mux_lang *l, const struct crash_report *report, const char *program, char *out, const size_t out_size
+) {
+    const int saved = strcmp(report->reason, "saved") == 0;
 
-    const size_t title = strcspn(name, "([");
-    if (title > 1) name[title] = '\0';
+    char what[MAX_BUFFER_SIZE * 2];
+    if (strcmp(report->module, "external") == 0)
+        snprintf(what, sizeof(what), "%s", l->generic.crash_external);
+    else
+        snprintf(what, sizeof(what), report->content[0] ? l->generic.crash_content : l->generic.crash_program, program);
 
-    str_trim(name);
+    snprintf(
+        out, out_size, "%s\n\n%s %s", what, l->generic.crash_memory,
+        saved ? l->generic.crash_memory_saved : l->generic.crash_memory_lost
+    );
 }
 
 static void describe_crash(const struct mux_lang *l, const char *text, char *out, const size_t out_size) {
@@ -383,15 +404,17 @@ static void describe_crash(const struct mux_lang *l, const char *text, char *out
     read_field(text, "content", report.content, sizeof(report.content));
     read_field(text, "core", report.core, sizeof(report.core));
 
-    const enum crash_place place = place_of_crash(&report);
     const char *program = program_name(report.module);
-    content_title(report.content);
+
+    if (strcmp(report.signal, CRASH_MEMORY) == 0) {
+        describe_memory(l, &report, program, out, out_size);
+        return;
+    }
+
+    const enum crash_place place = place_of_crash(&report);
 
     char what[MAX_BUFFER_SIZE * 2];
-    if (report.content[0])
-        snprintf(what, sizeof(what), l->generic.crash_content, program, report.content);
-    else
-        snprintf(what, sizeof(what), l->generic.crash_program, program);
+    snprintf(what, sizeof(what), report.content[0] ? l->generic.crash_content : l->generic.crash_program, program);
 
     struct coredb_core core;
     char why[MAX_BUFFER_SIZE * 2];
@@ -449,7 +472,7 @@ void crash_ui_check(struct theme_config *t, const struct mux_lang *l, mux_item_t
         dialogue_init_message(
             &crash_dlg, t, layer, l->generic.crash_title, description, l->generic.crash_message, l->generic.understand
         );
-        mux_set_width(crash_dlg.panel, MUX_PERCENT(85));
+        crash_dlg.min_width = 75;
         show_alert(&crash_dlg);
 
         *msgbox_active = 1;

@@ -464,7 +464,7 @@ static int ensure_record(const char *record, const char *path) {
     json_tree_set(root, "sessions", json_tree_array());
     json_tree_set(root, "active", json_tree_null());
 
-    const int written = json_tree_write(root, record);
+    const int written = save_record(root, record);
     json_tree_free(root);
     free(key);
     return written;

@@ -28,6 +28,7 @@ enum capability {
     cap_udev,
     cap_layout,
     cap_colour,
+    cap_video,
     cap_count
 };
 

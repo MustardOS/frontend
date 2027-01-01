@@ -2,7 +2,7 @@
 #include <stdint.h>
 #include <math.h>
 #include <common/compat/sdl.h>
-#include <common/compat/sdl_image.h>
+#include <common/display/picture_load.h>
 #include <common/base/options.h>
 #include <common/runtime/log.h>
 #include <common/config/config.h>
@@ -116,43 +116,26 @@ static void on_idle_enter(void *user) {
 }
 
 static int load_art(uint8_t pixels[HALL_ART_H][HALL_ART_W][3], const char *path) {
-    SDL_Surface *loaded = IMG_Load(path);
-    if (!loaded) return 0;
+    int w = 0, h = 0;
+    picture_size(path, &w, &h);
+    if (w < HALL_ART_W || h < HALL_ART_H) return 0;
 
-    SDL_Surface *rgb = SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_RGB24);
-    SDL_DestroySurface(loaded);
-    if (!rgb) return 0;
-    if (rgb->w < HALL_ART_W || rgb->h < HALL_ART_H) {
-        SDL_DestroySurface(rgb);
+    uint8_t *scaled = malloc((size_t) HALL_ART_W * HALL_ART_H * 4u);
+    if (!scaled || !picture_scale(path, HALL_ART_W, HALL_ART_H, scaled, NULL, NULL)) {
+        free(scaled);
         return 0;
     }
 
-    const uint8_t *src = rgb->pixels;
+    const uint8_t *from = scaled;
     for (int y = 0; y < HALL_ART_H; y++) {
-        const int y0 = rgb->h * y / HALL_ART_H;
-        const int y1 = rgb->h * (y + 1) / HALL_ART_H;
-        for (int x = 0; x < HALL_ART_W; x++) {
-            const int x0 = rgb->w * x / HALL_ART_W;
-            const int x1 = rgb->w * (x + 1) / HALL_ART_W;
-            const int step_x = (x1 - x0) / 3 > 0 ? (x1 - x0) / 3 : 1;
-            const int step_y = (y1 - y0) / 3 > 0 ? (y1 - y0) / 3 : 1;
-            int r = 0, g = 0, b = 0, n = 0;
-            for (int sy = y0; sy < y1; sy += step_y) {
-                for (int sx = x0; sx < x1; sx += step_x) {
-                    const uint8_t *px = src + (size_t) sy * rgb->pitch + (size_t) sx * 3;
-                    r += px[0];
-                    g += px[1];
-                    b += px[2];
-                    n++;
-                }
-            }
-            pixels[y][x][0] = (uint8_t) (n ? r / n : 0);
-            pixels[y][x][1] = (uint8_t) (n ? g / n : 0);
-            pixels[y][x][2] = (uint8_t) (n ? b / n : 0);
+        for (int x = 0; x < HALL_ART_W; x++, from += 4) {
+            pixels[y][x][0] = from[2];
+            pixels[y][x][1] = from[1];
+            pixels[y][x][2] = from[0];
         }
     }
 
-    SDL_DestroySurface(rgb);
+    free(scaled);
     return 1;
 }
 

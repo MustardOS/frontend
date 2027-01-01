@@ -1,4 +1,5 @@
 #include "ui_muxhistory.h"
+#include <common/ui/common.h>
 
 mux_item_t *ui_lbl_counter_history;
 
@@ -25,6 +26,7 @@ void init_muxhistory(mux_item_t *ui_screen, const struct theme_config *theme) {
     mux_look_padding_bottom(ui_lbl_counter_history, theme->counter.padding_around, MUX_BODY);
     mux_look_corner(ui_lbl_counter_history, theme->counter.radius, MUX_BODY);
     mux_set_y(ui_lbl_counter_history, theme->counter.padding_top);
+    apply_counter_shadow(ui_lbl_counter_history, theme);
     switch (theme->counter.alignment) {
         case 1:
             mux_set_anchor(ui_lbl_counter_history, MUX_AT_TOP);

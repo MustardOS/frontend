@@ -5,6 +5,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
+#include <unistd.h>
 #include <common/compat/sdl.h>
 #include <common/storage/fileio.h>
 #include <common/config/ini.h>
@@ -642,6 +643,14 @@ int gamestate_init(const char *state_dir) {
 
     mini_free(ini);
     return 1;
+}
+
+void gamestate_shutdown(void) {
+    if (!base_dir[0]) return;
+
+    unlink(pending_path);
+    rmdir(base_dir);
+    base_dir[0] = pending_path[0] = '\0';
 }
 
 const char *gamestate_pending_thumbnail(void) {

@@ -483,8 +483,6 @@ static void preview_colours(void) {
         role_value(r, roles[r].setting, MAX_BUFFER_SIZE);
 
     preview_custom_colours(&theme);
-    apply_list_shadows();
-
     apply_screen_colours();
 }
 

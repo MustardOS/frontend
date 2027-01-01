@@ -180,10 +180,10 @@ ramp_fill(const mux_painter_t *painter, const mux_rect_t *area, const mux_px_t r
         cuts[count++] = next;
     }
 
-    corner_t middle;
-    atlas_solid(&middle);
     const tile_t *tile = radius ? corner_tile(radius, 0) : NULL;
     if (radius && (!tile || !tile->page)) return;
+    corner_t middle;
+    atlas_solid(&middle, tile);
 
     corner_t corners[5 * 3 * 4];
     uint16_t order[5 * 3 * 6];
@@ -207,8 +207,8 @@ ramp_fill(const mux_painter_t *painter, const mux_rect_t *area, const mux_px_t r
                 corner->colour = later ? end : start;
                 if (!curved || part == 1) continue;
                 const mux_px_t u = part ? across - side : side, v = from >= length - radius ? length - at : at;
-                corner->u = (float) (tile->rect.left + (down ? u : v)) / GPU_ATLAS;
-                corner->v = (float) (tile->rect.top + (down ? v : u)) / GPU_ATLAS;
+                corner->u = (float) (tile->rect.left + (down ? u : v)) / GPU_ATLAS_WIDTH;
+                corner->v = (float) (tile->rect.top + (down ? v : u)) / atlas_height(tile);
             }
             const uint32_t quad[] = {0, 1, 2, 0, 2, 3};
             for (int k = 0; k < 6; k++)
@@ -711,7 +711,7 @@ void mux_draw_quad(
     corner_t out[4];
     for (int i = 0; i < 4; i++) {
         out[i] = (corner_t) {corners[i].x, corners[i].y, corners[i].u, corners[i].v, faded(colour, alpha)};
-        if (!src) atlas_solid(&out[i]);
+        if (!src) atlas_solid(&out[i], NULL);
     }
     gpu_mesh(
         painter, texture ? texture : gpu_atlas_texture(NULL), out, 4, (const uint16_t[]) {0, 1, 2, 0, 2, 3}, 6,

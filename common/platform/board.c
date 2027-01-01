@@ -22,6 +22,10 @@ static const board_info_t board_table[] = {
     {"MagicX Zero28", "mgx-zero28", board_special_none, nop, nop, nop, NO_EVENT_OFFSET, regular},
     {"Miyoo A30", "miyoo-a30", board_special_none, nop, ev0, nop, NO_EVENT_OFFSET, regular},
     {"Miyoo Flip", "miyoo-flip", board_special_none, nop, ev2, ev1, NO_EVENT_OFFSET, regular},
+    {"Miyoo Mini", "miyoo-mini", board_special_none, nop, by_name, nop, NO_EVENT_OFFSET, regular},
+    {"Miyoo Mini v4", "miyoo-mini-v4", board_special_none, nop, by_name, nop, NO_EVENT_OFFSET, regular},
+    {"Miyoo Mini Plus", "miyoo-mini-plus", board_special_none, nop, by_name, nop, NO_EVENT_OFFSET, regular},
+    {"Miyoo Mini Flip", "miyoo-mini-flip", board_special_none, nop, by_name, ev1, NO_EVENT_OFFSET, regular},
 
     {"Anbernic RG28-H", "rg28xx-h", board_special_h700, nop, ev0, nop, NO_EVENT_OFFSET, regular},
     {"Anbernic RG34-H", "rg34xx-h", board_special_h700, nop, ev0, nop, NO_EVENT_OFFSET, regular},
@@ -140,7 +144,7 @@ int board_layout_map_swap(void) {
     return current_board ? current_board->layout_map_swap : 0;
 }
 
-#define VOLUME_KEY_EVENT_SCAN 32
+#define KEY_EVENT_SCAN 32
 
 static int volume_event_probed = 0;
 static int volume_event_cached = nop;
@@ -161,11 +165,8 @@ static int board_key_bit_set(const unsigned long *bits, const int bit) {
  * node by that name instead, and confirm it really carries both volume keys
  * before trusting it. Anything unexpected falls back to the board table.
  */
-static int board_probe_volume_event_index(void) {
-    const int key_up = device.board.vol_key_up > 0 ? device.board.vol_key_up : KEY_VOLUMEUP;
-    const int key_down = device.board.vol_key_down > 0 ? device.board.vol_key_down : KEY_VOLUMEDOWN;
-
-    for (int idx = 0; idx < VOLUME_KEY_EVENT_SCAN; idx++) {
+static int board_probe_event_index(const char *wanted, const int first, const int second) {
+    for (int idx = 0; idx < KEY_EVENT_SCAN; idx++) {
         char path[32];
         snprintf(path, sizeof(path), "/dev/input/event%d", idx);
 
@@ -176,9 +177,9 @@ static int board_probe_volume_event_index(void) {
         unsigned long keys[(KEY_MAX / (8 * sizeof(unsigned long))) + 1] = {0};
         int match = 0;
 
-        if (ioctl(fd, EVIOCGNAME(sizeof(name)), name) >= 0 && strcmp(name, device.board.vol_name) == 0
-            && ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(keys)), keys) >= 0 && board_key_bit_set(keys, key_up)
-            && board_key_bit_set(keys, key_down)) {
+        if (ioctl(fd, EVIOCGNAME(sizeof(name)), name) >= 0 && strcmp(name, wanted) == 0
+            && ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(keys)), keys) >= 0 && board_key_bit_set(keys, first)
+            && board_key_bit_set(keys, second)) {
             match = 1;
         }
 
@@ -188,6 +189,13 @@ static int board_probe_volume_event_index(void) {
     }
 
     return nop;
+}
+
+static int board_probe_volume_event_index(void) {
+    const int key_up = device.board.vol_key_up > 0 ? device.board.vol_key_up : KEY_VOLUMEUP;
+    const int key_down = device.board.vol_key_down > 0 ? device.board.vol_key_down : KEY_VOLUMEDOWN;
+
+    return board_probe_event_index(device.board.vol_name, key_up, key_down);
 }
 
 int board_volume_event_index(void) {
@@ -216,6 +224,9 @@ int board_volume_event_index(void) {
 }
 
 int board_power_event_index(void) {
+    if (current_board && current_board->pwr_event == by_name)
+        return board_probe_event_index(device.board.pwr_name, KEY_POWER, KEY_POWER);
+
     return current_board ? board_adjust_event_index(current_board->pwr_event) : nop;
 }
 

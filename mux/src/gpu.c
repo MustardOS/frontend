@@ -1,10 +1,12 @@
 #include "gpu.h"
 
-#define ATLAS_SIZE  ((int) GPU_ATLAS)
-#define ATLAS_PAGES 4
-#define LAYER_PAGES 16
-#define QUAD_RUN    4096
-#define SLOTS_START 2048
+#define ATLAS_WIDTH  ((int) GPU_ATLAS_WIDTH)
+#define ATLAS_HEIGHT 1024
+#define ATLAS_LEAST  128
+#define ATLAS_PAGES  4
+#define LAYER_PAGES  16
+#define QUAD_RUN     4096
+#define SLOTS_START  2048
 
 typedef struct {
     SDL_Texture *texture;
@@ -132,21 +134,28 @@ static void grow_slots(void) {
     free(old);
 }
 
+static mux_px_t first_atlas_height(void) {
+    mux_px_t height = ATLAS_LEAST;
+    while (height < ATLAS_HEIGHT && height < opened.height / 3)
+        height *= 2;
+    return height;
+}
+
 static bool open_atlas(page_t *page) {
     if (page->texture) return true;
-    page->w = ATLAS_SIZE;
-    page->h = ATLAS_SIZE;
-    page->pixels = calloc(ATLAS_SIZE * ATLAS_SIZE, sizeof(*page->pixels));
+    page->w = ATLAS_WIDTH;
+    page->h = page == &atlas[0] ? first_atlas_height() : ATLAS_HEIGHT;
+    page->pixels = calloc((size_t) page->w * (size_t) page->h, sizeof(*page->pixels));
     page->texture = SDL_CreateTexture(
         opened.renderer, SDL_PIXELFORMAT_ARGB8888,
-        gpu_software ? SDL_TEXTUREACCESS_STREAMING : SDL_TEXTUREACCESS_STATIC, ATLAS_SIZE, ATLAS_SIZE
+        gpu_software ? SDL_TEXTUREACCESS_STREAMING : SDL_TEXTUREACCESS_STATIC, page->w, page->h
     );
     if (!page->texture || !page->pixels) return false;
     SDL_SetTextureScaleMode(page->texture, SDL_SCALEMODE_NEAREST);
     page->shelf = (shelf_t) {0};
     page->dirty = (mux_rect_t) {0, 0, 1, 1};
     for (int i = 0; i < 4; i++)
-        page->pixels[(i / 2) * ATLAS_SIZE + i % 2] = 0xFFFFFFFFu;
+        page->pixels[(i / 2) * ATLAS_WIDTH + i % 2] = 0xFFFFFFFFu;
     mux_rect_t solid;
     return shelve(page, &page->shelf, 3, 3, &solid);
 }
@@ -163,7 +172,7 @@ atlas_add(const uint64_t a, const uint64_t b, const mux_px_t w, const mux_px_t h
 
     page_t *page = &atlas[atlas_at];
     while (!open_atlas(page) || !shelve(page, &page->shelf, w + 1, h + 1, &tile.rect)) {
-        if (atlas_at + 1 >= ATLAS_PAGES || w >= ATLAS_SIZE - 4 || h >= ATLAS_SIZE - 4) {
+        if (atlas_at + 1 >= ATLAS_PAGES || w >= ATLAS_WIDTH - 4 || h >= ATLAS_HEIGHT - 4) {
             atlas_full |= atlas_at + 1 >= ATLAS_PAGES;
             *out = NULL;
             return NULL;
@@ -179,12 +188,17 @@ atlas_add(const uint64_t a, const uint64_t b, const mux_px_t w, const mux_px_t h
                                 MUX_MAX(page->dirty.bottom, tile.rect.bottom + 1)};
     slot_count++;
     *out = &put_slot(a, b, tile)->tile;
-    *pitch = ATLAS_SIZE;
-    return page->pixels + tile.rect.top * ATLAS_SIZE + tile.rect.left;
+    *pitch = ATLAS_WIDTH;
+    return page->pixels + tile.rect.top * ATLAS_WIDTH + tile.rect.left;
 }
 
-void atlas_solid(corner_t *corner) {
-    corner->u = corner->v = 1.0f / ATLAS_SIZE;
+float atlas_height(const tile_t *tile) {
+    return (float) (tile && tile->page ? tile->page : &atlas[0])->h;
+}
+
+void atlas_solid(corner_t *corner, const tile_t *tile) {
+    corner->u = 1.0f / GPU_ATLAS_WIDTH;
+    corner->v = 1.0f / atlas_height(tile);
 }
 
 static void reset_atlas(void) {
@@ -193,7 +207,6 @@ static void reset_atlas(void) {
     for (int i = 0; i < ATLAS_PAGES; i++) {
         page_t *page = &atlas[i];
         if (!page->texture) continue;
-        memset(page->pixels, 0, ATLAS_SIZE * ATLAS_SIZE * sizeof(*page->pixels));
         SDL_DestroyTexture(page->texture);
         free(page->pixels);
         page->texture = NULL;
@@ -335,8 +348,8 @@ static void quad(
 static void solid(const mux_painter_t *painter, const mux_rect_t *area, const mux_colour_t colour, const mix_t mix) {
     mux_rect_t part;
     if (!area_meet(&part, area, &painter->clip)) return;
-    const float middle = 1.0f / ATLAS_SIZE;
-    quad(painter, gpu_software ? NULL : atlas[0].texture, mix, &part, middle, middle, middle, middle, colour);
+    const float u = 1.0f / GPU_ATLAS_WIDTH, v = 1.0f / atlas_height(NULL);
+    quad(painter, gpu_software ? NULL : atlas[0].texture, mix, &part, u, v, u, v, colour);
 }
 
 void gpu_fill(const mux_painter_t *painter, const mux_rect_t *area, const mux_colour_t colour) {
@@ -360,7 +373,7 @@ void gpu_tile(
 
     const mux_px_t left = tile->rect.left + part->left, right = tile->rect.left + part->right + 1;
     const mux_px_t top = tile->rect.top + part->top, bottom = tile->rect.top + part->bottom + 1;
-    const float scale = 1.0f / ATLAS_SIZE;
+    const float across_by = 1.0f / GPU_ATLAS_WIDTH, down_by = 1.0f / atlas_height(tile);
     float u1 = (float) (left + seen.left - to.left), u2 = (float) (right - (to.right - seen.right));
     float v1 = (float) (top + seen.top - to.top), v2 = (float) (bottom - (to.bottom - seen.bottom));
     if (flip & FLIP_X) {
@@ -371,7 +384,7 @@ void gpu_tile(
         v1 = (float) (bottom - (seen.top - to.top));
         v2 = (float) (top + to.bottom - seen.bottom);
     }
-    quad(painter, tile->page->texture, mix, &seen, u1 * scale, v1 * scale, u2 * scale, v2 * scale, colour);
+    quad(painter, tile->page->texture, mix, &seen, u1 * across_by, v1 * down_by, u2 * across_by, v2 * down_by, colour);
 }
 
 void gpu_pull(
@@ -386,11 +399,11 @@ void gpu_pull(
     const float top = (float) (tile->rect.top + part->top), bottom = (float) (tile->rect.top + part->bottom + 1);
     const float x1 = (float) (seen.left - to->left) * across, x2 = (float) (seen.right + 1 - to->left) * across;
     const float y1 = (float) (seen.top - to->top) * down, y2 = (float) (seen.bottom + 1 - to->top) * down;
-    const float scale = 1.0f / ATLAS_SIZE;
+    const float across_by = 1.0f / GPU_ATLAS_WIDTH, down_by = 1.0f / atlas_height(tile);
     quad(
-        painter, tile->page->texture, MIX_NORMAL, &seen, (flip & FLIP_X ? right - x1 : left + x1) * scale,
-        (flip & FLIP_Y ? bottom - y1 : top + y1) * scale, (flip & FLIP_X ? right - x2 : left + x2) * scale,
-        (flip & FLIP_Y ? bottom - y2 : top + y2) * scale, colour
+        painter, tile->page->texture, MIX_NORMAL, &seen, (flip & FLIP_X ? right - x1 : left + x1) * across_by,
+        (flip & FLIP_Y ? bottom - y1 : top + y1) * down_by, (flip & FLIP_X ? right - x2 : left + x2) * across_by,
+        (flip & FLIP_Y ? bottom - y2 : top + y2) * down_by, colour
     );
 }
 
@@ -471,7 +484,7 @@ static void upload(page_t *page) {
         page->dirty.left, page->dirty.top, mux_rect_width(&page->dirty), mux_rect_height(&page->dirty)
     };
     SDL_UpdateTexture(
-        page->texture, &rect, page->pixels + rect.y * ATLAS_SIZE + rect.x, ATLAS_SIZE * (int) sizeof(*page->pixels)
+        page->texture, &rect, page->pixels + rect.y * ATLAS_WIDTH + rect.x, ATLAS_WIDTH * (int) sizeof(*page->pixels)
     );
     page->dirty = empty_area();
 }

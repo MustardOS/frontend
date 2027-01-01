@@ -94,12 +94,6 @@ int saver_image_file_allowed(const char *path) {
     return path && stat(path, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0 && st.st_size <= max_image_file_bytes;
 }
 
-int saver_image_dimensions_allowed(const int width, const int height) {
-    enum { max_dimension = 8192, max_pixels = 16 * 1024 * 1024 };
-    return width > 0 && height > 0 && width <= max_dimension && height <= max_dimension
-           && (int64_t) width * (int64_t) height <= max_pixels;
-}
-
 void saver_init_base(
     saver_state_t *s, const int screen_w, const int screen_h, const char *log_tag, const uint8_t default_r,
     const uint8_t default_g, const uint8_t default_b, const saver_speed_changed_cb on_speed_changed,

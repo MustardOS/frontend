@@ -80,8 +80,6 @@ void saver_perf_note_draw_calls(unsigned count);
 
 int saver_image_file_allowed(const char *path);
 
-int saver_image_dimensions_allowed(int width, int height);
-
 typedef struct {
     uint8_t *rgb;
     int w;

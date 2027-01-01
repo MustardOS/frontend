@@ -2250,7 +2250,7 @@ void mux_input_task(const mux_input_options *opts) {
 
         if (anim_is_active() && timeout > IDLE_MS) timeout = IDLE_MS;
         const mux_timer_t *refresh = mux_get_refresh_timer();
-        if (refresh && mux_motion_count()) {
+        if (refresh && !refresh->held && mux_motion_count()) {
             const uint32_t spent = mux_clock_since(refresh->last_run);
             const int left = spent >= refresh->every ? 0 : (int) (refresh->every - spent);
             if (timeout > left) timeout = left;

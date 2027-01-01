@@ -3,7 +3,7 @@
 #include "../mux_sdl.h"
 #include "core.h"
 
-#define GPU_ATLAS 1024.0f
+#define GPU_ATLAS_WIDTH 1024.0f
 
 typedef enum { MIX_NORMAL, MIX_LAYER, MIX_CLEAR, MIX_MASK } mix_t;
 
@@ -59,7 +59,8 @@ void gpu_discard(SDL_Texture *texture);
 
 const tile_t *atlas_find(uint64_t a, uint64_t b);
 uint32_t *atlas_add(uint64_t a, uint64_t b, mux_px_t w, mux_px_t h, uint32_t *pitch, const tile_t **out);
-void atlas_solid(corner_t *corner);
+float atlas_height(const tile_t *tile);
+void atlas_solid(corner_t *corner, const tile_t *tile);
 
 static inline mux_colour_t faded(mux_colour_t colour, const mux_alpha_t alpha) {
     colour.alpha = alpha;

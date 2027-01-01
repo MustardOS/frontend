@@ -35,6 +35,7 @@ typedef struct {
 } board_info_t;
 
 enum {
+    by_name = -2,
     nop = -1,
     ev0 = 0,
     ev1 = 1,

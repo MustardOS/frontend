@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <common/platform/audio.h>
+#include <common/platform/device.h>
 #include <common/runtime/init.h>
 #include <common/runtime/log.h>
 #include "../core/muxretro.h"
@@ -846,7 +847,8 @@ void audio_bridge_discard_sample_fifo(void) {
 }
 
 static int requested_rate(void) {
-    return session_settings.sample_rate > 0 ? session_settings.sample_rate : AUDIO_DEVICE_DEFAULT_RATE;
+    if (session_settings.sample_rate > 0) return session_settings.sample_rate;
+    return device.audio.rate > 0 ? device.audio.rate : AUDIO_DEVICE_DEFAULT_RATE;
 }
 
 static int requested_period(void) {
@@ -1226,9 +1228,7 @@ void audio_bridge_get_info(int *freq, int *channels) {
 }
 
 unsigned audio_bridge_target_sample_rate(void) {
-    if (opened_freq > 0) return (unsigned) opened_freq;
-    if (session_settings.sample_rate > 0) return (unsigned) session_settings.sample_rate;
-    return AUDIO_DEVICE_DEFAULT_RATE;
+    return (unsigned) (opened_freq > 0 ? opened_freq : requested_rate());
 }
 
 int audio_bridge_is_active(void) {

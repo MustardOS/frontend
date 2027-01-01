@@ -1706,6 +1706,7 @@ int main(const int argc, char *argv[]) {
     cheevo_shutdown();
     set_children_frozen(0);
     image_writer_shutdown();
+    gamestate_shutdown();
     pickles_remote_close();
     governor_boost_shutdown();
     runahead_shutdown();

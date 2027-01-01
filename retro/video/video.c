@@ -571,6 +571,15 @@ static void draw_atmosphere_side(
     SDL_RenderGeometry(renderer, NULL, vertices, (ATMOSPHERE_SEGMENTS + 1) * 2, indices, ATMOSPHERE_SEGMENTS * 6);
 }
 
+static void fill_border(SDL_Renderer *renderer, const SDL_Rect *area, const SDL_Color colour) {
+    SDL_BlendMode previous = SDL_BLENDMODE_NONE;
+    SDL_GetRenderDrawBlendMode(renderer, &previous);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+    SDL_SetRenderDrawColor(renderer, colour.r, colour.g, colour.b, colour.a);
+    SDL_RenderFillRect(renderer, MU_FRECT(area));
+    SDL_SetRenderDrawBlendMode(renderer, previous);
+}
+
 static void draw_atmosphere_border(SDL_Renderer *renderer, const SDL_Rect *output_rect, const int physical_output) {
     int canvas_w, canvas_h;
     get_canvas_size(&canvas_w, &canvas_h);
@@ -581,8 +590,7 @@ static void draw_atmosphere_border(SDL_Renderer *renderer, const SDL_Rect *outpu
         display_map_logical_rect(&logical_canvas, &canvas);
     }
 
-    SDL_SetRenderDrawColor(renderer, 4, 4, 4, 255);
-    SDL_RenderFillRect(renderer, MU_FRECT(&canvas));
+    fill_border(renderer, &canvas, (SDL_Color) {4, 4, 4, 255});
 
     if (!atmosphere_ready) return;
 
@@ -638,9 +646,7 @@ static void draw_video_content(SDL_Renderer *renderer, const int physical_output
     if (border_index == border_colour_atmosphere) {
         draw_atmosphere_border(renderer, &output_rect, physical_output);
     } else {
-        const SDL_Color *c = &border_colours[border_index];
-        SDL_SetRenderDrawColor(renderer, c->r, c->g, c->b, c->a);
-        SDL_RenderFillRect(renderer, NULL);
+        fill_border(renderer, NULL, border_colours[border_index]);
     }
 
     if (hw_render_bridge_active()) {

@@ -12,6 +12,7 @@
 #define IOMEM       "/proc/iomem"
 #define INPUT_CLASS "/sys/class/input"
 #define STATE_FILE  "/run/muos/muidle"
+#define HOLD_FILE   "/run/muos/muidle.hold"
 #define PAGE_OFFSET 0xffffffc000000000ULL
 #define MAX_SYMBOLS 4
 #define MAP_SIZE    8192
@@ -388,6 +389,20 @@ static void wake_buttons(void) {
     if (interval) set_buttons(interval);
 }
 
+static void hold_buttons(void) {
+    char path[300];
+    if (!poll_attribute(path, sizeof(path))) return;
+
+    const unsigned interval = read_text(path);
+    if (interval && write_text(HOLD_FILE, interval)) write_text(path, 0);
+}
+
+static void release_buttons(void) {
+    const unsigned interval = read_text(HOLD_FILE);
+    unlink(HOLD_FILE);
+    if (interval) set_buttons(interval);
+}
+
 static int open_mem(void) {
     mem_fd = open("/dev/mem", O_RDWR | O_CLOEXEC);
     return mem_fd >= 0 && load_layout();
@@ -395,7 +410,7 @@ static int open_mem(void) {
 
 int main(const int argc, char *argv[]) {
     if (argc != 2) {
-        fprintf(stderr, "Usage: %s <boot|menu|game|sleep|wake>\n", argv[0]);
+        fprintf(stderr, "Usage: %s <boot|menu|game|sleep|wake|hold|release>\n", argv[0]);
         return 2;
     }
 
@@ -405,6 +420,10 @@ int main(const int argc, char *argv[]) {
         set_buttons(POLL_MENU_MS);
     } else if (strcmp(argv[1], "game") == 0) {
         set_buttons(POLL_GAME_MS);
+    } else if (strcmp(argv[1], "hold") == 0) {
+        hold_buttons();
+    } else if (strcmp(argv[1], "release") == 0) {
+        release_buttons();
     } else if (strcmp(argv[1], "boot") == 0) {
         if (!open_mem()) return 1;
         apply_patches(patch_awake);
@@ -415,6 +434,7 @@ int main(const int argc, char *argv[]) {
         apply_patches(patch_asleep);
         sleep_buttons();
     } else if (strcmp(argv[1], "wake") == 0) {
+        release_buttons();
         if (!open_mem()) return 1;
         wake_buttons();
         apply_patches(patch_awake);

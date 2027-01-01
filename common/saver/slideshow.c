@@ -1,13 +1,14 @@
 #include <stdio.h>
 #include <ctype.h>
 #include <dirent.h>
+#include <limits.h>
 #include <math.h>
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
 #include <common/compat/sdl.h>
-#include <common/compat/sdl_image.h>
 #include <common/display/image.h>
+#include <common/display/picture_load.h>
 #include <common/runtime/log.h>
 #include <common/runtime/perf.h>
 #include <common/base/options.h>
@@ -17,6 +18,7 @@
 #include <common/saver/slideshow.h>
 
 #define CROSSFADE_MS       1500u
+#define SLIDE_ZOOM_MAX     1.12f
 #define SLIDESHOW_PATH_MAX 4096
 
 typedef struct {
@@ -83,7 +85,7 @@ static void setup_kb(slide_t *s, const int screen_w, const int screen_h) {
 
     // Two scale tiers: lo = [1.0, 1.06], hi = [1.06, 1.12] relative to fill
     const float scale_lo = fill * (1.0f + randf01() * 0.06f);
-    const float scale_hi = fill * (1.06f + randf01() * 0.06f);
+    const float scale_hi = fill * (SLIDE_ZOOM_MAX - randf01() * 0.06f);
 
     float sw, sh, ew, eh;
     if (saver_rand_range(2)) {
@@ -128,6 +130,18 @@ static SDL_Rect kb_rect(const slide_t *s, const uint32_t now, const uint32_t dis
     return (SDL_Rect) {(int) roundf(x), (int) roundf(y), (int) roundf(w), (int) roundf(h)};
 }
 
+static SDL_Surface *read_slide(const char *path, const int screen_w, const int screen_h) {
+    int w = 0, h = 0;
+    picture_size(path, &w, &h);
+    if (!w || !h) return picture_within(path, INT_MAX, INT_MAX);
+
+    const float fw = (float) screen_w / (float) w;
+    const float fh = (float) screen_h / (float) h;
+    const float most = (fw > fh ? fw : fh) * SLIDE_ZOOM_MAX;
+    if (most >= 1.0f) return picture_within(path, w, h);
+    return picture_within(path, (int) ceilf((float) w * most), (int) ceilf((float) h * most));
+}
+
 static void load_slide(slide_t *s, SDL_Renderer *renderer, const char *path, const int screen_w, const int screen_h) {
     if (s->tex) SDL_DestroyTexture(s->tex);
     memset(s, 0, sizeof(*s));
@@ -138,15 +152,10 @@ static void load_slide(slide_t *s, SDL_Renderer *renderer, const char *path, con
     }
 
     const uint64_t decode_start = fe_perf_begin();
-    SDL_Surface *surf = IMG_Load(path);
+    SDL_Surface *surf = read_slide(path, screen_w, screen_h);
     fe_perf_end(fe_perf_stage_saver_decode, decode_start);
     if (!surf) {
         LOG_WARN("saver", "Slideshow: failed to load '%s': %s", path, SDL_GetError());
-        return;
-    }
-    if (!saver_image_dimensions_allowed(surf->w, surf->h)) {
-        LOG_WARN("saver", "Slideshow: rejected image dimensions %dx%d", surf->w, surf->h);
-        SDL_DestroySurface(surf);
         return;
     }
 

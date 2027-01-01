@@ -201,6 +201,7 @@ struct session_settings_t {
     int timeline_bar;
     int history_depth;
     int trash_count;
+    int save_backups;
     int state_thumbnail;
     int colour_brightness;
     int colour_contrast;
@@ -429,6 +430,10 @@ void session_settings_cycle_history_depth(int direction);
 const char *session_settings_trash_count_name(int value);
 
 void session_settings_cycle_trash_count(int direction);
+
+const char *session_settings_save_backups_name(int value);
+
+void session_settings_cycle_save_backups(int direction);
 
 enum { state_thumbnail_small = 0, state_thumbnail_medium, state_thumbnail_large, state_thumbnail_count };
 

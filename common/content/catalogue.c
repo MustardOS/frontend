@@ -5,6 +5,7 @@
 #include <common/runtime/init.h>
 #include <common/runtime/perf.h>
 #include <common/runtime/log.h>
+#include <common/config/capability.h>
 #include <common/config/config.h>
 #include <common/display/theme.h>
 #include <common/storage/fileio.h>
@@ -84,7 +85,7 @@ static cat_dir_entry *cat_dir_lookup(const char *dir_path) {
         if (!dot) continue;
         const char *ext = dot + 1;
 
-        if (!is_image_ext(ext) && strcasecmp(ext, "mp4") != 0) continue;
+        if (!is_image_ext(ext) && (strcasecmp(ext, "mp4") != 0 || !capable(cap_video))) continue;
 
         if (e->count >= cap) {
             const int new_cap = cap * 2;
@@ -242,7 +243,8 @@ int load_media_catalogue(
     const char *catalogue_name, const char *program, const char *program_alt, const char *program_default,
     const char *mux_dim, const char *image_type, char *image_path, const size_t path_size
 ) {
-    if (load_image_catalogue_exts(
+    if (capable(cap_video)
+        && load_image_catalogue_exts(
             catalogue_name, program, program_alt, program_default, mux_dim, image_type, catalogue_video_exts,
             (int) A_SIZE(catalogue_video_exts), image_path, path_size
         )) {
@@ -269,7 +271,8 @@ int load_splash_catalogue(
     int image_ext_count;
     const char **image_extensions = image_ext_list(&image_ext_count);
     for (size_t root = 0; root < A_SIZE(roots); root++) {
-        for (size_t ext = 0; ext < A_SIZE(catalogue_video_exts) + (size_t) image_ext_count; ext++) {
+        for (size_t ext = capable(cap_video) ? 0 : A_SIZE(catalogue_video_exts);
+             ext < A_SIZE(catalogue_video_exts) + (size_t) image_ext_count; ext++) {
             const char *extension = ext < A_SIZE(catalogue_video_exts)
                                         ? catalogue_video_exts[ext]
                                         : image_extensions[ext - A_SIZE(catalogue_video_exts)];

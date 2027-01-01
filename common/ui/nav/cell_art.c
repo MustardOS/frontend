@@ -2,8 +2,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <common/compat/sdl.h>
-#include <common/compat/sdl_image.h>
 #include <common/base/options.h>
+#include <common/display/picture_load.h>
 #include <common/display/theme.h>
 #include <common/runtime/init.h>
 #include <common/ui/image.h>
@@ -62,36 +62,21 @@ static const art_source *source_for(const char *item, const int height) {
     char path[MAX_BUFFER_SIZE];
     if (!find_art_path(item, path, sizeof(path))) return source;
 
-    SDL_Surface *loaded = IMG_Load(path);
-    SDL_Surface *argb = loaded ? SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_ARGB8888) : NULL;
-    SDL_DestroySurface(loaded);
-    if (!argb || argb->h <= 0) {
-        SDL_DestroySurface(argb);
+    int art_w = 0, art_h = 0;
+    picture_size(path, &art_w, &art_h);
+    if (!picture_size_allowed(art_w, art_h)) return source;
+
+    const int width = (int) ((int64_t) art_w * height / art_h);
+    const size_t size = width > 0 && height > 0 ? (size_t) width * (size_t) height * sizeof(uint32_t) : 0;
+    uint8_t *pixels = size ? malloc(size) : NULL;
+    if (!pixels || !picture_scale(path, width, height, pixels, NULL, NULL)) {
+        free(pixels);
         return source;
     }
-
-    const int width = argb->w * height / argb->h;
-    SDL_Surface *scaled = width > 0 ? SDL_CreateSurface(width, height, SDL_PIXELFORMAT_ARGB8888) : NULL;
-    if (scaled) {
-        SDL_SetSurfaceBlendMode(argb, SDL_BLENDMODE_NONE);
-        SDL_BlitSurfaceScaled(argb, NULL, scaled, NULL, SDL_SCALEMODE_NEAREST);
-        const size_t size = (size_t) width * height * sizeof(uint32_t);
-        uint32_t *pixels = malloc(size);
-        if (pixels) {
-            for (int y = 0; y < height; y++) {
-                memcpy(
-                    pixels + (size_t) y * width, (uint8_t *) scaled->pixels + (size_t) y * scaled->pitch,
-                    (size_t) width * sizeof(uint32_t)
-                );
-            }
-            source->image = (mux_bitmap_t) {.info = {MUX_PIXELS_ALPHA, (uint32_t) width, (uint32_t) height},
-                                            .size = (uint32_t) size,
-                                            .data = (const uint8_t *) pixels};
-            source->found = 1;
-        }
-        SDL_DestroySurface(scaled);
-    }
-    SDL_DestroySurface(argb);
+    source->image = (mux_bitmap_t) {.info = {MUX_PIXELS_ALPHA, (uint32_t) width, (uint32_t) height},
+                                    .size = (uint32_t) size,
+                                    .data = pixels};
+    source->found = 1;
     return source;
 }
 

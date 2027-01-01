@@ -2334,6 +2334,8 @@ void theme_create_request(void) {
 }
 
 void apply_screen_colours(void) {
+    apply_list_shadows();
+
     mux_look_back_colour(ui_screen, mux_hex(theme.system.background), MUX_BODY);
     refresh_screen_gradient(&theme, &device);
 
@@ -2351,4 +2353,6 @@ void apply_screen_colours(void) {
     update_battery_percent_label(ui_lbl_battery_percent, &theme);
     update_network_status(ui_sta_network, &theme, 0);
     update_bluetooth_status(ui_sta_bluetooth, &theme);
+
+    mux_repaint(ui_screen);
 }

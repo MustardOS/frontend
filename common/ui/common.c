@@ -1414,12 +1414,10 @@ int ui_common_check(const int mode) {
 }
 
 void apply_counter_shadow(mux_item_t *counter, const struct theme_config *theme) {
-    if (!theme->counter.shadow_override) return;
-
     const mux_colour_t colour = mux_hex(theme->counter.shadow_colour);
-    const mux_alpha_t alpha = (mux_alpha_t) theme->list_focus.shadow_alpha;
-    const int8_t x = (int8_t) theme->list_focus.shadow_x_offset;
-    const int8_t y = (int8_t) theme->list_focus.shadow_y_offset;
+    const mux_alpha_t alpha = (mux_alpha_t) theme->counter.shadow_alpha;
+    const int8_t x = (int8_t) theme->counter.shadow_x_offset;
+    const int8_t y = (int8_t) theme->counter.shadow_y_offset;
     mux_shadow_zone_add(counter, colour, alpha, x, y, colour, alpha, x, y);
 }
 

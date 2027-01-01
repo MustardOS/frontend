@@ -5,10 +5,6 @@
 #include <stdatomic.h>
 #include <pthread.h>
 #include <sys/stat.h>
-#include <common/compat/sdl_image.h>
-#if defined(__ARM_NEON)
-#include <arm_neon.h>
-#endif
 #include <common/runtime/init.h>
 #include <common/runtime/perf.h>
 #include <common/ui/common.h>
@@ -17,6 +13,7 @@
 #include <common/platform/video.h>
 #include <common/config/config.h>
 #include <common/platform/device.h>
+#include <common/display/picture_load.h>
 #include <common/display/theme.h>
 #include <common/base/image_ext.h>
 #include <module/muxshare.h>
@@ -31,8 +28,6 @@ static void free_raster(mux_bitmap_t *raster);
 #define IMAGE_JOB_CAPACITY 16
 #define IMAGE_CACHE_COUNT  6
 #define IMAGE_CACHE_BUDGET (24u * 1024u * 1024u)
-
-#define IMAGE_RECIPROCAL_LIMIT 4096u
 
 typedef struct {
     mux_item_t *item;
@@ -130,76 +125,6 @@ static int image_generation_current(mux_item_t *item, const uint64_t generation)
     return current;
 }
 
-typedef struct {
-    uint32_t count;
-    uint32_t reciprocal;
-} image_divisor_t;
-
-static void image_divisor_set(image_divisor_t *divisor, const uint32_t count) {
-    if (divisor->count == count) return;
-    divisor->count = count;
-    divisor->reciprocal = count > 1u && count <= IMAGE_RECIPROCAL_LIMIT ? UINT32_MAX / count + 1u : 0u;
-}
-
-static void image_average(uint8_t *out, const uint32_t sum[4], const image_divisor_t *divisor) {
-    if (divisor->reciprocal) {
-        for (int c = 0; c < 4; c++)
-            out[c] = (uint8_t) ((uint64_t) sum[c] * divisor->reciprocal >> 32);
-        return;
-    }
-    for (int c = 0; c < 4; c++)
-        out[c] = (uint8_t) (sum[c] / divisor->count);
-}
-
-static void image_scale_row(
-    uint8_t *out, const uint8_t *pixels, const size_t pitch, const int *sx0, const int *sx1, const int width,
-    const int rows
-) {
-    image_divisor_t divisor[2] = {0};
-
-    for (int x = 0; x < width; x++, out += 4) {
-        const int columns = sx1[x] - sx0[x];
-        const uint8_t *row = pixels + (size_t) sx0[x] * 4u;
-        uint32_t sum[4] = {0};
-#if defined(__ARM_NEON)
-        uint32x4_t total = vdupq_n_u32(0);
-        for (int y = 0; y < rows; y++, row += pitch) {
-            const uint8_t *p = row;
-            int left = columns;
-            for (; left >= 4; left -= 4, p += 16) {
-                const uint8x16_t four = vld1q_u8(p);
-                const uint16x8_t pair = vaddl_u8(vget_low_u8(four), vget_high_u8(four));
-                total = vaddq_u32(total, vaddl_u16(vget_low_u16(pair), vget_high_u16(pair)));
-            }
-            if (left >= 2) {
-                const uint16x8_t pair = vmovl_u8(vld1_u8(p));
-                total = vaddq_u32(total, vaddl_u16(vget_low_u16(pair), vget_high_u16(pair)));
-                left -= 2;
-                p += 8;
-            }
-            if (left) {
-                uint32_t pixel;
-                memcpy(&pixel, p, sizeof(pixel));
-                total = vaddw_u16(total, vget_low_u16(vmovl_u8(vcreate_u8(pixel))));
-            }
-        }
-        vst1q_u32(sum, total);
-#else
-        for (int y = 0; y < rows; y++, row += pitch) {
-            for (const uint8_t *p = row; p < row + (size_t) columns * 4u; p += 4) {
-                sum[0] += p[0];
-                sum[1] += p[1];
-                sum[2] += p[2];
-                sum[3] += p[3];
-            }
-        }
-#endif
-        image_divisor_t *average = &divisor[columns & 1];
-        image_divisor_set(average, (uint32_t) columns * (uint32_t) rows);
-        image_average(out, sum, average);
-    }
-}
-
 static int raster_fits(const int w, const int h) {
     return w > 0 && h > 0 && w <= 1920 && h <= 1920 && (int64_t) w * h <= 1920 * 1080;
 }
@@ -223,6 +148,11 @@ static int image_cache_make_room(const size_t bytes) {
     }
 }
 
+static int image_job_wanted(void *user) {
+    const image_job_t *job = user;
+    return image_generation_current(job->item, job->generation);
+}
+
 static image_buffer_t *image_scale_bgra(const image_job_t *job) {
     if (!image_generation_current(job->item, job->generation)) return NULL;
 
@@ -240,69 +170,12 @@ static image_buffer_t *image_scale_bgra(const image_job_t *job) {
         }
     }
 
-    SDL_Surface *loaded = IMG_Load(job->path);
-    if (!loaded || loaded->w <= 0 || loaded->h <= 0 || loaded->w > 8192 || loaded->h > 8192
-        || (int64_t) loaded->w * loaded->h > 16 * 1024 * 1024) {
-        if (loaded) SDL_DestroySurface(loaded);
-        return NULL;
-    }
-    if (!image_generation_current(job->item, job->generation)) {
-        SDL_DestroySurface(loaded);
-        return NULL;
-    }
-    SDL_Surface *surface = SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_BGRA32);
-    SDL_DestroySurface(loaded);
-    if (!surface) return NULL;
-
     const size_t bytes = (size_t) job->tw * (size_t) job->th * 4u;
     image_buffer_t *buffer = image_buffer_alloc(bytes);
-    int *sx0 = malloc(sizeof(*sx0) * (size_t) job->tw);
-    int *sx1 = malloc(sizeof(*sx1) * (size_t) job->tw);
-    int *sy0 = malloc(sizeof(*sy0) * (size_t) job->th);
-    int *sy1 = malloc(sizeof(*sy1) * (size_t) job->th);
-    if (!buffer || !sx0 || !sx1 || !sy0 || !sy1) {
+    if (!buffer || !picture_scale(job->path, job->tw, job->th, buffer->pixels, image_job_wanted, (void *) job)) {
         image_buffer_release(buffer);
-        free(sx0);
-        free(sx1);
-        free(sy0);
-        free(sy1);
-        SDL_DestroySurface(surface);
         return NULL;
     }
-
-    for (int x = 0; x < job->tw; x++) {
-        sx0[x] = x * surface->w / job->tw;
-        sx1[x] = (x + 1) * surface->w / job->tw;
-        if (sx1[x] <= sx0[x]) sx1[x] = sx0[x] + 1;
-    }
-    for (int y = 0; y < job->th; y++) {
-        sy0[y] = y * surface->h / job->th;
-        sy1[y] = (y + 1) * surface->h / job->th;
-        if (sy1[y] <= sy0[y]) sy1[y] = sy0[y] + 1;
-    }
-
-    for (int y = 0; y < job->th; y++) {
-        if ((y & 15) == 0 && !image_generation_current(job->item, job->generation)) {
-            image_buffer_release(buffer);
-            free(sx0);
-            free(sx1);
-            free(sy0);
-            free(sy1);
-            SDL_DestroySurface(surface);
-            return NULL;
-        }
-
-        const size_t pitch = (size_t) surface->pitch;
-        image_scale_row(
-            buffer->pixels + (size_t) y * (size_t) job->tw * 4u,
-            (const uint8_t *) surface->pixels + (size_t) sy0[y] * pitch, pitch, sx0, sx1, job->tw, sy1[y] - sy0[y]
-        );
-    }
-    free(sx0);
-    free(sx1);
-    free(sy0);
-    free(sy1);
-    SDL_DestroySurface(surface);
 
     if (bytes <= IMAGE_CACHE_BUDGET / 2u) {
         const int slot = image_cache_make_room(bytes);
@@ -1101,44 +974,7 @@ void unload_image_animation(void) {
 }
 
 static void read_image_dims(const char *path, int *w, int *h) {
-    *w = 0;
-    *h = 0;
-    FILE *f = fopen(path, "rb");
-    if (!f) return;
-
-    unsigned char buf[25];
-    const size_t n = fread(buf, 1, sizeof(buf), f);
-
-    if (n >= 24 && buf[0] == 0x89 && buf[1] == 'P' && buf[2] == 'N' && buf[3] == 'G') {
-        *w = buf[16] << 24 | buf[17] << 16 | buf[18] << 8 | buf[19];
-        *h = buf[20] << 24 | buf[21] << 16 | buf[22] << 8 | buf[23];
-    } else if (n >= 2 && buf[0] == 0xFF && buf[1] == 0xD8) {
-        unsigned char mk[2];
-        fseek(f, 2, SEEK_SET);
-        while (!(fread(mk, 1, 2, f) != 2 || mk[0] != 0xFF)) {
-
-            if (mk[1] == 0xD9 || mk[1] == 0xDA) break;
-            if (mk[1] == 0x01 || (mk[1] >= 0xD0 && mk[1] <= 0xD9)) continue;
-            unsigned char lb[2];
-
-            if (fread(lb, 1, 2, f) != 2) break;
-            const int seg = lb[0] << 8 | lb[1];
-
-            if (mk[1] >= 0xC0 && mk[1] <= 0xC3) {
-                unsigned char sof[5];
-                if (fread(sof, 1, 5, f) == 5) {
-                    *h = sof[1] << 8 | sof[2];
-                    *w = sof[3] << 8 | sof[4];
-                }
-                break;
-            }
-
-            if (seg < 2 || fseek(f, seg - 2, SEEK_CUR) != 0) break;
-        }
-    }
-
-    fclose(f);
-
+    picture_size(path, w, h);
     if (*w <= 0 || *h <= 0) {
         char source[MAX_BUFFER_SIZE];
         mux_image_info_t header;
@@ -1215,85 +1051,12 @@ static void scale_and_set_raster(
     mux_item_t *ui_img_item, const char *image_path, const int tw, const int th, const int align, const int pad_l,
     const int pad_r, const int pad_t, const int pad_b
 ) {
-    mux_loading_t loading;
-    if (!mux_image_open(&loading, image_path)) return;
-
-    const int sw = (int) loading.info.width;
-    const int sh = (int) loading.info.height;
-    if (sw <= 0 || sh <= 0) {
-        mux_image_close(&loading);
-        return;
-    }
-
-    const uint8_t *src_buf = loading.pixels;
     mux_bitmap_t *scaled = mux_bitmap_new(tw, th, MUX_PIXELS_ALPHA);
-    if (!scaled) {
-        mux_image_close(&loading);
-        return;
-    }
-
-    int *sx0 = malloc(sizeof(int) * (size_t) tw);
-    int *sx1 = malloc(sizeof(int) * (size_t) tw);
-    int *sy0 = malloc(sizeof(int) * (size_t) th);
-    int *sy1 = malloc(sizeof(int) * (size_t) th);
-
-    if (!sx0 || !sx1 || !sy0 || !sy1) {
-        free(sx0);
-        free(sx1);
-        free(sy0);
-        free(sy1);
+    if (!scaled) return;
+    if (!picture_scale(image_path, tw, th, (uint8_t *) scaled->data, NULL, NULL)) {
         mux_bitmap_free(scaled);
-        mux_image_close(&loading);
         return;
     }
-
-    for (int dx = 0; dx < tw; dx++) {
-        sx0[dx] = dx * sw / tw;
-        sx1[dx] = (dx + 1) * sw / tw;
-        if (sx1[dx] <= sx0[dx]) sx1[dx] = sx0[dx] + 1;
-    }
-    for (int dy = 0; dy < th; dy++) {
-        sy0[dy] = dy * sh / th;
-        sy1[dy] = (dy + 1) * sh / th;
-        if (sy1[dy] <= sy0[dy]) sy1[dy] = sy0[dy] + 1;
-    }
-
-    uint8_t *dst = (uint8_t *) scaled->data;
-    for (int dy = 0; dy < th; dy++) {
-        uint8_t *out_row = dst + (size_t) dy * tw * MUX_PIXEL_BYTES;
-
-        for (int dx = 0; dx < tw; dx++) {
-            uint32_t acc0 = 0, acc1 = 0, acc2 = 0, acc3 = 0;
-
-            for (int sy = sy0[dy]; sy < sy1[dy]; sy++) {
-                const uint8_t *row = src_buf + (size_t) sy * sw * MUX_PIXEL_BYTES;
-
-                for (int sx = sx0[dx]; sx < sx1[dx]; sx++) {
-                    const uint8_t *px = row + (size_t) sx * MUX_PIXEL_BYTES;
-
-                    acc0 += px[0];
-                    acc1 += px[1];
-                    acc2 += px[2];
-                    acc3 += px[3];
-                }
-            }
-
-            const uint32_t n = (uint32_t) (sx1[dx] - sx0[dx]) * (uint32_t) (sy1[dy] - sy0[dy]);
-            uint8_t *out = out_row + (size_t) dx * MUX_PIXEL_BYTES;
-
-            out[0] = (uint8_t) (acc0 / n);
-            out[1] = (uint8_t) (acc1 / n);
-            out[2] = (uint8_t) (acc2 / n);
-            out[3] = (uint8_t) (acc3 / n);
-        }
-    }
-
-    free(sx0);
-    free(sx1);
-    free(sy0);
-    free(sy1);
-
-    mux_image_close(&loading);
 
     mux_set_data(ui_img_item, scaled);
     mux_image_set_zoom(ui_img_item, MUX_FULL_SIZE);
@@ -1317,15 +1080,21 @@ static void update_image_inner(mux_item_t *ui_img_item, const struct image_setti
         const int is_svg = plen > 4 && strcasecmp(image_settings.image_path + plen - 4, ".svg") == 0;
 
         if (!is_svg) {
-            const int fit = image_settings.max_width > 0 && image_settings.max_height > 0;
             int iw = 0, ih = 0;
             read_image_dims(image_settings.image_path, &iw, &ih);
-            if (iw > 0 && ih > 0 && iw <= 8192 && ih <= 8192 && (int64_t) iw * ih <= 16 * 1024 * 1024) {
+            int most_w = image_settings.max_width;
+            int most_h = image_settings.max_height;
+            if (most_w <= 0 && !raster_fits(iw, ih)) {
+                most_w = device.mux.width;
+                if (most_h <= 0) most_h = device.mux.height;
+            }
+            const int fit = most_w > 0 && most_h > 0;
+            if (picture_size_allowed(iw, ih)) {
                 int tw = iw;
                 int th = ih;
                 if (fit) {
-                    const float wr = (float) image_settings.max_width / (float) iw;
-                    const float hr = (float) image_settings.max_height / (float) ih;
+                    const float wr = (float) most_w / (float) iw;
+                    const float hr = (float) most_h / (float) ih;
                     const float zr = wr < hr ? wr : hr;
                     tw = (int) ((float) iw * zr);
                     th = (int) ((float) ih * zr);

@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <common/base/util.h>
 #include <common/config/config.h>
 #include <common/config/config_value.h>
 #include <common/config/capability.h>
@@ -50,6 +51,7 @@ void load_device(struct mux_device *device) {
     DEV_STR(device->board.joy_hall, "hall");
     DEV_STR(device->board.rumble, "rumble");
     DEV_STR(device->board.vol_name, "vol_name");
+    DEV_STR(device->board.pwr_name, "power_key");
     DEV_STR(device->board.hotkey, "hotkey");
     DEV_STR(device->board.input_source_alt, "input_source_alt");
     DEV_INT_RANGE(device->board.speed_limiter, "speed_limiter", 0, 0, 1);
@@ -68,6 +70,8 @@ void load_device(struct mux_device *device) {
     cfg_dir_scan(&d, CONF_DEVICE_PATH "audio");
     DEV_INT_RANGE(device->audio.min, "min", 0, 0, 100);
     DEV_INT_RANGE(device->audio.max, "max", 100, 0, 100);
+    device->audio.rate = safe_atoi(cfg_dir_get(&d, "rate"), 0);
+    if (device->audio.rate < 8000 || device->audio.rate > 192000) device->audio.rate = 0;
 
     cfg_dir_scan(&d, CONF_DEVICE_PATH "mux");
     DEV_INT_RANGE(device->mux.width, "width", 0, 1, 16384);

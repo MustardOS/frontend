@@ -201,11 +201,15 @@ struct mux_lang {
         char crash_title[MAX_BUFFER_SIZE];
         char crash_message[MAX_BUFFER_SIZE];
         char crash_content[MAX_BUFFER_SIZE];
+        char crash_external[MAX_BUFFER_SIZE];
         char crash_program[MAX_BUFFER_SIZE];
         char crash_core[MAX_BUFFER_SIZE];
         char crash_graphics[MAX_BUFFER_SIZE];
         char crash_card[MAX_BUFFER_SIZE];
         char crash_self[MAX_BUFFER_SIZE];
+        char crash_memory[MAX_BUFFER_SIZE];
+        char crash_memory_saved[MAX_BUFFER_SIZE];
+        char crash_memory_lost[MAX_BUFFER_SIZE];
         char crash_unknown[MAX_BUFFER_SIZE];
         char crash_fault[MAX_BUFFER_SIZE];
         char random[MAX_BUFFER_SIZE];
@@ -2633,6 +2637,7 @@ struct mux_lang {
             char header_both[MAX_BUFFER_SIZE];
             char header_all[MAX_BUFFER_SIZE];
             char sram_flush[MAX_BUFFER_SIZE];
+            char save_backups[MAX_BUFFER_SIZE];
             char content_precache[MAX_BUFFER_SIZE];
             char startup_advance[MAX_BUFFER_SIZE];
             char startup_advance_frames[MAX_BUFFER_SIZE];
@@ -3069,6 +3074,7 @@ struct mux_lang {
             } hud;
             struct {
                 char auto_save[MAX_BUFFER_SIZE];
+                char auto_save_sleep[MAX_BUFFER_SIZE];
                 char timeline_menu[MAX_BUFFER_SIZE];
                 char timeline[MAX_BUFFER_SIZE];
                 char timeline_count[MAX_BUFFER_SIZE];
@@ -3077,6 +3083,7 @@ struct mux_lang {
                 char history_states[MAX_BUFFER_SIZE];
                 char trash_count[MAX_BUFFER_SIZE];
                 char sram_flush[MAX_BUFFER_SIZE];
+                char save_backups[MAX_BUFFER_SIZE];
                 char precache[MAX_BUFFER_SIZE];
             } storage;
             struct {

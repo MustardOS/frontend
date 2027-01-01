@@ -13,22 +13,26 @@ enum {
     item_history,
     item_trash,
     item_sram_flush,
+    item_save_backups,
     item_precache,
     storage_item_count
 };
 
 static const char *item_labels[storage_item_count] = {
-    lang.muxretro.settings_screen.timeline_saves, lang.muxretro.settings_screen.auto_save,
-    lang.muxretro.settings_screen.history_states, lang.muxretro.settings_screen.trash_count,
-    lang.muxretro.settings_screen.sram_flush,     lang.muxretro.settings_screen.content_precache,
+    lang.muxretro.settings_screen.timeline_saves,   lang.muxretro.settings_screen.auto_save,
+    lang.muxretro.settings_screen.history_states,   lang.muxretro.settings_screen.trash_count,
+    lang.muxretro.settings_screen.sram_flush,       lang.muxretro.settings_screen.save_backups,
+    lang.muxretro.settings_screen.content_precache,
 };
 
-static const char *item_glyphs[storage_item_count] = {"timeline", "autosave", "state", "state", "sram", "content"};
+static const char *item_glyphs[storage_item_count] = {"timeline", "autosave", "state",  "state",
+                                                      "sram",     "sram",     "content"};
 
 static const char *item_help[storage_item_count] = {
     lang.muxretro.help.storage.timeline_menu,  lang.muxretro.help.storage.auto_save,
     lang.muxretro.help.storage.history_states, lang.muxretro.help.storage.trash_count,
-    lang.muxretro.help.storage.sram_flush,     lang.muxretro.help.storage.precache
+    lang.muxretro.help.storage.sram_flush,     lang.muxretro.help.storage.save_backups,
+    lang.muxretro.help.storage.precache
 };
 
 static int item_is_shown(const int item) {
@@ -47,6 +51,7 @@ static int item_is_shown(const int item) {
 static const char *row_labels[storage_item_count];
 static const char *row_glyphs[storage_item_count];
 static const char *row_help[storage_item_count];
+static char auto_save_help[MAX_BUFFER_SIZE * 2];
 static int row_items[storage_item_count];
 static int row_count = 0;
 static void build_rows(void);
@@ -98,6 +103,9 @@ static void row_value_text(const int index, char *buf, const size_t buf_len) {
         case item_sram_flush:
             snprintf(buf, buf_len, "%s", session_settings_sram_flush_name(session_settings.sram_flush_seconds));
             break;
+        case item_save_backups:
+            snprintf(buf, buf_len, "%s", session_settings_save_backups_name(session_settings.save_backups));
+            break;
         case item_precache:
             snprintf(buf, buf_len, "%s", session_settings_content_precache_name(session_settings.content_precache));
             break;
@@ -120,6 +128,9 @@ static void cycle_row(const int index, const int direction) {
             break;
         case item_sram_flush:
             session_settings_cycle_sram_flush(direction);
+            break;
+        case item_save_backups:
+            session_settings_cycle_save_backups(direction);
             break;
         case item_precache:
             session_settings_cycle_content_precache(direction);
@@ -233,13 +244,17 @@ static submenu_def def = {
 
 static void build_rows(void) {
     row_count = 0;
+    snprintf(
+        auto_save_help, sizeof(auto_save_help), "%s\n\n%s", lang.muxretro.help.storage.auto_save,
+        lang.muxretro.help.storage.auto_save_sleep
+    );
 
     for (int item = 0; item < storage_item_count; item++) {
         if (!item_is_shown(item)) continue;
 
         row_labels[row_count] = item_labels[item];
         row_glyphs[row_count] = item_glyphs[item];
-        row_help[row_count] = item_help[item];
+        row_help[row_count] = item == item_auto_save ? auto_save_help : item_help[item];
         row_items[row_count] = item;
         row_count++;
     }

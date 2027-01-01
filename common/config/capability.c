@@ -7,7 +7,7 @@ static const char *const capability_name[cap_count] = {
     "external", "retroarch",    "device",        "catalogue",  "wallpaper",    "background_play",
     "hook",     "chime",        "colour_filter", "shader",     "overlay",      "extra_processing",
     "onscreen", "notification", "level_bar",     "loading",    "power_effect", "pipewire",
-    "udev",     "layout",       "colour",
+    "udev",     "layout",       "colour",        "video",
 };
 
 static int capability_state[cap_count];

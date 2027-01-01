@@ -44,6 +44,8 @@ int gamestate_trash_empty(void);
 
 int gamestate_init(const char *state_dir);
 
+void gamestate_shutdown(void);
+
 void gamestate_capture_pending(int restore_visibility);
 
 const char *gamestate_pending_thumbnail(void);

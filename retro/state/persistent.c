@@ -15,9 +15,9 @@
 #include <common/base/strutil.h>
 #include "../core/core.h"
 #include "../core/paths.h"
+#include "../settings/settings.h"
 #include "persistent.h"
 
-#define PERSISTENT_BACKUP_MAX      10
 #define PERSISTENT_FILE_SIZE_LIMIT (64U * 1024U * 1024U)
 
 typedef struct {
@@ -39,6 +39,7 @@ typedef struct {
     size_t capacity;
     size_t size;
     size_t core_size;
+    int backups;
     int pending;
 } persistent_snapshot;
 
@@ -107,7 +108,7 @@ static int synchronise_parent_directory(const char *path) {
 
 static int atomic_write_file(const char *path, const void *data, const size_t size) {
     char temporary[MAX_BUFFER_SIZE];
-    if (!str_format_checked(temporary, sizeof(temporary), "%s.tmp.%ld", path, (long) getpid())) {
+    if (!str_format_checked(temporary, sizeof(temporary), "%s.tmp", path)) {
         LOG_ERROR(mux_module, "Persistent-memory temporary path is too long: %s", path);
         return -1;
     }
@@ -260,16 +261,16 @@ finish:
     return result;
 }
 
-static void rotate_backups(const char *path) {
+static void rotate_backups(const char *path, const int count) {
     char oldest[MAX_BUFFER_SIZE];
     char oldest_sum[MAX_BUFFER_SIZE];
-    if (!str_format_checked(oldest, sizeof(oldest), "%s.bk%d", path, PERSISTENT_BACKUP_MAX - 1)
-        || !str_format_checked(oldest_sum, sizeof(oldest_sum), "%s.bk%d.sum", path, PERSISTENT_BACKUP_MAX - 1))
+    if (!str_format_checked(oldest, sizeof(oldest), "%s.bk%d", path, count - 1)
+        || !str_format_checked(oldest_sum, sizeof(oldest_sum), "%s.bk%d.sum", path, count - 1))
         return;
     unlink(oldest);
     unlink(oldest_sum);
 
-    for (int index = PERSISTENT_BACKUP_MAX - 2; index >= 0; index--) {
+    for (int index = count - 2; index >= 0; index--) {
         char source[MAX_BUFFER_SIZE];
         char destination[MAX_BUFFER_SIZE];
         char source_sum[MAX_BUFFER_SIZE];
@@ -294,6 +295,18 @@ static void rotate_backups(const char *path) {
         return;
     file_rename(path, newest);
     file_rename(path_sum, newest_sum);
+}
+
+static void trim_backups(const char *path, const int keep) {
+    for (int index = keep; index < PERSISTENT_BACKUP_MAX; index++) {
+        char backup[MAX_BUFFER_SIZE];
+        char backup_sum[MAX_BUFFER_SIZE];
+        if (!str_format_checked(backup, sizeof(backup), "%s.bk%d", path, index)
+            || !str_format_checked(backup_sum, sizeof(backup_sum), "%s.bk%d.sum", path, index))
+            return;
+        unlink(backup);
+        unlink(backup_sum);
+    }
 }
 
 static void restore_rotated_primary(const char *path) {
@@ -334,7 +347,7 @@ static int publish_snapshot(const persistent_region *region, const persistent_sn
     size_t sum_size = 0;
     if (atomic_write_file(staged, snapshot->data, snapshot->size) != 0
         || !checksum_text(staged, snapshot->data, snapshot->size, sum, &sum_size)
-        || atomic_write_file(staged_sum, sum, sum_size) != 0) {
+        || (snapshot->backups > 0 && atomic_write_file(staged_sum, sum, sum_size) != 0)) {
         unlink(staged);
         unlink(staged_sum);
         return -1;
@@ -342,7 +355,7 @@ static int publish_snapshot(const persistent_region *region, const persistent_sn
 
     // Only move the previous primary into the recovery chain after the complete
     // replacement and its checksum are safely staged on the same filesystem.
-    rotate_backups(region->path);
+    rotate_backups(region->path, snapshot->backups > 0 ? snapshot->backups : 1);
     if (file_rename(staged, region->path) != 0) {
         LOG_ERROR(mux_module, "Could not publish %s '%s': %s", region->name, region->path, strerror(errno));
         restore_rotated_primary(region->path);
@@ -350,7 +363,9 @@ static int publish_snapshot(const persistent_region *region, const persistent_sn
         unlink(staged_sum);
         return -1;
     }
-    if (file_rename(staged_sum, path_sum) != 0) {
+    if (snapshot->backups <= 0) {
+        unlink(path_sum);
+    } else if (file_rename(staged_sum, path_sum) != 0) {
         // The raw save is already durable and remains compatible with imported
         // RetroArch files. Do not let a stale sidecar invalidate it on launch.
         unlink(path_sum);
@@ -358,6 +373,7 @@ static int publish_snapshot(const persistent_region *region, const persistent_sn
         LOG_WARN(mux_module, "Saved %s without a checksum sidecar: %s", region->name, region->path);
     }
     if (synchronise_parent_directory(region->path) != 0) return -1;
+    trim_backups(region->path, snapshot->backups);
 
     LOG_SUCCESS(mux_module, "Saved %s: %s (%zu bytes)", region->name, region->path, snapshot->size);
     return 0;
@@ -392,7 +408,7 @@ static int load_candidate(
 
     if (checksum == checksum_external_update) {
         LOG_INFO(mux_module, "Accepting %s updated by another frontend: %s", region->name, path);
-        if (write_checksum(path, file_data, file_size) != 0)
+        if (session_settings.save_backups > 0 && write_checksum(path, file_data, file_size) != 0)
             LOG_WARN(mux_module, "Could not refresh the %s checksum: %s", region->name, path);
     }
     free(file_data);
@@ -419,7 +435,8 @@ static int load_region(persistent_region *region, void *core_data, const size_t 
         if (loaded != 1) continue;
 
         LOG_WARN(mux_module, "Recovered %s from backup: %s", region->name, backup);
-        if (atomic_write_file(region->path, region->preserved, region->preserved_size) == 0)
+        if (atomic_write_file(region->path, region->preserved, region->preserved_size) == 0
+            && session_settings.save_backups > 0)
             write_checksum(region->path, region->preserved, region->preserved_size);
         return 1;
     }
@@ -475,6 +492,7 @@ static void *persistence_worker(void *argument) {
             memcpy(destination->data, source->data, source->size);
             destination->size = source->size;
             destination->core_size = source->core_size;
+            destination->backups = source->backups;
             destination->pending = 1;
             source->pending = 0;
             writing_count++;
@@ -530,6 +548,7 @@ static int queue_region(persistent_region *region, persistent_snapshot *snapshot
 
     snapshot->size = write_size;
     snapshot->core_size = core_size;
+    snapshot->backups = session_settings.save_backups;
     snapshot->pending = 1;
     return 1;
 }
