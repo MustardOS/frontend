@@ -48,10 +48,11 @@ typedef struct {
     double work_ms;
 } image_result_t;
 
-typedef struct {
+typedef struct image_registration {
+    struct image_registration *next;
     mux_item_t *item;
     uint64_t generation;
-} image_generation_t;
+} image_registration_t;
 
 typedef struct {
     char path[MAX_BUFFER_SIZE];
@@ -71,8 +72,8 @@ static image_job_t image_jobs[IMAGE_JOB_CAPACITY];
 static int image_job_count;
 static image_result_t image_results[IMAGE_JOB_CAPACITY];
 static int image_result_count;
-static image_generation_t image_generations[IMAGE_JOB_CAPACITY * 2];
-static unsigned image_generation_replace;
+static image_registration_t *image_registrations;
+static uint64_t image_generation_serial;
 static image_cache_t image_cache[IMAGE_CACHE_COUNT];
 static size_t image_cache_bytes;
 static uint64_t image_cache_serial;
@@ -94,33 +95,75 @@ static void image_buffer_release(image_buffer_t *buffer) {
     if (buffer && atomic_fetch_sub_explicit(&buffer->refs, 1, memory_order_acq_rel) == 1) free(buffer);
 }
 
-static uint64_t image_next_generation(mux_item_t *item) {
-    uint64_t generation = 1;
+/* Lookups are by item pointer; the global serial keeps a reused pointer from matching a stale job. */
+static image_registration_t *image_registration_find(mux_item_t *item) {
+    for (image_registration_t *entry = image_registrations; entry; entry = entry->next)
+        if (entry->item == item) return entry;
+    return NULL;
+}
+
+static void image_registration_removed(mux_signal_t *e) {
+    mux_item_t *item = e->data;
+
     pthread_mutex_lock(&image_lock);
-    int slot = -1;
-    for (size_t i = 0; i < A_SIZE(image_generations); i++) {
-        if (image_generations[i].item == item) {
-            slot = (int) i;
-            break;
-        }
-        if (slot < 0 && !image_generations[i].item) slot = (int) i;
+    image_registration_t **link = &image_registrations;
+    while (*link && (*link)->item != item)
+        link = &(*link)->next;
+    if (*link) {
+        image_registration_t *entry = *link;
+        *link = entry->next;
+        free(entry);
     }
-    if (slot < 0) slot = (int) (image_generation_replace++ % A_SIZE(image_generations));
-    image_generations[slot].item = item;
-    generation = ++image_generations[slot].generation;
+    pthread_mutex_unlock(&image_lock);
+    clear_image(item);
+}
+
+/* Registers the item once and returns a fresh global serial; 0 means untracked. */
+static uint64_t image_next_generation(mux_item_t *item) {
+    if (!item) return 0;
+
+    pthread_mutex_lock(&image_lock);
+    image_registration_t *entry = image_registration_find(item);
+    if (image_generation_serial == UINT64_MAX) {
+        if (entry) entry->generation = 0;
+        pthread_mutex_unlock(&image_lock);
+        return 0;
+    }
+    if (!entry) {
+        entry = malloc(sizeof(*entry));
+        if (!entry) {
+            pthread_mutex_unlock(&image_lock);
+            return 0;
+        }
+        entry->item = item;
+        entry->generation = 0;
+        entry->next = image_registrations;
+        image_registrations = entry;
+        mux_listen(item, MUX_ON_REMOVE, image_registration_removed, item);
+    }
+    const uint64_t generation = ++image_generation_serial;
+    entry->generation = generation;
     pthread_mutex_unlock(&image_lock);
     return generation;
 }
 
+/* Invalidates in-flight jobs without allocating a registration. */
+static void image_generation_invalidate(mux_item_t *item) {
+    if (!item) return;
+
+    pthread_mutex_lock(&image_lock);
+    image_registration_t *entry = image_registration_find(item);
+    if (entry) entry->generation = 0;
+    pthread_mutex_unlock(&image_lock);
+}
+
 static int image_generation_current(mux_item_t *item, const uint64_t generation) {
+    if (!item || !generation) return 0;
+
     int current = 0;
     pthread_mutex_lock(&image_lock);
-    for (size_t i = 0; i < A_SIZE(image_generations); i++) {
-        if (image_generations[i].item == item) {
-            current = image_generations[i].generation == generation;
-            break;
-        }
-    }
+    image_registration_t *entry = image_registration_find(item);
+    current = entry && entry->generation == generation;
     pthread_mutex_unlock(&image_lock);
     return current;
 }
@@ -213,14 +256,11 @@ static void *image_worker(void *unused) {
         const int current = image_generation_current(job.item, job.generation);
 
         pthread_mutex_lock(&image_lock);
-        if (current) {
-            if (image_result_count == IMAGE_JOB_CAPACITY) {
-                image_buffer_release(image_results[0].buffer);
-                memmove(image_results, image_results + 1, (IMAGE_JOB_CAPACITY - 1u) * sizeof(*image_results));
-                image_result_count--;
-            }
+        while (current && !image_thread_stop && image_result_count == IMAGE_JOB_CAPACITY)
+            pthread_cond_wait(&image_cond, &image_lock);
+        if (current && !image_thread_stop)
             image_results[image_result_count++] = (image_result_t) {.job = job, .buffer = buffer, .work_ms = work_ms};
-        } else
+        else
             image_buffer_release(buffer);
         pthread_mutex_unlock(&image_lock);
     }
@@ -228,6 +268,7 @@ static void *image_worker(void *unused) {
 }
 
 static int image_async_enqueue(const image_job_t *job) {
+    if (!job->generation) return 0;
     pthread_mutex_lock(&image_lock);
     if (!image_thread_started) {
         image_thread_stop = 0;
@@ -238,13 +279,14 @@ static int image_async_enqueue(const image_job_t *job) {
         return 0;
     }
     for (int i = image_job_count - 1; i >= 0; i--) {
-        if (image_jobs[i].item != job->item) continue;
+        image_registration_t *entry = image_registration_find(image_jobs[i].item);
+        if (image_jobs[i].item != job->item && entry && entry->generation == image_jobs[i].generation) continue;
         memmove(&image_jobs[i], &image_jobs[i + 1], (size_t) (image_job_count - i - 1) * sizeof(*image_jobs));
         image_job_count--;
     }
     if (image_job_count == IMAGE_JOB_CAPACITY) {
-        memmove(image_jobs, image_jobs + 1, (IMAGE_JOB_CAPACITY - 1u) * sizeof(*image_jobs));
-        image_job_count--;
+        pthread_mutex_unlock(&image_lock);
+        return 0;
     }
     image_jobs[image_job_count++] = *job;
     pthread_cond_signal(&image_cond);
@@ -261,6 +303,7 @@ void image_async_tick(void) {
         }
         image_result_t result = image_results[0];
         memmove(image_results, image_results + 1, (size_t) (--image_result_count) * sizeof(*image_results));
+        pthread_cond_signal(&image_cond);
         pthread_mutex_unlock(&image_lock);
 
         fe_perf_record(fe_perf_stage_image, result.work_ms);
@@ -277,6 +320,7 @@ void image_async_tick(void) {
         if (!look || result.buffer->bytes != (size_t) result.job.tw * (size_t) result.job.th * MUX_PIXEL_BYTES) {
             if (look) mux_bitmap_free(look);
             image_buffer_release(result.buffer);
+            clear_image(result.job.item);
             continue;
         }
         memcpy((void *) look->data, result.buffer->pixels, result.buffer->bytes);
@@ -313,7 +357,9 @@ void image_async_shutdown(void) {
     memset(image_results, 0, sizeof(image_results));
     memset(image_jobs, 0, sizeof(image_jobs));
     memset(image_cache, 0, sizeof(image_cache));
-    memset(image_generations, 0, sizeof(image_generations));
+    /* Widgets stay alive with MUX_ON_REMOVE listeners; only invalidate their generations. */
+    for (image_registration_t *entry = image_registrations; entry; entry = entry->next)
+        entry->generation = 0;
     image_result_count = 0;
     image_job_count = 0;
     image_cache_bytes = 0;
@@ -1032,7 +1078,7 @@ void image_take_raster(mux_item_t *from, mux_item_t *to) {
     mux_image_set(to, mux_image_get(from));
     mux_set_data(to, mux_get_data(from));
     mux_set_data(from, NULL);
-    image_next_generation(from);
+    image_generation_invalidate(from);
     mux_image_set(from, &ui_img_blank);
 }
 
@@ -1042,7 +1088,7 @@ void image_release_raster(mux_item_t *ui_img_item) {
 
 void clear_image(mux_item_t *ui_img_item) {
     if (!ui_img_item) return;
-    image_next_generation(ui_img_item);
+    image_generation_invalidate(ui_img_item);
     mux_image_set(ui_img_item, &ui_img_blank);
     free_scaled_raster(ui_img_item);
 }
@@ -1115,11 +1161,15 @@ static void update_image_inner(mux_item_t *ui_img_item, const struct image_setti
                     snprintf(job.path, sizeof(job.path), "%s", image_settings.image_path);
                     if (!image_async_enqueue(&job)) {
                         clear_image(ui_img_item);
-                        scale_and_set_raster(
-                            ui_img_item, image_settings.image_path, tw, th, image_settings.align,
-                            image_settings.pad_left, image_settings.pad_right, image_settings.pad_top,
-                            image_settings.pad_bottom
-                        );
+                        struct stat st;
+                        if (raster_fits(tw, th) && stat(image_settings.image_path, &st) == 0 && st.st_size > 0
+                            && st.st_size <= 32 * 1024 * 1024) {
+                            scale_and_set_raster(
+                                ui_img_item, image_settings.image_path, tw, th, image_settings.align,
+                                image_settings.pad_left, image_settings.pad_right, image_settings.pad_top,
+                                image_settings.pad_bottom
+                            );
+                        }
                     }
                     return;
                 }
