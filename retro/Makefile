@@ -31,7 +31,7 @@ SRC := $(wildcard coredef/*.c) $(wildcard coreinfo/*.c) \
        macro/macro.c macro/relish.c macro/runtime.c macro/ui_macros.c \
        core/subsystem.c \
        state/core_state.c state/state_writer.c state/state.c state/gamestate.c state/ui_gamestate.c state/vfs.c \
-       state/content_hash.c state/optimised.c state/bios_check.c state/persistent.c \
+       state/content_hash.c state/optimised.c state/bios_check.c state/persistent.c state/memory_cheats.c \
        state/patch.c state/ui_storagesettings.c state/manual.c state/history.c \
        cheevo/account.c cheevo/cache.c cheevo/cache_key.c cheevo/chd_reader.c cheevo/spool.c cheevo/cheevo.c cheevo/ui_cheevo.c \
        netplay/address.c netplay/wire.c netplay/netplay.c netplay/ui_netplay.c \
@@ -39,12 +39,12 @@ SRC := $(wildcard coredef/*.c) $(wildcard coreinfo/*.c) \
        settings/settings.c settings/safe_ini.c settings/submenu.c settings/ui_settings.c \
        settings/ui_performancesettings.c settings/ui_clocksettings.c settings/ui_hudsettings.c \
        ui/ui_pause.c ui/ui_advisory.c ui/ui_loading.c ui/options.c ui/ui_options.c ui/ui_information.c \
-       ui/ui_diskcontrol.c ui/cheats.c ui/ui_cheats.c ui/ui_patch.c ui/ui_manual.c
+       ui/ui_diskcontrol.c ui/cheats.c ui/cheatbook.c ui/ui_cheats.c ui/ui_patch.c ui/ui_manual.c
 
 OBJ := $(SRC:.c=.o) ui/doc_engine.o
 MOTION_OBJ := test/motion.o
 
-state/content_hash.o state/patch.o state/persistent.o state/vfs.o: CFLAGS += -DMINIZ_NO_ZLIB_COMPATIBLE_NAMES
+state/content_hash.o state/patch.o state/persistent.o state/vfs.o ui/cheatbook.o: CFLAGS += -DMINIZ_NO_ZLIB_COMPATIBLE_NAMES
 
 .PHONY: all clean
 

@@ -3,6 +3,8 @@
 A core asks for the render path it wants through `RETRO_ENVIRONMENT_SET_HW_RENDER`. Pickles gives it that path, the closest one that works, or nothing - and a
 core given nothing falls back to its own software renderer.
 
+The order is Vulkan, then OpenGL ES, then software.
+
 Negotiation lives in `hw_render_bridge_negotiate()` (`video/hw_render.c`).
 
 ## Context types
@@ -15,7 +17,35 @@ Negotiation lives in `hw_render_bridge_negotiate()` (`video/hw_render.c`).
 | `OPENGL`           | GL, compatibility | from the request, 2.0 when unstated |
 | `OPENGL_CORE`      | GL, core          | from the request, 3.0 when unstated |
 
-Anything else - Vulkan, D3D - has no mapping and is refused.
+Vulkan goes through `video/vulkan.c` and needs a driver on the device. D3D has no mapping and is refused.
+
+## Vulkan first
+
+Most cores ask `RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER` and follow the answer. `hw_render_bridge_preferred()` answers Vulkan when `vk_bridge_available()` has
+loaded the driver, found a graphics chip and made a test device. That check runs once. Many cores drop straight to software when the preferred path then fails,
+so Vulkan is never promised on the strength of a file being present.
+
+Without a working driver, or with `Game Renderer` on `OpenGL`, the answer is OpenGL ES.
+
+If content dies on Vulkan before gameplay, the launch marker says so and the next start saves `OpenGL` for that content.
+
+A core that picks its renderer from its own options ignores the preference. Mupen64Plus-Next does: its default GLideN64 has no Vulkan version.
+
+A finished Vulkan picture reaches the screen in one of two ways:
+
+- Straight: drawn into the display's own buffer with `VK_KHR_display`. Used on framebuffer devices when nothing but the picture is shown and the content is not
+  faster than the display.
+- Copied: read back and drawn by `SDL_Renderer`. Used for menus, overlays, colour filters, turned or mirrored pictures, coloured borders, Sharp Bilinear,
+  a frame rate limit above the display's rate, KMSDRM and thumbnails.
+
+Pickles switches between them frame by frame. `vk_bridge_notify_frame()` only records a picture that can go straight, and `vk_bridge_present_straight()` shows it
+in the present step, so the wait for the display is not counted as core time. If the display refuses a frame, every later frame is copied.
+
+| variable                  | effect                                              |
+|---------------------------|-----------------------------------------------------|
+| `MUXRETRO_VULKAN=0`       | Vulkan off                                          |
+| `MUXRETRO_VULKAN_PRESENT` | `copy` or `direct` to hold one way                  |
+| `MUXRETRO_VULKAN_TIMING`  | log average step times every given number of frames |
 
 Whether a given type is reachable is decided at runtime, not by this table. Desktop GL is mapped so that supporting it becomes a question of the platform having
 a desktop GL driver rather than of reworking negotiation.
@@ -81,9 +111,10 @@ Refusals are logged with the reason. A silent refusal is worse than a slow rende
 
 ## Game Renderer
 
-Video settings carry a `Game Renderer` choice of `Hardware` or `Software`. Choosing `Software` makes
+Video settings carry a `Game Renderer` choice of `Hardware`, `Software` or `OpenGL`. `Hardware` tries Vulkan and then OpenGL ES. `OpenGL` skips Vulkan. Choosing
+`Software` makes
 `SET_HW_RENDER` return false, which is the documented way of telling a core the frontend will not provide hardware rendering, and the core falls back to the
-renderer it ships with. No backend is ever exposed - the choice is only whether Pickles offers one at all.
+renderer it ships with.
 
 The row is hidden for cores that never ask for hardware rendering, where the choice would mean nothing.
 `environment_core_wants_hw_render()` records whether the request was seen.

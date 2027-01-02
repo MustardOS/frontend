@@ -73,7 +73,10 @@ that content's settings; they do not alter core options, controls or save data.
 ## Core Options, Cheats, Information
 
 - Core options v0/v1/v2 (+ intl), and are generally categorised from the Libretro info files
-- Cheats loaded from ini and applied via `retro_cheat_set`.
+- A player's own cheats are loaded from ini and applied via `retro_cheat_set`.
+- The cheat book adds ready-made codes from `/opt/muos/share/cheat/<system>.book`, or the same file in `MUOS/pickles/cheats`. It is opened with the Cheats screen, or
+  at launch when one of its codes is switched on. Switched-on codes are kept in the ini under `[book]`.
+- Memory cheats start with `@` and write to system RAM before each frame, following RetroArch's `handler = 1` rules.
 - The pause menu shows Achievements only when the current content has at least one available achievement or leaderboard.
 - Information opens as a section-based list. Use **L/R Change**, or left and right while the section bar is selected, to move through Core, Content, Hashes,
   Video, Audio, System and finally Checklist. Checklist reports save protection, save space, Network Play capability and whether launch settings needed

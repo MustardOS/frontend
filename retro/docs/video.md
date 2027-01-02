@@ -48,7 +48,7 @@ Pickles, sharing SDL_Renderer's GLES2 context. Key invariants, all handled in
   inverse bracket (`enter_core_call`/`exit_core_call`), handing the core back exactly the state it left.
 - `bottom_left_origin` cores are V-flipped at composite. Colour filters/shaders route through an intermediate texture.
 
-Other context types (GL core profile, GLES3, Vulkan) are rejected so the core can fall back to software rendering.
+`docs/render.md` lists the context types a core can ask for. Anything else is rejected so the core can fall back to software rendering.
 
 ## Performance and Latency
 

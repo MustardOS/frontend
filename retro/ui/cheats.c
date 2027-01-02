@@ -9,7 +9,11 @@
 #include <common/base/strutil.h>
 #include "../core/core.h"
 #include "../core/paths.h"
+#include "../state/memory_cheats.h"
+#include "cheatbook.h"
 #include "cheats.h"
+
+#define BOOK_SECTION "book"
 
 static int cheats_suppressed;
 
@@ -26,15 +30,39 @@ static int cheat_index_from_group_id(const char *group_id) {
     return index;
 }
 
+static unsigned apply_code(const unsigned index, const char *code) {
+    if (*code == MEMORY_CHEAT_MARK) {
+        if (!memory_cheats_add(code)) LOG_WARN(mux_module, "This memory cheat cannot be used: %s", code);
+        return 0;
+    }
+
+    current_core.retro_cheat_set(index, true, code);
+    return 1;
+}
+
 static void apply_enabled_cheats(void) {
+    memory_cheats_clear();
     if (current_core.retro_cheat_reset) current_core.retro_cheat_reset();
     if (!current_core.retro_cheat_set || cheats_suppressed) return;
 
     unsigned applied = 0;
     for (int i = 0; i < cheats_count; i++) {
         if (!cheats_list[i].enabled) continue;
-        current_core.retro_cheat_set(applied++, true, cheats_list[i].code);
+        applied += apply_code(applied, cheats_list[i].code);
     }
+
+    for (int i = 0; i < cheat_book_code_count(); i++)
+        if (cheat_book_code_at(i)->enabled) applied += apply_code(applied, cheat_book_code_at(i)->text);
+}
+
+static int has_section(const mini_t *ini, const char *name) {
+    for (const mini_group_t *group = ini->head; group; group = group->next)
+        if (group->id && strcmp(group->id, name) == 0) return 1;
+    return 0;
+}
+
+static void book_key(const int index, char key[16]) {
+    snprintf(key, 16, "%08X", cheat_book_code_at(index)->id);
 }
 
 void cheats_set_suppressed(const int suppressed) {
@@ -122,6 +150,31 @@ static int cheat_code_exists_elsewhere(const char *code, const int excluded_inde
     return 0;
 }
 
+static const struct {
+    const char *name;
+    unsigned fallback;
+} memory_fields[] = {
+    {"handler", 0},
+    {"cheat_type", 0},
+    {"memory_search_size", 3},
+    {"big_endian", 0},
+    {"address_bit_position", 255},
+    {"address", 0},
+    {"value", 0},
+    {"repeat_count", 1},
+    {"repeat_add_to_address", 0},
+    {"repeat_add_to_value", 0},
+};
+
+static int write_memory_code(char *code, const size_t code_size, const unsigned values[A_SIZE(memory_fields)]) {
+    if (values[1] == 0) return 0;
+
+    return str_format_checked(
+        code, code_size, "%c%u,%u,%u,%u,%u,%u,%u,%u,%u", MEMORY_CHEAT_MARK, values[1], values[2], values[3], values[4],
+        values[5], values[6], values[7], values[8], values[9]
+    );
+}
+
 static int load_ra_cht(const char *save_prefix, const char *content_stem) {
     char cht_path[MAX_BUFFER_SIZE];
     char directory[MAX_BUFFER_SIZE];
@@ -137,15 +190,18 @@ static int load_ra_cht(const char *save_prefix, const char *content_stem) {
     static char cht_code[CHEAT_MAX][CHEAT_CODE_MAX];
     static int cht_enable[CHEAT_MAX];
     static int cht_have[CHEAT_MAX] = {0};
+    static unsigned cht_memory[CHEAT_MAX][A_SIZE(memory_fields)];
 
     memset(cht_enable, 0, sizeof(cht_enable));
     memset(cht_have, 0, sizeof(cht_have));
     for (int i = 0; i < CHEAT_MAX; i++) {
         cht_desc[i][0] = '\0';
         cht_code[i][0] = '\0';
+        for (size_t f = 0; f < A_SIZE(memory_fields); f++)
+            cht_memory[i][f] = memory_fields[f].fallback;
     }
 
-    char line[512];
+    char line[CHEAT_CODE_MAX + 128];
     while (fgets(line, sizeof(line), f)) {
         char *eq = strchr(line, '=');
         if (!eq) continue;
@@ -159,8 +215,8 @@ static int load_ra_cht(const char *save_prefix, const char *content_stem) {
         html_unescape(value);
 
         int index = -1;
-        char field[16];
-        if (sscanf(key, "cheat%d_%15s", &index, field) != 2) continue;
+        char field[32];
+        if (sscanf(key, "cheat%d_%31s", &index, field) != 2) continue;
         if (index < 0 || index >= CHEAT_MAX) continue;
 
         if (strcmp(field, "desc") == 0) {
@@ -169,6 +225,10 @@ static int load_ra_cht(const char *save_prefix, const char *content_stem) {
             cht_have[index] = str_copy_checked(cht_code[index], sizeof(cht_code[index]), value);
         } else if (strcmp(field, "enable") == 0) {
             cht_enable[index] = strcasecmp(value, "true") == 0 || strcmp(value, "1") == 0;
+        } else {
+            for (size_t f = 0; f < A_SIZE(memory_fields); f++)
+                if (strcmp(field, memory_fields[f].name) == 0)
+                    cht_memory[index][f] = strcasecmp(value, "true") == 0 ? 1 : (unsigned) strtoul(value, NULL, 0);
         }
     }
 
@@ -176,6 +236,7 @@ static int load_ra_cht(const char *save_prefix, const char *content_stem) {
 
     int parsed = 0;
     for (int i = 0; i < CHEAT_MAX; i++) {
+        if (cht_memory[i][0] == 1) cht_have[i] = write_memory_code(cht_code[i], sizeof(cht_code[i]), cht_memory[i]);
         if (!cht_have[i] || !cht_code[i][0]) continue;
         parsed++;
 
@@ -194,7 +255,7 @@ static int load_ra_cht(const char *save_prefix, const char *content_stem) {
     return parsed;
 }
 
-void cheats_init(const char *core_path_arg, const char *content_path) {
+void cheats_init(const char *core_path_arg, const char *content_path, const char *rom_path) {
     cheats_path[0] = '\0';
     cheats_count = 0;
 
@@ -217,8 +278,17 @@ void cheats_init(const char *core_path_arg, const char *content_path) {
         return;
     }
 
+    cheat_book_init(rom_path, content_stem);
+
     mini_t *ini = mini_try_load(cheats_path);
     if (ini) {
+        char key[16];
+        if (has_section(ini, BOOK_SECTION)) cheat_book_load();
+        for (int i = 0; i < cheat_book_code_count(); i++) {
+            book_key(i, key);
+            if (mini_get_bool(ini, BOOK_SECTION, key, 0)) cheat_book_set(i, 1);
+        }
+
         const int managed = (int) mini_get_bool(ini, "meta", "managed", 0);
 
         for (const mini_group_t *group = ini->head; group && cheats_count < CHEAT_MAX; group = group->next) {
@@ -248,7 +318,7 @@ void cheats_init(const char *core_path_arg, const char *content_path) {
             LOG_INFO(mux_module, "Converted and removed '%s'", cht_path);
     }
 
-    if (cheats_count == 0) return;
+    if (cheats_count == 0 && cheat_book_code_count() == 0) return;
 
     LOG_INFO(mux_module, "Loaded %d cheat(s) from '%s'", cheats_count, cheats_path);
     apply_enabled_cheats();
@@ -272,6 +342,13 @@ static int write_cheats(void) {
         mini_set_bool(ini, group_id, "enabled", cheats_list[i].enabled);
     }
 
+    char key[16];
+    for (int i = 0; i < cheat_book_code_count(); i++) {
+        if (!cheat_book_code_at(i)->enabled) continue;
+        book_key(i, key);
+        mini_set_bool(ini, BOOK_SECTION, key, 1);
+    }
+
     create_directories(cheats_path, 1);
     const int ok = mini_save(ini, 0) == MINI_OK;
     mini_free(ini);
@@ -283,6 +360,10 @@ int cheats_supported(void) {
     return current_core.retro_cheat_set != NULL;
 }
 
+void cheats_open_book(void) {
+    if (cheats_supported()) cheat_book_load();
+}
+
 int cheats_toggle(const int index) {
     if (index < 0 || index >= cheats_count) return 0;
 
@@ -290,6 +371,23 @@ int cheats_toggle(const int index) {
 
     if (!write_cheats()) {
         cheats_list[index].enabled = !cheats_list[index].enabled;
+        LOG_ERROR(mux_module, "Failed to save cheat toggle to '%s'", cheats_path);
+        return 0;
+    }
+
+    apply_enabled_cheats();
+    return 1;
+}
+
+int cheats_book_toggle(const int index) {
+    const struct cheat_book_code *code = cheat_book_code_at(index);
+    if (!code) return 0;
+
+    const int enabled = code->enabled;
+    cheat_book_set(index, !enabled);
+
+    if (!write_cheats()) {
+        cheat_book_set(index, enabled);
         LOG_ERROR(mux_module, "Failed to save cheat toggle to '%s'", cheats_path);
         return 0;
     }

@@ -29,6 +29,7 @@
 #include "../ui/cheats.h"
 #include "../cheevo/cheevo.h"
 #include "../coreinfo/coreinfo.h"
+#include "../state/memory_cheats.h"
 #include "../state/content_hash.h"
 #include "../state/gamestate.h"
 #include "../macro/macro.h"
@@ -529,6 +530,8 @@ static unsigned run_core_batch(const unsigned frames) {
             runahead_settle_cheevo();
         }
 
+        memory_cheats_apply();
+
         const uint64_t run_start = SDL_GetPerformanceCounter();
         current_core.retro_run();
         const double run_ms = counter_elapsed_ms(run_start);
@@ -603,6 +606,7 @@ static void core_async_kick(void) {
     audio_bridge_notify_buffer_status();
     environment_notify_frame_time();
     runahead_before_frame(1);
+    memory_cheats_apply();
 
     video_bridge_set_staging(1);
     audio_bridge_set_staging(1);
@@ -1077,7 +1081,7 @@ int main(const int argc, char *argv[]) {
     if (device.board.has_network) cheevo_init(core_resolved_content_path);
 
     persistent_memory_init(core_path_arg, content_path);
-    cheats_init(core_path_arg, content_path);
+    cheats_init(core_path_arg, content_path, core_resolved_content_path);
     manual_init(core_path_arg, content_path);
     overlay_bridge_init(core_path_arg, content_path);
 

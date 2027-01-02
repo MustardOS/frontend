@@ -44,7 +44,8 @@
 #define MU_DRM_IOCTL_SET_MASTER  _IO('d', 0x1e)
 #define MU_DRM_IOCTL_DROP_MASTER _IO('d', 0x1f)
 
-#define VK_SYNC_COUNT 2u
+#define VK_SYNC_COUNT       2u
+#define VK_ACQUIRE_LIMIT_NS 200000000ULL
 
 typedef struct {
     VkCommandBuffer cmd;
@@ -140,6 +141,11 @@ static struct {
 static int vk_active = 0;
 static int vk_ready = 0;
 static int vk_direct = 0;
+static int vk_mixed = 0;
+static int straight_waiting = 0;
+static int copy_stale = 0;
+static unsigned last_w = 0;
+static unsigned last_h = 0;
 static int drm_master_dropped = 0;
 static int saved_sdl_rot_valid = 0;
 static char saved_sdl_rot[16] = "";
@@ -184,7 +190,8 @@ static char backend_desc[128] = "";
 static vk_slot_t slots[VK_SYNC_COUNT];
 static uint32_t sync_idx = 0;
 static uint32_t display_slot = 0;
-static int copy_wait_sync = 0;
+static int driver_state = -1;
+static int mixed_present = 0;
 
 static int pending_has_image = 0;
 static VkImage pending_image = VK_NULL_HANDLE;
@@ -295,11 +302,6 @@ static void apply_muos_rotate_env(void) {
     if (ov && *ov) {
         setenv("SDL_ROTATION", ov, 1);
         LOG_INFO(mux_module, "[Pickles-Vulkan] SDL_ROTATION=%s (from MUXRETRO_VULKAN_ROTATE)", ov);
-        return;
-    }
-    if (!cur || strcmp(cur, "0") == 0) {
-        setenv("SDL_ROTATION", "3", 1);
-        LOG_INFO(mux_module, "[Pickles-Vulkan] SDL_ROTATION=3 (default 270 deg for VK_LAYER_MUOS_rotate)");
     }
 }
 
@@ -852,7 +854,7 @@ static int create_swapchain_direct(void) {
         }
     }
 
-    uint32_t img_count = caps.minImageCount < 2u ? 2u : caps.minImageCount + 1u;
+    uint32_t img_count = caps.minImageCount < 2u ? 2u : caps.minImageCount;
     if (caps.maxImageCount > 0 && img_count > caps.maxImageCount) img_count = caps.maxImageCount;
 
     VkCompositeAlphaFlagBitsKHR alpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
@@ -905,8 +907,18 @@ static int create_swapchain_direct(void) {
 
 static VkInstance create_instance_wrapper(void *opaque, const VkInstanceCreateInfo *create_info) {
     (void) opaque;
+    VkInstanceCreateInfo info = *create_info;
+    VkApplicationInfo app = {.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO};
+    if (info.pApplicationInfo) app = *info.pApplicationInfo;
+
+    uint32_t loader_version = VK_API_VERSION_1_0;
+    if (vk.enum_inst_ver) vk.enum_inst_ver(&loader_version);
+    if (app.apiVersion < VK_API_VERSION_1_1 && loader_version >= VK_API_VERSION_1_1)
+        app.apiVersion = VK_API_VERSION_1_1;
+    info.pApplicationInfo = &app;
+
     VkInstance inst = VK_NULL_HANDLE;
-    const VkResult r = vk.create_instance(create_info, NULL, &inst);
+    const VkResult r = vk.create_instance(&info, NULL, &inst);
     if (r != VK_SUCCESS) {
         LOG_ERROR(mux_module, "[Pickles-Vulkan] vkCreateInstance failed: %d", (int) r);
         return VK_NULL_HANDLE;
@@ -1039,7 +1051,8 @@ static void compute_aspect_rect(unsigned src_w, unsigned src_h, uint32_t dst_w, 
     out[1] = (VkOffset3D) {x + w, y + h, 1};
 }
 
-static void submit_frame_direct(unsigned width, unsigned height, int is_dropped) {
+static int
+submit_frame_direct(unsigned width, unsigned height, int is_dropped, const SDL_Rect *source, const SDL_Rect *output) {
     const double t0 = timing_interval ? now_ms() : 0.0;
     const uint32_t cur = sync_idx;
     vk_slot_t *slot = &slots[cur];
@@ -1062,10 +1075,12 @@ static void submit_frame_direct(unsigned width, unsigned height, int is_dropped)
 
     uint32_t img_idx = 0;
     int acquired = 0;
+    int shown = 0;
+    const uint64_t acquire_limit = vk_mixed ? VK_ACQUIRE_LIMIT_NS : UINT64_MAX;
     const double ta0 = timing_interval ? now_ms() : 0.0;
     if (can_present) {
         const VkResult ar =
-            vk.acquire_next_img(vk_dev, vk_swapchain, UINT64_MAX, slot->acquire_sem, VK_NULL_HANDLE, &img_idx);
+            vk.acquire_next_img(vk_dev, vk_swapchain, acquire_limit, slot->acquire_sem, VK_NULL_HANDLE, &img_idx);
         if (ar == VK_SUCCESS || ar == VK_SUBOPTIMAL_KHR) {
             acquired = 1;
         } else {
@@ -1139,11 +1154,19 @@ static void submit_frame_direct(unsigned width, unsigned height, int is_dropped)
             &clear_bar
         );
 
+        VkOffset3D src_offsets[2] = {{0, 0, 0}, {(int32_t) width, (int32_t) height, 1}};
         VkOffset3D dst_offsets[2];
-        compute_aspect_rect(width, height, swap_extent.width, swap_extent.height, dst_offsets);
+        if (source && output) {
+            src_offsets[0] = (VkOffset3D) {source->x, source->y, 0};
+            src_offsets[1] = (VkOffset3D) {source->x + source->w, source->y + source->h, 1};
+            dst_offsets[0] = (VkOffset3D) {output->x, output->y, 0};
+            dst_offsets[1] = (VkOffset3D) {output->x + output->w, output->y + output->h, 1};
+        } else {
+            compute_aspect_rect(width, height, swap_extent.width, swap_extent.height, dst_offsets);
+        }
         const VkImageBlit region = {
             .srcSubresource = {pending_aspect, pending_mip, pending_layer, 1},
-            .srcOffsets = {{0, 0, 0}, {(int32_t) width, (int32_t) height, 1}},
+            .srcOffsets = {src_offsets[0], src_offsets[1]},
             .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
             .dstOffsets = {dst_offsets[0], dst_offsets[1]},
         };
@@ -1196,7 +1219,7 @@ static void submit_frame_direct(unsigned width, unsigned height, int is_dropped)
         VkCommandBuffer *tmp = realloc(submit_cmds, total_cmds * sizeof(*tmp));
         if (!tmp) {
             pthread_mutex_unlock(&queue_mutex);
-            return;
+            return 0;
         }
         submit_cmds = tmp;
         submit_cmd_cap = total_cmds;
@@ -1265,9 +1288,8 @@ static void submit_frame_direct(unsigned width, unsigned height, int is_dropped)
             .pImageIndices = &img_idx,
         };
         const VkResult pr = vk.queue_present(vk_queue, &pi);
-        if (pr != VK_SUCCESS && pr != VK_SUBOPTIMAL_KHR) {
-            LOG_ERROR(mux_module, "[Pickles-Vulkan] vkQueuePresentKHR failed: %d", (int) pr);
-        }
+        shown = pr == VK_SUCCESS || pr == VK_SUBOPTIMAL_KHR;
+        if (!shown) LOG_ERROR(mux_module, "[Pickles-Vulkan] vkQueuePresentKHR failed: %d", (int) pr);
     }
     pthread_mutex_unlock(&queue_mutex);
 
@@ -1291,12 +1313,13 @@ static void submit_frame_direct(unsigned width, unsigned height, int is_dropped)
             timing_pres_ms = 0.0;
         }
     }
+
+    return shown;
 }
 
 static void submit_frame_copy(unsigned width, unsigned height, int is_dropped) {
     const double t0 = timing_interval ? now_ms() : 0.0;
     const uint32_t cur = sync_idx;
-    const uint32_t prev = (cur + VK_SYNC_COUNT - 1u) % VK_SYNC_COUNT;
     vk_slot_t *slot = &slots[cur];
 
     pthread_mutex_lock(&queue_mutex);
@@ -1450,16 +1473,7 @@ static void submit_frame_copy(unsigned width, unsigned height, int is_dropped) {
     pending_signal_sem = VK_NULL_HANDLE;
     pthread_mutex_unlock(&queue_mutex);
 
-    if (copied) {
-        if (copy_wait_sync) {
-            vk.wait_fences(vk_dev, 1, &slot->fence, VK_TRUE, UINT64_MAX);
-            display_slot = cur;
-        } else if (slots[prev].has_frame) {
-            display_slot = prev;
-        } else {
-            display_slot = cur;
-        }
-    }
+    if (copied) display_slot = cur;
 
     sync_idx = (cur + 1u) % VK_SYNC_COUNT;
     if (timing_interval && copied) timing_submit_ms += now_ms() - t0;
@@ -1574,7 +1588,7 @@ fail:
 
 static void vk_present_ui_frame(SDL_Renderer *renderer, SDL_Texture *tex, int w, int h) {
     (void) tex;
-    if (!vk_ready || !vk_direct || !renderer || w <= 0 || h <= 0 || swap_image_count == 0) return;
+    if (!vk_ready || !vk_direct || vk_mixed || !renderer || w <= 0 || h <= 0 || swap_image_count == 0) return;
 
     const uint32_t cur = sync_idx;
     vk_slot_t *slot = &slots[cur];
@@ -1849,6 +1863,7 @@ static int setup_context(int try_direct) {
     const char *req_dev_exts[] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
     const uint32_t req_dev_ext_count = try_direct ? 1u : 0u;
 
+    static const VkPhysicalDeviceFeatures no_features = {0};
     struct retro_vulkan_context ctx;
     memset(&ctx, 0, sizeof(ctx));
     core_owns_device = 0;
@@ -1862,7 +1877,7 @@ static int setup_context(int try_direct) {
     } else if (neg_iface && neg_iface->create_device) {
         got_ctx = neg_iface->create_device(
             &ctx, vk_inst, vk_gpu, (try_direct ? vk_surface : VK_NULL_HANDLE), vk.gipa,
-            req_dev_ext_count ? req_dev_exts : NULL, req_dev_ext_count, NULL, 0, NULL
+            req_dev_ext_count ? req_dev_exts : NULL, req_dev_ext_count, NULL, 0, &no_features
         );
         if (got_ctx) core_owns_device = 1;
     }
@@ -1940,9 +1955,8 @@ static int setup_context(int try_direct) {
     }
 
     vk_direct = try_direct;
-    if (vk_direct) {
-        display_set_external_present(vk_present_ui_frame);
-    }
+    vk_mixed = vk_direct && mixed_present;
+    if (vk_direct && !vk_mixed) display_set_external_present(vk_present_ui_frame);
 
     vk_iface.interface_type = RETRO_HW_RENDER_INTERFACE_VULKAN;
     vk_iface.interface_version = RETRO_HW_RENDER_INTERFACE_VULKAN_VERSION;
@@ -2022,8 +2036,28 @@ int vk_bridge_get_interface(const struct retro_hw_render_interface **iface) {
     return 1;
 }
 
-int vk_bridge_negotiate(struct retro_hw_render_callback *cb) {
-    if (!cb) return 0;
+static int probe_device(VkPhysicalDevice gpu, uint32_t queue_family) {
+    const float priority = 1.0f;
+    const VkDeviceQueueCreateInfo qci = {
+        .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
+        .queueFamilyIndex = queue_family,
+        .queueCount = 1,
+        .pQueuePriorities = &priority,
+    };
+    const VkDeviceCreateInfo dci = {
+        .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
+        .queueCreateInfoCount = 1,
+        .pQueueCreateInfos = &qci,
+    };
+    VkDevice device = VK_NULL_HANDLE;
+    if (vk.create_device(gpu, &dci, NULL, &device) != VK_SUCCESS) return 0;
+
+    const PFN_vkDestroyDevice destroy = (PFN_vkDestroyDevice) vk.gdpa(device, "vkDestroyDevice");
+    if (destroy) destroy(device, NULL);
+    return destroy != NULL;
+}
+
+static int probe_driver(void) {
     const char *en = getenv("MUXRETRO_VULKAN");
     if (en && strcmp(en, "0") == 0) return 0;
     if (!load_loader()) return 0;
@@ -2049,17 +2083,24 @@ int vk_bridge_negotiate(struct retro_hw_render_callback *cb) {
     if (vk.create_instance(&ici, NULL, &probe) != VK_SUCCESS) return 0;
     VkPhysicalDevice gpu = VK_NULL_HANDLE;
     uint32_t qf = 0;
-    const int ok = load_instance_procs(probe) && pick_physical_device(probe, &gpu, &qf);
+    const int ok = load_instance_procs(probe) && pick_physical_device(probe, &gpu, &qf) && probe_device(gpu, qf);
     if (vk.destroy_instance) vk.destroy_instance(probe, NULL);
-    if (!ok) return 0;
+    return ok;
+}
+
+int vk_bridge_available(void) {
+    if (driver_state < 0) driver_state = probe_driver();
+    return driver_state;
+}
+
+int vk_bridge_negotiate(struct retro_hw_render_callback *cb) {
+    if (!cb || !vk_bridge_available()) return 0;
 
     core_context_reset = cb->context_reset;
     core_context_destroy = cb->context_destroy;
     cb->get_current_framebuffer = hw_render_bridge_get_current_framebuffer;
     cb->get_proc_address = hw_render_bridge_get_proc_address;
 
-    const char *wait_env = getenv("MUXRETRO_VULKAN_COPY_WAIT");
-    copy_wait_sync = wait_env && strcmp(wait_env, "1") == 0;
     const char *tim_env = getenv("MUXRETRO_VULKAN_TIMING");
     timing_interval = (tim_env && *tim_env) ? (unsigned) atoi(tim_env) : 0;
 
@@ -2075,8 +2116,13 @@ void vk_bridge_configure(unsigned max_width, unsigned max_height) {
 
     const char *mode = getenv("MUXRETRO_VULKAN_PRESENT");
     const int force_copy = mode && strcmp(mode, "copy") == 0;
+    const int force_direct = mode && strcmp(mode, "direct") == 0;
+    const char *turn = getenv("MUXRETRO_VULKAN_ROTATE");
+    mixed_present =
+        !force_copy && !force_direct && !is_kmsdrm() && !(turn && *turn) && !display_video_needs_logical_target();
+    const int want_direct = force_direct || mixed_present;
 
-    if (!force_copy) {
+    if (want_direct) {
         if (setup_context(1)) {
             if (core_context_reset) core_context_reset();
             return;
@@ -2087,7 +2133,7 @@ void vk_bridge_configure(unsigned max_width, unsigned max_height) {
     if (setup_context(0)) {
         if (core_context_reset) core_context_reset();
     } else {
-        LOG_ERROR(mux_module, "[Pickles-Vulkan] both direct and copy setup failed");
+        LOG_ERROR(mux_module, "[Pickles-Vulkan] setup failed");
     }
 }
 
@@ -2097,24 +2143,75 @@ void vk_bridge_apply_filter(void) {
     SDL_SetTextureScaleMode(fb_tex, linear ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
 }
 
+static int straight_rects(unsigned width, unsigned height, SDL_Rect *source, SDL_Rect *output) {
+    if (!pending_has_image || pending_image == VK_NULL_HANDLE || width == 0 || height == 0) return 0;
+    if (!video_bridge_straight_output(source, output)) return 0;
+
+    const SDL_Rect screen = {0, 0, (int) swap_extent.width, (int) swap_extent.height};
+    const SDL_Rect picture = {0, 0, (int) width, (int) height};
+    SDL_Rect inside;
+    if (!SDL_GetRectIntersection(output, &screen, &inside) || !SDL_RectsEqual(&inside, output)) return 0;
+    return SDL_GetRectIntersection(source, &picture, &inside) && SDL_RectsEqual(&inside, source);
+}
+
+void vk_bridge_settle(void) {
+    if (!straight_waiting) return;
+    straight_waiting = 0;
+    submit_frame_copy(last_w, last_h, 0);
+    copy_stale = 0;
+}
+
 void vk_bridge_notify_frame(unsigned width, unsigned height) {
-    if (vk_direct) {
-        submit_frame_direct(width, height, 0);
-    } else {
-        submit_frame_copy(width, height, 0);
+    last_w = width;
+    last_h = height;
+
+    if (vk_direct && !vk_mixed) {
+        submit_frame_direct(width, height, 0, NULL, NULL);
+        return;
     }
+
+    SDL_Rect source, output;
+    if (vk_mixed && straight_rects(width, height, &source, &output)) {
+        straight_waiting = 1;
+        copy_stale = 1;
+        return;
+    }
+
+    submit_frame_copy(width, height, 0);
+    copy_stale = 0;
 }
 
 void vk_bridge_notify_dropped_frame(void) {
-    if (vk_direct) {
-        submit_frame_direct(0, 0, 1);
+    if (vk_direct && !vk_mixed) {
+        submit_frame_direct(0, 0, 1, NULL, NULL);
     } else {
         submit_frame_copy(0, 0, 1);
     }
 }
 
+int vk_bridge_present_straight(void) {
+    if (!vk_ready || !vk_mixed || !copy_stale) return 0;
+
+    SDL_Rect source, output;
+    if (!straight_rects(last_w, last_h, &source, &output)) return 0;
+
+    straight_waiting = 0;
+    if (submit_frame_direct(last_w, last_h, 0, &source, &output)) return 1;
+
+    LOG_WARN(mux_module, "[Pickles-Vulkan] the screen refused a frame, so frames are copied from now on");
+    vk_mixed = 0;
+    vk_direct = 0;
+    return 0;
+}
+
 void vk_bridge_draw(SDL_Renderer *renderer, const SDL_Rect *dest_rect, const SDL_Rect *src_rect) {
-    if (!vk_ready || vk_direct || !renderer || !dest_rect) return;
+    if (!vk_ready || (vk_direct && !vk_mixed) || !renderer || !dest_rect) return;
+
+    if (copy_stale) {
+        straight_waiting = 0;
+        submit_frame_copy(last_w, last_h, 0);
+        copy_stale = 0;
+    }
 
     vk_slot_t *slot = &slots[display_slot];
     if (!slot->has_frame || !slot->mapped || slot->w == 0 || slot->h == 0) return;
@@ -2222,6 +2319,11 @@ void vk_bridge_shutdown(void) {
     memset(&vk_iface, 0, sizeof(vk_iface));
 
     vk_active = 0;
+    vk_mixed = 0;
+    straight_waiting = 0;
+    copy_stale = 0;
+    last_w = 0;
+    last_h = 0;
     neg_iface = NULL;
     core_context_reset = NULL;
     core_context_destroy = NULL;

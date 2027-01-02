@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include <common/platform/input.h>
@@ -6,6 +7,7 @@
 #include <common/ui/dialogue.h>
 #include <common/ui/osk.h>
 #include "../../module/muxshare.h"
+#include "cheatbook.h"
 #include "cheats.h"
 #include "../core/muxretro.h"
 #include "../input/nav_repeat.h"
@@ -27,6 +29,18 @@ static mux_dialogue manage_dlg;
 static mux_dialogue delete_dlg;
 static const char *manage_options[2];
 enum { manage_edit = 0, manage_delete };
+
+typedef enum { row_own = 0, row_group, row_book } row_kind;
+
+struct cheat_row {
+    row_kind kind;
+    int index;
+};
+
+static struct cheat_row *rows;
+static int open_group = -1;
+static int group_row;
+static int hint_row = -1;
 
 typedef enum { editor_closed = 0, editor_name, editor_code } editor_stage;
 
@@ -51,21 +65,74 @@ static uint64_t current_nav_mask(void) {
            | (select_btn ? BIT(8) : 0) | (start_btn ? BIT(9) : 0) | nav_mask_page();
 }
 
-static const char *row_value_text(const int row) {
-    return cheats_list[row].enabled ? lang.generic.enabled : lang.generic.disabled;
+static const char *row_name(const struct cheat_row *row) {
+    if (row->kind == row_own) return cheats_list[row->index].desc;
+    if (row->kind == row_group) return cheat_book_group_at(row->index)->name;
+    return cheat_book_code_at(row->index)->name;
 }
 
-static void build_cheat_row(const int row) {
+static const char *row_value_text(const struct cheat_row *row) {
+    static char counts[32];
+
+    if (row->kind == row_group) {
+        snprintf(
+            counts, sizeof(counts), "%d/%d", cheat_book_enabled_count(row->index),
+            cheat_book_group_at(row->index)->count
+        );
+        return counts;
+    }
+
+    const int enabled =
+        row->kind == row_own ? cheats_list[row->index].enabled : cheat_book_code_at(row->index)->enabled;
+    return enabled ? lang.generic.enabled : lang.generic.disabled;
+}
+
+static void add_row(const row_kind kind, const int index) {
+    rows[ui_count_static++] = (struct cheat_row) {.kind = kind, .index = index};
+}
+
+static void list_rows(void) {
+    free(rows);
+    ui_count_static = 0;
+    rows = calloc((size_t) (cheats_count + cheat_book_group_count() + cheat_book_code_count() + 1), sizeof(*rows));
+    if (!rows) return;
+
+    if (open_group >= 0) {
+        const struct cheat_book_group *group = cheat_book_group_at(open_group);
+        for (int index = 0; group && index < group->count; index++)
+            add_row(row_book, group->first + index);
+        return;
+    }
+
+    for (int index = 0; index < cheats_count; index++)
+        add_row(row_own, index);
+    for (int index = 0; index < cheat_book_group_count(); index++)
+        if (cheat_book_group_at(index)->count > 0) add_row(row_group, index);
+    for (int index = 0; index < cheat_book_code_count(); index++)
+        if (cheat_book_code_at(index)->group < 0) add_row(row_book, index);
+}
+
+static const struct cheat_row *focused_row(void) {
+    return current_item_index >= 0 && current_item_index < ui_count_static ? &rows[current_item_index] : NULL;
+}
+
+static int own_row_focused(void) {
+    const struct cheat_row *row = focused_row();
+    return row && row->kind == row_own;
+}
+
+static void build_cheat_row(const struct cheat_row *row) {
+    const char *name = row_name(row);
     mux_item_t *panel = mux_box_new(ui_pnl_content);
     mux_item_t *label = mux_text_new(panel);
     mux_item_t *icon = mux_image_new(panel);
     mux_item_t *value = mux_text_new(panel);
 
     apply_theme_list_panel(panel);
-    apply_theme_option_item_label(&theme, label, cheats_list[row].desc, 1);
-    apply_theme_list_glyph(&theme, icon, "muxretro", "cheat");
+    apply_theme_option_item_label(&theme, label, name, 1);
+    apply_theme_list_glyph(&theme, icon, "muxretro", row->kind == row_group ? "folder" : "cheat");
     apply_theme_list_value(&theme, value, row_value_text(row));
-    apply_size_to_content(&theme, ui_pnl_content, label, icon, cheats_list[row].desc);
+    apply_size_to_content(&theme, ui_pnl_content, label, icon, name);
     apply_text_long_dot(&theme, label);
 
     mux_focus_list_add(ui_group, label);
@@ -74,22 +141,38 @@ static void build_cheat_row(const int row) {
     mux_focus_list_add(ui_group_value, value);
 }
 
+static void refresh_value(const int row) {
+    mux_item_t *panel = mux_get_child(ui_pnl_content, row);
+    mux_item_t *value = panel ? mux_get_child(panel, 2) : NULL;
+    if (value) mux_text_set(value, row_value_text(&rows[row]));
+}
+
 static void refresh_row(const int row, const enum nav_direction shake_dir) {
+    const int group = rows[row].kind == row_book ? cheat_book_code_at(rows[row].index)->group : -1;
+    if (group >= 0 && cheat_book_group_at(group)->exclusive)
+        for (int other = 0; other < ui_count_static; other++)
+            if (other != row) refresh_value(other);
+
     mux_item_t *panel = mux_get_child(ui_pnl_content, row);
     if (!panel) return;
 
     mux_item_t *value = mux_get_child(panel, 2);
     if (!value) return;
 
-    mux_text_set(value, row_value_text(row));
+    mux_text_set(value, row_value_text(&rows[row]));
     nav_play_shake(value, shake_dir);
 }
 
 static void apply_list_nav(void) {
-    nav_show_text(nav_btn_a, cheats_count > 0 ? lang.muxretro.cheats_screen.toggle : NULL);
-    nav_show_text(nav_btn_x, cheats_count > 0 ? lang.muxretro.cheats_screen.manage : NULL);
-    nav_show_text(nav_btn_y, cheats_count < CHEAT_MAX ? lang.generic.add : NULL);
-    nav_show_text(nav_btn_lr, cheats_count > 0 ? lang.generic.change : NULL);
+    const struct cheat_row *row = focused_row();
+    const int group = row && row->kind == row_group;
+    const int toggles = row && !group;
+
+    hint_row = current_item_index;
+    nav_show_text(nav_btn_a, group ? lang.generic.select : toggles ? lang.muxretro.cheats_screen.toggle : NULL);
+    nav_show_text(nav_btn_x, own_row_focused() ? lang.muxretro.cheats_screen.manage : NULL);
+    nav_show_text(nav_btn_y, open_group < 0 && cheats_count < CHEAT_MAX ? lang.generic.add : NULL);
+    nav_show_text(nav_btn_lr, toggles ? lang.generic.change : NULL);
 
     setup_nav((struct nav_bar[]) {{nav_btn_b, lang.generic.back}, {0}});
 }
@@ -98,20 +181,19 @@ static void rebuild_cheat_rows_at(const int focus) {
     mux_remove_children(ui_pnl_content);
     reset_ui_groups();
 
-    ui_count_static = 0;
     current_item_index = 0;
+    list_rows();
 
-    for (int row = 0; row < cheats_count; row++)
-        build_cheat_row(row);
+    for (int row = 0; row < ui_count_static; row++)
+        build_cheat_row(&rows[row]);
 
-    ui_count_static = cheats_count;
     first_open = 0;
 
-    mux_text_set(ui_lbl_screen_message, cheats_count > 0 ? "" : lang.muxretro.cheats_screen.empty_help);
+    mux_text_set(ui_lbl_screen_message, ui_count_static > 0 ? "" : lang.muxretro.cheats_screen.empty_help);
 
-    if (cheats_count > 0 && focus > 0) {
-        const int wanted = focus < cheats_count ? focus : cheats_count - 1;
-        gen_step_movement(0, wanted, 0, 0, 1);
+    if (ui_count_static > 0 && focus > 0) {
+        const int wanted = focus < ui_count_static ? focus : ui_count_static - 1;
+        gen_step_movement(wanted, +1, 2, 0, 0);
     }
 
     apply_list_nav();
@@ -121,8 +203,21 @@ static void rebuild_cheat_rows(void) {
     rebuild_cheat_rows_at(0);
 }
 
+static void open_cheat_group(const int index) {
+    group_row = current_item_index;
+    open_group = index;
+    rebuild_cheat_rows();
+}
+
+static void close_cheat_group(void) {
+    open_group = -1;
+    rebuild_cheat_rows_at(group_row);
+}
+
 static void close_cheats(void) {
     active = 0;
+    free(rows);
+    rows = NULL;
     mux_text_set(ui_lbl_screen_message, "");
     nav_show(nav_btn_x, 0);
     nav_show(nav_btn_y, 0);
@@ -402,7 +497,9 @@ void cheats_menu_open(void) {
     active = 1;
     editor = editor_closed;
     editing_index = -1;
+    open_group = -1;
     prev_nav_mask = current_nav_mask();
+    cheats_open_book();
     rebuild_cheat_rows();
 }
 
@@ -428,12 +525,15 @@ void cheats_menu_tick(void) {
 
     if (nav_input_halted()) return;
 
+    const struct cheat_row *row = focused_row();
+    const int toggles = row && row->kind != row_group;
+
     const uint32_t now = SDL_GetTicks();
     int do_up = nav_repeat_step(&rpt_up, edge & BIT(0), mask & BIT(0), current_item_index > 0, now);
     int do_down =
         nav_repeat_step(&rpt_down, edge & BIT(1), mask & BIT(1), current_item_index < ui_count_static - 1, now);
-    const int do_left = nav_repeat_step(&rpt_left, edge & BIT(2), mask & BIT(2), cheats_count > 0, now);
-    const int do_right = nav_repeat_step(&rpt_right, edge & BIT(3), mask & BIT(3), cheats_count > 0, now);
+    const int do_left = nav_repeat_step(&rpt_left, edge & BIT(2), mask & BIT(2), toggles, now);
+    const int do_right = nav_repeat_step(&rpt_right, edge & BIT(3), mask & BIT(3), toggles, now);
 
     if (ui_count_static < 2) {
         do_up = 0;
@@ -448,23 +548,31 @@ void cheats_menu_tick(void) {
         nav_set_last_dir(nav_dir_down);
         nav_unsuppress_shake();
         gen_step_movement(1, +1, 2, 0, 1);
-    } else if ((do_left || do_right || (edge & BIT(4))) && cheats_count > 0) {
+    } else if (row && row->kind == row_group && edge & BIT(4)) {
+        play_sound(snd_confirm);
+        open_cheat_group(row->index);
+    } else if (toggles && (do_left || do_right || edge & BIT(4))) {
         play_sound(snd_option);
-        if (cheats_toggle(current_item_index))
+        if (row->kind == row_own ? cheats_toggle(row->index) : cheats_book_toggle(row->index))
             refresh_row(current_item_index, do_left ? nav_dir_left : nav_dir_right);
         else
             pause_menu_show_toast(lang.muxretro.cheats_screen.save_failed);
-    } else if ((edge & BIT(6)) && cheats_count > 0) {
+    } else if (edge & BIT(6) && own_row_focused()) {
         play_sound(snd_confirm);
         dialogue_open(&manage_dlg, &theme);
         modal_prev_mask = current_nav_mask();
-    } else if (edge & BIT(7)) {
+    } else if (edge & BIT(7) && open_group < 0) {
         play_sound(snd_confirm);
         start_editor(-1);
     } else if (nav_page_tick(edge, mask, 2)) {
         // Page navigation is handled by the shared list helper.
     } else if (edge & BIT(5)) {
         play_sound(snd_back);
-        close_cheats();
+        if (open_group >= 0)
+            close_cheat_group();
+        else
+            close_cheats();
     }
+
+    if (active && hint_row != current_item_index) apply_list_nav();
 }

@@ -110,6 +110,8 @@ void cheevo_change_media(const char *content_path);
 
 void cheevo_set_memory_map(const struct retro_memory_map *map);
 
+const struct retro_memory_descriptor *cheevo_memory_map(unsigned *count);
+
 void cheevo_refresh_memory(void);
 
 void cheevo_set_core_support(int supported);

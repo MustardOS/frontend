@@ -48,7 +48,12 @@ enum texture_filter_mode {
     texture_filter_count
 };
 
-enum game_renderer_mode { game_renderer_hardware = 0, game_renderer_software, game_renderer_count };
+enum game_renderer_mode {
+    game_renderer_hardware = 0,
+    game_renderer_software,
+    game_renderer_opengl,
+    game_renderer_count
+};
 
 enum audio_filter_mode { audio_filter_none = 0, audio_filter_low_pass, audio_filter_high_pass, audio_filter_count };
 
@@ -521,6 +526,8 @@ int session_settings_user_profile_delete(int index);
 void session_settings_init(const char *core_path_arg, const char *content_path);
 
 void session_settings_launch_begin(void);
+
+void session_settings_launch_vulkan(void);
 
 void session_settings_launch_ready(void);
 

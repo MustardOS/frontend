@@ -391,7 +391,8 @@ static const char *filter_names[texture_filter_count] = {
 };
 
 static const char *game_renderer_names[game_renderer_count] = {
-    lang.muxretro.settings_screen.game_renderer_hardware, lang.muxretro.settings_screen.game_renderer_software
+    lang.muxretro.settings_screen.game_renderer_hardware, lang.muxretro.settings_screen.game_renderer_software,
+    lang.muxretro.settings_screen.game_renderer_opengl
 };
 
 static const char *audio_filter_names[audio_filter_count] = {
@@ -2200,13 +2201,22 @@ static int read_settings_snapshot(const char *path, struct session_settings_t *s
     return valid;
 }
 
-static int write_launch_marker(void) {
+static int write_launch_marker(const int vulkan) {
     mini_t *ini = mini_create(launch_marker_path);
     if (!ini) return 0;
     mini_set_int(ini, "launch", "version", 1);
+    mini_set_int(ini, "launch", "vulkan", vulkan);
     const int saved = mini_save(ini, 0) == MINI_OK;
     mini_free(ini);
     return saved;
+}
+
+static int launch_marker_used_vulkan(void) {
+    mini_t *ini = mini_load(launch_marker_path);
+    if (!ini) return 0;
+    const int used = mini_get_int(ini, "launch", "vulkan", 0) == 1;
+    mini_free(ini);
+    return used;
 }
 
 void session_settings_launch_begin(void) {
@@ -2227,9 +2237,19 @@ void session_settings_launch_begin(void) {
             launch_recovered = 1;
             LOG_WARN(mux_module, "Recovered the last working settings after an incomplete launch");
         }
+        if (launch_marker_used_vulkan() && session_settings.game_renderer == game_renderer_hardware) {
+            session_settings.game_renderer = game_renderer_opengl;
+            session_settings_save_content();
+            launch_recovered = 1;
+            LOG_WARN(mux_module, "Vulkan did not reach gameplay last time, so this content now uses OpenGL");
+        }
     }
 
-    if (!write_launch_marker()) LOG_WARN(mux_module, "Could not arm settings launch recovery");
+    if (!write_launch_marker(0)) LOG_WARN(mux_module, "Could not arm settings launch recovery");
+}
+
+void session_settings_launch_vulkan(void) {
+    if (launch_marker_path[0] && access(launch_marker_path, F_OK) == 0) write_launch_marker(1);
 }
 
 void session_settings_launch_ready(void) {

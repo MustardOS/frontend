@@ -1,6 +1,7 @@
 #include "coredef.h"
 
 static const struct coredef_option options[] = {
+    {.key = "ppsspp_backend", .value = "opengl"},
     {.key = "ppsspp_cpu_core", .value = "JIT"},
     {.key = "ppsspp_fast_memory", .value = "enabled"},
     {.key = "ppsspp_ignore_bad_memory_access", .value = "enabled"},

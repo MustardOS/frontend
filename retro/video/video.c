@@ -1594,7 +1594,37 @@ int video_bridge_lend_framebuffer(struct retro_framebuffer *fb) {
 }
 
 int video_bridge_scanout_present(void) {
+    if (hw_render_bridge_active()) {
+        if (!hw_render_bridge_present_straight()) return 0;
+        display_process_screenshot_request();
+        return 1;
+    }
     return scanout_present();
+}
+
+static int panel_keeps_up(void) {
+    return vsync_in_effect || session_settings.fps_limit == fps_limit_50 || core_content_needs_pacing();
+}
+
+int video_bridge_straight_output(SDL_Rect *source, SDL_Rect *output) {
+    if (!hw_render_bridge_active() || !panel_keeps_up()) return 0;
+    if (!display_ui_is_hidden() || !display_frame_static()) return 0;
+    if (display_video_needs_logical_target() || session_settings.anti_flicker || session_settings.mirrored) return 0;
+    if (session_settings.texture_filter == texture_filter_sharp_bilinear) return 0;
+    if (effective_rotation() != video_rotate_0 || colour_pass_needed() || overlay_bridge_active()) return 0;
+    if (crt_power_off_start || crt_power_on_start || crt_degauss_start) return 0;
+
+    *source = crop_active ? crop_src_rect : (SDL_Rect) {0, 0, split_frame_w(), split_frame_h()};
+    *output = dest_rect;
+    display_map_logical_rect(&dest_rect, output);
+    if (session_settings.shimmer_fix) video_geometry_snap_integer(output, source->w, source->h);
+
+    const int fills = output->x <= 0 && output->y <= 0 && output->x + output->w >= device.screen.width
+                      && output->y + output->h >= device.screen.height;
+    if (!fills && session_settings.border_colour != border_colour_black) return 0;
+
+    last_output_rect = *output;
+    return 1;
 }
 
 uint64_t video_bridge_scanout_frames(void) {

@@ -22,6 +22,8 @@ int hw_render_bridge_get_interface(const struct retro_hw_render_interface **ifac
 
 void hw_render_bridge_notify_dropped_frame(void);
 
+int hw_render_bridge_present_straight(void);
+
 const char *hw_render_bridge_description(void);
 
 void hw_render_bridge_flush_core_commands(void);

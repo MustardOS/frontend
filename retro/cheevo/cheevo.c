@@ -1576,6 +1576,11 @@ int cheevo_is_starting(void) {
     return status == cheevo_status_signing_in || status == cheevo_status_identifying;
 }
 
+const struct retro_memory_descriptor *cheevo_memory_map(unsigned *count) {
+    *count = memory_descriptor_count;
+    return memory_descriptors;
+}
+
 void cheevo_set_memory_map(const struct retro_memory_map *map) {
     free(memory_descriptors);
     memory_descriptors = NULL;

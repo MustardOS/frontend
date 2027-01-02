@@ -103,6 +103,7 @@ retro/
 | `state_writer.c` / `state_writer.h` | Single bounded worker for state CRC calculation and atomic persistence, with lifecycle flush and shutdown.                                               |
 | `gamestate.c` / `gamestate.h`       | Quicksave/autosave/numbered-slot savestate management, screenshot thumbnails, most-recent auto load and the bounded shared resume index.                 |
 | `persistent.c` / `persistent.h`     | Libretro SRAM and RTC persistence bridge: dirty-aware, atomic (tmp+rename+fsync), checksummed and written on a background worker thread.                 |
+| `memory_cheats.c`                   | Cheats that write to system RAM, through the memory map or `RETRO_MEMORY_SYSTEM_RAM`.                                                                    |
 | `vfs.c` / `vfs.h`                   | libretro VFS incl. reading content directly out of an archive member, with a persistent size/mtime-keyed cache.                                          |
 | `content_hash.c` / `content_hash.h` | Background-threaded CRC32 of the content file, cached by size+mtime.                                                                                     |
 | `patch.c` / `patch.h`               | Softpatch engine - IPS, BPS, and UPS appliers, stacking numbered patches (`.ips`, `.1.ips`, ...).                                                        |
@@ -131,6 +132,7 @@ retro/
 | `ui_information.c`        | Information screen - core/content/AV/BIOS details.                                                                                                                   |
 | `ui_diskcontrol.c`        | Disc Control screen (eject/insert + disc selection).                                                                                                                 |
 | `cheats.c` / `cheats.h`   | Cheat file (ini) load/apply via `retro_cheat_set`.                                                                                                                   |
+| `cheatbook.c`             | Cheat book lookup: title or DS card match, region choice, groups and codes.                                                                                          |
 | `ui_cheats.c`             | Cheats screen.                                                                                                                                                       |
 | `ui_patch.c`              | Patches screen - enable/disable stacked softpatches per content.                                                                                                     |
 | `ui_manual.c`             | Manual screen - renders a core/content's manual with adjustable font size and word wrap.                                                                             |

@@ -2690,6 +2690,7 @@ struct mux_lang {
             char game_renderer[MAX_BUFFER_SIZE];
             char game_renderer_hardware[MAX_BUFFER_SIZE];
             char game_renderer_software[MAX_BUFFER_SIZE];
+            char game_renderer_opengl[MAX_BUFFER_SIZE];
             char game_renderer_restart[MAX_BUFFER_SIZE];
             char audio_rate_control_off[MAX_BUFFER_SIZE];
             char speed_limiter[MAX_BUFFER_SIZE];

@@ -288,7 +288,12 @@ int hw_render_bridge_active(void) {
 }
 
 int hw_render_bridge_preferred(unsigned *context_type) {
-    if (!context_type || !SDL_GL_GetCurrentContext()) return 0;
+    if (!context_type) return 0;
+    if (session_settings.game_renderer != game_renderer_opengl && vk_bridge_available()) {
+        *context_type = RETRO_HW_CONTEXT_VULKAN;
+        return 1;
+    }
+    if (!SDL_GL_GetCurrentContext()) return 0;
 
     const GLubyte *(*get_string)(GLenum) = NULL;
     MUOS_FUNCTION_ASSIGN(get_string, SDL_GL_GetProcAddress("glGetString"));
@@ -360,8 +365,16 @@ static int context_requirements(
 }
 
 int hw_render_bridge_negotiate(struct retro_hw_render_callback *cb) {
-    if (cb && cb->context_type == RETRO_HW_CONTEXT_VULKAN) return vk_bridge_negotiate(cb);
     if (!cb) return 0;
+    if (cb->context_type == RETRO_HW_CONTEXT_VULKAN) {
+        if (session_settings.game_renderer == game_renderer_opengl) {
+            LOG_INFO(mux_module, "hw_render: Vulkan refused, Game Renderer is set to OpenGL");
+            return 0;
+        }
+        if (!vk_bridge_negotiate(cb)) return 0;
+        session_settings_launch_vulkan();
+        return 1;
+    }
 
     int profile = 0, major = 0, minor = 0;
     const char *label = NULL;
@@ -913,7 +926,10 @@ void hw_render_bridge_flush_core_commands(void) {
 }
 
 void hw_render_bridge_context_save(void) {
-    if (vk_bridge_active()) return;
+    if (vk_bridge_active()) {
+        vk_bridge_settle();
+        return;
+    }
     if (!active || !gl) return;
     if (threaded_started) fresh_targets_needed = 1;
     if (context_scope_depth++ > 0) return;
@@ -1369,4 +1385,8 @@ int hw_render_bridge_direct_active(void) {
 
 void hw_render_bridge_notify_dropped_frame(void) {
     if (vk_bridge_active()) vk_bridge_notify_dropped_frame();
+}
+
+int hw_render_bridge_present_straight(void) {
+    return vk_bridge_present_straight();
 }

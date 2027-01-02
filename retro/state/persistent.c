@@ -566,6 +566,46 @@ static void write_queued_synchronously(void) {
     }
 }
 
+static void activate_region(persistent_region *region, void *data, const size_t size) {
+    create_directories(region->path, 1);
+    region->active = 1;
+    region->shadow_size = 0;
+    if (region->memory_id == RETRO_MEMORY_SAVE_RAM) core_cache_save_memory_size(size);
+
+    const int loaded = load_region(region, data, size);
+    if (loaded == 1 && resize_buffer(&region->shadow, &region->shadow_capacity, size)) {
+        memcpy(region->shadow, data, size);
+        region->shadow_size = size;
+    }
+}
+
+static void start_persistence_worker(void) {
+    if (persistence_thread_running) return;
+
+    if (pthread_create(&persistence_thread, NULL, persistence_worker, NULL) == 0)
+        persistence_thread_running = 1;
+    else
+        LOG_WARN(mux_module, "Could not start the persistent-memory writer; using synchronous saves");
+}
+
+static void activate_late_region(persistent_region *region) {
+    if (region->active || !region->path[0]) return;
+
+    const size_t size = current_core.retro_get_memory_size(region->memory_id);
+    void *data = current_core.retro_get_memory_data(region->memory_id);
+    if (!data || size == 0) return;
+
+    if (file_exist(region->path)) {
+        LOG_WARN(mux_module, "%s appeared after the content started; keeping %s", region->name, region->path);
+        region->path[0] = '\0';
+        return;
+    }
+
+    LOG_INFO(mux_module, "%s appeared after the content started (%zu bytes)", region->name, size);
+    activate_region(region, data, size);
+    start_persistence_worker();
+}
+
 void persistent_memory_init(const char *core_path, const char *content_path) {
     core_cache_save_memory_size(0);
     worker_shutdown = 0;
@@ -605,38 +645,23 @@ void persistent_memory_init(const char *core_path, const char *content_path) {
         region->path[0] = '\0';
         region->active = 0;
 
-        const size_t size = current_core.retro_get_memory_size(region->memory_id);
-        void *data = current_core.retro_get_memory_data(region->memory_id);
-        if (!data || size == 0) continue;
-
         if (!str_format_checked(
                 region->path, sizeof(region->path), "%s/%s.%s", save_directory, content_stem, region->extension
             )) {
             LOG_ERROR(mux_module, "%s path is too long", region->name);
+            region->path[0] = '\0';
             continue;
         }
-        create_directories(region->path, 1);
 
-        region->active = 1;
+        const size_t size = current_core.retro_get_memory_size(region->memory_id);
+        void *data = current_core.retro_get_memory_data(region->memory_id);
+        if (!data || size == 0) continue;
+
+        activate_region(region, data, size);
         active_regions++;
-        if (region->memory_id == RETRO_MEMORY_SAVE_RAM) core_cache_save_memory_size(size);
-
-        const int loaded = load_region(region, data, size);
-        if (loaded == 1 && resize_buffer(&region->shadow, &region->shadow_capacity, size)) {
-            memcpy(region->shadow, data, size);
-            region->shadow_size = size;
-        } else {
-            region->shadow_size = 0;
-        }
     }
 
-    if (active_regions == 0) return;
-
-    if (pthread_create(&persistence_thread, NULL, persistence_worker, NULL) == 0) {
-        persistence_thread_running = 1;
-    } else {
-        LOG_WARN(mux_module, "Could not start the persistent-memory writer; using synchronous saves");
-    }
+    if (active_regions > 0) start_persistence_worker();
 }
 
 void persistent_memory_save(void) {
@@ -645,6 +670,7 @@ void persistent_memory_save(void) {
     pthread_mutex_lock(&persistence_mutex);
     int queued_count = 0;
     for (int index = 0; index < persistent_region_count; index++) {
+        activate_late_region(&regions[index]);
         if (!regions[index].active) continue;
         if (queue_region(&regions[index], &queued[index]) > 0) queued_count++;
     }
